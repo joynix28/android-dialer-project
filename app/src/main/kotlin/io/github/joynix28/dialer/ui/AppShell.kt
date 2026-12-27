@@ -269,7 +269,7 @@ private fun Home(
             // The full-screen keypad has its own call button: the bar slides away as it opens.
             if (!layout.rail) BottomBar(
                 tab, dialling, keypad.lineBadge, glass, onTab, onMain,
-                Modifier.align(Alignment.BottomCenter).graphicsLayer { val f = if (dialling) keypad.rise.value else 0f; translationY = f * size.height * 1.3f; alpha = 1f - f },
+                Modifier.align(Alignment.BottomCenter).graphicsLayer { val f = if (dialling) keypad.rise.value.coerceIn(0f, 1f) else 0f; translationY = f * size.height * 1.3f; alpha = 1f - f },
             )
         }
     }

@@ -1,5 +1,17 @@
 # Versions
 
+## 1.1.1
+
+À installer à la place de la 1.1.0 / Replaces 1.1.0.
+
+**Français**
+
+- Corrigé : l'appli s'arrêtait quand le clavier plein écran redescendait, ou quand on le tirait à peine avant de le lâcher.
+
+**English**
+
+- Fixed: the app stopped when the full-screen keypad came back down, or when it was pulled a little and let go.
+
 ## 1.1.0
 
 À installer par-dessus la 1.0.1, sans rien perdre / Installs over 1.0.1 and keeps everything.

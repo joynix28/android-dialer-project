@@ -126,7 +126,7 @@ fun KeypadPanel(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val sink = remember { Glide() }
-    val f = if (side) 0f else keypad.rise.value
+    val f = if (side) 0f else keypad.rise.value.coerceIn(0f, 1f)
     var docked by remember { mutableStateOf(0.dp) }
     val top = topInset()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

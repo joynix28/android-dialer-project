@@ -35,6 +35,7 @@ JDK 21, compileSdk 37, minSdk 29.
   coroutine: the end of a quick swipe would be lost.
 - `USE_EXACT_ALARM` serves call-back reminders. Google Play refuses it here: remove it for a Play build.
 - `tools/device/run.py` drives the APK on an emulator and saves a picture of each step. Look at them.
+  It keeps animations on: a spring overshoots, and a negative padding, corner or weight throws.
 - Keys typed by users live in `ai/Keys`. Never in settings, logs, backups or tests.
 - The app is called "Téléphone" ("Phone" in English). Joynix is the author, not part of the name.
 - Never copy assets, names or layouts from Xiaomi or another vendor.

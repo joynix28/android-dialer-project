@@ -38,7 +38,21 @@ def shot(name):
     print("·", os.path.basename(path), flush=True)
 
 
+def animations(on):
+    """On while the app is used, as on a real phone: a spring that goes too far once stopped the app."""
+    sh(f"settings put global animator_duration_scale {1 if on else 0}")
+
+
 def tree():
+    # Android only describes a screen that stands still, and a ringing one never does.
+    animations(False)
+    try:
+        return still_tree()
+    finally:
+        animations(True)
+
+
+def still_tree():
     for _ in range(4):
         sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
         xml = adb("exec-out", "cat", "/sdcard/ui.xml")
@@ -185,8 +199,9 @@ def call_log(number, kind, minutes_ago, seconds):
 def prepare():
     adb("root"); time.sleep(3); adb("wait-for-device")
     print(adb("install", "-r", "-g", APK, timeout=240))
-    for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+    for k in ("window_animation_scale", "transition_animation_scale"):
         sh(f"settings put global {k} 0")
+    animations(True)
     sh("settings put system screen_off_timeout 1800000; svc power stayon true; wm dismiss-keyguard")
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR")
     sh(f"appops set {PKG} USE_FULL_SCREEN_INTENT allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow")
@@ -296,6 +311,11 @@ def screens():
     sh("input swipe 540 330 540 1500 160"); time.sleep(2); shot("keypad-pulled-down")
     if find("Réduire le clavier"):
         problems.append("the full-screen keypad did not follow a quick pull down"); tap("Réduire le clavier", must=False, tries=1)
+    for way in ("540 1290 540 1150", "540 1290 540 300", "540 220 540 420", "540 220 540 1900"):
+        sh(f"input swipe {way} 200"); time.sleep(1.5)
+    shot("keypad-played-with")
+    if not front():
+        problems.append("the app left the screen while the keypad was pulled up and down"); launch()
     tab("Appels", must=False); shot("calls-list")
     tap("Garage du Port", wait=1.5, must=False); shot("calls-actions")
     tab("Contacts"); shot("contacts"); see("Camille Berthelot")

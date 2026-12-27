@@ -32,10 +32,10 @@ class KeypadState(open: Boolean, text: String = "") {
     var lineBadge by mutableStateOf<String?>(null)
 
     /** 0: docked under the list. 1: the whole screen. Follows the finger in between. */
-    val rise = Glide()
+    val rise = Glide(range = 0f..1f)
     val full: Boolean get() = rise.target > 0.5f
 
-    suspend fun raise(up: Boolean) { rise.to(if (up) 1f else 0f, spring(dampingRatio = 0.86f, stiffness = 420f)) }
+    suspend fun raise(up: Boolean) { rise.to(if (up) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f)) }
 
     val text: String get() = value.text
     val empty: Boolean get() = value.text.isEmpty()
