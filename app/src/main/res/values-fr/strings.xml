@@ -383,12 +383,17 @@
     <string name="pane_title">Rien de sélectionné</string>
     <string name="participants">Participants</string>
     <string name="paste">Coller</string>
+    <string name="paste_number">Coller le numéro copié</string>
     <string name="pause">Pause</string>
     <string name="permission_call_text">Android demande votre accord avant qu\'une appli puisse téléphoner.</string>
     <string name="permission_call_title">Autoriser les appels</string>
     <string name="phone">Téléphone</string>
     <string name="play">Lire</string>
     <string name="play_failed">Impossible de lire ce fichier</string>
+    <string name="pocket_mode">Mode poche</string>
+    <string name="pocket_mode_text">Ignore les appuis tant que le haut du téléphone est couvert</string>
+    <string name="pocket_text">Découvrez le haut du téléphone, ou gardez le doigt appuyé deux secondes.</string>
+    <string name="pocket_title">Écran protégé dans la poche</string>
     <string name="port">Port</string>
     <string name="post_dial_title">Envoyer ces tonalités ?</string>
     <string name="privacy">Confidentialité</string>

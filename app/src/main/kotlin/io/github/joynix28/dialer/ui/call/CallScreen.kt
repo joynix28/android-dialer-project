@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -136,6 +137,11 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
                 // Sizes follow the height so that the smallest phones keep every button on screen.
                 val tall = maxHeight >= 700.dp
                 Content(ui, call, wide, tall, onMinimise)
+            }
+            if (!small && call.phase == CallPhase.RINGING) {
+                val covered = rememberCovered()
+                var opened by remember(call.id) { mutableStateOf(false) }
+                if (covered && !opened) PocketLock { opened = true }
             }
         }
     }
@@ -423,10 +429,12 @@ private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
 }
 
 @Composable
-private fun HangUp(height: Dp, onClick: () -> Unit) =
-    Surface(onClick = onClick, shape = CircleShape, color = CallColors.hangUp, contentColor = Color.White, modifier = Modifier.size(width = height * 2.05f, height = height)) {
+private fun HangUp(height: Dp, onClick: () -> Unit) {
+    val view = LocalView.current
+    Surface(onClick = { view.felt(false); onClick() }, shape = CircleShape, color = CallColors.hangUp, contentColor = Color.White, modifier = Modifier.size(width = height * 2.05f, height = height)) {
         Box(contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.size(36.dp)) }
     }
+}
 
 /** Six buttons, the same place for the whole call: only their state changes. */
 @Composable

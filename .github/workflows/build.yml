@@ -138,6 +138,45 @@ jobs:
             dist/joynix-phone-${{ steps.apk.outputs.version }}.apk
             dist/sha256.txt
 
+  # Installs the APK on an emulator, goes through the screens and simulates calls.
+  # The pictures and the log are in the "device-test" artifact of the run.
+  device:
+    needs: apk
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    continue-on-error: true
+    steps:
+      - name: Get the code
+        env:
+          TOKEN: ${{ github.token }}
+        run: eval "$GET_CODE"
+      - uses: actions/download-artifact@v4
+        with:
+          name: joynix-phone
+          path: dist
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: python3 tools/device/run.py dist/joynix-phone.apk device-test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-test
+          path: device-test
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 40

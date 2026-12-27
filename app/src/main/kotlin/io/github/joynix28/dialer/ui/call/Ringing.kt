@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -14,6 +20,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -46,10 +55,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +69,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -70,6 +82,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -91,6 +104,14 @@ import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
+/** One clear pulse for yes, a different one for no. */
+fun View.felt(yes: Boolean) {
+    performHapticFeedback(
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) HapticFeedbackConstants.LONG_PRESS
+        else if (yes) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.REJECT,
+    )
+}
+
 /** Everything the thumb needs while the phone rings, at the bottom of the screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -101,6 +122,9 @@ fun RingingControls(call: UiCall, other: UiCall?, modifier: Modifier = Modifier)
     val explore = remember { ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
     var replies by remember { mutableStateOf(false) }
     var remind by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    fun answer() { view.felt(true); CallManager.answer(call.id) }
+    fun decline() { view.felt(false); CallManager.decline(call.id) }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -122,13 +146,57 @@ fun RingingControls(call: UiCall, other: UiCall?, modifier: Modifier = Modifier)
                 }
             }
         }
-        if (style == AnswerStyle.SLIDE && !explore) AnswerSlider({ CallManager.answer(call.id) }, { CallManager.decline(call.id) })
-        else AnswerButtons({ CallManager.answer(call.id) }, { CallManager.decline(call.id) })
+        if (style == AnswerStyle.SLIDE && !explore) AnswerSlider(::answer, ::decline) else AnswerButtons(::answer, ::decline)
     }
     if (replies) ReplySheet({ replies = false }) { text ->
         replies = false
         if (call.canReplyByText) CallManager.decline(call.id, text)
         else { CallManager.decline(call.id); ctx.sendMessage(call.number, text) }
+    }
+}
+
+/**
+ * True while something covers the top of the phone: a pocket, a bag, a book. The screen then
+ * ignores touches, so that cloth can neither answer nor decline.
+ */
+@Composable
+fun rememberCovered(): Boolean {
+    val ctx = LocalContext.current
+    val on by Graph.settings.pocketMode.flow.collectAsStateWithLifecycle()
+    var covered by remember { mutableStateOf(false) }
+    DisposableEffect(ctx, on) {
+        val sm = ctx.getSystemService(SensorManager::class.java)
+        val sensor = if (on) sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY) else null
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) { covered = e.values[0] < minOf(e.sensor.maximumRange, 5f) }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+        }
+        if (sensor != null) sm?.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        onDispose { sm?.unregisterListener(l); covered = false }
+    }
+    return covered
+}
+
+/** Black screen over a ringing call in a pocket. A two-second press opens it, in case the sensor is wrong. */
+@Composable
+fun PocketLock(onOpen: () -> Unit) {
+    val open by rememberUpdatedState(onOpen)
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown().consume()
+                val released = withTimeoutOrNull(2_000) {
+                    while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break }
+                    true
+                }
+                if (released == null) open()
+            }
+        }.padding(40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    ) {
+        AppIcon(R.drawable.ic_touch_app, tint = Color.White, modifier = Modifier.size(44.dp))
+        Text(stringResource(R.string.pocket_title), color = Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.pocket_text), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     }
 }
 

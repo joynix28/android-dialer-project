@@ -383,12 +383,17 @@
     <string name="pane_title">Nada selecionado</string>
     <string name="participants">Participantes</string>
     <string name="paste">Colar</string>
+    <string name="paste_number">Colar o número copiado</string>
     <string name="pause">Pausa</string>
     <string name="permission_call_text">O Android pede a sua autorização antes de uma app poder ligar.</string>
     <string name="permission_call_title">Permitir chamadas</string>
     <string name="phone">Telefone</string>
     <string name="play">Reproduzir</string>
     <string name="play_failed">Não é possível reproduzir</string>
+    <string name="pocket_mode">Modo de bolso</string>
+    <string name="pocket_mode_text">Ignora toques enquanto o topo do telefone estiver tapado</string>
+    <string name="pocket_text">Destape o topo do telefone ou mantenha o dedo dois segundos.</string>
+    <string name="pocket_title">Ecrã protegido no bolso</string>
     <string name="port">Porta</string>
     <string name="post_dial_title">Enviar estes tons?</string>
     <string name="privacy">Privacidade</string>

@@ -383,12 +383,17 @@
     <string name="pane_title">Niente di selezionato</string>
     <string name="participants">Partecipanti</string>
     <string name="paste">Incolla</string>
+    <string name="paste_number">Incolla il numero copiato</string>
     <string name="pause">Pausa</string>
     <string name="permission_call_text">Android chiede il tuo consenso prima che un\'app possa chiamare.</string>
     <string name="permission_call_title">Consenti le chiamate</string>
     <string name="phone">Telefono</string>
     <string name="play">Riproduci</string>
     <string name="play_failed">Impossibile riprodurre il file</string>
+    <string name="pocket_mode">Modalità tasca</string>
+    <string name="pocket_mode_text">Ignora i tocchi finché la parte alta è coperta</string>
+    <string name="pocket_text">Scopri la parte alta o tieni premuto per due secondi.</string>
+    <string name="pocket_title">Schermo protetto in tasca</string>
     <string name="port">Porta</string>
     <string name="post_dial_title">Inviare questi toni?</string>
     <string name="privacy">Privacy</string>

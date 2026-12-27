@@ -383,12 +383,17 @@
     <string name="pane_title">Nichts ausgewählt</string>
     <string name="participants">Teilnehmer</string>
     <string name="paste">Einfügen</string>
+    <string name="paste_number">Kopierte Nummer einfügen</string>
     <string name="pause">Pause</string>
     <string name="permission_call_text">Android braucht deine Zustimmung, bevor eine App anrufen darf.</string>
     <string name="permission_call_title">Anrufe zulassen</string>
     <string name="phone">Telefon</string>
     <string name="play">Abspielen</string>
     <string name="play_failed">Datei kann nicht abgespielt werden</string>
+    <string name="pocket_mode">Taschenmodus</string>
+    <string name="pocket_mode_text">Ignoriert Berührungen, solange der obere Rand verdeckt ist</string>
+    <string name="pocket_text">Oberen Rand freigeben oder zwei Sekunden gedrückt halten.</string>
+    <string name="pocket_title">Bildschirm in der Tasche geschützt</string>
     <string name="port">Port</string>
     <string name="post_dial_title">Diese Töne senden?</string>
     <string name="privacy">Datenschutz</string>

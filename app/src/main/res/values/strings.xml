@@ -383,12 +383,17 @@
     <string name="pane_title">Nothing selected</string>
     <string name="participants">Participants</string>
     <string name="paste">Paste</string>
+    <string name="paste_number">Paste the copied number</string>
     <string name="pause">Pause</string>
     <string name="permission_call_text">Android asks for your agreement before an app can place calls.</string>
     <string name="permission_call_title">Allow calls</string>
     <string name="phone">Phone</string>
     <string name="play">Play</string>
     <string name="play_failed">This file cannot be played</string>
+    <string name="pocket_mode">Pocket mode</string>
+    <string name="pocket_mode_text">Ignores touches while the top of the phone is covered</string>
+    <string name="pocket_text">Uncover the top of the phone, or hold a finger here for two seconds.</string>
+    <string name="pocket_title">Touch is off in the pocket</string>
     <string name="port">Port</string>
     <string name="post_dial_title">Send these tones?</string>
     <string name="privacy">Privacy</string>

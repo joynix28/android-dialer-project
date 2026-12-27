@@ -383,12 +383,17 @@
     <string name="pane_title">لم يتم الاختيار</string>
     <string name="participants">المشاركون</string>
     <string name="paste">لصق</string>
+    <string name="paste_number">لصق الرقم المنسوخ</string>
     <string name="pause">إيقاف مؤقت</string>
     <string name="permission_call_text">يطلب أندرويد موافقتك قبل أن يتمكن تطبيق من إجراء المكالمات.</string>
     <string name="permission_call_title">السماح بالمكالمات</string>
     <string name="phone">الهاتف</string>
     <string name="play">تشغيل</string>
     <string name="play_failed">تعذّر تشغيل هذا الملف</string>
+    <string name="pocket_mode">وضع الجيب</string>
+    <string name="pocket_mode_text">يتجاهل اللمس ما دام أعلى الهاتف مغطى</string>
+    <string name="pocket_text">اكشف أعلى الهاتف أو اضغط مطولًا لثانيتين.</string>
+    <string name="pocket_title">الشاشة محمية في الجيب</string>
     <string name="port">المنفذ</string>
     <string name="post_dial_title">إرسال هذه النغمات؟</string>
     <string name="privacy">الخصوصية</string>

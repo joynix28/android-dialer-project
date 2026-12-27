@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.view.textclassifier.TextClassifier
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -140,7 +145,8 @@ private fun NumberLine(keypad: KeypadState, onAddContact: () -> Unit, modifier: 
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 val n = keypad.text.length
                 val font = when { n <= 10 -> 30.sp; n <= 13 -> 25.sp; n <= 17 -> 20.sp; else -> 16.sp }
-                if (keypad.empty) {
+                val copied = rememberCopiedNumber(keypad.empty)
+                if (keypad.empty && copied == null) {
                     Text(
                         stringResource(R.string.keypad_hint), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -157,6 +163,16 @@ private fun NumberLine(keypad: KeypadState, onAddContact: () -> Unit, modifier: 
                         modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = spoken },
                     )
                 }
+                if (keypad.empty && copied != null) {
+                    Row(
+                        Modifier.clip(CircleShape).background(c.primaryContainer).clickableRow { copied()?.let { keypad.set(it) } }
+                            .heightIn(min = 40.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AppIcon(R.drawable.ic_content_copy, tint = c.onPrimaryContainer, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.paste_number), style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) {
                 if (!keypad.empty) {
@@ -169,6 +185,29 @@ private fun NumberLine(keypad: KeypadState, onAddContact: () -> Unit, modifier: 
                 }
             }
         }
+    }
+}
+
+/**
+ * Non-null when the clipboard holds a phone number; calling the result reads it. Android 12 and
+ * later answer the question without the app reading anything, so no "pasted" notice appears.
+ */
+@Composable
+private fun rememberCopiedNumber(wanted: Boolean): (() -> String?)? {
+    val ctx = LocalContext.current
+    // The clipboard can only be asked while the window has the focus.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    return remember(ctx, focused, wanted) {
+        if (!wanted || !focused) return@remember null
+        val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return@remember null
+        fun read(): String? = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
+        val d = runCatching { cm.primaryClipDescription }.getOrNull() ?: return@remember null
+        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            d.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE && d.getConfidenceScore(TextClassifier.TYPE_PHONE) > 0.6f
+        } else {
+            read()?.trim()?.let { t -> t.length <= 24 && t.count { it.isDigit() } >= 6 && t.all { it.isDigit() || it in " +().-/" } } == true
+        }
+        if (found) ({ read() }) else null
     }
 }
 
@@ -223,7 +262,7 @@ private fun LineMenu(keypad: KeypadState, onAddContact: () -> Unit) {
             text = { Text(stringResource(R.string.paste)) }, leadingIcon = { AppIcon(R.drawable.ic_content_copy) },
             onClick = {
                 open = false
-                val clip = ctx.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+                val clip = ctx.getSystemService(ClipboardManager::class.java)?.primaryClip
                 clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()?.let { keypad.set(it) }
             },
         )

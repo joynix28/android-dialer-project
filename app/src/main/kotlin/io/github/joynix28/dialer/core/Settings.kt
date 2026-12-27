@@ -96,6 +96,7 @@ class Settings(context: Context) {
     val answerStyle = enum("answer_style", AnswerStyle.SLIDE)
     val floating = enum("floating", FloatingMode.PIP)
     val proximity = bool("proximity", true)
+    val pocketMode = bool("pocket_mode", true)
     val vibrateOnAnswer = bool("vibrate_on_answer", true)
     val vibrateOnEnd = bool("vibrate_on_end", false)
     val flashOnRing = bool("flash_on_ring", false)

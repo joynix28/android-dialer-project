@@ -186,6 +186,7 @@ fun CallSettingsPage(nav: Navigator) {
                 ChoiceRow(stringResource(R.string.answer_with), s.answerStyle, listOf(AnswerStyle.SLIDE to stringResource(R.string.answer_slide), AnswerStyle.BUTTONS to stringResource(R.string.answer_buttons)))
                 NavRow(stringResource(R.string.quick_replies), stringResource(R.string.quick_replies_text), R.drawable.ic_message) { replies = true }
                 SwitchRow(stringResource(R.string.flip_silence), s.flipToSilence, stringResource(R.string.flip_silence_text), R.drawable.ic_screen_rotation)
+                SwitchRow(stringResource(R.string.pocket_mode), s.pocketMode, stringResource(R.string.pocket_mode_text), R.drawable.ic_lock)
                 SwitchRow(stringResource(R.string.flash_ring), s.flashOnRing, null, R.drawable.ic_flash_on)
                 SwitchRow(stringResource(R.string.speak_caller), s.speakCaller, stringResource(R.string.speak_caller_help), R.drawable.ic_voice)
                 NavRow(stringResource(R.string.ringtone), stringResource(R.string.ringtone_text), R.drawable.ic_notifications) { ctx.open(Intent(SystemSettings.ACTION_SOUND_SETTINGS)) }
