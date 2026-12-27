@@ -116,7 +116,7 @@ private fun SimCard(r: Sims.Radio) {
         InfoRow(stringResource(R.string.data_network), r.dataNetwork, R.drawable.ic_signal)
         if (r.sim.number.isNotBlank()) {
             val n = Labels.number(r.sim.number)
-            NavRow(n, stringResource(R.string.tap_to_copy), R.drawable.ic_person, chevron = false) { ctx.copy(n) }
+            NavRow(n, stringResource(R.string.tap_to_copy), R.drawable.ic_person, chevron = false) { ctx.copy(Labels.plainNumber(r.sim.number)) }
         }
         ImsSwitches(r.sim.subId)
         if (r.voicemail.isNotBlank()) InfoRow(stringResource(R.string.voicemail), Labels.number(r.voicemail), R.drawable.ic_voicemail)

@@ -30,7 +30,11 @@ JDK 21, compileSdk 37, minSdk 29.
 - Every text goes in the seven `values*/strings.xml`, with the same placeholders.
 - Person colours come from `ui/theme/Person.kt`. No new colour on the call screen.
 - Nothing about a call, a contact or a number may leave the phone, except the call the user asks the
-  AI service of their choice to summarise, after the consent dialog.
+  AI service of their choice to summarise or to answer, after the consent dialog.
+- Something under the finger moves with `ui/components/Glide`, never with `Animatable.snapTo` in a
+  coroutine: the end of a quick swipe would be lost.
+- `USE_EXACT_ALARM` serves call-back reminders. Google Play refuses it here: remove it for a Play build.
+- `tools/device/run.py` drives the APK on an emulator and saves a picture of each step. Look at them.
 - Keys typed by users live in `ai/Keys`. Never in settings, logs, backups or tests.
 - The app is called "Téléphone" ("Phone" in English). Joynix is the author, not part of the name.
 - Never copy assets, names or layouts from Xiaomi or another vendor.

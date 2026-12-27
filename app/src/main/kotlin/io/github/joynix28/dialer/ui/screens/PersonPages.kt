@@ -351,7 +351,7 @@ private fun NumberRow(p: DetailItem, nav: Navigator, name: String) {
         Box {
             IconAction(R.drawable.ic_more_vert, R.string.more_options) { menu = true }
             DropdownMenu(menu, { menu = false }) {
-                MenuEntry(R.drawable.ic_content_copy, R.string.copy_number) { menu = false; ctx.copy(shown) }
+                MenuEntry(R.drawable.ic_content_copy, R.string.copy_number) { menu = false; ctx.copy(Labels.plainNumber(p.value)) }
                 MenuEntry(R.drawable.ic_speed_dial, R.string.speed_dial) { menu = false; nav.open(Dest.SPEED_DIAL, "0:${p.value}:$name") }
                 MenuEntry(if (blocked) R.drawable.ic_check else R.drawable.ic_block, if (blocked) R.string.unblock else R.string.block, danger = !blocked) {
                     menu = false; scope.launch { setBlocked(!blocked) }

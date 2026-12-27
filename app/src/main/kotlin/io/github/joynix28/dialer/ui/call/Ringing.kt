@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import androidx.compose.foundation.systemGestureExclusion
 import kotlinx.coroutines.delay
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.runtime.derivedStateOf
@@ -300,7 +301,8 @@ private fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
             Modifier.align(Alignment.CenterStart).offset { IntOffset(x.value.roundToInt(), 0) }.padding(5.dp).size(TRACK - 10.dp).clip(CircleShape).background(Color.White),
             contentAlignment = Alignment.Center,
         ) { AppIcon(R.drawable.ic_call, tint = CallColors.answer, modifier = Modifier.size(34.dp)) }
-        Box(Modifier.matchParentSize().then(slide))
+        // Near the edge the system would take the finger for its "back" gesture.
+        Box(Modifier.matchParentSize().systemGestureExclusion().then(slide))
     } }
 }
 

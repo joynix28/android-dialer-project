@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import androidx.compose.ui.unit.Dp
 import android.Manifest
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
@@ -148,7 +149,7 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
     Box(modifier.fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = padding) {
             if (plain && stars.isNotEmpty()) item(key = "stars") { Stars(stars, onPick) }
-            if (plain && me.isNotEmpty() && only == null) item(key = "me") { MyNumbers(me) }
+            if (plain && me.isNotEmpty() && only == null) item(key = "me") { MyNumbers(me, if (index.size in 4..40) 16.dp else 0.dp) }
             if (items.isEmpty()) item(key = "empty") {
                 when {
                     !Graph.contacts.canRead -> EmptyState(
@@ -207,13 +208,13 @@ private fun Stars(stars: List<Contact>, onPick: (Contact) -> Unit) {
 
 /** The user's own numbers, the one people never remember. */
 @Composable
-private fun MyNumbers(sims: List<Sim>) {
+private fun MyNumbers(sims: List<Sim>, end: Dp) {
     val ctx = LocalContext.current
-    Column(Modifier.padding(top = 10.dp)) {
+    Column(Modifier.padding(top = 10.dp, end = end)) {
         sims.forEachIndexed { i, s ->
             val n = remember(s.number) { Labels.number(s.number) }
             CardItem(i == 0, i == sims.lastIndex) {
-                PersonRow("", null, AnnotatedString(n), AnnotatedString(stringResource(R.string.my_number, s.label)), onClick = { ctx.copy(n) }, clickLabel = stringResource(R.string.copy_number)) {
+                PersonRow("", null, AnnotatedString(n), AnnotatedString(stringResource(R.string.my_number, s.label)), onClick = { ctx.copy(Labels.plainNumber(s.number)) }, clickLabel = stringResource(R.string.copy_number)) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_content_copy, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
                 }
             }

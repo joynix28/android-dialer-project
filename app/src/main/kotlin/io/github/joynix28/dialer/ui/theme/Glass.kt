@@ -225,7 +225,9 @@ private class Lens private constructor(private val shader: RuntimeShader) {
                 // Clear and vivid on the curved rim, calmer in the middle where the words are.
                 float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
                 c = clamp(mix(float3(grey), c, mix(1.5, mix(1.4, 1.1, tint.a), in1)), float3(0.0), float3(1.0));
-                float veil = mix(tint.a * (0.45 + 0.55 * in1), 1.0, smoothstep(0.82, 1.0, tint.a));
+                // Coloured buttons stay one plain colour: only light glass thins towards its edge.
+                float thin = mix(0.45, 0.94, smoothstep(0.62, 0.8, tint.a));
+                float veil = mix(tint.a * mix(thin, 1.0, in1), 1.0, smoothstep(0.88, 1.0, tint.a));
                 c = mix(c, tint.rgb, veil);
 
                 // Light comes from the top left; the far side catches a weaker reflection.
