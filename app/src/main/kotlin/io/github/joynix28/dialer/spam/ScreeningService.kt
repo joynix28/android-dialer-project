@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.spam
+
+import android.os.Build
+import android.telecom.Call
+import android.telecom.CallScreeningService
+import android.telecom.Connection
+import android.telecom.TelecomManager
+import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.system.Notices
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Asked by Telecom before the phone rings. Must answer within five seconds. */
+class ScreeningService : CallScreeningService() {
+
+    override fun onScreenCall(details: Call.Details) {
+        if (details.callDirection != Call.Details.DIRECTION_INCOMING) {
+            respondToCall(details, CallResponse.Builder().build())
+            return
+        }
+        Graph.scope.launch(Dispatchers.IO) {
+            val number = details.handle?.schemeSpecificPart
+            val hidden = number.isNullOrBlank() || details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
+            val failed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                details.callerNumberVerificationStatus == Connection.VERIFICATION_STATUS_FAILED
+            val emergency = details.hasProperty(Call.Details.PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL) ||
+                details.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE)
+            // Separate coroutine: blocking queries ignore cancellation, the answer must not wait for them.
+            val work = Graph.scope.async(Dispatchers.IO) { Graph.spam.evaluateNow(number, hidden, failed, emergency) }
+            val verdict = withTimeoutOrNull(ANSWER_WITHIN_MS) { work.await() } ?: SpamVerdict.Allowed
+
+            val r = CallResponse.Builder()
+            when (verdict.action) {
+                SpamAction.BLOCK -> r.setDisallowCall(true).setRejectCall(true).setSkipCallLog(false).setSkipNotification(true)
+                SpamAction.SILENCE -> r.setSilenceCall(true)
+                SpamAction.WARN, SpamAction.ALLOW -> Unit
+            }
+            runCatching { respondToCall(details, r.build()) }
+            if (verdict.action == SpamAction.BLOCK || verdict.action == SpamAction.SILENCE) {
+                Graph.db.addFiltered(if (hidden) "" else number.orEmpty(), verdict.action, verdict.reason, verdict.detail)
+                if (Graph.settings.spamNotify.value) Notices.filtered(applicationContext, if (hidden) null else number, verdict)
+            }
+        }
+    }
+
+    private companion object { const val ANSWER_WITHIN_MS = 3_500L }
+}

@@ -1,0 +1,22 @@
+# Opens an issue that mentions the owner each time somebody forks the project in public.
+# GitHub runs it only from the default branch, with Issues enabled.
+name: Fork notice
+
+on: fork
+
+permissions:
+  issues: write
+
+jobs:
+  tell:
+    if: github.event.forkee.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FORK: ${{ github.event.forkee.html_url }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Nouveau fork / New fork" \
+            --body "@$OWNER, ce projet a été forké / this project was forked: $FORK"

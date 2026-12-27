@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <color name="window">#0E1013</color>
+    <color name="widget_card">#1A1D22</color>
+    <color name="widget_text">#ECEEF2</color>
+    <color name="widget_text2">#B3B8C2</color>
+    <color name="widget_accent">#C6D2FB</color>
+    <color name="widget_accent_card">#1F2F66</color>
+</resources>

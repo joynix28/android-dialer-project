@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.telecom
+
+import android.app.KeyguardManager
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
+import android.telecom.InCallService
+import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.IncomingStyle
+import io.github.joynix28.dialer.spam.SpamAction
+import io.github.joynix28.dialer.ui.call.CallActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+
+/** Bound by Telecom while calls exist and Joynix Phone is the default phone app. */
+class InCall : InCallService() {
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var notifier: CallNotifier
+    private lateinit var ring: RingEffects
+    private lateinit var proximity: ProximityLock
+    private lateinit var bubble: Bubble
+    private var lastPhase: CallPhase? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        notifier = CallNotifier(this)
+        ring = RingEffects(this)
+        proximity = ProximityLock(this)
+        bubble = Bubble(this)
+        CallManager.attach(this)
+        scope.launch {
+            combine(CallManager.ui, Graph.recorder.ui, CallActivity.visible) { calls, rec, visible -> Triple(calls, rec, visible) }
+                .collect { (calls, rec, visible) ->
+                    notifier.update(calls, rec)
+                    proximity.update(calls)
+                    bubble.update(calls, visible)
+                    onPhase(calls)
+                }
+        }
+    }
+
+    private fun onPhase(calls: CallsUi) {
+        val p = calls.primary?.phase
+        if (calls.ringing == null) ring.stop()
+        if (p == lastPhase) return
+        val before = lastPhase
+        lastPhase = p
+        val s = Graph.settings
+        if (p == CallPhase.ACTIVE && (before == CallPhase.DIALING || before == CallPhase.RINGING) && s.vibrateOnAnswer.value) Haptics.tick(this)
+        if (before != null && before.live && (p == null || !p.live) && s.vibrateOnEnd.value) Haptics.tick(this, 2)
+    }
+
+    override fun onCallAdded(call: Call) {
+        super.onCallAdded(call)
+        CallManager.attach(this)
+        CallManager.add(call)
+        val ui = CallManager.ui.value
+        val ringing = ui.ringing
+        if (ringing == null) {
+            openScreen()
+            return
+        }
+        // Filtered calls stay in the shade: no screen, no sound.
+        if (ringing.verdict?.action == SpamAction.SILENCE) { notifier.quiet = true; notifier.refresh(); return }
+        ring.start(ringing)
+        val fullScreen = Graph.settings.incomingStyle.value == IncomingStyle.FULL_SCREEN
+        if (!deviceInUse()) {
+            // The full-screen intent does the work; starting the screen too covers phones that ignore it.
+            openScreen()
+        } else if (fullScreen) {
+            notifier.quiet = true
+            notifier.refresh()
+            openScreen()
+            // HyperOS, ColorOS and others may silently refuse to open a window from the background.
+            main.postDelayed({ ensureVisible(0) }, FIRST_CHECK_MS)
+        }
+    }
+
+    private fun ensureVisible(attempt: Int) {
+        if (CallManager.ui.value.ringing == null || CallActivity.visible.value) return
+        if (CallActivity.created && attempt < 2) {
+            main.postDelayed({ ensureVisible(attempt + 1) }, NEXT_CHECK_MS)
+        } else {
+            notifier.quiet = false
+            notifier.refresh()
+        }
+    }
+
+    private fun openScreen() {
+        runCatching {
+            startActivity(CallActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+        }
+    }
+
+    private fun deviceInUse(): Boolean {
+        val pm = getSystemService(PowerManager::class.java)
+        val km = getSystemService(KeyguardManager::class.java)
+        return pm?.isInteractive == true && km?.isKeyguardLocked != true
+    }
+
+    override fun onCallRemoved(call: Call) {
+        super.onCallRemoved(call)
+        CallManager.remove(call)
+        if (CallManager.ui.value.calls.isEmpty()) notifier.quiet = false
+    }
+
+    /** User opened the app or pressed "return to call" somewhere in the system. */
+    override fun onBringToForeground(showDialpad: Boolean) {
+        super.onBringToForeground(showDialpad)
+        openScreen()
+    }
+
+    override fun onSilenceRinger() {
+        super.onSilenceRinger()
+        ring.stop()
+    }
+
+    override fun onCanAddCallChanged(canAddCall: Boolean) = CallManager.onCanAdd(canAddCall)
+
+    @Deprecated("Replaced by call endpoints on Android 14")
+    @Suppress("DEPRECATION")
+    override fun onCallAudioStateChanged(audioState: CallAudioState?) = CallManager.onAudioState(audioState)
+
+    override fun onMuteStateChanged(isMuted: Boolean) = CallManager.onMute(isMuted)
+    override fun onCallEndpointChanged(callEndpoint: CallEndpoint) = CallManager.onEndpoint(callEndpoint)
+    override fun onAvailableCallEndpointsChanged(availableEndpoints: MutableList<CallEndpoint>) = CallManager.onEndpoints(availableEndpoints)
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        scope.cancel()
+        ring.stop()
+        proximity.release()
+        bubble.hide()
+        notifier.clear()
+        CallManager.detach(this)
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val FIRST_CHECK_MS = 1_800L
+        const val NEXT_CHECK_MS = 1_000L
+    }
+}

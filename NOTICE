@@ -1,0 +1,50 @@
+Joynix Phone
+Copyright (C) 2026 joynix28 and contributors
+https://github.com/joynix28/android-dialer-project
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+See the file LICENSE.
+
+ADDITIONAL TERM, under section 7(b) of the GNU General Public License version 3
+
+  Every copy, fork, modified version or work based on this program must keep, in this
+  file, in its README and in the "About" page shown to users, the following author
+  attribution, readable and unaltered:
+
+      Based on Joynix Phone by joynix28
+      https://github.com/joynix28/android-dialer-project
+
+REQUEST, not a condition of the license
+
+  If you fork, redistribute or build something from this project, please let joynix28
+  know by opening an issue in the repository above. It is always a pleasure to see.
+
+
+THIRD-PARTY CODE INCLUDED IN THIS REPOSITORY
+
+  Joynix Androcord, by joynix28 and its authors, GPL-3.0-or-later
+  https://github.com/joynix28/joynix-androcord
+  Call recording engine, in app/src/main/kotlin/dev/lyo/callrec, userservice/ and
+  aidl/. Adapted for this app; the original package name dev.lyo.callrec is kept.
+
+  Material Symbols, by Google, Apache License 2.0
+  https://github.com/google/material-design-icons
+  Icons in app/src/main/res/drawable/ic_*.xml, converted to Android vectors.
+
+LIBRARIES DOWNLOADED WHEN BUILDING
+
+  AndroidX and Jetpack Compose (Apache-2.0), Kotlin and kotlinx.coroutines
+  (Apache-2.0), Shizuku API (MIT), AndroidHiddenApiBypass (Apache-2.0),
+  libadb-android (GPL-3.0-or-later or Apache-2.0), Conscrypt (Apache-2.0),
+  Bouncy Castle (MIT-style).
+
+INSPIRATION, no code copied
+
+  One Dialer (syedarhamraza), NeonDialer (saeedBzdev), Dial (Hk-178), Diller
+  (technicalnihilist-lgtm), RPhone (Goodwy), Liquid-Glass-Android (QWEA0), NovaDial
+  (dhilipmpms), Fossify Phone (FossifyOrg), Saracroche (cbouvat).
+
+French number ranges come from the numbering plan published by the Arcep.
+Joynix Phone is not affiliated with Xiaomi, Google, Orange or any project above.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only recordings can be shared, one by one, with the app the user picks. -->
+<paths>
+    <external-files-path name="recordings_ext" path="recordings/" />
+    <files-path name="recordings" path="recordings/" />
+</paths>

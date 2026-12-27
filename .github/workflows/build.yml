@@ -1,0 +1,113 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # publishes the APK as a pre-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Android only accepts an update signed with the same key as the installed app.
+      # With the SIGNING_* secrets the key is yours for good. Without them, one key is
+      # generated once and kept in the Actions cache, which GitHub drops when unused.
+      - name: Find the signing key
+        id: key
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@v4
+        with:
+          path: .signing
+          key: signing-v1
+
+      - name: Prepare signing
+        if: github.event_name != 'pull_request'
+        env:
+          STORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p .signing
+          if [ -n "$STORE" ]; then
+            base64 -d <<< "$STORE" > .signing/own.jks
+            file=.signing/own.jks
+          else
+            file=.signing/ci.jks; STORE_PASSWORD=android; KEY_ALIAS=joynix; KEY_PASSWORD=android
+            [ -f "$file" ] || keytool -genkeypair -keystore "$file" -storetype PKCS12 -storepass android -alias joynix \
+              -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=Joynix Phone CI"
+          fi
+          {
+            echo "storeFile=$file"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Test and build
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
+
+      - name: Collect the APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/joynix-phone.apk
+          rm -f .signing/own.jks keystore.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: joynix-phone
+          path: dist/joynix-phone.apk
+
+      - name: Publish for download on a phone
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: joynix-phone-latest
+          name: Joynix Phone, latest build
+          body: |
+            Dernière compilation automatique, à installer directement sur le téléphone.
+            Latest automatic build, ready to install on a phone.
+
+            Commit ${{ github.sha }}
+          prerelease: true
+          files: dist/joynix-phone.apk
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html

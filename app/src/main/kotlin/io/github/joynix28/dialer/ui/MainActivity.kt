@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Locales
+import io.github.joynix28.dialer.ui.components.LocalMessages
+import io.github.joynix28.dialer.ui.components.MessagesHost
+import io.github.joynix28.dialer.ui.components.rememberMessages
+import io.github.joynix28.dialer.ui.screens.Onboarding
+import io.github.joynix28.dialer.ui.theme.JoynixTheme
+import io.github.joynix28.dialer.ui.theme.isAppDark
+
+class MainActivity : ComponentActivity() {
+    private var request by mutableStateOf<ShellRequest?>(null)
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Locales.wrap(newBase))
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) request = read(intent)
+        setContent {
+            val dark = isAppDark()
+            SystemBars(dark)
+            JoynixTheme(dark) {
+                val messages = rememberMessages()
+                CompositionLocalProvider(LocalMessages provides messages) {
+                    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                        Box(Modifier.fillMaxSize()) {
+                            val ready by Graph.settings.onboardingDone.flow.collectAsStateWithLifecycle()
+                            if (ready) CallHost { AppShell(request) { request = null } }
+                            else Onboarding { Graph.settings.onboardingDone.value = true }
+                            MessagesHost(messages, Modifier.align(Alignment.BottomCenter))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Permissions may have changed in the system settings.
+        Graph.contacts.recheckAccess()
+        Graph.callLogs.recheckAccess()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        request = read(intent)
+    }
+
+    private fun read(i: Intent?): ShellRequest? = when (i?.action) {
+        Intent.ACTION_DIAL, Intent.ACTION_VIEW -> {
+            val number = i.data?.takeIf { it.scheme == "tel" }?.schemeSpecificPart
+            // DIAL without a number asks for the keypad; VIEW without one is "show the call log".
+            if (number != null) ShellRequest.Dial(number) else ShellRequest.Open(Tab.PHONE, keypad = i.action == Intent.ACTION_DIAL)
+        }
+        Intent.ACTION_CALL_BUTTON -> ShellRequest.Open(Tab.PHONE)
+        ACTION_OPEN -> when (i.getStringExtra(EXTRA_TARGET)) {
+            TARGET_MISSED -> ShellRequest.Open(Tab.PHONE, keypad = false, missed = true)
+            TARGET_RECENTS -> ShellRequest.Open(Tab.PHONE, keypad = false)
+            TARGET_KEYPAD -> ShellRequest.Open(Tab.PHONE, keypad = true)
+            TARGET_FAVOURITES -> ShellRequest.Open(Tab.FAVOURITES)
+            TARGET_FILTERED -> ShellRequest.Open(null, Dest.FILTERED)
+            TARGET_RECORDINGS -> ShellRequest.Open(null, Dest.RECORDINGS)
+            TARGET_NEW_CONTACT -> ShellRequest.Open(Tab.CONTACTS, Dest.EDIT_CONTACT, "new:" + i.getStringExtra(EXTRA_NUMBER).orEmpty())
+            TARGET_CONTACTS -> ShellRequest.Open(Tab.CONTACTS)
+            else -> null
+        }
+        else -> null
+    }
+
+    companion object {
+        private const val ACTION_OPEN = "io.github.joynix28.dialer.OPEN"
+        private const val EXTRA_TARGET = "target"
+        private const val EXTRA_NUMBER = "number"
+        const val TARGET_MISSED = "missed"
+        const val TARGET_RECENTS = "recents"
+        const val TARGET_KEYPAD = "keypad"
+        const val TARGET_FAVOURITES = "favourites"
+        const val TARGET_FILTERED = "filtered"
+        const val TARGET_RECORDINGS = "recordings"
+        const val TARGET_NEW_CONTACT = "new_contact"
+        const val TARGET_CONTACTS = "contacts"
+
+        fun intent(ctx: Context, target: String): Intent = Intent(ctx, MainActivity::class.java)
+            .setAction(ACTION_OPEN).putExtra(EXTRA_TARGET, target)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        fun newContact(ctx: Context, number: String): Intent = intent(ctx, TARGET_NEW_CONTACT).putExtra(EXTRA_NUMBER, number)
+    }
+}
+
+/** Transparent bars whose icons follow the app's own theme, not the system's. */
+@Composable
+fun ComponentActivity.SystemBars(dark: Boolean) = DisposableEffect(dark) {
+    val clear = android.graphics.Color.TRANSPARENT
+    enableEdgeToEdge(SystemBarStyle.auto(clear, clear) { dark }, SystemBarStyle.auto(clear, clear) { dark })
+    // The content already keeps clear of the bar: no grey veil behind three-button navigation.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+    onDispose { }
+}
+
+/**
+ * Invisible: calls the number it is given, asking for a SIM or a confirmation if needed.
+ * Used by widgets, shortcuts and notifications. Not exported.
+ */
+class PlaceCallActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Locales.wrap(newBase))
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val number = intent.data?.schemeSpecificPart
+        if (number.isNullOrBlank()) { finish(); return }
+        setContent {
+            JoynixTheme {
+                CallHost(onDone = { finish() }, onCancel = { finish() }) {
+                    val caller = LocalCaller.current
+                    // Recreated by a rotation only while a question was open: ask it again.
+                    LaunchedEffect(number) { caller.call(number) }
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun intent(ctx: Context, number: String): Intent = Intent(ctx, PlaceCallActivity::class.java)
+            .setAction(Intent.ACTION_CALL).setData(Uri.fromParts("tel", number, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+    }
+}

@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.ui
+
+import androidx.compose.runtime.Composable
+import io.github.joynix28.dialer.ui.screens.AboutPage
+import io.github.joynix28.dialer.ui.screens.AdbPage
+import io.github.joynix28.dialer.ui.screens.BackupPage
+import io.github.joynix28.dialer.ui.screens.CallSettingsPage
+import io.github.joynix28.dialer.ui.screens.CodesPage
+import io.github.joynix28.dialer.ui.screens.ContactPage
+import io.github.joynix28.dialer.ui.screens.EditContactPage
+import io.github.joynix28.dialer.ui.screens.FilteredPage
+import io.github.joynix28.dialer.ui.screens.HealthPage
+import io.github.joynix28.dialer.ui.screens.HistoryPage
+import io.github.joynix28.dialer.ui.screens.KeypadSettingsPage
+import io.github.joynix28.dialer.ui.screens.ListsPage
+import io.github.joynix28.dialer.ui.screens.LookPage
+import io.github.joynix28.dialer.ui.screens.NetworkPage
+import io.github.joynix28.dialer.ui.screens.NumberPage
+import io.github.joynix28.dialer.ui.screens.PickContactPage
+import io.github.joynix28.dialer.ui.screens.ProtectionPage
+import io.github.joynix28.dialer.ui.screens.RecorderPage
+import io.github.joynix28.dialer.ui.screens.RecordingsPage
+import io.github.joynix28.dialer.ui.screens.RulesPage
+import io.github.joynix28.dialer.ui.screens.SpeedDialPage
+
+@Composable
+fun Pages(route: Route, nav: Navigator) = when (route.dest) {
+    Dest.CONTACT -> ContactPage(route.arg.toLongOrNull() ?: -1, nav)
+    Dest.NUMBER -> NumberPage(route.arg, nav)
+    Dest.HISTORY -> HistoryPage(route.arg, nav)
+    Dest.EDIT_CONTACT -> EditContactPage(route.arg, nav)
+    Dest.PICK_CONTACT -> PickContactPage(route.arg, nav)
+    Dest.SPEED_DIAL -> SpeedDialPage(route.arg, nav)
+    Dest.RECORDINGS -> RecordingsPage(nav)
+    Dest.PROTECTION -> ProtectionPage(nav)
+    Dest.RULES -> RulesPage(nav)
+    Dest.LISTS -> ListsPage(nav)
+    Dest.FILTERED -> FilteredPage(nav)
+    Dest.HEALTH -> HealthPage(nav)
+    Dest.NETWORK -> NetworkPage(nav)
+    Dest.CODES -> CodesPage(nav)
+    Dest.SET_LOOK -> LookPage(nav)
+    Dest.SET_KEYPAD -> KeypadSettingsPage(nav)
+    Dest.SET_CALLS -> CallSettingsPage(nav)
+    Dest.SET_RECORDING -> RecorderPage(nav)
+    Dest.SET_ADB -> AdbPage(nav)
+    Dest.SET_BACKUP -> BackupPage(nav)
+    Dest.ABOUT -> AboutPage(nav)
+}

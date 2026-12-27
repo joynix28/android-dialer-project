@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.system
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.spam.ListUpdateJob
+import io.github.joynix28.dialer.widget.Widgets
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/**
+ * After a reboot or an update. Calls need nothing from here: Telecom starts the app
+ * by itself. This only revives the recorder link, the widgets and the daily job.
+ */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val pending = goAsync()
+        Graph.scope.launch(Dispatchers.IO) {
+            try {
+                ListUpdateJob.schedule(context)
+                Graph.recorder.warmUp()
+                Widgets.refresh(context)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}

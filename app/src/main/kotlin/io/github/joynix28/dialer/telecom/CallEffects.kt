@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.telecom
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
+import android.telecom.TelecomManager
+import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.R
+
+object Haptics {
+    fun vibrator(ctx: Context): Vibrator? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        else ctx.getSystemService(Vibrator::class.java)
+
+    fun tick(ctx: Context, times: Int = 1) {
+        val pattern = LongArray(times * 2) { if (it % 2 == 0) 90L else 60L }
+        runCatching { vibrator(ctx)?.vibrate(VibrationEffect.createWaveform(pattern, -1)) }
+    }
+}
+
+/**
+ * Extras while the phone rings: torch, flip to silence, spoken name.
+ * Ringtone, vibration and Do Not Disturb stay with Android, which handles them
+ * even when this app is slow to start.
+ */
+class RingEffects(private val ctx: Context) {
+    private val main = Handler(Looper.getMainLooper())
+    private val sensors = ctx.getSystemService(SensorManager::class.java)
+    private val camera = ctx.getSystemService(CameraManager::class.java)
+    private var active = false
+    private var torchId: String? = null
+    private var torchOn = false
+    private var tts: TextToSpeech? = null
+    private var wasFaceUp = false
+
+    private val flip = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            val z = e.values[2]
+            if (z > 6f) wasFaceUp = true
+            // Only a real flip counts, not a phone already lying on its screen.
+            if (wasFaceUp && z < -8f) {
+                silence(ctx)
+                stop()
+            }
+        }
+        override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+    }
+
+    private val blink = object : Runnable {
+        override fun run() {
+            val id = torchId ?: return
+            torchOn = !torchOn
+            runCatching { camera?.setTorchMode(id, torchOn) }
+            main.postDelayed(this, if (torchOn) 120 else 480)
+        }
+    }
+
+    fun start(call: UiCall) {
+        if (active) return
+        active = true
+        val s = Graph.settings
+        if (s.flipToSilence.value) {
+            wasFaceUp = false
+            sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensors.registerListener(flip, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        }
+        if (s.flashOnRing.value) {
+            torchId = runCatching {
+                camera?.cameraIdList?.firstOrNull { camera.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+            }.getOrNull()
+            main.post(blink)
+        }
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        if (s.speakCaller.value && audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL) speak(call)
+    }
+
+    private fun speak(call: UiCall) {
+        // The contact name is looked up in the background: give it a moment.
+        main.postDelayed({
+            if (!active) return@postDelayed
+            val c = CallManager.ui.value.ringing ?: call
+            val who = c.name ?: if (c.hidden) ctx.getString(R.string.hidden_number) else ctx.getString(R.string.unknown_caller)
+            tts = TextToSpeech(ctx) { status ->
+                val engine = tts
+                if (status == TextToSpeech.SUCCESS && active && engine != null) {
+                    engine.setAudioAttributes(
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+                    )
+                    engine.speak(ctx.getString(R.string.speak_caller_text, who), TextToSpeech.QUEUE_FLUSH, null, "caller")
+                }
+            }
+        }, 700)
+    }
+
+    fun stop() {
+        if (!active) return
+        active = false
+        sensors?.unregisterListener(flip)
+        main.removeCallbacksAndMessages(null)
+        torchId?.let { runCatching { camera?.setTorchMode(it, false) } }
+        torchId = null
+        torchOn = false
+        tts?.let { runCatching { it.stop(); it.shutdown() } }
+        tts = null
+    }
+
+    companion object {
+        @SuppressLint("MissingPermission") // granted to the default phone app
+        fun silence(ctx: Context) {
+            runCatching { ctx.getSystemService(TelecomManager::class.java)?.silenceRinger() }
+        }
+    }
+}
+
+/** Turns the screen off against the ear, only when the earpiece is in use. */
+class ProximityLock(ctx: Context) {
+    private val lock: PowerManager.WakeLock? = ctx.getSystemService(PowerManager::class.java)?.let { pm ->
+        if (pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+            pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "joynix:proximity").apply { setReferenceCounted(false) }
+        } else {
+            null
+        }
+    }
+
+    @SuppressLint("WakelockTimeout") // released with the call
+    fun update(ui: CallsUi) {
+        val l = lock ?: return
+        val talking = ui.calls.any { it.phase == CallPhase.ACTIVE || it.phase == CallPhase.DIALING || it.phase == CallPhase.HOLDING }
+        val want = talking && ui.ringing == null && ui.audio.route?.kind == RouteKind.EARPIECE && Graph.settings.proximity.value
+        if (want && !l.isHeld) l.acquire()
+        if (!want && l.isHeld) l.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
+    }
+
+    fun release() { lock?.let { if (it.isHeld) it.release() } }
+}
