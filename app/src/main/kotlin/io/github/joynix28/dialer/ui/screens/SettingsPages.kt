@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import io.github.joynix28.dialer.ui.theme.rememberPowerSaving
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -15,10 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,11 +51,14 @@ import io.github.joynix28.dialer.core.CallerIdMode
 import io.github.joynix28.dialer.core.FloatingMode
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.IncomingStyle
+import io.github.joynix28.dialer.core.KeyBuzz
+import io.github.joynix28.dialer.core.KeySound
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.KeypadSize
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.LockInfo
 import io.github.joynix28.dialer.core.NumberStyle
+import io.github.joynix28.dialer.core.RowSwipe
 import io.github.joynix28.dialer.core.StartTab
 import io.github.joynix28.dialer.core.ThemeMode
 import io.github.joynix28.dialer.data.Backup
@@ -80,127 +82,10 @@ import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.glass
 import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
-import kotlinx.coroutines.launch
+import io.github.joynix28.dialer.ui.theme.rememberPowerSaving
 import java.time.LocalDate
 import kotlin.math.roundToInt
-
-@Composable
-fun LookPage(nav: Navigator) {
-    val ctx = LocalContext.current
-    val s = Graph.settings
-    val dynamic by s.dynamicColor.flow.collectAsStateWithLifecycle()
-    val theme by s.theme.flow.collectAsStateWithLifecycle()
-    val accent by s.accent.flow.collectAsStateWithLifecycle()
-    val zoom by s.textScale.flow.collectAsStateWithLifecycle()
-    var sliding by remember(zoom) { mutableFloatStateOf(zoom) }
-    val canDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    Page(stringResource(R.string.set_look), onBack = nav::back) { p ->
-        GroupColumn(p) {
-            Group(stringResource(R.string.colours)) {
-                ChoiceRow(
-                    stringResource(R.string.theme), s.theme,
-                    listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light), ThemeMode.DARK to stringResource(R.string.theme_dark)),
-                )
-                if (canDynamic) SwitchRow(stringResource(R.string.dynamic_colour), s.dynamicColor, stringResource(R.string.dynamic_colour_text))
-                if (!dynamic || !canDynamic) Accents(accent) { s.accent.value = it }
-                SwitchRow(stringResource(R.string.pure_black), s.pureBlack, stringResource(R.string.pure_black_text), enabled = theme != ThemeMode.LIGHT)
-                SwitchRow(stringResource(R.string.strong_contrast), s.strongContrast, stringResource(R.string.strong_contrast_text))
-            }
-            if (canDynamic) Group(stringResource(R.string.glass)) { GlassChoice() }
-            Group(stringResource(R.string.reading)) {
-                SliderRow(stringResource(R.string.text_size), sliding, 0.85f..1.6f, 14, "${(sliding * 100).roundToInt()} %", onDone = { s.textScale.value = (sliding * 20).roundToInt() / 20f }) { sliding = it }
-                Text(
-                    stringResource(R.string.text_size_sample), fontSize = MaterialTheme.typography.bodyLarge.fontSize * (sliding / zoom),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                )
-                val current = remember { Locales.current(ctx) }
-                ChoiceRow(stringResource(R.string.language), current, listOf("" to stringResource(R.string.language_system)) + Locales.available.map { it to Locales.displayName(it) }) {
-                    if (Locales.set(ctx, s, it)) ctx.activity()?.recreate()
-                }
-                ChoiceRow(
-                    stringResource(R.string.number_style), s.numberStyle,
-                    listOf(
-                        NumberStyle.NATIONAL to stringResource(R.string.number_national), NumberStyle.INTERNATIONAL to stringResource(R.string.number_international),
-                        NumberStyle.AS_WRITTEN to stringResource(R.string.number_as_written),
-                    ),
-                )
-            }
-            Group(stringResource(R.string.screens)) {
-                SwitchRow(stringResource(R.string.call_photo), s.callPhoto, stringResource(R.string.call_photo_text))
-                ChoiceRow(
-                    stringResource(R.string.open_on), s.startTab,
-                    listOf(StartTab.PHONE to stringResource(R.string.tab_calls), StartTab.CONTACTS to stringResource(R.string.tab_contacts), StartTab.FAVOURITES to stringResource(R.string.tab_favourites)),
-                )
-            }
-        }
-    }
-}
-
-/** A real piece of glass over letters and colours: what each strength does is seen, not explained. */
-@Composable
-private fun GlassChoice() {
-    val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
-    val state = rememberGlassState(level)
-    val c = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.matchParentSize().glassSource(state).background(Brush.linearGradient(listOf(Color(0xFF1D7FE0), Color(0xFF7A52E0), Color(0xFFD63E7C), Color(0xFFE2711D)))).padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            val line = stringResource(R.string.glass_text)
-            repeat(4) { i -> Text(line.drop(i * 14), color = Color.White.copy(alpha = 0.95f), maxLines = 1, softWrap = false) }
-        }
-        Row(
-            Modifier.glass(state, 40.dp, c.surfaceContainer, c.outlineVariant).padding(horizontal = 26.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AppIcon(R.drawable.ic_waves, tint = c.onSurface)
-            Text(stringResource(glassName(level)), style = MaterialTheme.typography.titleMedium, color = c.onSurface)
-        }
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassLevel.entries.forEach { l ->
-            val on = l == level
-            Box(
-                Modifier.weight(1f).clip(CircleShape).background(if (on) c.primary else c.surfaceContainerHigh).selectable(on, role = Role.RadioButton) { Graph.settings.glass.value = l }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(stringResource(glassName(l)), style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-    }
-    Text(
-        listOfNotNull(stringResource(R.string.glass_text), if (rememberPowerSaving()) stringResource(R.string.glass_saver) else null).joinToString("\n"),
-        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-}
-
-private fun glassName(l: GlassLevel) = when (l) {
-    GlassLevel.OFF -> R.string.glass_off
-    GlassLevel.LIGHT -> R.string.glass_light
-    GlassLevel.MEDIUM -> R.string.glass_medium
-    GlassLevel.STRONG -> R.string.glass_strong
-}
-
-@Composable
-private fun Accents(value: Accent, onPick: (Accent) -> Unit) {
-    val names = mapOf(
-        Accent.BLUE to R.string.accent_blue, Accent.GREEN to R.string.accent_green, Accent.ORANGE to R.string.accent_orange,
-        Accent.PINK to R.string.accent_pink, Accent.VIOLET to R.string.accent_violet, Accent.GRAPHITE to R.string.accent_graphite,
-    )
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Accent.entries.forEach { a ->
-            val name = stringResource(names.getValue(a))
-            val on = a == value
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { onPick(a) }.semantics { contentDescription = name },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(38.dp).then(if (on) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier).padding(5.dp)
-                        .clip(CircleShape).background(Color(a.argb.toInt())),
-                )
-            }
-        }
-    }
-}
+import kotlinx.coroutines.launch
 
 @Composable
 fun KeypadSettingsPage(nav: Navigator) {
@@ -211,11 +96,8 @@ fun KeypadSettingsPage(nav: Navigator) {
     Page(stringResource(R.string.keypad), onBack = nav::back) { p ->
         GroupColumn(p) {
             Group { KeypadGrid(48.dp * size.scale, script, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), keyColor = MaterialTheme.colorScheme.surfaceContainerHigh, onKey = { tones.play(it) }, onLong = { false }) }
-            Group {
-                ChoiceRow(
-                    stringResource(R.string.key_size), s.keypadSize,
-                    listOf(KeypadSize.COMPACT to stringResource(R.string.size_compact), KeypadSize.NORMAL to stringResource(R.string.size_normal), KeypadSize.LARGE to stringResource(R.string.size_large)),
-                )
+            KeyLook()
+            Group(stringResource(R.string.key_feel)) {
                 ChoiceRow(
                     stringResource(R.string.second_alphabet), s.keypadScript,
                     listOf(
@@ -224,8 +106,13 @@ fun KeypadSettingsPage(nav: Navigator) {
                     ),
                     stringResource(R.string.second_alphabet_text),
                 )
-                SwitchRow(stringResource(R.string.key_tones), s.keypadTones)
-                SwitchRow(stringResource(R.string.key_haptics), s.keypadHaptics)
+                ChoiceRow(stringResource(R.string.key_tones), s.keySound, listOf(KeySound.TONES to stringResource(R.string.sound_tones), KeySound.CLICK to stringResource(R.string.sound_click), KeySound.NONE to stringResource(R.string.none)))
+                ChoiceRow(
+                    stringResource(R.string.key_haptics), s.keyBuzz,
+                    listOf(KeyBuzz.OFF to stringResource(R.string.none_f), KeyBuzz.LIGHT to stringResource(R.string.buzz_light), KeyBuzz.NORMAL to stringResource(R.string.size_normal), KeyBuzz.STRONG to stringResource(R.string.buzz_strong)),
+                )
+                SwitchRow(stringResource(R.string.key_letters), s.keyLetters)
+                SwitchRow(stringResource(R.string.key_tint), s.keyTint)
                 SwitchRow(stringResource(R.string.keypad_at_start), s.keypadOpen, stringResource(R.string.keypad_at_start_text))
                 SwitchRow(stringResource(R.string.keypad_full), s.keypadFull, stringResource(R.string.keypad_full_text))
             }
@@ -238,6 +125,7 @@ fun KeypadSettingsPage(nav: Navigator) {
 fun CallSettingsPage(nav: Navigator) {
     val ctx = LocalContext.current
     val s = Graph.settings
+    val swipe by s.rowSwipe.flow.collectAsStateWithLifecycle()
     val floating by s.floating.flow.collectAsStateWithLifecycle()
     Page(stringResource(R.string.set_calls), onBack = nav::back) { p ->
         GroupColumn(p) {
@@ -285,7 +173,7 @@ fun CallSettingsPage(nav: Navigator) {
             }
             Group(stringResource(R.string.call_list)) {
                 SwitchRow(stringResource(R.string.tap_calls), s.tapToCall, stringResource(R.string.tap_calls_text), R.drawable.ic_bolt)
-                SwitchRow(stringResource(R.string.swipe_actions), s.swipeActions, stringResource(R.string.swipe_actions_text), R.drawable.ic_swipe)
+                SwitchRow(stringResource(R.string.swipe_actions), swipe == RowSwipe.ACTIONS, stringResource(R.string.swipe_actions_text), R.drawable.ic_swipe) { s.rowSwipe.value = if (it) RowSwipe.ACTIONS else RowSwipe.TABS }
                 SwitchRow(stringResource(R.string.group_calls), s.groupCalls, stringResource(R.string.group_calls_text), R.drawable.ic_sort)
             }
         }
@@ -342,10 +230,11 @@ fun AboutPage(nav: Navigator) {
             }
             Group(stringResource(R.string.thanks)) {
                 NavRow("Joynix Androcord", stringResource(R.string.thanks_androcord)) { web("https://github.com/joynix28/joynix-androcord") }
-                NavRow("Material Symbols", "Google, Apache-2.0") { web("https://github.com/google/material-design-icons") }
+                NavRow("Phosphor Icons", "MIT") { web("https://github.com/phosphor-icons/core") }
                 NavRow("Shizuku", "RikkaApps, Apache-2.0") { web("https://github.com/RikkaApps/Shizuku-API") }
                 NavRow("libadb-android", "Muntashir Al-Islam, GPL-3.0-or-later / Apache-2.0") { web("https://github.com/MuntashirAkon/libadb-android") }
                 NavRow("Liquid-Glass-Android, liquid-glass", "QWEA0, nikdelvin, MIT") { web("https://github.com/QWEA0/Liquid-Glass-Android") }
+                NavRow("PrismalAGSL", "Saurav Sajeev, MIT") { web("https://github.com/styropyr0/PrismalAGSL") }
                 NavRow("numeros-fr", "pdg-yns, MIT. Arcep, Licence Ouverte") { web("https://github.com/pdg-yns/numeros-fr") }
                 NavRow(stringResource(R.string.thanks_ideas), "One Dialer, NeonDialer, Dial, Diller, RPhone, NovaDial, Fossify Phone, Saracroche", chevron = false) { web("$PROJECT_URL#credits") }
             }

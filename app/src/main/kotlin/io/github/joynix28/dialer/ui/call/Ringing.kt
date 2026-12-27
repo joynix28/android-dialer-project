@@ -1,25 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
-import androidx.compose.foundation.systemGestureExclusion
-import kotlinx.coroutines.delay
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.runtime.derivedStateOf
-import kotlin.math.floor
-import io.github.joynix28.dialer.ui.components.Glide
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.runtime.State
-import io.github.joynix28.dialer.ui.components.NavRow
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.animation.core.LinearEasing
-import io.github.joynix28.dialer.ui.toast
-import io.github.joynix28.dialer.core.Labels
-import io.github.joynix28.dialer.ui.components.RemindSheet
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -29,6 +10,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -59,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -74,6 +57,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,11 +68,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -99,6 +91,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -113,19 +106,26 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.assistant.AssistantUi
 import io.github.joynix28.dialer.core.AnswerStyle
+import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.core.RingButton
 import io.github.joynix28.dialer.system.Reminders
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.components.AppIcon
+import io.github.joynix28.dialer.ui.components.Glide
 import io.github.joynix28.dialer.ui.components.IconAction
+import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.RemindSheet
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.screens.defaultReplies
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
+import io.github.joynix28.dialer.ui.toast
+import kotlin.math.absoluteValue
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 
 /** One clear pulse for yes, a different one for no. */
 fun View.felt(yes: Boolean) {
@@ -170,13 +170,22 @@ fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modif
             AppIcon(R.drawable.ic_warning, tint = Color.White)
             Text(stringResource(R.string.assistant_failed) + " : " + stringResource(refused.text), style = MaterialTheme.typography.bodyMedium)
         }
+        val shown by Graph.settings.ringButtons.flow.collectAsStateWithLifecycle()
+        fun has(b: RingButton) = b.name in shown
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // Without the slider's own way to refuse, this one cannot be hidden.
             if (slide) RoundGlass(R.drawable.ic_call_end, stringResource(R.string.decline), Modifier.weight(1f), CallColors.hangUp, 0.82f, onClick = ::decline)
-            if (!call.hidden) RoundGlass(R.drawable.ic_message, stringResource(R.string.message), Modifier.weight(1f)) { replies = true }
-            if (!call.hidden) RoundGlass(R.drawable.ic_schedule, stringResource(R.string.remind_me), Modifier.weight(1f)) { remind = true }
-            if (assistant) RoundGlass(R.drawable.ic_assistant, stringResource(if (preparing) R.string.assistant_preparing else R.string.assistant), Modifier.weight(1f), veil = if (preparing) 0.4f else 0.13f) { view.felt(true); Graph.assistant.take(call.id) }
+            if (has(RingButton.SILENCE)) RoundGlass(R.drawable.ic_volume_off, stringResource(R.string.silence), Modifier.weight(1f)) { view.felt(true); CallManager.silence() }
+            if (!call.hidden && has(RingButton.MESSAGE)) RoundGlass(R.drawable.ic_message, stringResource(R.string.message), Modifier.weight(1f)) { replies = true }
+            if (!call.hidden && has(RingButton.REMIND)) RoundGlass(R.drawable.ic_schedule, stringResource(R.string.remind_me), Modifier.weight(1f)) { remind = true }
+            if (assistant && has(RingButton.ASSISTANT)) RoundGlass(R.drawable.ic_assistant, stringResource(if (preparing) R.string.assistant_preparing else R.string.assistant), Modifier.weight(1f), veil = if (preparing) 0.4f else 0.13f) { view.felt(true); Graph.assistant.take(call.id) }
         }
-        if (slide) SlideToAnswer(::answer, ::decline) else AnswerButtons(::answer, ::decline)
+        val left by Graph.settings.answerLeft.flow.collectAsStateWithLifecycle()
+        val way = LocalLayoutDirection.current
+        // For the other hand, everything about answering is seen in a mirror.
+        CompositionLocalProvider(LocalLayoutDirection provides if (!left) way else if (way == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            if (slide) SlideToAnswer(::answer, ::decline) else AnswerButtons(::answer, ::decline)
+        }
     }
     if (replies) ReplySheet({ replies = false }, onOpen = { replies = false; CallManager.decline(call.id); ctx.unlocked { ctx.sendMessage(call.number) } }) { text ->
         replies = false

@@ -14,6 +14,8 @@ Appli Téléphone pour Android, libre et sans compte : appels, contacts, antispa
 - **Quand ça sonne** : glissez pour répondre. Trois petits boutons pour refuser, envoyer un message ou être rappelé dans 10 minutes, une heure ou la durée de votre choix. La photo du contact remplit l'écran.
 - **Pendant l'appel** : petite fenêtre ou bulle par-dessus les autres applis, barre verte pour revenir en un geste, note affichée au prochain appel.
 - **Contacts** : photos, ajout rapide depuis un appel, import des contacts de tous les comptes Google du téléphone, export de tout en `.vcf`.
+- **Mode mort** : refuse tous les appels sans un bruit, pour la durée voulue, avec ou sans SMS. Favoris ou contacts peuvent passer ; les urgences passent toujours.
+- **Personnaliser** : huit styles, votre couleur, verre, polices, formes, clavier, écran d'appel, icône de l'appli. Quinze widgets.
 - **Protection** : préfixes de démarchage de l'Arcep, listes publiques à activer ou à couper une par une, règles, heures calmes, signalement au 33700. Chaque filtrage explique sa raison. Fonctionne aussi à côté de Saracroche.
 - **Sonneries** : par contact, par catégorie et par SIM, volume qui monte doucement, vibrations au choix.
 - **Verre liquide** : une vraie lentille qui déforme et sépare les couleurs sur les bords (Android 13 et plus récent), un flou sur Android 12. Quatre niveaux, dont « aucun ».
@@ -93,6 +95,8 @@ Ce projet n'est lié ni à Xiaomi, ni à Google, ni à Apple, ni à Orange.
 - **Calls**: list and keypad on one screen, pull the keypad up to use the whole screen. Search by letters, names and companies, dual SIM, call waiting, conference, picture-in-picture or bubble.
 - **When it rings**: slide to answer. Small buttons to decline, send a message, or be reminded after the delay you choose. The contact's photo fills the screen.
 - **Contacts**: photos, quick saving from a call, import from every Google account on the phone, export of everything as `.vcf`.
+- **Dead mode**: refuses every call without a sound, for as long as you want, with or without a text message. Favourites or contacts may get through; emergency services always do.
+- **Personalise**: eight styles, your own colour, glass, typefaces, shapes, keypad, call screen, app icon. Fifteen widgets.
 - **Protection**: French cold-call ranges, public lists you switch on or off one by one, personal rules, quiet hours. Every filtered call says why.
 - **Ringtones** by contact, category and SIM, rising volume, vibration patterns.
 - **Liquid glass**: a real lens with bent and split edges on Android 13 and later, blur on Android 12, four levels including none.

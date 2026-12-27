@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.system
 
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.RecordMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 abstract class ToggleTile(private val title: Int) : TileService() {
     protected abstract fun isOn(): Boolean
@@ -27,6 +37,58 @@ abstract class ToggleTile(private val title: Int) : TileService() {
         val state = getString(if (on) R.string.on else R.string.off)
         t.subtitle = state
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t.stateDescription = state
+        t.updateTile()
+    }
+}
+
+object Tiles {
+    /** Asks the open panel to read the values again. */
+    fun refresh(ctx: Context) {
+        for (c in listOf(DeadTile::class.java, BusyTile::class.java, SpamTile::class.java, RecordTile::class.java, ShizukuTile::class.java))
+            runCatching { TileService.requestListeningState(ctx, ComponentName(ctx, c)) }
+    }
+}
+
+/** Every call is refused. */
+class DeadTile : ToggleTile(R.string.dead_mode) {
+    override fun isOn() = Graph.settings.deadNow
+    override fun toggle() = DeadMode.toggle(this)
+}
+
+/** Says whether Shizuku answers; a touch asks again. */
+class ShizukuTile : TileService() {
+    private var scope: CoroutineScope? = null
+
+    override fun onStartListening() {
+        scope?.cancel()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { it.launch { show(ShizukuWatch.state(this@ShizukuTile, 1_500)) } }
+    }
+
+    override fun onStopListening() { scope?.cancel(); scope = null }
+
+    override fun onClick() {
+        val s = scope ?: return
+        s.launch {
+            val state = ShizukuWatch.state(this@ShizukuTile, 2_000)
+            show(state)
+            if (state != ShizukuWatch.State.READY) ShizukuWatch.openIntent(this@ShizukuTile)?.let { open(it) }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun open(i: Intent) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startActivityAndCollapse(PendingIntent.getActivity(this, 95, i, PendingIntent.FLAG_IMMUTABLE)) else startActivityAndCollapse(i)
+        }
+    }
+
+    private fun show(state: ShizukuWatch.State) {
+        val t = qsTile ?: return
+        t.state = if (state == ShizukuWatch.State.READY) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        t.label = getString(R.string.shizuku)
+        t.subtitle = getString(state.brief)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t.stateDescription = getString(state.text)
         t.updateTile()
     }
 }

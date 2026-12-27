@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
@@ -51,10 +53,16 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.KeyBuzz
+import io.github.joynix28.dialer.core.KeyShape
+import io.github.joynix28.dialer.core.KeySound
+import io.github.joynix28.dialer.core.KeyWeight
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.T9
+import io.github.joynix28.dialer.telecom.Haptics
 
 /** Short key tones on the DTMF stream, silent when the phone is. */
 class KeyTones(ctx: android.content.Context) {
@@ -62,7 +70,9 @@ class KeyTones(ctx: android.content.Context) {
     private var gen: ToneGenerator? = runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 60) }.getOrNull()
 
     fun play(c: Char) {
-        if (!Graph.settings.keypadTones.value || audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val kind = Graph.settings.keySound.value
+        if (kind == KeySound.NONE || audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        if (kind == KeySound.CLICK) { audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, 0.7f); return }
         val tone = when (c) {
             in '0'..'9' -> ToneGenerator.TONE_DTMF_0 + (c - '0')
             '*' -> ToneGenerator.TONE_DTMF_S
@@ -117,6 +127,25 @@ fun KeypadGrid(
     onKey: (Char) -> Unit,
     onLong: (Char) -> Boolean,
 ) {
+    val s = Graph.settings
+    val shape by s.keyShape.flow.collectAsStateWithLifecycle()
+    val weight by s.keyWeight.flow.collectAsStateWithLifecycle()
+    val letters by s.keyLetters.flow.collectAsStateWithLifecycle()
+    val tinted by s.keyTint.flow.collectAsStateWithLifecycle()
+    // The call screen brings its own ink: there the keys stay white.
+    val own = contentColor == MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    val fill = when {
+        !own -> keyColor
+        shape == KeyShape.NONE && round < 1f -> keyColor.copy(alpha = keyColor.alpha * round)
+        tinted -> lerp(keyColor.copy(alpha = 1f), accent, 0.16f).copy(alpha = keyColor.alpha)
+        else -> keyColor
+    }
+    val style = KeyStyle(
+        if (shape == KeyShape.SQUARE) RoundedCornerShape(34) else CircleShape,
+        when (weight) { KeyWeight.THIN -> FontWeight.Light; KeyWeight.NORMAL -> FontWeight.Normal; KeyWeight.BOLD -> FontWeight.SemiBold }, letters, if (own && tinted) accent else contentColor,
+    )
+    val circle = if (shape == KeyShape.ROUND || shape == KeyShape.SQUARE && round > 0f) maxOf(round, if (shape == KeyShape.ROUND) 1f else 0f) else round
     val lang = LocalConfiguration.current.locales[0].language
     val extra = remember(script, lang) { secondScript(script, lang) }
     val density = LocalDensity.current
@@ -127,7 +156,7 @@ fun KeypadGrid(
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
             for (line in listOf("123", "456", "789", "*0#")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (c in line) Key(c, extra, keyHeight, keyColor, contentColor, Modifier.weight(1f).keyWidth(keyHeight, round), onKey, onLong)
+                    for (c in line) Key(c, extra, keyHeight, fill, style, Modifier.weight(1f).keyWidth(keyHeight, circle), onKey, onLong)
                 }
             }
         }
@@ -141,11 +170,14 @@ private fun Modifier.keyWidth(height: Dp, round: Float): Modifier = layout { m, 
     layout(c.maxWidth, p.height) { p.place((c.maxWidth - w) / 2, 0) }
 }
 
+private class KeyStyle(val shape: Shape, val weight: FontWeight, val letters: Boolean, val ink: Color)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Key(
-    c: Char, extra: T9.Script?, height: Dp, color: Color, content: Color, modifier: Modifier, onKey: (Char) -> Unit, onLong: (Char) -> Boolean,
+    c: Char, extra: T9.Script?, height: Dp, color: Color, style: KeyStyle, modifier: Modifier, onKey: (Char) -> Unit, onLong: (Char) -> Boolean,
 ) {
+    val content = style.ink
     val view = LocalView.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -162,13 +194,20 @@ private fun Key(
         else -> if (latin != null) "$c, " + latin.toList().joinToString(" ") else c.toString()
     }
     fun buzz(long: Boolean) {
-        if (Graph.settings.keypadHaptics.value) view.performHapticFeedback(if (long) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.KEYBOARD_TAP)
+        val force = Graph.settings.keyBuzz.value
+        when {
+            force == KeyBuzz.OFF -> Unit
+            long -> view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            force == KeyBuzz.LIGHT -> view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            force == KeyBuzz.STRONG -> Haptics.heavy(view.context)
+            else -> view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
     }
     Box(
         modifier
             .height(height)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(CircleShape)
+            .clip(style.shape)
             .background(fill)
             .combinedClickable(
                 interactionSource = source, indication = ripple(color = content), role = Role.Button,
@@ -182,10 +221,10 @@ private fun Key(
         val big = height > 66.dp
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                c.toString(), color = content, fontWeight = FontWeight.Normal, style = TextStyle(fontFeatureSettings = "tnum"),
+                c.toString(), color = content, fontWeight = style.weight, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum", letterSpacing = 0.sp),
                 fontSize = if (compact) 24.sp else if (big) 34.sp else 28.sp, lineHeight = if (compact) 26.sp else if (big) 36.sp else 30.sp,
             )
-            if (!compact || latin != null) {
+            if (style.letters && (!compact || latin != null)) {
                 val sub = when {
                     latin != null && second != null -> "$latin  $second"
                     latin != null -> latin

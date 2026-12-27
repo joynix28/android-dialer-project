@@ -48,6 +48,7 @@ object Notices {
     private const val ID_VOICEMAIL = 6
     private const val ID_ASSISTANT = 7
     const val ID_WORKING = 8
+    private const val ID_DEAD = 9
     private const val ID_SUMMARY = 0x20000
     private const val ID_REMINDER = 0x10000
 
@@ -152,6 +153,17 @@ object Notices {
         ctx, ID_SHIZUKU,
         NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_check).setContentTitle(ctx.getString(R.string.shizuku_state_ready)).setTimeoutAfter(6_000).setAutoCancel(true),
     )
+
+    /** Stays as long as the phone refuses calls: nobody should find out by accident. */
+    fun dead(ctx: Context, on: Boolean, until: Long?) {
+        if (!on) { NotificationManagerCompat.from(ctx).cancel(ID_DEAD); return }
+        val b = NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_skull).setContentTitle(ctx.getString(R.string.dead_on_title))
+            .setContentText(if (until == null) ctx.getString(R.string.dead_on_text) else ctx.getString(R.string.dead_on_until, Labels.time(ctx, until)))
+            .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(open(ctx, 91, MainActivity.TARGET_DEAD))
+            .addAction(R.drawable.ic_close, ctx.getString(R.string.turn_off), DeadMode.action(ctx, DeadMode.OFF, 92))
+        if (until != null) b.setTimeoutAfter((until - System.currentTimeMillis()).coerceAtLeast(1))
+        show(ctx, ID_DEAD, b)
+    }
 
     fun hideShizuku(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_SHIZUKU)
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_touch"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:background="@drawable/widget_touch"
+    android:gravity="center"
+    android:orientation="vertical">
+    <FrameLayout
+        android:id="@+id/w_round"
+        android:layout_width="46dp"
+        android:layout_height="46dp">
+        <ImageView
+            android:id="@+id/w_disc"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:src="@drawable/w_disc" />
+        <ImageView
+            android:id="@+id/w_icon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:padding="11dp"
+            android:src="@drawable/ic_dialpad" />
+    </FrameLayout>
+    <TextView
+        android:id="@+id/w_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/widget_text"
+        android:textSize="11sp"
+        android:layout_marginTop="4dp"
+        android:gravity="center" />
+</LinearLayout>

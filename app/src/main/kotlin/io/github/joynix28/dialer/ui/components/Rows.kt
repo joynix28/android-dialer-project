@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.components
 
-import androidx.compose.ui.platform.LocalDensity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Setting
+import io.github.joynix28.dialer.ui.theme.LocalLook
 
 fun Modifier.clickableRow(
     enabled: Boolean = true, onClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null, onClick: () -> Unit,
@@ -50,6 +52,9 @@ fun Modifier.clickableRow(
     else combinedClickable(
         enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick,
     )
+
+/** Lets nothing through to what stands under it. */
+fun Modifier.noTouch(): Modifier = pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { if (it.pressed && !it.previousPressed) it.consume() } } }
 
 /** Rounded card holding related rows, with an optional heading above. */
 @Composable
@@ -68,7 +73,7 @@ fun RowDivider(inset: Boolean = false) =
 
 @Composable
 private fun RowBody(title: String, text: String?, @DrawableRes icon: Int?, modifier: Modifier, titleColor: Color, value: String? = null, trailing: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp + LocalLook.current.room).padding(horizontal = 16.dp, vertical = 10.dp + LocalLook.current.room / 2), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             AppIcon(icon, tint = if (titleColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else titleColor, modifier = Modifier.size(24.dp))
             HSpace(16.dp)
@@ -94,7 +99,7 @@ fun NavRow(title: String, text: String? = null, @DrawableRes icon: Int? = null, 
 /** Row of a menu: the coloured tile is what the eye looks for. */
 @Composable
 fun TileRow(title: String, text: String?, @DrawableRes icon: Int, color: Color, badge: String? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 62.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 60.dp + LocalLook.current.room).padding(horizontal = 14.dp, vertical = 9.dp + LocalLook.current.room / 2), verticalAlignment = Alignment.CenterVertically) {
         IconTile(icon, color)
         HSpace(14.dp)
         Column(Modifier.weight(1f)) {

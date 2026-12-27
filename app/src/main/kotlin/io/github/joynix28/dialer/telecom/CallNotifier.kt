@@ -97,7 +97,7 @@ class CallNotifier(private val service: Service) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             b.setPriority(NotificationCompat.PRIORITY_MAX)
-            if (c.verdict?.action != SpamAction.SILENCE) b.setFullScreenIntent(screen, true)
+            if ((c.verdict?.action ?: SpamAction.ALLOW) < SpamAction.SILENCE) b.setFullScreenIntent(screen, true)
             b.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, hangUp, answer).setIsVideo(false))
         } else {
             b.setPriority(NotificationCompat.PRIORITY_LOW)

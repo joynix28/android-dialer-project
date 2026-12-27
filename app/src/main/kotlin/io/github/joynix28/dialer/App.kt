@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer
 
-import android.content.res.Configuration
-import android.os.LocaleList
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.recording.RecordingCleanup
 import io.github.joynix28.dialer.spam.ListUpdateJob
+import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.system.Shortcuts
+import io.github.joynix28.dialer.system.Tiles
+import io.github.joynix28.dialer.widget.Widgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 class App : Application() {
@@ -38,13 +44,21 @@ class App : Application() {
         Graph.init(this)
         Journal.open(filesDir)
         Notices.createChannels(this)
+        // Switches changed in the app are seen at once on the home screen and in the quick settings.
+        val s = Graph.settings
+        Graph.scope.launch {
+            merge(s.busyMode.flow, s.spamEnabled.flow, s.recordMode.flow, s.recordConsentSeen.flow, s.widgetLook.flow, s.widgetVeil.flow, s.accent.flow, s.accentOwn.flow, s.avatarShape.flow, s.avatarInk.flow)
+                .drop(10).collectLatest { delay(250); Widgets.refresh(this@App); Tiles.refresh(this@App) }
+        }
         // Telecom may have started this process for an incoming call: everything else can wait.
         Graph.scope.launch(Dispatchers.IO) {
             delay(5_000)
             Graph.assistant.recover()
             ListUpdateJob.schedule(this@App)
             Shortcuts.publish(this@App)
+            if (Graph.settings.deadMode.value) DeadMode.refresh(this@App)
             runCatching { RecordingCleanup.run(this@App) }
+            merge(Graph.db.summaries, Graph.db.filtered).drop(2).collectLatest { delay(400); Widgets.refresh(this@App) }
         }
     }
 }

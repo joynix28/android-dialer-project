@@ -6,7 +6,7 @@ import io.github.joynix28.dialer.core.PhoneNumbers
 /**
  * Decides what to do with an incoming call. Pure code: no I/O, no clock, no Android.
  *
- * Priorities: emergency > personal rules > contacts > everything else, where the
+ * Priorities: emergency > dead mode > personal rules > contacts > everything else, where the
  * strictest applicable filter wins.
  */
 object SpamEngine {
@@ -14,6 +14,13 @@ object SpamEngine {
     fun evaluate(info: IncomingInfo, cfg: SpamConfig, rules: List<SpamRule>): SpamVerdict {
         if (info.isEmergency) return SpamVerdict.Allowed
         if (PhoneNumbers.isServiceCode(info.number)) return SpamVerdict.Allowed
+
+        cfg.dead?.let { pass ->
+            val through = info.isFavourite && pass != DeadPass.NOBODY || info.isContact && pass == DeadPass.CONTACTS ||
+                cfg.deadRepeatedPass && info.repeated && !info.hidden
+            // Whoever gets through is not a stranger to be filtered again: the user named them.
+            return if (through) SpamVerdict.Allowed else SpamVerdict(SpamAction.BLOCK, SpamReason.DEAD_MODE)
+        }
 
         // Busy mode and quiet hours work even with the spam filter off: they are not about spam.
         val restricted = when {

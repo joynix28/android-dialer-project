@@ -20,8 +20,9 @@ internal object SetUp {
         "restricted" -> op("ACCESS_RESTRICTED_SETTINGS")
         "fullscreen" -> op("USE_FULL_SCREEN_INTENT")
         "overlay" -> op("SYSTEM_ALERT_WINDOW")
-        // Private switches of MIUI and HyperOS: windows from the background, show on the lock screen, automatic start.
-        "popups" -> op("10021") + op("10020")
+        // Private switches of MIUI and HyperOS: windows from the background, show on the lock screen, icons and widgets placed on
+        // the home screen, automatic start.
+        "popups" -> op("10021") + op("10020") + op("10017")
         "autostart" -> op("10008")
         "battery" -> run("cmd", "deviceidle", "whitelist", "+$APP").let { if ("Added" in it) "" else it } + op("RUN_ANY_IN_BACKGROUND")
         "permissions" -> permissions.map { run("pm", "grant", APP, "android.permission.$it") }.firstOrNull { it.isNotBlank() }.orEmpty()

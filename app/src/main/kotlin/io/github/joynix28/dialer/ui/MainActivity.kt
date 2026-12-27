@@ -105,6 +105,11 @@ class MainActivity : ComponentActivity() {
             TARGET_KEYPAD -> ShellRequest.Open(Tab.PHONE, keypad = true)
             TARGET_FAVOURITES -> ShellRequest.Open(Tab.FAVOURITES)
             TARGET_FILTERED -> ShellRequest.Open(null, Dest.FILTERED)
+            TARGET_AI -> ShellRequest.Open(null, Dest.SET_AI)
+            TARGET_RECORDING_SET -> ShellRequest.Open(null, Dest.SET_RECORDING)
+            TARGET_DEAD -> ShellRequest.Open(null, Dest.DEAD)
+            TARGET_SHIZUKU -> ShellRequest.Open(null, Dest.HEALTH)
+            TARGET_PROTECTION -> ShellRequest.Open(null, Dest.PROTECTION)
             TARGET_RECORDINGS -> ShellRequest.Open(null, Dest.RECORDINGS)
             TARGET_NEW_CONTACT -> ShellRequest.Open(Tab.CONTACTS, Dest.EDIT_CONTACT, "new:" + i.getStringExtra(EXTRA_NUMBER).orEmpty())
             TARGET_CONTACTS -> ShellRequest.Open(Tab.CONTACTS)
@@ -123,6 +128,11 @@ class MainActivity : ComponentActivity() {
         const val TARGET_KEYPAD = "keypad"
         const val TARGET_FAVOURITES = "favourites"
         const val TARGET_FILTERED = "filtered"
+        const val TARGET_AI = "ai"
+        const val TARGET_RECORDING_SET = "recording"
+        const val TARGET_DEAD = "dead"
+        const val TARGET_SHIZUKU = "shizuku"
+        const val TARGET_PROTECTION = "protection"
         const val TARGET_RECORDINGS = "recordings"
         const val TARGET_NEW_CONTACT = "new_contact"
         const val TARGET_CONTACTS = "contacts"

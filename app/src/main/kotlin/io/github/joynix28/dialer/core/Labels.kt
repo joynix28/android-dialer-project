@@ -114,6 +114,7 @@ object Labels {
         SpamReason.NEIGHBOUR -> ctx.getString(R.string.reason_neighbour)
         SpamReason.QUIET_HOURS -> ctx.getString(R.string.reason_quiet)
         SpamReason.BUSY_MODE -> ctx.getString(R.string.reason_busy)
+        SpamReason.DEAD_MODE -> ctx.getString(R.string.reason_dead)
     }
 
     fun packTitle(id: String): Int = when (id) {

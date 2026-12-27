@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.RowSwipe
 import io.github.joynix28.dialer.ui.theme.CallColors
+import io.github.joynix28.dialer.ui.theme.LocalLook
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -48,11 +50,11 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun CardItem(first: Boolean, last: Boolean, modifier: Modifier = Modifier, lineInset: Dp = 74.dp, content: @Composable () -> Unit) {
-    val r = 22.dp
+    val r = 22.dp * LocalLook.current.corners.scale
     val shape = RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
     Column(modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)) {
         content()
-        if (!last) HorizontalDivider(Modifier.padding(start = lineInset), thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+        if (!last) HorizontalDivider(Modifier.padding(start = if (LocalLook.current.photos) lineInset else 18.dp), thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
 }
 
@@ -62,8 +64,9 @@ fun CardItem(first: Boolean, last: Boolean, modifier: Modifier = Modifier, lineI
  */
 @Composable
 fun SwipeRow(enabled: Boolean, onCall: () -> Unit, onMessage: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val on by Graph.settings.swipeActions.flow.collectAsStateWithLifecycle()
-    if (!enabled || !on) { Box(modifier) { content() }; return }
+    val on by Graph.settings.rowSwipe.flow.collectAsStateWithLifecycle()
+    // By default a finger moving sideways turns the page, wherever it lands.
+    if (!enabled || on != RowSwipe.ACTIONS) { Box(modifier) { content() }; return }
     val view = LocalView.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val limit = with(LocalDensity.current) { 84.dp.toPx() }

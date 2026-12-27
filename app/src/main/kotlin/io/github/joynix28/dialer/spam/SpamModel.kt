@@ -14,8 +14,11 @@ enum class SpamAction {
 }
 
 enum class SpamReason {
-    NONE, RULE, LIST, PACK, HIDDEN, UNKNOWN, FOREIGN, VERIFICATION_FAILED, NEIGHBOUR, QUIET_HOURS, BUSY_MODE,
+    NONE, RULE, LIST, PACK, HIDDEN, UNKNOWN, FOREIGN, VERIFICATION_FAILED, NEIGHBOUR, QUIET_HOURS, BUSY_MODE, DEAD_MODE,
 }
+
+/** Who still gets through when every call is refused. Emergency services always do. */
+enum class DeadPass { NOBODY, FAVOURITES, CONTACTS }
 
 enum class RuleType { EXACT, PREFIX, WILDCARD, REGEX }
 
@@ -59,6 +62,10 @@ data class SpamConfig(
     val quietHours: QuietHours? = null,
     /** Only contacts ring. */
     val busyMode: Boolean = false,
+    /** Every call is refused, except these people; null: off. */
+    val dead: DeadPass? = null,
+    /** Someone refused who calls again within minutes gets through. */
+    val deadRepeatedPass: Boolean = false,
     /** A silenced number that insists rings the second time. */
     val repeatedCallsRing: Boolean = true,
 )

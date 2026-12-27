@@ -4,6 +4,7 @@ package io.github.joynix28.dialer.core
 import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.joynix28.dialer.spam.DeadPass
 import io.github.joynix28.dialer.spam.QuietHours
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamConfig
@@ -42,7 +43,8 @@ class Setting<T> internal constructor(
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Accent(val argb: Long) {
-    GREEN(0xFF16A34A), BLUE(0xFF3A66F0), ORANGE(0xFFE2711D), PINK(0xFFD63E7C), VIOLET(0xFF7A52E0), GRAPHITE(0xFF59616E)
+    GREEN(0xFF16A34A), MINT(0xFF0D9488), SKY(0xFF0284C7), BLUE(0xFF3A66F0), INDIGO(0xFF4B45D6), VIOLET(0xFF7A52E0),
+    PLUM(0xFFA21CAF), PINK(0xFFD63E7C), RED(0xFFDC3545), ORANGE(0xFFE2711D), GOLD(0xFFB98A0A), GRAPHITE(0xFF59616E)
 }
 enum class KeypadSize(val scale: Float) { COMPACT(0.86f), NORMAL(1f), LARGE(1.16f) }
 enum class KeypadScript { AUTO, LATIN, GREEK, CYRILLIC, HEBREW, ARABIC }
@@ -60,6 +62,30 @@ enum class NumberStyle { NATIONAL, INTERNATIONAL, AS_WRITTEN }
 /** What a locked phone shows about the caller. */
 enum class LockInfo { ALL, NAME, NOTHING }
 enum class RingVibration { PHONE, OFF, SHORT, LONG, HEARTBEAT, QUICK }
+/** Typefaces every Android phone carries. */
+enum class AppFont(val family: String?) { SYSTEM(null), CONDENSED("sans-serif-condensed"), LIGHT("sans-serif-light"), SERIF("serif"), MONO("monospace"), HAND("casual") }
+enum class Corners(val scale: Float) { SHARP(0.4f), SOFT(1f), ROUND(1.35f) }
+/** @param room added above and under each row, in dp. */
+enum class Density(val room: Float) { COMPACT(-4f), NORMAL(0f), AIRY(5f) }
+enum class AvatarShape { CIRCLE, SQUIRCLE, SQUARE, FLOWER, HEXAGON }
+enum class AvatarInk { PERSON, ACCENT, GREY }
+/** What stands behind the lists. */
+enum class Backdrop { PLAIN, GLOW, AURORA, MESH }
+enum class BarLabels { ALWAYS, SELECTED, NEVER }
+enum class BarSize(val height: Float) { COMPACT(58f), NORMAL(68f), LARGE(78f) }
+enum class RowSwipe { TABS, ACTIONS }
+enum class KeyShape { NONE, PILL, ROUND, SQUARE }
+enum class KeyWeight { THIN, NORMAL, BOLD }
+enum class KeySound { TONES, CLICK, NONE }
+enum class KeyBuzz { OFF, LIGHT, NORMAL, STRONG }
+/** What the call screen is painted with when there is no photo. */
+enum class CallScene { PERSON, ACCENT, NIGHT, SUNSET, OCEAN, FOREST, PICTURE }
+enum class CallAvatar(val scale: Float) { NONE(0f), SMALL(0.7f), NORMAL(1f), LARGE(1.25f) }
+/** Buttons above the slider while the phone rings. */
+enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE }
+enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
+enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW }
+
 enum class AiProvider { NONE, GEMINI, GROQ, CLOUDFLARE }
 /** Calls the assistant takes without being asked. */
 enum class AssistantAuto { NEVER, SUSPICIOUS, UNKNOWN }
@@ -90,12 +116,31 @@ class Settings(context: Context) {
     val theme = enum("theme", ThemeMode.SYSTEM)
     val dynamicColor = bool("dynamic_color", false)
     val accent = enum("accent", Accent.GREEN)
+    /** A colour of the user's own, as an ARGB number; 0: one of [accent]. */
+    val accentOwn = int("accent_own", 0)
+    val font = enum("font", AppFont.SYSTEM)
+    val corners = enum("corners", Corners.SOFT)
+    val density = enum("density", Density.NORMAL)
+    val avatarShape = enum("avatar_shape", AvatarShape.CIRCLE)
+    val avatarInk = enum("avatar_ink", AvatarInk.PERSON)
+    val listPhotos = bool("list_photos", true)
+    val backdrop = enum("backdrop", Backdrop.GLOW)
+    val barLabels = enum("bar_labels", BarLabels.ALWAYS)
+    val barSize = enum("bar_size", BarSize.NORMAL)
+    /** Tabs from the first to the last, by name; the settings always close the line. */
+    val barOrder = lines("bar_order", listOf("PHONE", "CONTACTS", "FAVOURITES"))
+    /** Screens change at once, nothing swells or stretches. */
+    val calm = bool("calm", false)
+    val launcherIcon = enum("launcher_icon", LauncherIcon.GREEN)
+    val widgetLook = enum("widget_look", WidgetLook.AUTO)
+    /** Percent. */
+    val widgetVeil = int("widget_veil", 100)
     val pureBlack = bool("pure_black", false)
     /** Phones with little memory start without it. */
     val glass = enum("glass_level", if (context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true) GlassLevel.OFF else GlassLevel.MEDIUM)
     val strongContrast = bool("strong_contrast", false)
     val numberStyle = enum("number_style", NumberStyle.NATIONAL)
-    val swipeActions = bool("swipe_actions", true)
+    val rowSwipe = enum("row_swipe", RowSwipe.TABS)
     val textScale = float("text_scale", 1f)
     val startTab = enum("start_tab", StartTab.PHONE)
     val language = text("language", "")
@@ -103,8 +148,12 @@ class Settings(context: Context) {
     // --- Keypad
     val keypadSize = enum("keypad_size", KeypadSize.NORMAL)
     val keypadScript = enum("keypad_script", KeypadScript.AUTO)
-    val keypadTones = bool("keypad_tones", true)
-    val keypadHaptics = bool("keypad_haptics", true)
+    val keySound = enum("key_sound", if (sp.getString("keypad_tones", null) == "false") KeySound.NONE else KeySound.TONES)
+    val keyBuzz = enum("key_buzz", if (sp.getString("keypad_haptics", null) == "false") KeyBuzz.OFF else KeyBuzz.NORMAL)
+    val keyShape = enum("key_shape", KeyShape.PILL)
+    val keyWeight = enum("key_weight", KeyWeight.NORMAL)
+    val keyLetters = bool("key_letters", true)
+    val keyTint = bool("key_tint", false)
     val keypadOpen = bool("keypad_open", true)
     val keypadFull = bool("keypad_full", false)
 
@@ -131,6 +180,14 @@ class Settings(context: Context) {
     val remindMinutes = lines("remind_minutes", listOf("10", "30", "60", "180"))
     val remindTell = bool("remind_tell", false)
     val callPhoto = bool("call_photo", true)
+    val callScene = enum("call_scene", CallScene.PERSON)
+    /** Version of the picture kept in the app's files, 0: none. A new one changes the number, and the screen. */
+    val callPicture = int("call_picture", 0)
+    val callAvatar = enum("call_avatar", CallAvatar.NORMAL)
+    val callWaves = bool("call_waves", true)
+    val ringButtons = lines("ring_buttons", RingButton.entries.filter { it != RingButton.SILENCE }.map { it.name })
+    /** Answer on the left, for people who hold the phone in the other hand. */
+    val answerLeft = bool("answer_left", false)
     val lockInfo = enum("lock_info", LockInfo.ALL)
     val warnPremium = bool("warn_premium", true)
 
@@ -158,6 +215,15 @@ class Settings(context: Context) {
     val quietStart = int("quiet_start", 22 * 60)
     val quietEnd = int("quiet_end", 7 * 60)
     val busyMode = bool("busy_mode", false)
+    /** Every call is refused. Read it through [deadNow]: it may have an end. */
+    val deadMode = bool("dead_mode", false)
+    /** Time in milliseconds at which it ends by itself; empty: never. */
+    val deadUntil = text("dead_until", "")
+    val deadPass = enum("dead_pass", DeadPass.NOBODY)
+    val deadRepeatedPass = bool("dead_repeated", false)
+    val deadReply = bool("dead_reply", false)
+    /** Empty: the app's own words. */
+    val deadText = text("dead_text", "")
     val listUrl = text("list_url", "")
     /** Official ranges of automated calls, refreshed every day. */
     val arcepUpdates = bool("arcep_updates", true)
@@ -210,6 +276,10 @@ class Settings(context: Context) {
     /** System version on which the user said the restricted settings are allowed: Android does not tell the app. */
     val restrictedDone = text("restricted_done", "")
 
+    val accentColour: Int get() = accentOwn.value.takeIf { it != 0 } ?: accent.value.argb.toInt()
+
+    val deadNow: Boolean get() = deadMode.value && (deadUntil.value.toLongOrNull()?.let { System.currentTimeMillis() < it } ?: true)
+
     fun spamConfig(homeIso: String): SpamConfig = SpamConfig(
         enabled = spamEnabled.value,
         homeIso = homeIso,
@@ -222,6 +292,8 @@ class Settings(context: Context) {
         neighbour = spamNeighbour.value,
         quietHours = if (quietEnabled.value) QuietHours(quietStart.value, quietEnd.value) else null,
         busyMode = busyMode.value,
+        dead = if (deadNow) deadPass.value else null,
+        deadRepeatedPass = deadRepeatedPass.value,
         repeatedCallsRing = spamRepeatRings.value,
     )
 
@@ -234,7 +306,7 @@ class Settings(context: Context) {
     private companion object {
         /** Consent and first-run flags must be given again on a new phone. */
         val notExported = setOf(
-            "onboarding_done", "record_consent_seen", "busy_mode", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_proven", "assistant_refused", "assistant_way", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
+            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_proven", "assistant_refused", "assistant_way", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Addresses that only mean something on this phone.
             "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )

@@ -7,6 +7,7 @@ import android.telecom.CallScreeningService
 import android.telecom.Connection
 import android.telecom.TelecomManager
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.telecom.Ringer
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,9 @@ class ScreeningService : CallScreeningService() {
 
             val r = CallResponse.Builder()
             when (verdict.action) {
-                SpamAction.BLOCK -> r.setDisallowCall(true).setRejectCall(true).setSkipCallLog(false).setSkipNotification(true)
+                // Let in without a sound: [InCall] refuses it at once, with the message.
+                SpamAction.BLOCK -> if (verdict.reason == SpamReason.DEAD_MODE && Graph.settings.deadReply.value && !hidden && Health.isDefaultApp(applicationContext)) r.setSilenceCall(true)
+                else r.setDisallowCall(true).setRejectCall(true).setSkipCallLog(false).setSkipNotification(true)
                 SpamAction.SILENCE -> r.setSilenceCall(true)
                 // A sound chosen in the app: Android stays silent and the app rings, see Ringer.
                 SpamAction.WARN, SpamAction.ALLOW -> if (Ringer.takesOver(applicationContext, if (hidden) "" else number, if (hidden) null else Graph.contacts.callerNow(number), verdict)) r.setSilenceCall(true)

@@ -7,11 +7,20 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.util.LruCache
+import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.AvatarInk
+import io.github.joynix28.dialer.core.AvatarShape
 import io.github.joynix28.dialer.core.Palette
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
 
 /** Round contact pictures, or initials on a colour derived from the name. */
 object Avatars {
@@ -26,7 +35,14 @@ object Avatars {
     /** Numbers without a name share one neutral colour: a colour means "someone you know". */
     const val UNKNOWN = 0xFF59616E
 
-    fun color(name: String): Long =
+    /** In the way the user chose. */
+    fun color(name: String): Long = when (Graph.settings.avatarInk.value) {
+        AvatarInk.PERSON -> colorOf(name)
+        AvatarInk.ACCENT -> Palette.readable(Graph.settings.accentColour, 0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 4.6).toLong()
+        AvatarInk.GREY -> UNKNOWN
+    }
+
+    fun colorOf(name: String): Long =
         if (initials(name).isEmpty()) UNKNOWN else palette[spread(name.trim().lowercase().hashCode()) % palette.size]
 
     /** String hashes of similar names are close to each other: mix the bits so that colours are not. */
@@ -55,6 +71,34 @@ object Avatars {
         val picture = android.icu.lang.UCharacter.hasBinaryProperty(first, android.icu.lang.UProperty.EMOJI_PRESENTATION) ||
             (end > Character.charCount(first) && android.icu.lang.UCharacter.hasBinaryProperty(first, android.icu.lang.UProperty.EMOJI))
         return if (picture) t.substring(0, end) else null
+    }
+
+    /** @param size side of the square it fills. */
+    fun outline(kind: AvatarShape, size: Float): Path {
+        val p = Path()
+        val r = size / 2
+        when (kind) {
+            AvatarShape.CIRCLE -> p.addCircle(r, r, r, Path.Direction.CW)
+            AvatarShape.SQUARE -> p.addRoundRect(0f, 0f, size, size, size * 0.14f, size * 0.14f, Path.Direction.CW)
+            // One formula each, drawn as a chain of short lines: smooth at any size a screen has.
+            AvatarShape.SQUIRCLE -> trace(p) { a -> val c = abs(cos(a)).toDouble(); val s = abs(sin(a)).toDouble(); r * (c.pow(4.0) + s.pow(4.0)).pow(-0.25).toFloat().coerceAtMost(1.19f) to r }
+            AvatarShape.FLOWER -> trace(p) { a -> r * (0.935f + 0.065f * cos(8 * a)) to r }
+            AvatarShape.HEXAGON -> trace(p) { a ->
+                // A hexagon whose corners were rubbed down.
+                val t = ((a + PI.toFloat() / 6) % (PI.toFloat() / 3) + PI.toFloat() / 3) % (PI.toFloat() / 3) - PI.toFloat() / 6
+                minOf(r * 0.9f / cos(t), r * 0.985f) to r
+            }
+        }
+        return p
+    }
+
+    private inline fun trace(p: Path, at: (Float) -> Pair<Float, Float>) {
+        for (i in 0 until 180) {
+            val a = (i * 2 * PI / 180).toFloat()
+            val (d, m) = at(a)
+            if (i == 0) p.moveTo(m + d * cos(a), m + d * sin(a)) else p.lineTo(m + d * cos(a), m + d * sin(a))
+        }
+        p.close()
     }
 
     private val photos = LruCache<String, Bitmap>(80)
@@ -100,6 +144,7 @@ object Avatars {
         val c = Canvas(out)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val r = px / 2f
+        val shape = outline(Graph.settings.avatarShape.value, px.toFloat())
         val photo = photo(ctx, photoUri, px)
         if (photo != null) {
             val k = px.toFloat() / minOf(photo.width, photo.height)
@@ -109,12 +154,12 @@ object Avatars {
                     postTranslate((px - photo.width * k) / 2, (px - photo.height * k) / 2)
                 })
             }
-            c.drawCircle(r, r, r, p)
+            c.drawPath(shape, p)
             return out
         }
         val base = color(name).toInt()
         p.shader = android.graphics.LinearGradient(0f, 0f, 0f, px.toFloat(), Palette.mix(base, 0xFFFFFFFF.toInt(), 0.16f), base, Shader.TileMode.CLAMP)
-        c.drawCircle(r, r, r, p)
+        c.drawPath(shape, p)
         p.shader = null
         p.color = 0xFFFFFFFF.toInt()
         val text = initials(name)
@@ -122,7 +167,7 @@ object Avatars {
             // Head and shoulders, clipped to the circle.
             c.drawCircle(r, px * 0.40f, px * 0.16f, p)
             c.save()
-            c.clipPath(android.graphics.Path().apply { addCircle(r, r, r, android.graphics.Path.Direction.CW) })
+            c.clipPath(shape)
             c.drawCircle(r, px * 0.90f, px * 0.30f, p)
             c.restore()
         } else {

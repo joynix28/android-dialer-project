@@ -1,25 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.geometry.Size
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,30 +35,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.CallScene
 import io.github.joynix28.dialer.system.Avatars
+import io.github.joynix28.dialer.system.CallPicture
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.theme.GlassState
 import io.github.joynix28.dialer.ui.theme.PersonTone
 import io.github.joynix28.dialer.ui.theme.glass
+import io.github.joynix28.dialer.ui.theme.turned
+import kotlin.math.pow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.pow
 
 /** The glass every floating part of the call screen is made of. */
 val LocalCallGlass = staticCompositionLocalOf<GlassState> { error("CallRoot missing") }
@@ -84,6 +88,16 @@ fun Modifier.anchor(a: RingsAnchor): Modifier = onGloballyPositioned {
     a.radius = it.size.width / 2f
 }
 
+/** The user's own picture for every call, when they chose one. */
+@Composable
+fun rememberCallPicture(): ImageBitmap? {
+    val ctx = LocalContext.current
+    val scene by Graph.settings.callScene.flow.collectAsStateWithLifecycle()
+    val version by Graph.settings.callPicture.flow.collectAsStateWithLifecycle()
+    val b by produceState<ImageBitmap?>(null, scene, version) { value = if (scene != CallScene.PICTURE || version == 0) null else withContext(Dispatchers.IO) { CallPicture.read(ctx)?.asImageBitmap() } }
+    return b
+}
+
 /** The person's picture over the whole screen, when it is good enough for that. */
 @Composable
 fun rememberCallPhoto(call: UiCall): ImageBitmap? {
@@ -93,21 +107,14 @@ fun rememberCallPhoto(call: UiCall): ImageBitmap? {
     return b
 }
 
-private fun Color.turned(degrees: Float): Color {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(toArgb(), hsv)
-    hsv[0] = (hsv[0] + degrees + 360f) % 360f
-    return Color(android.graphics.Color.HSVToColor(hsv))
-}
-
 /**
  * Photo, or three soft lights in the person's colours. The top stays deep for the name, the bottom
  * for the buttons.
  */
 @Composable
 fun CallBackdrop(tone: PersonTone, photo: ImageBitmap?, rings: RingsAnchor?, step: Dp, strength: Float, beat: () -> Float, modifier: Modifier = Modifier) {
-    val left = remember(tone) { tone.base.turned(38f) }
-    val low = remember(tone) { tone.base.turned(-32f) }
+    val left = tone.left
+    val low = tone.low
     // Painted once at an eighth of the size, then stretched: three gradients over the whole screen at
     // each frame would cost more than everything else.
     val lights = remember(tone) { LightsCache() }

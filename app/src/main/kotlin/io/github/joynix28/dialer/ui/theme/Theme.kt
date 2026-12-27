@@ -19,8 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.DeviceFontFamilyName
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -64,12 +69,26 @@ private fun ColorScheme.stronger(dark: Boolean): ColorScheme {
     )
 }
 
-private val shapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+private fun shapes(k: Float) = Shapes(
+    extraSmall = RoundedCornerShape(8.dp * k),
+    small = RoundedCornerShape(12.dp * k),
+    medium = RoundedCornerShape(16.dp * k),
+    large = RoundedCornerShape(20.dp * k),
+    extraLarge = RoundedCornerShape(28.dp * k),
+)
+
+/** Every weight of a typeface the phone carries; Android falls back to its own when it does not. */
+@OptIn(ExperimentalTextApi::class)
+private fun family(name: String?): FontFamily = if (name == null) FontFamily.Default else FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { Font(DeviceFontFamilyName(name), it) },
+)
+
+private fun Typography.with(f: FontFamily) = if (f == FontFamily.Default) this else copy(
+    displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
+    headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),
+    titleLarge = titleLarge.copy(fontFamily = f), titleMedium = titleMedium.copy(fontFamily = f), titleSmall = titleSmall.copy(fontFamily = f),
+    bodyLarge = bodyLarge.copy(fontFamily = f), bodyMedium = bodyMedium.copy(fontFamily = f), bodySmall = bodySmall.copy(fontFamily = f),
+    labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
 )
 
 private val type = Typography().run {
@@ -97,7 +116,9 @@ fun isAppDark(): Boolean {
 fun JoynixTheme(dark: Boolean = isAppDark(), content: @Composable () -> Unit) {
     val s = Graph.settings
     val dynamic by s.dynamicColor.flow.collectAsStateWithLifecycle()
-    val accent by s.accent.flow.collectAsStateWithLifecycle()
+    val look = rememberLook()
+    val accent = look.accent
+    val font by s.font.flow.collectAsStateWithLifecycle()
     val black by s.pureBlack.flow.collectAsStateWithLifecycle()
     val zoom by s.textScale.flow.collectAsStateWithLifecycle()
     val strong by s.strongContrast.flow.collectAsStateWithLifecycle()
@@ -107,14 +128,17 @@ fun JoynixTheme(dark: Boolean = isAppDark(), content: @Composable () -> Unit) {
             val d = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
             if (dark && black) d.copy(background = Color.Black, surface = Color.Black) else d
         } else {
-            val a = accent.argb.toInt()
-            (if (dark) Palette.dark(a, black) else Palette.light(a)).toMaterial(dark)
+            (if (dark) Palette.dark(accent, black) else Palette.light(accent)).toMaterial(dark)
         }.let { if (strong) it.stronger(dark) else it }
     }
     val density = LocalDensity.current
     // The in-app zoom multiplies the system font size instead of replacing it.
     val scaled = remember(density, zoom) { Density(density.density, density.fontScale * zoom) }
-    CompositionLocalProvider(LocalDensity provides scaled, LocalDark provides dark) {
-        MaterialTheme(colorScheme = scheme, shapes = shapes, typography = type, content = content)
+    val round = remember(look.corners) { shapes(look.corners.scale) }
+    val letters = remember(font) { type.with(family(font.family)) }
+    // Coloured pictures and lights follow the wallpaper too when the rest does.
+    val seen = remember(look, dynamic, scheme) { if (dynamic) look.copy(accent = scheme.primary.toArgb()) else look }
+    CompositionLocalProvider(LocalDensity provides scaled, LocalDark provides dark, LocalLook provides seen) {
+        MaterialTheme(colorScheme = scheme, shapes = round, typography = letters, content = content)
     }
 }

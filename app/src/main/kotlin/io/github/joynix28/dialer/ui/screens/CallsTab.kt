@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import io.github.joynix28.dialer.ui.components.RemindSheet
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -99,7 +98,10 @@ import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.KeypadState
 import io.github.joynix28.dialer.ui.components.LocalMessages
+import io.github.joynix28.dialer.ui.components.LocalPageShift
 import io.github.joynix28.dialer.ui.components.LocalShell
+import io.github.joynix28.dialer.ui.components.LocalTabShown
+import io.github.joynix28.dialer.ui.components.RemindSheet
 import io.github.joynix28.dialer.ui.components.RoundAction
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.SwipeRow
@@ -111,13 +113,16 @@ import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.tabListPadding
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.sendMessage
+import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.glassSource
+import io.github.joynix28.dialer.ui.theme.homeBackdrop
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
+import io.github.joynix28.dialer.ui.theme.rememberPersonShape
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
 
 private enum class CallFilter(@StringRes val label: Int, @StringRes val empty: Int) {
     ALL(R.string.filter_all, R.string.calls_empty_title),
@@ -168,7 +173,8 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
     val sheet = rememberGlassState(if (shell.short) GlassLevel.OFF else level)
 
     val resumed = rememberResumeCount()
-    LaunchedEffect(resumed) { Graph.callLogs.markSeen(); Notices.cancelMissed(ctx) }
+    val shown = LocalTabShown.current
+    LaunchedEffect(resumed, shown) { if (shown) { Graph.callLogs.markSeen(); Notices.cancelMissed(ctx) } }
     LaunchedEffect(missedOnly) { if (missedOnly) { filter = CallFilter.MISSED; keypad.open = false; onMissedOnly(false) } }
     LaunchedEffect(list) {
         // Scrolling means reading: get the keypad out of the way. The typed number stays as a filter.
@@ -181,14 +187,14 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
     LaunchedEffect(keypad.text) {
         if (Placer.actsAlone(keypad.text)) { val code = keypad.text; keypad.clear(); caller.call(code) }
     }
-    BackHandler(enabled = selected.isNotEmpty() || searching || !keypad.empty) {
+    BackHandler(enabled = shown && (selected.isNotEmpty() || searching || !keypad.empty)) {
         when {
             selected.isNotEmpty() -> selected = emptyList()
             searching -> { searching = false; query = "" }
             else -> keypad.clear()
         }
     }
-    BackHandler(enabled = showKeypad && keypad.full) { scope.launch { keypad.raise(false) } }
+    BackHandler(enabled = shown && showKeypad && keypad.full) { scope.launch { keypad.raise(false) } }
     LaunchedEffect(showKeypad) {
         if (!showKeypad) keypad.rise.set(0f) else if (Graph.settings.keypadFull.value && !shell.short) keypad.raise(true)
     }
@@ -229,7 +235,7 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
 
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { area = it.height }) {
-            Column(Modifier.fillMaxSize().glassSource(sheet).background(MaterialTheme.colorScheme.background)) {
+            Column(Modifier.fillMaxSize().glassSource(sheet).homeBackdrop(LocalPageShift.current)) {
                 AnimatedContent(
                     when { selected.isNotEmpty() -> 1; searching -> 2; else -> 0 }, label = "header",
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) },
@@ -264,7 +270,7 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
                         val sims = rememberManySims()
                         Filters(filter, sims.values.toList(), simFilter, { simFilter = it }) { filter = it; scope.launch { list.scrollToItem(0) } }
                         RecentList(
-                            rows, filter, simFilter, sims, selected, expanded, list, bottom = if (showKeypad && !shell.short) panelHeight else 0,
+                            rows, filter, simFilter, sims, selected, expanded, list, bottom = if (showKeypad && !shell.short) panelHeight else 0, onDead = { nav.open(Dest.DEAD) },
                             onOpen = { r ->
                                 when {
                                     selected.isNotEmpty() -> selected = selected.toggled(r.key)
@@ -379,7 +385,7 @@ fun DayTitle(text: String) = Text(
 @Composable
 private fun RecentList(
     rows: List<CallRow>?, filter: CallFilter, sim: String?, sims: Map<String, Sim>, selected: List<Long>, expanded: Long, state: androidx.compose.foundation.lazy.LazyListState, bottom: Int,
-    onOpen: (CallRow) -> Unit, onLong: (CallRow) -> Unit, onCall: (CallRow) -> Unit, actions: @Composable (CallRow) -> Unit,
+    onOpen: (CallRow) -> Unit, onLong: (CallRow) -> Unit, onCall: (CallRow) -> Unit, onDead: () -> Unit, actions: @Composable (CallRow) -> Unit,
 ) {
     val ctx = LocalContext.current
     val ask = rememberPermissionRequest()
@@ -401,7 +407,7 @@ private fun RecentList(
         out
     }
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = padding) {
-        item(key = "setup", contentType = "setup") { SetupBanner() }
+        item(key = "setup", contentType = "setup") { Column { DeadBanner(onDead); SetupBanner() } }
         if (lines.isEmpty()) item(key = "empty") {
             when {
                 !Graph.callLogs.canRead -> EmptyState(
@@ -443,6 +449,7 @@ fun CallItem(
 ) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
+    val look = LocalLook.current
     val e = r.entry
     val missed = e.kind == CallKind.MISSED
     val title = r.name ?: if (e.hidden) stringResource(R.string.hidden_number) else remember(e.number) { Labels.number(e.number) }
@@ -450,18 +457,19 @@ fun CallItem(
         Row(
             Modifier.fillMaxWidth().background(if (selected) c.primaryContainer else Color.Transparent)
                 .clickableRow(onLongClick = onLong, onLongClickLabel = stringResource(R.string.select), onClick = onOpen)
-                .heightIn(min = 68.dp).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                .heightIn(min = 68.dp + look.room * 2).padding(start = if (look.photos) 14.dp else 18.dp, end = 6.dp, top = 8.dp + look.room / 2, bottom = 8.dp + look.room / 2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box {
-                Avatar(r.name.orEmpty(), r.photoUri, 46.dp)
+            if (look.photos || selected) Box {
+                val side = 46.dp + look.room
+                if (look.photos) Avatar(r.name.orEmpty(), r.photoUri, side)
                 if (selected) {
-                    Box(Modifier.size(46.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(side).clip(rememberPersonShape()).background(c.primary), contentAlignment = Alignment.Center) {
                         AppIcon(R.drawable.ic_check, stringResource(R.string.selected_item), tint = c.onPrimary)
                     }
                 }
             }
-            HSpace(14.dp)
+            if (look.photos || selected) HSpace(14.dp)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -636,13 +644,13 @@ fun PersonRow(
     name: String, photoUri: String?, title: AnnotatedString, text: AnnotatedString?, onClick: () -> Unit, modifier: Modifier = Modifier,
     clickLabel: String? = null, onLongClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {},
 ) {
+    val look = LocalLook.current
     Row(
         modifier.fillMaxWidth().clickableRow(onClickLabel = clickLabel, onLongClick = onLongClick, onClick = onClick)
-            .heightIn(min = 66.dp).padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+            .heightIn(min = 66.dp + look.room * 2).padding(start = if (look.photos) 14.dp else 18.dp, end = 6.dp, top = 7.dp + look.room / 2, bottom = 7.dp + look.room / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(name, photoUri, 46.dp)
-        HSpace(14.dp)
+        if (look.photos) { Avatar(name, photoUri, 46.dp + look.room); HSpace(14.dp) }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (text != null) {

@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui
 
-import io.github.joynix28.dialer.ui.theme.lift
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,62 +22,86 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -86,6 +111,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.BarLabels
+import io.github.joynix28.dialer.core.BarSize
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.StartTab
@@ -93,28 +120,38 @@ import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.call.CallActivity
 import io.github.joynix28.dialer.ui.components.AppIcon
-import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
-import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.KeypadState
+import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
 import io.github.joynix28.dialer.ui.components.LocalBarHeight
 import io.github.joynix28.dialer.ui.components.LocalInPane
+import io.github.joynix28.dialer.ui.components.LocalPageShift
 import io.github.joynix28.dialer.ui.components.LocalShell
+import io.github.joynix28.dialer.ui.components.LocalTabShown
 import io.github.joynix28.dialer.ui.components.ShellLayout
+import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberKeypadState
+import io.github.joynix28.dialer.ui.components.shine
 import io.github.joynix28.dialer.ui.screens.CallsTab
 import io.github.joynix28.dialer.ui.screens.ContactsTab
 import io.github.joynix28.dialer.ui.screens.FavouritesTab
 import io.github.joynix28.dialer.ui.screens.MoreTab
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.GlassState
+import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.glass
+import io.github.joynix28.dialer.ui.theme.glassDrop
 import io.github.joynix28.dialer.ui.theme.glassSource
+import io.github.joynix28.dialer.ui.theme.homeBackdrop
+import io.github.joynix28.dialer.ui.theme.lift
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 
 /** What an intent from outside asks the shell to show. */
 sealed interface ShellRequest {
@@ -122,27 +159,38 @@ sealed interface ShellRequest {
     data class Open(val tab: Tab?, val dest: Dest? = null, val arg: String = "", val keypad: Boolean? = null, val missed: Boolean = false) : ShellRequest
 }
 
-private data class TabItem(val tab: Tab, @StringRes val label: Int, @DrawableRes val icon: Int)
+/** @param on the same picture, filled: shown inside the drop of glass. */
+private data class TabItem(val tab: Tab, @StringRes val label: Int, @DrawableRes val icon: Int, @DrawableRes val on: Int)
 
-private val tabs = listOf(
-    TabItem(Tab.PHONE, R.string.tab_calls, R.drawable.ic_history),
-    TabItem(Tab.CONTACTS, R.string.tab_contacts, R.drawable.ic_contacts),
-    TabItem(Tab.FAVOURITES, R.string.tab_favourites, R.drawable.ic_star),
-    TabItem(Tab.MORE, R.string.tab_more, R.drawable.ic_grid_view),
+private val known = listOf(
+    TabItem(Tab.PHONE, R.string.tab_calls, R.drawable.ic_tab_calls, R.drawable.ic_tab_calls_on),
+    TabItem(Tab.CONTACTS, R.string.tab_contacts, R.drawable.ic_tab_contacts, R.drawable.ic_tab_contacts_on),
+    TabItem(Tab.FAVOURITES, R.string.tab_favourites, R.drawable.ic_tab_favourites, R.drawable.ic_tab_favourites_on),
+    TabItem(Tab.MORE, R.string.settings, R.drawable.ic_tab_settings, R.drawable.ic_tab_settings_on),
 )
+
+/** The tabs in the user's order. Whatever the setting holds, each of them is there once, and the settings come last. */
+@Composable
+private fun rememberTabs(): List<TabItem> {
+    val order by Graph.settings.barOrder.flow.collectAsStateWithLifecycle()
+    return remember(order) { known.sortedBy { t -> if (t.tab == Tab.MORE) 99 else order.indexOf(t.tab.name).let { if (it < 0) 50 else it } } }
+}
+
+/** Quick to leave, soft to arrive: the same for a touch, a swipe that ends and a drag along the bar. */
+private val slide = spring<Float>(dampingRatio = 1f, stiffness = 360f)
 
 @Composable
 fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
-    var tab by rememberSaveable {
-        mutableStateOf(
-            when (Graph.settings.startTab.value) {
-                StartTab.PHONE -> Tab.PHONE
-                StartTab.CONTACTS -> Tab.CONTACTS
-                StartTab.FAVOURITES -> Tab.FAVOURITES
-            },
-        )
+    val tabs = rememberTabs()
+    fun page(t: Tab) = tabs.indexOfFirst { it.tab == t }
+    val calm = LocalLook.current.calm
+    val start = remember(tabs) {
+        page(when (Graph.settings.startTab.value) { StartTab.PHONE -> Tab.PHONE; StartTab.CONTACTS -> Tab.CONTACTS; StartTab.FAVOURITES -> Tab.FAVOURITES })
     }
+    val pager = rememberPagerState(start) { tabs.size }
+    val tab = tabs[pager.currentPage].tab
     val nav = rememberNavigator()
+    suspend fun go(i: Int) = if (calm) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = slide)
     val keypad = rememberKeypadState(Graph.settings.keypadOpen.value)
     val caller = LocalCaller.current
     val scope = rememberCoroutineScope()
@@ -152,12 +200,12 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
         when (request) {
             null -> return@LaunchedEffect
             is ShellRequest.Dial -> {
-                nav.home(); tab = Tab.PHONE
+                nav.home(); pager.scrollToPage(page(Tab.PHONE))
                 keypad.set(request.number); keypad.open = true
             }
             is ShellRequest.Open -> {
                 nav.home()
-                request.tab?.let { tab = it }
+                request.tab?.let { pager.scrollToPage(page(it)) }
                 request.keypad?.let { keypad.open = it }
                 missedOnly = request.missed
                 request.dest?.let { nav.open(it, request.arg) }
@@ -169,16 +217,18 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
     val dialling = tab == Tab.PHONE && keypad.open
     fun main() {
         when {
-            !dialling -> { tab = Tab.PHONE; keypad.open = true }
+            !dialling -> { keypad.open = true; scope.launch { go(page(Tab.PHONE)) } }
             // Empty keypad: bring back the last number, a second tap calls it.
             keypad.empty -> scope.launch { Graph.callLogs.lastDialled()?.let { keypad.set(it) } }
             else -> caller.call(keypad.text, keypad.line)
         }
     }
     fun pick(t: Tab) {
-        if (t == tab && t == Tab.PHONE) keypad.open = !keypad.open
-        tab = t
+        if (t == tab && t == Tab.PHONE && !pager.isScrollInProgress) keypad.open = !keypad.open
+        else scope.launch { go(page(t)) }
     }
+    // Back goes to the first tab before it leaves the app.
+    BackHandler(enabled = nav.depth == 0 && pager.currentPage != start) { scope.launch { go(start) } }
 
     val calls by CallManager.ui.collectAsStateWithLifecycle()
     var count by remember { mutableIntStateOf(calls.calls.size) }
@@ -194,7 +244,7 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
         val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp && maxHeight >= 500.dp, short = maxHeight < 500.dp, barred = live != null)
         CompositionLocalProvider(LocalShell provides layout) {
             val home: @Composable () -> Unit = {
-                Home(tab, dialling, keypad, nav, layout, missedOnly, { missedOnly = it }, ::pick, ::main)
+                Home(tabs, pager, dialling, keypad, nav, layout, missedOnly, { missedOnly = it }, ::pick, ::main)
             }
             if (layout.panes) {
                 Row(Modifier.fillMaxSize()) {
@@ -243,20 +293,29 @@ private fun ReturnBar(call: UiCall?) {
 
 @Composable
 private fun Home(
-    tab: Tab, dialling: Boolean, keypad: KeypadState, nav: Navigator, layout: ShellLayout,
+    tabs: List<TabItem>, pager: PagerState, dialling: Boolean, keypad: KeypadState, nav: Navigator, layout: ShellLayout,
     missedOnly: Boolean, onMissedOnly: (Boolean) -> Unit, onTab: (Tab) -> Unit, onMain: () -> Unit,
 ) {
     val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
     val glass = rememberGlassState(if (layout.rail) GlassLevel.OFF else level)
-    val holder = rememberSaveableStateHolder()
+    val bar by Graph.settings.barSize.flow.collectAsStateWithLifecycle()
+    // The neighbours are made ready once the first screen stands: a swipe then shows them at once.
+    var ready by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(1_200); ready = true }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-        if (layout.rail) Rail(tab, layout.short, onTab, onMain)
+        if (layout.rail) Rail(tabs, tabs[pager.currentPage].tab, layout.short, onTab, onMain)
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            Box(Modifier.fillMaxSize().glassSource(glass).background(MaterialTheme.colorScheme.background)) {
-                CompositionLocalProvider(LocalBarHeight provides if (layout.rail) 0.dp else BAR_ROOM) {
-                    AnimatedContent(tab, label = "tab", transitionSpec = { fadeIn(tween(180, 60)) togetherWith fadeOut(tween(90)) }) { t ->
-                        holder.SaveableStateProvider(t.name) {
-                            when (t) {
+            Box(Modifier.fillMaxSize().glassSource(glass).homeBackdrop()) {
+                CompositionLocalProvider(LocalBarHeight provides if (layout.rail) 0.dp else bar.height.dp + 16.dp) {
+                    HorizontalPager(
+                        pager, Modifier.fillMaxSize(), beyondViewportPageCount = if (ready) tabs.lastIndex else 0, key = { tabs[it].tab.name },
+                        // The full-screen keypad owns every movement of the finger.
+                        userScrollEnabled = !(dialling && keypad.full), flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = slide),
+                    ) { i ->
+                        val shift = remember(pager, i, rtl) { { (i - pager.currentPage - pager.currentPageOffsetFraction) * pager.layoutInfo.pageSize * if (rtl) 1f else -1f } }
+                        CompositionLocalProvider(LocalTabShown provides (pager.settledPage == i && nav.depth == 0), LocalPageShift provides shift) {
+                            when (tabs[i].tab) {
                                 Tab.PHONE -> CallsTab(nav, keypad, missedOnly, onMissedOnly, onMain)
                                 Tab.CONTACTS -> ContactsTab(nav)
                                 Tab.FAVOURITES -> FavouritesTab(nav)
@@ -268,97 +327,145 @@ private fun Home(
             }
             // The full-screen keypad has its own call button: the bar slides away as it opens.
             if (!layout.rail) BottomBar(
-                tab, dialling, keypad.lineBadge, glass, onTab, onMain,
+                tabs, bar, pager, dialling, keypad.lineBadge, glass, onTab, onMain,
                 Modifier.align(Alignment.BottomCenter).graphicsLayer { val f = if (dialling) keypad.rise.value.coerceIn(0f, 1f) else 0f; translationY = f * size.height * 1.3f; alpha = 1f - f },
             )
         }
     }
 }
 
-private val BAR_ROOM = 84.dp
+private val EDGE = 4.dp
 
 /**
- * Floating bar. Its centre opens the keypad, then turns into the call button. The mark of the
- * current tab is a drop of glass: it travels over the bar and magnifies what it passes.
+ * Floating bar. Its centre opens the keypad, then turns into the call button.
+ *
+ * The mark of the current tab is a drop of glass bound to the pages: it goes where they go, at their
+ * speed, whether a finger drags the pages, the drop itself, or touches a name. Its tail follows a
+ * moment later, which stretches it. Names under it show in the accent colour, cut at its very edge.
  */
 @Composable
-private fun BottomBar(
-    tab: Tab, dialling: Boolean, badge: String?, glass: GlassState, onTab: (Tab) -> Unit, onMain: () -> Unit, modifier: Modifier,
-) {
+private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dialling: Boolean, badge: String?, glass: GlassState, onTab: (Tab) -> Unit, onMain: () -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val under = rememberGlassState(glass.level)
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val calm = LocalLook.current.calm
+    val names by Graph.settings.barLabels.flow.collectAsStateWithLifecycle()
+    val tall = bar.height.dp
+    val main = tall - 8.dp
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val plate = rememberGlassState(glass.level)
+    val bright = rememberGraphicsLayer()
+    var dragging by remember { mutableStateOf(false) }
+    val tail = remember { Animatable(pager.currentPage.toFloat()) }
+    fun position() = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, tabs.lastIndex.toFloat())
+    LaunchedEffect(pager) { snapshotFlow { position() }.collectLatest { if (calm) tail.snapTo(it) else tail.animateTo(it, spring(dampingRatio = 0.78f, stiffness = 300f)) } }
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { if (pager.isScrollInProgress || dragging) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } }
+    val moving by remember(calm) { derivedStateOf { !calm && (dragging || pager.isScrollInProgress || (position() - tail.value).absoluteValue > 0.02f) } }
+    val swell by animateFloatAsState(if (moving) 1f else 0f, tween(if (moving) 130 else 320), label = "swell")
+
     // Same bound as Android's own navigation bars: labels must stay on one line.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.25f))) {
         BoxWithConstraints(
             modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
-                .widthIn(max = 520.dp).fillMaxWidth().height(BAR_HEIGHT),
+                .widthIn(max = 520.dp).fillMaxWidth().height(tall),
         ) {
-            val slot = (maxWidth - 8.dp - 60.dp) / 4
-            fun centre(t: Tab): Dp { val i = tabs.indexOfFirst { it.tab == t }; return 4.dp + slot * (i + 0.5f) + if (i >= 2) 60.dp else 0.dp }
-            val target = centre(tab)
-            val x by animateDpAsState(target, spring(dampingRatio = 0.72f, stiffness = 260f), label = "drop")
-            val moving = (x - target).value.absoluteValue > 1.5f
-            // Stretched while it runs, round when it arrives.
-            val swell by animateFloatAsState(if (moving) 1f else 0f, tween(if (moving) 90 else 260), label = "swell")
-            Row(
-                Modifier.matchParentSize().lift(34.dp).glassSource(under).glass(glass, 34.dp, c.surfaceContainer, c.outlineVariant, veil = (glass.level.veil + 0.26f).coerceAtMost(0.88f)).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                tabs.take(2).forEach { BarItem(it, tab == it.tab, onTab) }
-                MainButton(dialling, badge, onMain)
-                tabs.drop(2).forEach { BarItem(it, tab == it.tab, onTab) }
+            val wide = constraints.maxWidth.toFloat()
+            val high = constraints.maxHeight.toFloat()
+            val one = density.density
+            val gap = main.value * one
+            val slot = (wide - 2 * EDGE.value * one - gap) / tabs.size
+            fun centre(i: Int) = EDGE.value * one + slot * (i + 0.5f) + if (i >= tabs.size / 2) gap else 0f
+            fun along(p: Float): Float { val i = p.toInt().coerceIn(0, tabs.lastIndex); val j = (i + 1).coerceAtMost(tabs.lastIndex); return centre(i) + (centre(j) - centre(i)) * (p - i) }
+            fun box(): Rect {
+                val head = along(position())
+                val pull = (along(tail.value.coerceIn(0f, tabs.lastIndex.toFloat())) - head).coerceIn(-slot * 1.3f, slot * 1.3f)
+                val long = pull.absoluteValue
+                val w = minOf(slot - 2 * one, 90 * one) + 16 * one * swell + long
+                val h = (tall.value - 12 + 16 * swell) * one * (1f - 0.14f * (long / slot).coerceAtMost(1f))
+                val x = (head + pull / 2).let { if (rtl) wide - it else it }
+                return Rect(Offset(x - w / 2, (high - h) / 2), Size(w, h))
             }
-            val w = minOf(slot, 84.dp) + 18.dp * swell
-            val h = 56.dp + 10.dp * swell
-            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            val at = Modifier.absoluteOffset(x = (if (rtl) maxWidth - x else x) - w / 2, y = (BAR_HEIGHT - h) / 2).size(w, h)
-            if (swell > 0f && under.enabled) {
-                Box(at.alpha(swell).glass(under, 40.dp, c.primaryContainer, c.outlineVariant, veil = 0.12f, blur = 0.dp, press = { swell }))
+            var origin by remember { mutableStateOf(Offset.Zero) }
+            val hole = remember { Path() }
+            val row = Modifier.matchParentSize().padding(horizontal = EDGE)
+
+            Box(
+                Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInRoot() }
+                    // Along the bar a finger drags the drop, and the pages with it.
+                    .pointerInput(rtl, slot) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragging = true }, onDragCancel = { dragging = false; scope.launch { pager.animateScrollToPage(pager.currentPage, animationSpec = slide) } },
+                            onDragEnd = { dragging = false; scope.launch { pager.animateScrollToPage(position().roundToInt(), animationSpec = slide) } },
+                        ) { change, dx ->
+                            change.consume()
+                            // The two middle names stand further apart: the finger stays on the drop all the same.
+                            val step = if (position() in 1f..2f) slot + gap else slot
+                            pager.dispatchRawDelta((if (rtl) -dx else dx) / step * (pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing))
+                        }
+                    },
+            ) {
+                Box(Modifier.matchParentSize().lift(tall / 2).glassSource(plate).glass(glass, tall / 2, c.surfaceContainer, c.outlineVariant, veil = (glass.level.veil + 0.26f).coerceAtMost(0.88f)))
+                Row(
+                    row.drawWithContent {
+                        hole.rewind()
+                        val b = box().translate(-EDGE.value * one, 0f)
+                        hole.addRoundRect(RoundRect(b, CornerRadius(b.height / 2)))
+                        clipPath(hole, ClipOp.Difference) { this@drawWithContent.drawContent() }
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.take(2).forEach { BarItem(it, names, c.onSurfaceVariant, false, Modifier.weight(1f).selectable(tabs[pager.currentPage] == it, role = Role.Tab, interactionSource = null, indication = null) { onTab(it.tab) }) }
+                    MainButton(dialling, badge, onMain, size = main)
+                    tabs.drop(2).forEach { BarItem(it, names, c.onSurfaceVariant, false, Modifier.weight(1f).selectable(tabs[pager.currentPage] == it, role = Role.Tab, interactionSource = null, indication = null) { onTab(it.tab) }) }
+                }
+                // The same row in the accent colour, never drawn by itself: the drop shows a part of it.
+                Row(row.clearAndSetSemantics {}.drawWithContent { bright.record { this@drawWithContent.drawContent() } }, verticalAlignment = Alignment.CenterVertically) {
+                    tabs.take(2).forEach { BarItem(it, names, c.primary, true, Modifier.weight(1f)) }
+                    MainFace(dialling, badge, main)
+                    tabs.drop(2).forEach { BarItem(it, names, c.primary, true, Modifier.weight(1f)) }
+                }
+                Spacer(
+                    Modifier.matchParentSize().glassDrop(glass, c.primary, rest = 0.15f, moving = 0.05f, box = ::box, force = { swell }) {
+                        if (glass.enabled) {
+                            translate(glass.origin.x - origin.x, glass.origin.y - origin.y) { drawLayer(glass.layer) }
+                            translate(plate.origin.x - origin.x, plate.origin.y - origin.y) { drawLayer(plate.layer) }
+                        } else drawRoundRect(c.surfaceContainer, cornerRadius = CornerRadius(high / 2))
+                        translate(EDGE.value * one, 0f) { drawLayer(bright) }
+                    },
+                )
             }
         }
     }
 }
 
-private val BAR_HEIGHT = 68.dp
-
 @Composable
-private fun RowScope.BarItem(item: TabItem, selected: Boolean, onTab: (Tab) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val pill by animateColorAsState(if (selected) c.primary.copy(alpha = 0.16f) else c.primary.copy(alpha = 0f), tween(260), label = "pill")
-    val ink by animateColorAsState(if (selected) c.primary else c.onSurfaceVariant, label = "ink")
-    Column(
-        Modifier.weight(1f).fillMaxHeight().padding(vertical = 6.dp).clip(CircleShape).background(pill).selectable(selected, role = Role.Tab, onClick = { onTab(item.tab) }),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        AppIcon(if (selected && item.tab == Tab.FAVOURITES) R.drawable.ic_star_fill else item.icon, tint = ink)
-        Text(
-            stringResource(item.label), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (selected) c.primary else c.onSurfaceVariant, fontWeight = if (selected) FontWeight.SemiBold else null, modifier = Modifier.padding(top = 1.dp),
-        )
-    }
+private fun BarItem(item: TabItem, names: BarLabels, ink: Color, on: Boolean, modifier: Modifier) = Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    // Read aloud even when it is not written.
+    AppIcon(if (on) item.on else item.icon, if (names == BarLabels.ALWAYS) null else stringResource(item.label), tint = ink, modifier = Modifier.size(if (names == BarLabels.NEVER) 29.dp else 26.dp))
+    if (names == BarLabels.ALWAYS || names == BarLabels.SELECTED && on) Text(stringResource(item.label), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink, fontWeight = if (on) FontWeight.SemiBold else null, modifier = Modifier.padding(top = 1.dp))
 }
 
 @Composable
-fun MainButton(dialling: Boolean, badge: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun MainButton(dialling: Boolean, badge: String?, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 60.dp) =
+    MainFace(dialling, badge, size, modifier.clip(CircleShape).clickable(onClickLabel = null, role = Role.Button, onClick = onClick))
+
+@Composable
+private fun MainFace(dialling: Boolean, badge: String?, size: Dp, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val fill by animateColorAsState(if (dialling) CallColors.answer else c.primary, tween(220), label = "main")
     val ink by animateColorAsState(if (dialling) CallColors.onCall else c.onPrimary, tween(220), label = "ink")
-    Surface(onClick = onClick, shape = CircleShape, color = fill, contentColor = ink, modifier = modifier.size(60.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Crossfade(dialling, label = "icon", animationSpec = tween(180)) { on ->
-                if (on) AppIcon(R.drawable.ic_call, stringResource(R.string.call), Modifier.size(28.dp))
-                else AppIcon(R.drawable.ic_dialpad, stringResource(R.string.keypad), Modifier.size(28.dp))
-            }
-            if (dialling && badge != null) {
-                Text(badge, style = MaterialTheme.typography.labelMedium, modifier = Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 13.dp))
-            }
+    Box(modifier.size(size).clip(CircleShape).background(shine(fill)), contentAlignment = Alignment.Center) {
+        Crossfade(dialling, label = "icon", animationSpec = tween(180)) { on ->
+            if (on) AppIcon(R.drawable.ic_call, stringResource(R.string.call), Modifier.size(28.dp), ink)
+            else AppIcon(R.drawable.ic_dialpad, stringResource(R.string.keypad), Modifier.size(30.dp), ink)
         }
+        if (dialling && badge != null) Text(badge, style = MaterialTheme.typography.labelMedium, color = ink, modifier = Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 13.dp))
     }
 }
 
 @Composable
-private fun Rail(tab: Tab, short: Boolean, onTab: (Tab) -> Unit, onMain: () -> Unit) {
+private fun Rail(tabs: List<TabItem>, tab: Tab, short: Boolean, onTab: (Tab) -> Unit, onMain: () -> Unit) {
     NavigationRail(
         containerColor = MaterialTheme.colorScheme.background,
         header = {
@@ -370,7 +477,7 @@ private fun Rail(tab: Tab, short: Boolean, onTab: (Tab) -> Unit, onMain: () -> U
         tabs.forEach { t ->
             NavigationRailItem(
                 selected = tab == t.tab, onClick = { onTab(t.tab) },
-                icon = { AppIcon(t.icon, if (short) stringResource(t.label) else null) },
+                icon = { AppIcon(if (tab == t.tab) t.on else t.icon, if (short) stringResource(t.label) else null) },
                 label = if (short) null else ({ Text(stringResource(t.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }),
             )
         }

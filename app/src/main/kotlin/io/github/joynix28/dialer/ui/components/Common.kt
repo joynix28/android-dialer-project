@@ -16,17 +16,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.system.Avatars
+import io.github.joynix28.dialer.ui.theme.rememberPersonShape
 import io.github.joynix28.dialer.ui.theme.rememberTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -104,6 +106,12 @@ data class ShellLayout(
 fun topInset(): Dp = if (LocalShell.current.barred) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
 val LocalShell = compositionLocalOf { ShellLayout() }
+
+/** How far, in pixels, a page stands from its place: what must not move with it is drawn that much further. */
+val LocalPageShift = staticCompositionLocalOf<() -> Float> { { 0f } }
+
+/** False for a tab kept ready beside the one on screen: it must not take the back key, nor count as read. */
+val LocalTabShown = compositionLocalOf { true }
 
 /** Room taken by the floating bar, without the system inset under it. */
 val LocalBarHeight = compositionLocalOf { 0.dp }
@@ -144,7 +152,7 @@ fun Page(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             val text: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) }
-            if (large) LargeTopAppBar(title = text, navigationIcon = back, actions = actions, scrollBehavior = behavior, colors = colors)
+            if (large) LargeTopAppBar(expandedHeight = 116.dp, title = text, navigationIcon = back, actions = actions, scrollBehavior = behavior, colors = colors)
             else TopAppBar(title = text, navigationIcon = back, actions = actions, scrollBehavior = behavior, colors = colors)
         },
         floatingActionButton = floating,
@@ -218,7 +226,7 @@ fun Avatar(name: String, photoUri: String?, size: Dp, modifier: Modifier = Modif
     val photo = rememberPhoto(photoUri, size)
     val tone = rememberTone(name)
     val ink = if (inverse) tone.deep else Color.White
-    Box(modifier.size(size).clip(CircleShape).then(if (inverse) Modifier.background(Color.White) else Modifier.background(tone.fill)), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(rememberPersonShape()).then(if (inverse) Modifier.background(Color.White) else Modifier.background(tone.fill)), contentAlignment = Alignment.Center) {
         if (photo != null) {
             Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {

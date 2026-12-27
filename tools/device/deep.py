@@ -8,7 +8,7 @@ The Google account is a row in the emulator's own database and the AI service is
 nothing here talks to anybody.
 """
 import json, os, re, subprocess, sys, time
-from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, see, settle, sh, shot, slide, tab, tap, tree
+from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, see, settings, settle, sh, shot, slide, tab, tap, tree
 import run
 
 SHIZUKU = sys.argv[3]
@@ -86,7 +86,7 @@ def contacts():
     tap("Enregistrer", exact=True, wait=3); shot("contact-changed")
     if "Atelier" not in sh("content query --uri content://com.android.contacts/data --projection data1 --where \"mimetype='vnd.android.cursor.item/organization'\""):
         problems.append("changing a contact did not work")
-    launch(); tab("Plus"); tap("Importer et exporter", exact=True); time.sleep(1); shot("transfer")
+    settings("Importer et exporter"); time.sleep(1); shot("transfer")
     tap("Importer un fichier", exact=True, wait=3)
     if not tap("contacts.vcf", must=False, tries=2, wait=5):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=5)
@@ -114,12 +114,10 @@ def shizuku():
     print("  server:", sh("ps -A -o USER,NAME | grep shizuku").strip())
     for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
         sh(f"appops set {PKG} {op} deny")
-    sh(f"am force-stop {PKG}"); launch(); tab("Plus"); time.sleep(1)
-    sh("input swipe 540 1800 540 500 300"); time.sleep(1)
-    tap("Vérifier l'installation"); shot("health")
+    sh(f"am force-stop {PKG}"); settings("Vérifier l'installation"); shot("health")
     sh("input swipe 540 1900 540 600 300"); time.sleep(1); tap("Tester", lowest=True, wait=3, must=False); shot("shizuku-question")
     tap("Allow all the time", must=False, wait=3) or tap("Autoriser", must=False, wait=3); time.sleep(3); shot("shizuku-allowed")
-    back(); tab("Plus", must=False); tap("Vérifier l'installation", must=False); time.sleep(2); shot("health-quick")
+    settings("Vérifier l'installation", must=False); time.sleep(2); shot("health-quick")
     if tap("Autoriser en un geste", wait=8):
         shot("health-granted")
         for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
@@ -139,8 +137,7 @@ def key(text):
 
 
 def ai():
-    launch(); tab("Plus"); time.sleep(1); sh("input swipe 540 1700 540 700 300"); time.sleep(1)
-    tap("Intelligence artificielle", exact=True); shot("ai-empty")
+    settings("Résumé par IA"); shot("ai-empty")
     key("AIzaWRONG0000000000"); shot("ai-consent"); tap("J'ai compris", must=False, wait=5); time.sleep(4); shot("ai-refused")
     see("API key not valid")
     key("AIzaTEST0000000000"); time.sleep(6); shot("ai-ready"); see("gemini-3.8-flash")
@@ -161,11 +158,11 @@ def summary():
         problems.append("the recording never reached the AI service")
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("summary-notification"); see("Rendez-vous chez le dentiste")
     sh("cmd statusbar collapse"); time.sleep(1)
-    launch(); tab("Plus"); tap("Enregistrements", exact=True, must=False); time.sleep(1); shot("recordings-summary")
+    settings("Enregistrements", must=False); time.sleep(1); shot("recordings-summary")
 
 
 def assistant():
-    launch(); tab("Plus"); tap("Assistant", exact=True); time.sleep(2); shot("assistant-page")
+    settings("Assistant"); time.sleep(2); shot("assistant-page")
     tap("Lire", exact=True, wait=9, must=False); shot("assistant-voice")
     sh("input swipe 540 700 540 1900 300"); time.sleep(1)
     tap("Proposer l'assistant quand le téléphone sonne", wait=2); shot("assistant-on")
@@ -182,7 +179,7 @@ def assistant():
 
 
 def report():
-    launch(); tab("Plus"); time.sleep(1); sh("input swipe 540 1900 540 500 300"); time.sleep(1); sh("input swipe 540 1900 540 500 300"); time.sleep(1)
+    settings(); sh("input swipe 540 1900 540 500 300"); time.sleep(1); sh("input swipe 540 1900 540 500 300"); time.sleep(1)
     tap("Tests", must=False); time.sleep(3)
     text = sh(f"run-as {PKG} cat files/journal.txt 2>/dev/null || cat /data/data/{PKG}/files/journal.txt")
     print("---- journal ----\n" + text)

@@ -10,6 +10,13 @@ package io.github.joynix28.dialer.core
  */
 object PhoneNumbers {
 
+    /** False for short codes and, in France, for landlines and special numbers: a text would be lost, or paid for nothing. */
+    fun mayGetTexts(raw: String?, iso: String?): Boolean {
+        val n = national(raw, iso)
+        if (n.length < 7) return false
+        return !iso.equals("FR", true) || isForeign(raw, iso) || n.startsWith("06") || n.startsWith("07")
+    }
+
     /** @param trunk digit(s) dialled before a national number, dropped in international form. */
     data class Region(val iso: String, val dial: String, val trunk: String, val nationalLength: IntRange)
 

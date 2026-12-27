@@ -14,6 +14,8 @@ import android.telecom.InCallService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.IncomingStyle
 import io.github.joynix28.dialer.spam.SpamAction
+import io.github.joynix28.dialer.spam.SpamReason
+import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.ui.call.CallActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,12 @@ class InCall : InCallService() {
         val ringing = ui.ringing
         if (ringing == null) {
             openScreen()
+            return
+        }
+        // Refused here rather than by the filter, because only a ringing call can be answered with a message.
+        if (ringing.verdict?.reason == SpamReason.DEAD_MODE) {
+            notifier.quiet = true
+            CallManager.decline(ringing.id, if (ringing.canReplyByText) DeadMode.reply(this, ringing.number) else null)
             return
         }
         // Filtered calls stay in the shade: no screen, no sound.

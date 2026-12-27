@@ -1,5 +1,31 @@
 # Versions
 
+## 1.2.0
+
+À installer par-dessus la 1.1.2, sans rien perdre / Installs over 1.1.2 and keeps everything.
+
+**Français**
+
+- Les écrans glissent sous le doigt, et la goutte de verre de la barre les suit, s'étire et se pose. On peut aussi la tirer directement.
+- Réglages refaits : protection, mode mort, enregistrement et résumé IA s'allument d'un geste, en couleur. Le menu « Plus » s'appelle « Réglages ».
+- Mode mort : refuse tous les appels sans un bruit, pour une durée au choix, avec ou sans SMS, en laissant passer favoris ou contacts si vous le voulez. Les urgences passent toujours.
+- Quinze widgets : panneau de huit boutons, mode mort, test Shizuku, clavier complet, favoris, une personne, derniers appels, manqués, protection, dernier résumé, rappels, ma semaine… Couleur et opacité au choix.
+- Personnaliser : huit styles complets, douze couleurs et la vôtre, fonds, polices, coins, espacement, forme des portraits, touches du clavier, barre, écran d'appel (votre image, scènes, boutons, réponse pour gaucher) et six icônes d'application.
+- Nouvelles icônes partout.
+- Deux boutons de plus dans les réglages rapides : mode mort et Shizuku.
+- Glisser une ligne pour appeler ou écrire devient un choix, dans Personnaliser → Listes.
+
+**English**
+
+- Screens slide under the finger, and the drop of glass in the bar follows them, stretches and settles. You can also drag it directly.
+- New settings: protection, dead mode, recording and AI summary switch on with one touch, in colour. The "More" menu is now called "Settings".
+- Dead mode: refuses every call without a sound, for as long as you choose, with or without a text message, letting favourites or contacts through if you wish. Emergency services always get through.
+- Fifteen widgets: panel of eight buttons, dead mode, Shizuku check, full keypad, favourites, one person, last calls, missed, protection, last summary, reminders, my week… with your own colour and opacity.
+- Personalise: eight complete styles, twelve colours and your own, backgrounds, typefaces, corners, spacing, portrait shapes, keypad keys, bar, call screen (your picture, scenes, buttons, left-handed answer) and six app icons.
+- New icons everywhere.
+- Two more quick-settings tiles: dead mode and Shizuku.
+- Swiping a row to call or write is now a choice, in Personalise → Lists.
+
 ## 1.1.2
 
 À installer par-dessus la 1.1.1, sans rien perdre / Installs over 1.1.1 and keeps everything.

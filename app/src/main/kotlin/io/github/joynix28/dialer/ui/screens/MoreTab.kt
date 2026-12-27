@@ -2,21 +2,30 @@
 package io.github.joynix28.dialer.ui.screens
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,18 +36,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.AiClient
+import io.github.joynix28.dialer.core.Accent
+import io.github.joynix28.dialer.core.AnswerStyle
+import io.github.joynix28.dialer.core.Backdrop
+import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.TextSearch
+import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.telecom.Ringer
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
@@ -46,12 +67,18 @@ import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconTile
+import io.github.joynix28.dialer.ui.components.RowDivider
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.TabHeader
 import io.github.joynix28.dialer.ui.components.TileRow
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.shine
 import io.github.joynix28.dialer.ui.components.tabListPadding
+import io.github.joynix28.dialer.ui.theme.LocalDark
+import io.github.joynix28.dialer.ui.theme.LocalLook
+import io.github.joynix28.dialer.ui.theme.homeBackdrop
+import io.github.joynix28.dialer.ui.theme.rememberPersonShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -59,7 +86,9 @@ const val WEEK_MS = 7L * 24 * 3600 * 1000
 
 /** One colour per subject, the same everywhere the subject appears. */
 object Hue {
-    val protection = Color(0xFFE0443E)
+    val dead = Color(0xFFC62828)
+    val protection = Color(0xFF1C8A5B)
+    val widgets = Color(0xFFB4570B)
     val recordings = Color(0xFF8B45D6)
     val ai = Color(0xFF5B5BE6)
     val assistant = Color(0xFF0C8F9E)
@@ -75,80 +104,188 @@ object Hue {
     val about = Color(0xFF7A7F87)
 }
 
+/** @param value what is chosen now, when a word can say it: worth more than a list of what the page holds. */
 private class Section(val dest: Dest, val title: Int, val text: Int, @DrawableRes val icon: Int, val color: Color)
 
-private val settings = listOf(
+private val calling = listOf(
     Section(Dest.SET_CALLS, R.string.set_calls, R.string.set_calls_text, R.drawable.ic_call, Hue.calls),
     Section(Dest.SET_RING, R.string.set_ring, R.string.set_ring_text, R.drawable.ic_music, Hue.ring),
     Section(Dest.SET_REPLIES, R.string.set_replies, R.string.set_replies_text, R.drawable.ic_message, Color(0xFF2CA24F)),
     Section(Dest.SET_KEYPAD, R.string.keypad, R.string.set_keypad_text, R.drawable.ic_dialpad, Hue.keypad),
-    Section(Dest.SET_LOOK, R.string.set_look, R.string.set_look_text, R.drawable.ic_palette, Hue.look),
-    Section(Dest.SET_RECORDING, R.string.set_recording, R.string.set_recording_text, R.drawable.ic_mic, Hue.recordings),
-    Section(Dest.SET_AI, R.string.set_ai, R.string.set_ai_text, R.drawable.ic_ai, Hue.ai),
     Section(Dest.NETWORK, R.string.network, R.string.network_text, R.drawable.ic_sim_card, Hue.network),
 )
 
+private val data = listOf(
+    Section(Dest.TRANSFER, R.string.contacts_io, R.string.contacts_io_short, R.drawable.ic_swap_calls, Hue.contacts),
+    Section(Dest.SET_BACKUP, R.string.set_backup, R.string.set_backup_text, R.drawable.ic_backup, Hue.backup),
+)
+
 private val system = listOf(
-    Section(Dest.HEALTH, R.string.health, R.string.health_text, R.drawable.ic_verified, Hue.health),
+    Section(Dest.HEALTH, R.string.health, R.string.health_text, R.drawable.ic_heartbeat, Hue.health),
     Section(Dest.TESTS, R.string.tests, R.string.tests_text, R.drawable.ic_checklist, Hue.tests),
-    Section(Dest.SET_BACKUP, R.string.set_backup, R.string.set_backup_text, R.drawable.ic_upload, Hue.backup),
     Section(Dest.ABOUT, R.string.about, R.string.about_text, R.drawable.ic_info, Hue.about),
+)
+
+private val settings = calling + data + listOf(
+    Section(Dest.SET_LOOK, R.string.set_look, R.string.set_look_text, R.drawable.ic_brush, Hue.look),
+    Section(Dest.WIDGETS, R.string.widgets, R.string.widgets_text, R.drawable.ic_widgets, Hue.widgets),
+    Section(Dest.SET_RECORDING, R.string.set_recording, R.string.set_recording_text, R.drawable.ic_record, Hue.recordings),
+    Section(Dest.SET_AI, R.string.set_ai, R.string.set_ai_text, R.drawable.ic_ai, Hue.ai),
+    Section(Dest.DEAD, R.string.dead_mode, R.string.dead_text, R.drawable.ic_skull, Hue.dead),
 )
 
 @Composable
 fun MoreTab(nav: Navigator) {
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
-        TabHeader(stringResource(R.string.tab_more))
+        TabHeader(stringResource(R.string.settings))
         SearchField(query, { query = it }, stringResource(R.string.search_settings), Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp))
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(tabListPadding()).padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) { if (query.isBlank()) Menu(nav) else Found(query, nav) }
         }
     }
 }
 
+/** What the app does for its user, on or off at a glance and in one touch; then what is changed once and forgotten. */
 @Composable
 private fun Menu(nav: Navigator) {
+    val ctx = LocalContext.current
+    val s = Graph.settings
     val filtered by Graph.db.filtered.collectAsStateWithLifecycle(emptyList())
     val recordings by Graph.db.recordings.collectAsStateWithLifecycle(emptyList())
-    val spam by Graph.settings.spamEnabled.flow.collectAsStateWithLifecycle()
-    val assistant by Graph.settings.assistant.flow.collectAsStateWithLifecycle()
+    val spam by s.spamEnabled.flow.collectAsStateWithLifecycle()
+    val assistant by s.assistant.flow.collectAsStateWithLifecycle()
+    val auto by s.aiAutoSummary.flow.collectAsStateWithLifecycle()
+    val mode by s.recordMode.flow.collectAsStateWithLifecycle()
+    val consent by s.recordConsentSeen.flow.collectAsStateWithLifecycle()
+    val until by s.deadUntil.flow.collectAsStateWithLifecycle()
+    val dead = rememberDead()
+    val ai = rememberAiReady()
     val week = remember(filtered) { filtered.count { it.dateMillis > System.currentTimeMillis() - WEEK_MS } }
     val missing = rememberMissing()
     if (missing.isNotEmpty()) SetupCard(missing.size) { nav.open(Dest.HEALTH) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Big(
-            R.string.protection, if (!spam) stringResource(R.string.off_f) else if (week == 0) stringResource(R.string.on_f) else pluralStringResource(R.plurals.filtered_week, week, week),
-            R.drawable.ic_shield, Hue.protection, Modifier.weight(1f),
-        ) { nav.open(Dest.PROTECTION) }
-        Big(
-            R.string.recordings, if (recordings.isEmpty()) stringResource(R.string.recordings_none) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size),
-            R.drawable.ic_record, Hue.recordings, Modifier.weight(1f),
-        ) { nav.open(Dest.RECORDINGS) }
+
+    val recording = consent && mode != RecordMode.OFF && mode != RecordMode.MANUAL
+    Pair2(
+        { m ->
+            Tile(
+                R.string.protection, if (!spam) stringResource(R.string.off_f) else if (week == 0) stringResource(R.string.on_f) else pluralStringResource(R.plurals.filtered_week, week, week), R.drawable.ic_shield, Hue.protection, spam, m,
+                { s.spamEnabled.value = it },
+            ) { nav.open(Dest.PROTECTION) }
+        },
+        { m ->
+            Tile(
+                R.string.dead_mode, if (!dead) stringResource(R.string.dead_tile_off) else until.toLongOrNull()?.let { stringResource(R.string.dead_until_short, Labels.time(ctx, it)) } ?: stringResource(R.string.dead_on_text), R.drawable.ic_skull, Hue.dead, dead, m,
+                { DeadMode.set(ctx, it) },
+            ) { nav.open(Dest.DEAD) }
+        },
+    )
+    Pair2(
+        { m ->
+            Tile(
+                R.string.w_record_long, if (recording) stringResource(R.string.record_tile_auto) else if (recordings.isEmpty()) stringResource(R.string.record_tile_manual) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size), R.drawable.ic_record, Hue.recordings, recording, m,
+                // What the law asks is read on the page before anything records by itself.
+                { if (!consent) nav.open(Dest.SET_RECORDING) else s.recordMode.value = if (it) RecordMode.ALL else RecordMode.MANUAL },
+            ) { nav.open(Dest.SET_RECORDING) }
+        },
+        { m ->
+            Tile(
+                R.string.ai_tile, stringResource(if (!ai) R.string.ai_tile_key else if (auto) R.string.ai_tile_on else R.string.off), R.drawable.ic_ai, Hue.ai, ai && auto, m,
+                { if (ai) s.aiAutoSummary.value = it else nav.open(Dest.SET_AI) },
+            ) { nav.open(Dest.SET_AI) }
+        },
+    )
+    Group {
+        TileRow(stringResource(R.string.recordings), if (recordings.isEmpty()) stringResource(R.string.recordings_none) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size), R.drawable.ic_notes, Hue.recordings) { nav.open(Dest.RECORDINGS) }
+        TileRow(stringResource(R.string.assistant), stringResource(if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.assistant) { nav.open(Dest.SET_ASSISTANT) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Big(R.string.assistant, stringResource(if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.ai, Modifier.weight(1f)) { nav.open(Dest.SET_ASSISTANT) }
-        Big(R.string.contacts_io, stringResource(R.string.contacts_io_short), R.drawable.ic_contacts, Hue.contacts, Modifier.weight(1f)) { nav.open(Dest.TRANSFER) }
-    }
-    Group(stringResource(R.string.settings)) { settings.forEach { s -> SectionRow(s, nav) } }
-    Group(stringResource(R.string.application)) { system.forEach { s -> SectionRow(s, nav) } }
+    LookCard(nav)
+    Group(stringResource(R.string.set_group_calls)) { calling.forEach { x -> TileRow(stringResource(x.title), current(x.dest) ?: stringResource(x.text), x.icon, x.color) { nav.open(x.dest) } } }
+    Group(stringResource(R.string.set_group_data)) { data.forEach { x -> SectionRow(x, nav) } }
+    Group(stringResource(R.string.application)) { system.forEach { x -> SectionRow(x, nav) } }
 }
+
+/** What is chosen now, when a few words can say it. */
+@Composable
+private fun current(d: Dest): String? {
+    val ctx = LocalContext.current
+    val s = Graph.settings
+    return when (d) {
+        Dest.SET_CALLS -> {
+            val how by s.answerStyle.flow.collectAsStateWithLifecycle()
+            stringResource(R.string.answer_with) + " : " + stringResource(if (how == AnswerStyle.SLIDE) R.string.answer_slide else R.string.answer_buttons).lowercase()
+        }
+        Dest.SET_RING -> {
+            val own by s.ringContacts.flow.collectAsStateWithLifecycle()
+            val name by produceState<String?>(null, own) { value = withContext(Dispatchers.IO) { Ringer.title(ctx, own) } }
+            name
+        }
+        Dest.SET_REPLIES -> {
+            val own by s.quickReplies.flow.collectAsStateWithLifecycle()
+            own.firstOrNull()?.let { "« $it »" }
+        }
+        else -> null
+    }
+}
+
+@Composable
+private fun Pair2(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) =
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) { first(Modifier.weight(1f).fillMaxHeight()); second(Modifier.weight(1f).fillMaxHeight()) }
 
 @Composable
 private fun SectionRow(s: Section, nav: Navigator) = TileRow(stringResource(s.title), stringResource(s.text), s.icon, s.color) { nav.open(s.dest) }
 
+/** A function: coloured when it works. The switch switches, the rest opens its page. */
 @Composable
-private fun Big(title: Int, text: String, icon: Int, color: Color, modifier: Modifier, onClick: () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
-        Column(Modifier.clickableRow(onClick = onClick).heightIn(min = 118.dp).padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            IconTile(icon, color, 42.dp)
-            Column(Modifier.padding(top = 14.dp)) {
-                Text(stringResource(title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, minLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Tile(title: Int, text: String, icon: Int, color: Color, on: Boolean, modifier: Modifier, onSwitch: (Boolean) -> Unit, onOpen: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val lit by animateFloatAsState(if (on) 1f else 0f, tween(280), label = "lit")
+    val ink = lerp(c.onSurface, Color.White, lit)
+    val brush = shine(color)
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer, modifier = modifier) {
+        Column(Modifier.drawBehind { drawRect(brush, alpha = lit) }.clickableRow(onClick = onOpen).heightIn(min = 124.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(lerp(color, Color.White.copy(alpha = 0.22f), lit)), contentAlignment = Alignment.Center) { AppIcon(icon, tint = Color.White, modifier = Modifier.size(24.dp)) }
+                Box(Modifier.weight(1f))
+                val name = stringResource(title)
+                Switch(
+                    on, onSwitch, Modifier.semantics { contentDescription = name },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Color.White.copy(alpha = 0.95f), checkedThumbColor = color, checkedBorderColor = Color.Transparent),
+                )
             }
+            Column(Modifier.padding(top = 12.dp)) {
+                Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = if (on) 0.92f else 0.72f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** Colours, shapes and home screen: the one place of the settings that is there for pleasure. */
+@Composable
+private fun LookCard(nav: Navigator) {
+    val c = MaterialTheme.colorScheme
+    val accent = LocalLook.current.accent
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
+        Column {
+            Column(Modifier.fillMaxWidth().homeBackdrop(Backdrop.MESH, accent, c.surfaceContainer, LocalDark.current).clickableRow { nav.open(Dest.SET_LOOK) }.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(Accent.GREEN, Accent.SKY, Accent.VIOLET, Accent.PINK, Accent.ORANGE).forEach { a -> Box(Modifier.size(30.dp).clip(rememberPersonShape()).background(shine(Color(a.argb.toInt())))) }
+                    Box(Modifier.size(30.dp).clip(rememberPersonShape()).background(c.surfaceContainerHighest), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_add, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.set_look), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.set_look_text), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    }
+                    AppIcon(R.drawable.ic_chevron_right, tint = c.outline, modifier = Modifier.size(20.dp))
+                }
+            }
+            RowDivider()
+            TileRow(stringResource(R.string.widgets), stringResource(R.string.widgets_text), R.drawable.ic_widgets, Hue.widgets) { nav.open(Dest.WIDGETS) }
         }
     }
 }
@@ -159,7 +296,8 @@ private fun Big(title: Int, text: String, icon: Int, color: Color, modifier: Mod
 private val index: List<Pair<Int, Dest>> = listOf(
     Dest.SET_LOOK to listOf(
         R.string.theme, R.string.dynamic_colour, R.string.accent_title, R.string.pure_black, R.string.glass, R.string.strong_contrast, R.string.text_size, R.string.language, R.string.open_on,
-        R.string.number_style, R.string.call_photo,
+        R.string.number_style, R.string.call_photo, R.string.st_font, R.string.st_background, R.string.st_bar_names, R.string.st_bar_size, R.string.st_order, R.string.st_calm, R.string.st_density, R.string.st_corners,
+        R.string.st_pictures, R.string.st_swipe, R.string.st_icon, R.string.st_styles, R.string.key_shape, R.string.key_weight, R.string.ring_buttons, R.string.answer_left, R.string.call_waves, R.string.call_face,
     ),
     Dest.SET_KEYPAD to listOf(R.string.key_size, R.string.second_alphabet, R.string.key_tones, R.string.key_haptics, R.string.keypad_at_start, R.string.keypad_full, R.string.speed_dial),
     Dest.SET_CALLS to listOf(
@@ -171,6 +309,8 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.SET_RECORDING to listOf(R.string.record_when, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.adb_title),
     Dest.SET_AI to listOf(R.string.ai_auto, R.string.ai_your_key, R.string.ai_other),
     Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto),
+    Dest.DEAD to listOf(R.string.dead_mode, R.string.dead_reply, R.string.dead_tile),
+    Dest.WIDGETS to listOf(R.string.widgets, R.string.w_opacity, R.string.w_panel, R.string.w_dialer, R.string.w_person),
     Dest.PROTECTION to listOf(R.string.protection, R.string.quiet_hours, R.string.busy_mode),
     Dest.LISTS to listOf(R.string.sources),
     Dest.RULES to listOf(R.string.my_rules),
@@ -194,8 +334,7 @@ private fun Found(query: String, nav: Navigator) {
             val s = all[dest]
             val (icon, color) = when {
                 s != null -> s.icon to s.color
-                dest == Dest.SET_ASSISTANT -> R.drawable.ic_assistant to Hue.ai
-                dest == Dest.TRANSFER -> R.drawable.ic_contacts to Hue.contacts
+                dest == Dest.SET_ASSISTANT -> R.drawable.ic_assistant to Hue.assistant
                 else -> R.drawable.ic_shield to Hue.protection
             }
             TileRow(title, s?.let { stringResource(it.title) }?.takeIf { it != title }, icon, color) { nav.open(dest) }

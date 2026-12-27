@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer
 
+import io.github.joynix28.dialer.spam.DeadPass
 import io.github.joynix28.dialer.spam.IncomingInfo
 import io.github.joynix28.dialer.spam.ListParser
 import io.github.joynix28.dialer.spam.QuietHours
@@ -32,6 +33,26 @@ class SpamEngineTest {
             assertEquals(n, SpamAction.SILENCE, v.action)
             assertEquals(SpamPacks.FR_AUTOMATED, v.detail)
         }
+    }
+
+    @Test fun deadModeRefusesEverybodyExceptThoseItNames() {
+        val nobody = fr.copy(dead = DeadPass.NOBODY)
+        val contact = IncomingInfo(null, isContact = true)
+        val favourite = contact.copy(isFavourite = true)
+        fun action(cfg: SpamConfig, info: IncomingInfo) = verdict("0612345678", cfg, info = info).action
+        for (i in listOf(IncomingInfo(null), contact, favourite)) assertEquals(SpamAction.BLOCK, action(nobody, i))
+        assertEquals(SpamReason.DEAD_MODE, verdict("0612345678", nobody).reason)
+        assertEquals(SpamAction.ALLOW, action(fr.copy(dead = DeadPass.FAVOURITES), favourite))
+        assertEquals(SpamAction.BLOCK, action(fr.copy(dead = DeadPass.FAVOURITES), contact))
+        assertEquals(SpamAction.ALLOW, action(fr.copy(dead = DeadPass.CONTACTS), contact))
+        assertEquals(SpamAction.BLOCK, action(fr.copy(dead = DeadPass.CONTACTS), IncomingInfo(null)))
+        // Even with the filter off, even against a rule that lets the number in.
+        assertEquals(SpamAction.BLOCK, verdict("0612345678", nobody.copy(enabled = false), listOf(SpamRule(pattern = "0612345678", type = RuleType.EXACT, action = SpamAction.ALLOW))).action)
+        // The one exception nobody can remove, and the one the user can add.
+        assertEquals(SpamAction.ALLOW, action(nobody, IncomingInfo(null, isEmergency = true)))
+        assertEquals(SpamAction.BLOCK, action(nobody, IncomingInfo(null, repeated = true)))
+        assertEquals(SpamAction.ALLOW, action(nobody.copy(deadRepeatedPass = true), IncomingInfo(null, repeated = true)))
+        assertEquals(SpamAction.BLOCK, verdict(null, nobody.copy(deadRepeatedPass = true), info = IncomingInfo(null, hidden = true, repeated = true)).action)
     }
 
     @Test fun ordinaryNumbersRing() {

@@ -31,6 +31,12 @@ JDK 21, compileSdk 37, minSdk 29.
 - Person colours come from `ui/theme/Person.kt`. No new colour on the call screen.
 - Nothing about a call, a contact or a number may leave the phone, except the call the user asks the
   AI service of their choice to summarise or to answer, after the consent dialog.
+- `system/DeadMode` refuses every call: emergency services always pass, a notification says it is on, and it is read
+  through `Settings.deadNow`, never through `deadMode` alone.
+- A widget is one class in `widget/Widgets.kt`, one `res/xml/widget_*.xml`, one receiver and one line of `WidgetKind`.
+  Its colours come from `widget/Skin.kt`, not from its layout.
+- Icons are written by `tools/icons/phosphor.py`: add a line there, do not draw them by hand.
+- A tab may stand ready beside the one on screen: use `LocalTabShown` before taking the back key or marking things as seen.
 - Something under the finger moves with `ui/components/Glide`, never with `Animatable.snapTo` in a
   coroutine: the end of a quick swipe would be lost.
 - `USE_EXACT_ALARM` serves call-back reminders. Google Play refuses it here: remove it for a Play build.

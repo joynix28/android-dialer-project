@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Drives the app on an emulator: first launch, every main screen, and real (simulated) calls.
 
-Usage: run.py <apk> <output folder>
+Usage: run.py <apk> <output folder> [screens incoming outgoing variants looks dead]
 Saves a picture of each step and the log. Fails when the app crashes or a step cannot be done.
 """
 import base64, os, re, subprocess, sys, time
@@ -106,6 +106,39 @@ def tap(label, exact=False, wait=1.2, must=True, tries=3, lowest=False):
 def tab(label, wait=1.2, must=True):
     """A tab of the bottom bar. Pages can hold a row with the same name."""
     return tap(label, exact=True, wait=wait, must=must, lowest=True)
+
+
+def reach(label, exact=True, wait=1.2, must=True, tries=7):
+    """Scrolls down until this row is on screen, above the floating bar, then touches it."""
+    for i in range(tries):
+        p = find(label, exact)
+        if p and p[1] < 2060:
+            sh(f"input tap {p[0]} {p[1]}")
+            time.sleep(wait)
+            return True
+        sh("input swipe 540 1650 540 900 250"); time.sleep(0.8)
+    if must:
+        problems.append(f"« {label} » not reached by scrolling (after picture {step_no})")
+        shot("missing-" + re.sub(r"\W+", "-", label)[:24])
+    return False
+
+
+def settings(label=None, wait=1.2, must=True):
+    """The settings tab from its top, then one of its pages."""
+    launch(); tab("Réglages", wait=0.8)
+    sh("input swipe 540 700 540 1900 120"); time.sleep(0.8)
+    return reach(label, wait=wait, must=must) if label else True
+
+
+def finger(points, name=None):
+    """A slow finger, with a picture taken while it is still down."""
+    (x, y), *rest = points
+    sh(f"input motionevent DOWN {x} {y}")
+    for x, y in rest:
+        sh(f"input motionevent MOVE {x} {y}")
+    if name:
+        shot(name)
+    sh(f"input motionevent UP {x} {y}"); time.sleep(1)
 
 
 def see(label, tries=4):
@@ -271,7 +304,7 @@ def onboarding():
 def import_photos():
     """More > Import and export > Import a file, through the system's file picker."""
     tap("Masquer le clavier", must=False, tries=1)
-    tab("Plus"); tap("Importer et exporter", exact=True); shot("import-export")
+    settings("Importer et exporter"); shot("import-export")
     tap("Importer un fichier", exact=True, wait=3); shot("file-picker")
     if not tap("contacts.vcf", must=False, tries=2, wait=4):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=4)
@@ -322,10 +355,16 @@ def screens():
     sh("input swipe 500 1500 500 900 250"); time.sleep(1); shot("contacts-scrolled"); sh("input swipe 500 900 500 1700 250"); time.sleep(1)
     tap("Camille Berthelot"); shot("contact"); sh("input swipe 500 1700 500 500 250"); time.sleep(1); shot("contact-scrolled"); back()
     tab("Favoris"); shot("favourites")
-    tab("Plus"); shot("more")
-    sh("input swipe 500 1800 500 500 250"); time.sleep(1); shot("more-bottom"); sh("input swipe 500 500 500 1900 200"); time.sleep(1)
+    # The pages and the drop follow the finger, on the list as on the bar.
+    tab("Appels", must=False); sh("input swipe 900 900 200 900 260"); time.sleep(1); see("Nouveau contact"); shot("swiped-to-contacts")
+    finger([(850, 900), (760, 900), (640, 900), (520, 900), (400, 900)], "sliding-pages")
+    tab("Appels", must=False); p = find("Appels", True, True)
+    if p: finger([(p[0], p[1]), (p[0] + 60, p[1]), (p[0] + 120, p[1]), (p[0] + 170, p[1])], "sliding-drop")
+    tab("Appels", must=False)
+    settings(); shot("more")
+    sh("input swipe 500 1800 500 700 250"); time.sleep(1); shot("more-middle"); sh("input swipe 500 1800 500 400 250"); time.sleep(1); shot("more-bottom")
     for page, name in (("Protection", "protection"), ("Enregistrements", "recordings"), ("Assistant", "assistant")):
-        if tap(page, exact=True):
+        if settings(page):
             shot(name)
             if name == "protection":
                 sh("input swipe 500 1700 500 500 250"); time.sleep(1)
@@ -333,11 +372,11 @@ def screens():
             if name == "assistant":
                 if tap("Voir un exemple", must=False): time.sleep(9); shot("assistant-demo"); back()
             back()
-    for query, page, name in (("vibration", "Vibration", "ringtones"), ("propos", "Délais proposés", "replies"), ("liquide", "Verre liquide", "look"), ("service", "Service", "ai"),
+    for query, page, name in (("vibration", "Vibration", "ringtones"), ("propos", "Délais proposés", "replies"), ("service", "Service", "ai"),
                               ("touches", "Taille des touches", "keypad-settings"), ("poche", "Mode poche", "call-settings"), ("dossier", "Dossier", "recorder"),
                               ("wi-fi", "Appels Wi-Fi", "network"), ("micro", "Micro", "tests"), ("batterie", "Pas de restriction de batterie", "health")):
         launch()
-        tab("Plus", wait=0.6, must=False)
+        tab("Réglages", wait=0.6, must=False)
         tap("Effacer", exact=True, wait=0.4, must=False, tries=1)
         tap("Rechercher un réglage", wait=0.6, must=False, tries=1)
         sh(f"input text '{query}'"); time.sleep(1)
@@ -411,6 +450,62 @@ def outgoing():
     sh("am start -a android.intent.action.DIAL -d tel:0899123456"); time.sleep(2); tap("Appeler", exact=True, wait=2); shot("premium-question"); tap("Annuler", must=False); back()
 
 
+def looks():
+    """Every part of the personalisation page, two whole styles, and the widgets."""
+    if not settings("Personnaliser"):
+        return
+    for part in ("Styles", "Couleurs", "Verre et barre", "Texte", "Listes", "Clavier", "Écran d'appel", "Icône"):
+        p = find(part, True)
+        if not p:
+            sh("input swipe 900 720 300 720 200"); time.sleep(0.8); p = find(part, True)
+        if not p:
+            problems.append(f"personalisation: « {part} » not found"); continue
+        sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.3); shot("style-" + re.sub(r"\W+", "-", part))
+        if part in ("Couleurs", "Clavier", "Écran d'appel", "Listes"):
+            sh("input swipe 540 1900 540 1100 250"); time.sleep(0.8); shot("style-" + re.sub(r"\W+", "-", part) + "-2")
+    for style in ("Bonbon", "Papier", "Nuit", "Océan"):
+        settings("Personnaliser"); tap("Styles", exact=True, must=False)
+        if tap(style, exact=True, wait=2, must=False) or reach(style, must=False):
+            shot("look-" + style); launch(); tab("Appels", must=False); shot("look-" + style + "-calls")
+            if style in ("Bonbon", "Nuit"):
+                tap("Clavier", exact=True, must=False, lowest=True); shot("look-" + style + "-keypad")
+                back(); settle(); gsm("call 0639981240"); time.sleep(5); shot("look-" + style + "-ringing"); gsm("cancel 0639981240"); time.sleep(3)
+        else:
+            problems.append(f"style « {style} » not found")
+    settings("Personnaliser"); tap("Styles", exact=True, must=False); tap("Fraîcheur", exact=True, wait=1.5, must=False)
+    if settings("Widgets"):
+        shot("widgets")
+        for i in range(7):
+            sh("input swipe 540 1800 540 700 300"); time.sleep(1.2); shot(f"widgets-{i + 2}")
+
+
+def dead():
+    """Refuses a call without a ring, says so, and stops when asked."""
+    settle()
+    if not settings("Mode mort"):
+        return
+    shot("dead-off"); tap("Mode mort", exact=True, wait=1.5, lowest=True, must=False)
+    on = "dead_mode\">true" in sh(f"cat /data/data/{PKG}/shared_prefs/settings.xml")
+    if not on:
+        p = box("Mode mort"); print("  dead mode is still off", p); tap("Jusqu'à l'arrêt", exact=True, wait=1.5)
+    shot("dead-on")
+    tap("Envoyer un SMS", exact=True, must=False); sh("input swipe 540 1700 540 900 250"); time.sleep(1); shot("dead-message")
+    launch(); tab("Appels", must=False); shot("dead-banner")
+    sh("input keyevent 3"); time.sleep(1)
+    gsm("call 0639985511"); time.sleep(3)
+    if ringing_now():
+        problems.append("dead mode: the phone rings")
+    if "RINGING" in sh("dumpsys telecom | grep -m3 'state=RINGING'"):
+        problems.append("dead mode: the call was not refused")
+    shot("dead-call"); gsm("cancel 0639985511"); time.sleep(2)
+    sh("cmd statusbar expand-notifications"); time.sleep(2); shot("dead-notification")
+    tap("Désactiver", exact=True, must=False, wait=2); sh("cmd statusbar collapse"); time.sleep(1)
+    gsm("call 0639985512"); time.sleep(6)
+    if "RINGING" not in sh("dumpsys telecom | grep -m3 'state=RINGING'"):
+        problems.append("after dead mode: a call no longer rings")
+    shot("dead-over"); gsm("cancel 0639985512"); time.sleep(3)
+
+
 def variants():
     settle()
 
@@ -439,7 +534,8 @@ def variants():
 
 def main():
     prepare()
-    for part in (onboarding, screens, incoming, outgoing, variants):
+    wanted = sys.argv[3:] or ["screens", "incoming", "outgoing", "variants"]
+    for part in [onboarding] + [globals()[w] for w in wanted]:
         print("==", part.__name__, flush=True)
         try:
             part()

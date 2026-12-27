@@ -27,8 +27,9 @@ import rikka.shizuku.Shizuku
  * asks whether the service answers: no work, no wake-up of its own.
  */
 object ShizukuWatch {
-    enum class State(@StringRes val text: Int) {
-        NOT_INSTALLED(R.string.shizuku_state_missing), STOPPED(R.string.shizuku_state_stopped), NOT_ALLOWED(R.string.shizuku_state_refused), READY(R.string.shizuku_state_ready)
+    enum class State(@StringRes val text: Int, @StringRes val brief: Int) {
+        NOT_INSTALLED(R.string.shizuku_state_missing, R.string.shizuku_brief_missing), STOPPED(R.string.shizuku_state_stopped, R.string.shizuku_brief_stopped),
+        NOT_ALLOWED(R.string.shizuku_state_refused, R.string.shizuku_brief_refused), READY(R.string.shizuku_state_ready, R.string.shizuku_brief_ready)
     }
 
     private const val PACKAGE = "moe.shizuku.privileged.api"

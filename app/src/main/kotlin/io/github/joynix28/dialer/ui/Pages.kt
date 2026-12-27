@@ -4,10 +4,13 @@ package io.github.joynix28.dialer.ui
 import androidx.compose.runtime.Composable
 import io.github.joynix28.dialer.ui.screens.AboutPage
 import io.github.joynix28.dialer.ui.screens.AdbPage
+import io.github.joynix28.dialer.ui.screens.AiPage
+import io.github.joynix28.dialer.ui.screens.AssistantPage
 import io.github.joynix28.dialer.ui.screens.BackupPage
 import io.github.joynix28.dialer.ui.screens.CallSettingsPage
 import io.github.joynix28.dialer.ui.screens.CodesPage
 import io.github.joynix28.dialer.ui.screens.ContactPage
+import io.github.joynix28.dialer.ui.screens.DeadPage
 import io.github.joynix28.dialer.ui.screens.EditContactPage
 import io.github.joynix28.dialer.ui.screens.FilteredPage
 import io.github.joynix28.dialer.ui.screens.HealthPage
@@ -15,21 +18,20 @@ import io.github.joynix28.dialer.ui.screens.HistoryPage
 import io.github.joynix28.dialer.ui.screens.KeypadSettingsPage
 import io.github.joynix28.dialer.ui.screens.ListsPage
 import io.github.joynix28.dialer.ui.screens.LookPage
-import io.github.joynix28.dialer.ui.screens.AiPage
-import io.github.joynix28.dialer.ui.screens.AssistantPage
 import io.github.joynix28.dialer.ui.screens.NetworkPage
-import io.github.joynix28.dialer.ui.screens.RepliesPage
-import io.github.joynix28.dialer.ui.screens.RingPage
-import io.github.joynix28.dialer.ui.screens.SummaryPage
-import io.github.joynix28.dialer.ui.screens.TestsPage
-import io.github.joynix28.dialer.ui.screens.TransferPage
 import io.github.joynix28.dialer.ui.screens.NumberPage
 import io.github.joynix28.dialer.ui.screens.PickContactPage
 import io.github.joynix28.dialer.ui.screens.ProtectionPage
 import io.github.joynix28.dialer.ui.screens.RecorderPage
 import io.github.joynix28.dialer.ui.screens.RecordingsPage
+import io.github.joynix28.dialer.ui.screens.RepliesPage
+import io.github.joynix28.dialer.ui.screens.RingPage
 import io.github.joynix28.dialer.ui.screens.RulesPage
 import io.github.joynix28.dialer.ui.screens.SpeedDialPage
+import io.github.joynix28.dialer.ui.screens.SummaryPage
+import io.github.joynix28.dialer.ui.screens.TestsPage
+import io.github.joynix28.dialer.ui.screens.TransferPage
+import io.github.joynix28.dialer.ui.screens.WidgetsPage
 
 @Composable
 fun Pages(route: Route, nav: Navigator) = when (route.dest) {
@@ -62,4 +64,6 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.DEMO -> io.github.joynix28.dialer.ui.call.AssistantDemo(nav::back)
     Dest.SUMMARY -> SummaryPage(route.arg, nav)
     Dest.TESTS -> TestsPage(nav)
+    Dest.DEAD -> DeadPage(nav)
+    Dest.WIDGETS -> WidgetsPage(nav)
 }

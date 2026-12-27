@@ -9,6 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneNumbersTest {
+    @Test fun messagesOnlyLeaveForNumbersThatReceiveThem() {
+        for (n in listOf("0612345678", "+33712345678", "0033612345678", "+447911123456")) assertTrue(n, PhoneNumbers.mayGetTexts(n, "FR"))
+        for (n in listOf("0142001122", "0899112233", "0912345678", "3646", "17", "", null)) assertFalse("$n", PhoneNumbers.mayGetTexts(n, "FR"))
+        assertTrue(PhoneNumbers.mayGetTexts("2025550123", "US"))
+    }
+
     @Test fun allFrenchSpellingsShareOneKey() {
         val forms = listOf("06 12 34 56 78", "+33 6 12 34 56 78", "0033612345678", "+33 (0)6 12 34 56 78", "06.12.34.56.78")
         assertEquals(setOf("33612345678"), forms.map { PhoneNumbers.key(it, "FR") }.toSet())

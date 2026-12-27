@@ -30,11 +30,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -42,8 +48,11 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.joynix28.dialer.core.GlassLevel
+import kotlin.math.ceil
+import androidx.compose.ui.graphics.Path as ComposePath
 
 /**
  * Liquid glass. What lies behind is recorded once per frame, blurred a little, then seen through a
@@ -128,6 +137,38 @@ fun Modifier.glass(
     }.border(0.8.dp, edge, shape)
 }
 
+/**
+ * A drop of glass that moves over this surface. Its place, its shape and its strength are read while
+ * drawing: a drop that follows a finger costs no layout and no recomposition.
+ *
+ * @param box where it is, in the pixels of this surface; it may leave its bounds.
+ * @param force 0 a flat mark, 1 a full lens.
+ * @param picture what lies under it, drawn in the coordinates of this surface.
+ */
+@Composable
+fun Modifier.glassDrop(state: GlassState, tint: Color, rest: Float, moving: Float, box: () -> Rect, force: () -> Float, picture: DrawScope.() -> Unit): Modifier {
+    val layer = rememberGraphicsLayer()
+    val dark = LocalDark.current
+    val path = remember { ComposePath() }
+    val lens = if (state.enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) remember { Lens.create() } else null
+    return drawBehind {
+        val b = box()
+        if (b.width < 2f || b.height < 2f) return@drawBehind
+        val f = force().coerceIn(0f, 1f)
+        if (lens != null && f > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            layer.renderEffect = lens.effect(Size(b.width, b.height), b.height / 2, 0f, tint.copy(alpha = rest + (moving - rest) * f), density, dark, f * 0.8f, f).asComposeRenderEffect()
+            layer.record(size = IntSize(ceil(b.width).toInt(), ceil(b.height).toInt())) {
+                translate(-b.left, -b.top) { scale(1f + 0.07f * f, 1f + 0.07f * f, b.center) { picture() } }
+            }
+            translate(b.left, b.top) { drawLayer(layer) }
+        } else {
+            path.rewind()
+            path.addRoundRect(RoundRect(b, CornerRadius(b.height / 2)))
+            clipPath(path) { picture(); drawRect(tint.copy(alpha = rest), b.topLeft, b.size) }
+        }
+    }
+}
+
 /** Soft shadow around a floating piece of glass. Nothing is drawn under it: glass would show it. */
 fun Modifier.lift(corner: Dp): Modifier = composed {
     val dark = LocalDark.current
@@ -150,13 +191,14 @@ fun Modifier.lift(corner: Dp): Modifier = composed {
 /** One shader per surface; its effect is rebuilt only when something it depends on changes. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class Lens private constructor(private val shader: RuntimeShader) {
-    private data class Look(val size: Size, val corner: Float, val blur: Float, val tint: Color, val density: Float, val dark: Boolean, val press: Float)
+    private data class Look(val size: Size, val corner: Float, val blur: Float, val tint: Color, val density: Float, val dark: Boolean, val press: Float, val force: Float)
 
     private var look: Look? = null
     private var effect: RenderEffect? = null
 
-    fun effect(size: Size, corner: Float, blur: Float, tint: Color, density: Float, dark: Boolean, press: Float): RenderEffect {
-        val now = Look(size, corner, blur, tint, density, dark, press)
+    /** @param force 0 a flat pane that only takes the tint, 1 a full lens. */
+    fun effect(size: Size, corner: Float, blur: Float, tint: Color, density: Float, dark: Boolean, press: Float, force: Float = 1f): RenderEffect {
+        val now = Look(size, corner, blur, tint, density, dark, press, force)
         effect?.takeIf { now == look }?.let { return it }
         val half = size.minDimension / 2
         // A big panel gets a rim of 26 dp, a small button one that leaves its centre flat.
@@ -164,11 +206,11 @@ private class Lens private constructor(private val shader: RuntimeShader) {
         shader.setFloatUniform("size", size.width, size.height)
         shader.setFloatUniform("corner", minOf(corner, half))
         shader.setFloatUniform("rim", rim)
-        shader.setFloatUniform("bend", rim * 1.25f)
+        shader.setFloatUniform("bend", rim * 1.25f * force)
         shader.setFloatUniform("split", 0.10f)
         shader.setFloatUniform("tint", tint.red, tint.green, tint.blue, tint.alpha)
-        shader.setFloatUniform("light", if (dark) 0.62f else 0.9f)
-        shader.setFloatUniform("shade", if (dark) 0.05f else 0.16f)
+        shader.setFloatUniform("light", (if (dark) 0.62f else 0.9f) * (0.25f + 0.75f * force))
+        shader.setFloatUniform("shade", (if (dark) 0.05f else 0.16f) * force)
         shader.setFloatUniform("px", density)
         shader.setFloatUniform("press", press)
         val bent = RenderEffect.createRuntimeShaderEffect(shader, "content")

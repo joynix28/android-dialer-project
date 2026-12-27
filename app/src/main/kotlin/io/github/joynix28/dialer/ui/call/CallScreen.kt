@@ -86,10 +86,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.Summaries
+import io.github.joynix28.dialer.core.AnswerStyle
+import io.github.joynix28.dialer.core.CallAvatar
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
+import io.github.joynix28.dialer.core.RingButton
 import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.recording.RecorderUi
 import io.github.joynix28.dialer.spam.SpamAction
@@ -118,7 +121,9 @@ import io.github.joynix28.dialer.ui.screens.rememberAiReady
 import io.github.joynix28.dialer.ui.screens.report33700
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
+import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.PersonTone
+import io.github.joynix28.dialer.ui.theme.Persons
 import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import io.github.joynix28.dialer.ui.theme.rememberTone
@@ -142,7 +147,11 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
     val raw = last ?: return Box(Modifier.fillMaxSize().background(Color.Black))
     val call = rememberLockedView(raw)
     val alert = call.caller == null && (call.verdict?.action ?: SpamAction.ALLOW) != SpamAction.ALLOW
-    val target = rememberTone(if (call.conference) null else call.name, alert)
+    val scene by Graph.settings.callScene.flow.collectAsStateWithLifecycle()
+    val waves by Graph.settings.callWaves.flow.collectAsStateWithLifecycle()
+    val look = LocalLook.current
+    val who = if (call.conference) null else call.name
+    val target = remember(who, alert, scene, look) { if (alert) Persons.alert else Persons.scene(scene, who, look) }
     val deep by animateColorAsState(target.deep, tween(420), label = "deep")
     val base by animateColorAsState(target.base, tween(420), label = "base")
     CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -150,9 +159,10 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
         val glass = rememberGlassState(level)
         val photo = rememberCallPhoto(call)
         val anchor = remember { RingsAnchor() }
+        val picture = rememberCallPicture()
         val waiting = call.phase == CallPhase.RINGING || call.phase == CallPhase.DIALING
         // The rings only move while somebody waits: a long call must not keep the screen busy.
-        val beat: () -> Float = if (waiting) {
+        val beat: () -> Float = if (waiting && waves && !look.calm) {
             val wave = rememberInfiniteTransition(label = "wave")
             val v = wave.animateFloat(0f, 1f, infiniteRepeatable(tween(2100, easing = LinearEasing)), label = "phase")
             // Thirty steps a second: slow circles look the same, and the glass above them is drawn half as often.
@@ -161,7 +171,7 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
         } else ({ 0.55f })
         CompositionLocalProvider(LocalCallGlass provides glass) {
             Box(Modifier.fillMaxSize()) {
-                CallBackdrop(PersonTone(base, deep), photo, anchor, 52.dp, if (waiting) 0.24f else 0.15f, beat, Modifier.glassSource(glass))
+                CallBackdrop(target.copy(base = base, deep = deep), photo ?: picture.takeIf { !alert }, anchor, 52.dp, if (!waves) 0f else if (waiting) 0.24f else 0.15f, beat, Modifier.glassSource(glass))
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val wide = maxWidth > maxHeight && maxHeight < 560.dp
                     // Sizes follow the height so that the smallest phones keep every button on screen.
@@ -173,6 +183,54 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
                     var opened by remember(call.id) { mutableStateOf(false) }
                     if (covered && !opened) PocketLock { opened = true }
                 }
+            }
+        }
+    }
+}
+
+/** The ringing screen in small, with the choices made so far. */
+@Composable
+fun CallPreview() {
+    val s = Graph.settings
+    val scene by s.callScene.flow.collectAsStateWithLifecycle()
+    val face by s.callAvatar.flow.collectAsStateWithLifecycle()
+    val waves by s.callWaves.flow.collectAsStateWithLifecycle()
+    val style by s.answerStyle.flow.collectAsStateWithLifecycle()
+    val left by s.answerLeft.flow.collectAsStateWithLifecycle()
+    val shown by s.ringButtons.flow.collectAsStateWithLifecycle()
+    val level by s.glass.flow.collectAsStateWithLifecycle()
+    val look = LocalLook.current
+    val name = "Léa Martin"
+    val tone = remember(scene, look) { Persons.scene(scene, name, look) }
+    val glass = rememberGlassState(level)
+    val picture = rememberCallPicture()
+    CompositionLocalProvider(LocalCallGlass provides glass, LocalContentColor provides Color.White) {
+        Box(Modifier.fillMaxSize()) {
+            // Its rings are drawn here: the backdrop's own are placed on the whole window.
+            CallBackdrop(tone, picture, null, 0.dp, 0f, { 0f }, Modifier.glassSource(glass))
+            Row(Modifier.fillMaxSize().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(stringResource(R.string.call_incoming), style = MaterialTheme.typography.labelMedium)
+                    Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("06 12 34 56 78", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (face != CallAvatar.NONE) Avatar(name, null, 66.dp * face.scale, if (waves) Modifier.rings(2, 12.dp, 0.2f) else Modifier, inverse = true)
+            }
+            Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable fun dot(icon: Int, color: Color, size: Dp) = Box(Modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) { AppIcon(icon, tint = Color.White, modifier = Modifier.size(size * 0.5f)) }
+                val pale = Color.White.copy(alpha = 0.2f)
+                if (RingButton.SILENCE.name in shown) dot(R.drawable.ic_volume_off, pale, 34.dp)
+                if (RingButton.MESSAGE.name in shown) dot(R.drawable.ic_message, pale, 34.dp)
+                if (RingButton.REMIND.name in shown) dot(R.drawable.ic_schedule, pale, 34.dp)
+                val green: @Composable () -> Unit = {
+                    if (style == AnswerStyle.BUTTONS) dot(R.drawable.ic_call, CallColors.answer, 44.dp)
+                    else Row(Modifier.width(112.dp).height(44.dp).callGlass(22.dp).padding(4.dp), horizontalArrangement = if (left) Arrangement.End else Arrangement.Start) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call, tint = CallColors.answer, modifier = Modifier.size(19.dp)) }
+                    }
+                }
+                if (left) green()
+                dot(R.drawable.ic_call_end, CallColors.hangUp, 44.dp)
+                if (!left) green()
             }
         }
     }
@@ -261,9 +319,11 @@ private fun Identity(ui: CallsUi, call: UiCall, stage: Stage, noAvatar: Boolean,
             }
         }
         if (stage == Stage.TALKING) RecordingChip()
-        if (!noAvatar) BoxWithConstraints(Modifier.weight(1f, fill = !wide).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        val face by Graph.settings.callAvatar.flow.collectAsStateWithLifecycle()
+        if (!noAvatar && face == CallAvatar.NONE && !wide) Spacer(Modifier.weight(1f))
+        if (!noAvatar && face != CallAvatar.NONE) BoxWithConstraints(Modifier.weight(1f, fill = !wide).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
             val room = minOf(maxWidth, maxHeight)
-            val size by animateDpAsState(minOf(if (ringing || stage == Stage.TALKING && tall) 148.dp else 104.dp, room), tween(320), label = "avatar")
+            val size by animateDpAsState(minOf((if (ringing || stage == Stage.TALKING && tall) 148.dp else 104.dp) * face.scale, room), tween(320), label = "avatar")
             if (size > 40.dp) Avatar(if (call.conference) "" else call.name.orEmpty(), call.caller?.photoUri, size, Modifier.anchor(anchor), inverse = true)
         }
         if (stage == Stage.TALKING || ringing) NoteLine(call)

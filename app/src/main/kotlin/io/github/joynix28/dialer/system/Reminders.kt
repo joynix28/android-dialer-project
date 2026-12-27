@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.PhoneNumbers
+import io.github.joynix28.dialer.widget.Widgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -28,6 +29,7 @@ object Reminders {
         val at = System.currentTimeMillis() + minutes * 60_000L
         store(ctx).edit().putString(number, "$at|" + name.orEmpty()).apply()
         set(ctx, number, name, at)
+        Widgets.refresh(ctx)
     }
 
     private fun set(ctx: Context, number: String, name: String?, at: Long) {
@@ -46,6 +48,14 @@ object Reminders {
             set(ctx, number, v.substringAfter('|').ifBlank { null }, maxOf(at, soon))
         }
     }
+
+    data class Planned(val number: String, val name: String?, val at: Long)
+
+    /** Those still to come, the next one first. */
+    fun all(ctx: Context): List<Planned> = store(ctx).all.mapNotNull { (n, v) ->
+        val t = (v as? String)?.substringBefore('|')?.toLongOrNull() ?: return@mapNotNull null
+        Planned(n, v.substringAfter('|').ifBlank { null }, t)
+    }.sortedBy { it.at }
 
     internal fun forget(ctx: Context, number: String) = store(ctx).edit().remove(number).apply()
 
@@ -69,6 +79,7 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val number = intent.data?.schemeSpecificPart ?: return
         Reminders.forget(context, number)
+        Widgets.refresh(context)
         val pending = goAsync()
         Graph.scope.launch(Dispatchers.IO) {
             try {

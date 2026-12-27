@@ -29,9 +29,13 @@ THIRD-PARTY CODE INCLUDED IN THIS REPOSITORY
   Call recording engine, in app/src/main/kotlin/dev/lyo/callrec, userservice/ and
   aidl/. Adapted for this app; the original package name dev.lyo.callrec is kept.
 
+  Phosphor Icons, Copyright (c) 2023 Phosphor Icons, MIT License (text in LICENSES)
+  https://github.com/phosphor-icons/core
+  Icons in app/src/main/res/drawable/ic_*.xml, converted by tools/icons/phosphor.py.
+
   Material Symbols, by Google, Apache License 2.0
   https://github.com/google/material-design-icons
-  Icons in app/src/main/res/drawable/ic_*.xml, converted to Android vectors.
+  The handset of the app icon, in app/src/main/res/drawable/launcher_*.xml.
 
 IDEAS AND METHODS FOLLOWED CLOSELY
 
@@ -45,6 +49,11 @@ IDEAS AND METHODS FOLLOWED CLOSELY
   SparkTour, article on speaking into a call with MODE_CALL_REDIRECT
   agent-line, pull request 33, on the attributes such a track needs
   Read before writing userservice/.../CallBridge.kt. No code copied.
+
+  PrismalAGSL, by Saurav Sajeev, MIT License
+  https://github.com/styropyr0/PrismalAGSL
+  The idea of a drop that shows the tabs in colour and stretches as it moves. The code
+  in ui/AppShell.kt and ui/theme/Glass.kt was written for this app.
 
 PUBLIC DATA, downloaded by the app when the user switches it on
 
