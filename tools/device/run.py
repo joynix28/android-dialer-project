@@ -5,7 +5,7 @@
 Usage: run.py <apk> <output folder>
 Saves a picture of each step and the log. Fails when the app crashes or a step cannot be done.
 """
-import os, re, subprocess, sys, time
+import base64, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
@@ -55,7 +55,7 @@ def find(label, exact=False):
     want = label.lower()
     for n in tree():
         for a in ("text", "content-desc"):
-            v = n.get(a, "").lower()
+            v = re.sub(r"[\u00a0\u202f]", " ", n.get(a, "")).lower()
             if v == want or (not exact and want in v):
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
                 if x2 > x1 and y2 > y1:
@@ -63,13 +63,21 @@ def find(label, exact=False):
     return None
 
 
+def front():
+    return PKG in sh("dumpsys window | grep mCurrentFocus")
+
+
 def tap(label, exact=False, wait=1.2, must=True, tries=3):
-    for _ in range(tries):
+    for i in range(tries):
         p = find(label, exact)
         if p:
             sh(f"input tap {p[0]} {p[1]}")
             time.sleep(wait)
             return True
+        # One "back" too many leaves the app: come back to it instead of failing all that follows.
+        if i == 0 and not front():
+            print("  the app was not in front, looking for", label, flush=True)
+            launch()
         time.sleep(1)
     if must:
         problems.append(f"« {label} » not found on screen (after picture {step_no})")
@@ -105,7 +113,20 @@ def gsm(cmd):
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def contact(name, number, starred=0, photo=None):
+def vcard():
+    """A file like those written by phones, with pictures: read by the app's own import."""
+    lines = []
+    for first, last, number, photo in (("Inès", "Marchand", "+33639981240", "ines"), ("Papa", "", "0199004518", "papa"), ("Camille", "Berthelot", "+33639982761", "camille")):
+        with open(f"{HERE}/photos/{photo}.jpg", "rb") as f:
+            data = base64.b64encode(f.read()).decode()
+        lines += ["BEGIN:VCARD", "VERSION:3.0", f"N:{last};{first};;;", "FN:" + f"{first} {last}".strip(), f"TEL;TYPE=CELL:{number}", "PHOTO;ENCODING=b;TYPE=JPEG:" + data[:44]]
+        lines += [" " + data[i:i + 74] for i in range(44, len(data), 74)] + ["END:VCARD"]
+    with open("contacts.vcf", "w", newline="") as f:
+        f.write("\r\n".join(lines) + "\r\n")
+    adb("push", "contacts.vcf", "/sdcard/Download/contacts.vcf")
+
+
+def contact(name, number, starred=0):
     first, _, last = name.partition(" ")
     out = sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_name:n: --bind account_type:n:")
     rid = re.findall(r"_id=(\d+)", sh("content query --uri content://com.android.contacts/raw_contacts --projection _id"))
@@ -118,9 +139,6 @@ def contact(name, number, starred=0, photo=None):
     sh(f"{d}phone_v2 --bind data1:s:'{number}' --bind data2:i:2")
     if starred:
         sh(f"content update --uri content://com.android.contacts/raw_contacts/{r} --bind starred:i:1")
-    if photo:
-        with open(f"{HERE}/photos/{photo}.jpg", "rb") as f:
-            subprocess.run(["adb", "shell", f"content write --uri content://com.android.contacts/raw_contacts/{r}/display_photo"], stdin=f, timeout=60)
 
 
 def call_log(number, kind, minutes_ago, seconds):
@@ -139,8 +157,8 @@ def prepare():
     sh(f"appops set {PKG} USE_FULL_SCREEN_INTENT allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow")
     # A French SIM, so that prices, ranges and formats are those of France.
     sh("setprop gsm.sim.operator.iso-country fr; setprop gsm.operator.iso-country fr")
-    people = [("Inès Marchand", "+33639981240", 1, "ines"), ("Papa", "0199004518", 1, "papa"), ("Camille Berthelot", "+33639982761", 1, "camille"), ("Yanis", "0639984402", 1),
-              ("Garage du Port", "0199001177", 0), ("Lina Costa", "0639985510", 0), ("Mamie", "0199003322", 0), ("Théo Rivière", "0639986677", 0),
+    vcard()
+    people = [("Yanis", "0639984402", 1), ("Garage du Port", "0199001177", 0), ("Lina Costa", "0639985510", 0), ("Mamie", "0199003322", 0), ("Théo Rivière", "0639986677", 0),
               ("Élodie Nowak", "0639987788", 0), ("Zoé", "0639989900", 0), ("Karim Haddad", "0639981111", 0), ("Bureau", "0199008800", 0)]
     for p in people:
         contact(*p)
@@ -185,18 +203,42 @@ def onboarding():
     tap("Démarrer")
 
 
+def import_photos():
+    """More > Contacts and Google > Import a file, through the system's file picker."""
+    tap("Masquer le clavier", must=False, tries=1)
+    tap("Plus", exact=True); tap("Contacts et Google", exact=True); shot("accounts")
+    tap("Importer un fichier", exact=True, wait=3); shot("file-picker")
+    if not tap("contacts.vcf", must=False, tries=2, wait=4):
+        tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=4)
+    shot("imported")
+    n = sh("content query --uri content://com.android.contacts/contacts --projection display_name:photo_uri").count("photo_uri=content")
+    print("  contacts with a photo:", n)
+    if n < 3:
+        problems.append(f"import: {n} photos instead of 3")
+    for who in ("Inès Marchand", "Papa", "Camille Berthelot"):
+        sh(f"content update --uri content://com.android.contacts/contacts --bind starred:i:1 --where \"display_name='{who}'\"")
+    launch(); back(); launch()
+    tap("Appels", exact=True, must=False); time.sleep(1)
+
+
 def screens():
     time.sleep(2); shot("calls-keypad")
+    import_photos(); shot("calls-photos")
+    if not find("4, "):
+        tap("Appels", exact=True)
     for k in "4637":
         tap(k + ", ", wait=0.4)
     time.sleep(1); shot("t9-ines"); see("Inès Marchand")
     tap("Clavier en plein écran", wait=1.5); shot("keypad-full")
-    tap("Effacer", wait=0.3, must=False)
+    b = find("Effacer")
+    if b:
+        sh(f"input swipe {b[0]} {b[1]} {b[0]} {b[1]} 900"); time.sleep(0.5)
     for k in "899123456":
         tap(k if k == "1" else k + ", ", wait=0.15, must=False)
     shot("keypad-full-number")
-    tap("Ajouter un contact", wait=2, must=False); shot("quick-save"); back(2)
-    tap("Réduire le clavier", wait=1.5, must=False); back(); time.sleep(1)
+    tap("Ajouter aux contacts", wait=2, must=False); shot("quick-save"); back(); shot("quick-save-closed")
+    # A quick pull down with the finger, as people do.
+    sh("input swipe 540 330 540 1500 160"); time.sleep(1.5); shot("keypad-pulled-down")
     tap("Masquer le clavier", must=False); shot("calls-list")
     tap("Garage du Port", wait=1.5, must=False); shot("calls-actions")
     tap("Contacts", exact=True); shot("contacts"); see("Camille Berthelot")
@@ -205,33 +247,48 @@ def screens():
     tap("Favoris", exact=True); shot("favourites")
     tap("Plus", exact=True); shot("more")
     sh("input swipe 500 1800 500 500 250"); time.sleep(1); shot("more-bottom"); sh("input swipe 500 500 500 1900 200"); time.sleep(1)
-    for page, name in (("Protection", "protection"), ("Enregistrements", "recordings"), ("Assistant", "assistant"), ("Contacts et Google", "accounts")):
+    for page, name in (("Protection", "protection"), ("Enregistrements", "recordings"), ("Assistant", "assistant")):
         if tap(page, exact=True):
             shot(name)
             if name == "protection":
                 sh("input swipe 500 1700 500 500 250"); time.sleep(1)
                 if tap("Listes et sources", must=False): shot("sources"); back()
             if name == "assistant":
-                if tap("Voir un exemple", must=False): time.sleep(9); shot("assistant-demo"); tap("Raccrocher", must=False)
+                if tap("Voir un exemple", must=False): time.sleep(9); shot("assistant-demo"); back()
             back()
     for query, page, name in (("vibration", "Vibration", "ringtones"), ("propos", "Délais proposés", "replies"), ("liquide", "Verre liquide", "look"), ("service", "Service", "ai"),
                               ("touches", "Taille des touches", "keypad-settings"), ("poche", "Mode poche", "call-settings"), ("dossier", "Dossier", "recorder"),
                               ("wi-fi", "Appels Wi-Fi", "network"), ("micro", "Micro", "tests"), ("batterie", "Pas de restriction de batterie", "health")):
-        if not tap("Rechercher un réglage", wait=0.6, must=False, tries=1):
-            tap("Effacer", exact=True, wait=0.4, must=False, tries=1)
-            tap("Rechercher un réglage", wait=0.6, must=False, tries=1)
+        launch()
+        tap("Plus", exact=True, must=False, tries=1, wait=0.6)
+        tap("Effacer", exact=True, wait=0.4, must=False, tries=1)
+        tap("Rechercher un réglage", wait=0.6, must=False, tries=1)
         sh(f"input text '{query}'"); time.sleep(1)
         if name == "ringtones": shot("settings-search")
-        if tap(page, exact=True, must=False, tries=1): shot(name); back()
-        else: print("  page not found:", page); shot("search-" + name)
-    tap("Effacer", exact=True, must=False, tries=1); back(); launch(); tap("Appels", exact=True, must=False)
+        if tap(page, exact=True, must=False, tries=1):
+            shot(name)
+            if name in ("health", "network", "look"):
+                sh("input swipe 500 1700 500 500 250"); time.sleep(1); shot(name + "-bottom")
+            back()
+        else:
+            problems.append(f"settings search: « {page} » not found with « {query} »"); shot("search-" + name)
+    launch(); tap("Effacer", exact=True, must=False, tries=1); tap("Appels", exact=True, must=False)
+
+
+def ringing_now():
+    """Android's own list of players tells whether a ringtone is really playing."""
+    return [l.strip() for l in sh("dumpsys audio").splitlines() if "USAGE_NOTIFICATION_RINGTONE" in l and "state:started" in l]
 
 
 def incoming():
     sh("input keyevent 3"); time.sleep(1)
     gsm("call 0639981240"); time.sleep(5); shot("ringing-photo"); see("Inès Marchand")
-    tap("Message", exact=True, wait=1.5, must=False); shot("reply-sheet"); back()
-    tap("Me rappeler", wait=1.5, must=False); shot("remind-sheet"); back()
+    r = ringing_now()
+    print("  ringtone:", r[:1] or "none")
+    if not r:
+        problems.append("no ringtone is playing during a call")
+    if tap("Message", exact=True, wait=1.5): shot("reply-sheet"); back()
+    if tap("Me rappeler", exact=True, wait=1.5): shot("remind-sheet"); back()
     slide(); shot("talking"); see("Raccrocher")
     tap("Haut-parleur", wait=1, must=False); shot("speaker")
     tap("Clavier", exact=True, wait=1); shot("call-keypad"); tap("Masquer le clavier", wait=1, must=False)
@@ -239,6 +296,7 @@ def incoming():
     sh("input keyevent 3"); time.sleep(3); shot("floating-window")
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("call-notification"); sh("cmd statusbar collapse"); time.sleep(1)
     launch(); time.sleep(1); shot("return-bar")
+    tap("Contacts", exact=True, must=False); tap("Papa", must=False); shot("return-bar-contact"); back()
     tap("Revenir", exact=True, must=False); time.sleep(1); shot("returned")
     gsm("call 0199004518"); time.sleep(5); shot("second-call")
     gsm("cancel 0199004518"); time.sleep(3)
@@ -246,15 +304,25 @@ def incoming():
     tap("Raccrocher", wait=1, must=False); shot("after-call-known"); time.sleep(6)
 
     gsm("call 0639985510"); time.sleep(5); shot("ringing-initials"); slide(); shot("talking-initials"); gsm("cancel 0639985510"); time.sleep(7)
+    gsm("call 0639986677"); time.sleep(5); tap("Message", exact=True, wait=1.5, must=False); tap("Je suis en réunion.", wait=4); shot("reply-chosen"); sh("input keyevent 3"); time.sleep(4)
+    gsm("cancel 0639986677"); time.sleep(2)
+    gsm("call 0639987788"); time.sleep(5); tap("Me rappeler", exact=True, wait=1.5, must=False); tap("10 min", wait=2); shot("remind-chosen"); time.sleep(4); gsm("cancel 0639987788"); time.sleep(2)
+    gsm("call 0639993311"); time.sleep(5); shot("ringing-unknown"); slide(must=False); time.sleep(2); gsm("cancel 0639993311"); time.sleep(2); shot("after-call-unknown"); time.sleep(6)
     gsm("call 0899123456"); time.sleep(5); shot("ringing-warned"); gsm("cancel 0899123456"); time.sleep(4)
-    gsm("call 0948217603"); time.sleep(5); shot("spam-silenced"); gsm("cancel 0948217603"); time.sleep(3)
+    gsm("call 0948217603"); time.sleep(5); shot("spam-silenced")
+    if ringing_now():
+        problems.append("the phone rings for an unwanted call")
+    gsm("cancel 0948217603"); time.sleep(3)
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("notifications"); sh("cmd statusbar collapse")
 
-    sh("svc power stayon false; input keyevent 223"); time.sleep(3)
-    gsm("call 0639990000"); time.sleep(6); shot("ringing-locked")
-    gsm("accept 0639990000"); time.sleep(3); shot("talking-locked")
+    sh("svc power stayon false; input keyevent 223"); time.sleep(4)
+    gsm("call 0639990000"); time.sleep(6)
+    if "mWakefulness=Awake" not in sh("dumpsys power | grep mWakefulness="):
+        problems.append("the screen stays off during a call")
+    shot("ringing-locked")
+    slide(must=False); shot("talking-locked")
     gsm("cancel 0639990000"); time.sleep(2); shot("after-call-card"); time.sleep(1)
-    sh("svc power stayon true; input keyevent 224; wm dismiss-keyguard"); back(); time.sleep(2)
+    sh("svc power stayon true; input keyevent 224; wm dismiss-keyguard"); time.sleep(1); back(); time.sleep(2)
 
 
 def outgoing():
@@ -262,7 +330,9 @@ def outgoing():
     sh("am start -a android.intent.action.DIAL -d tel:0199001177"); time.sleep(2); shot("dial-link")
     tap("Appeler", exact=True, wait=3); shot("dialling"); gsm("accept 0199001177"); time.sleep(3); shot("outgoing-active")
     # The emulator only ends calls it received: outgoing ones are ended as a person would.
-    tap("Raccrocher", wait=2, must=False); time.sleep(6)
+    if not tap("Raccrocher", wait=2, must=False):
+        gsm("cancel 0199001177")
+    time.sleep(6)
     sh("am start -a android.intent.action.DIAL -d tel:0899123456"); time.sleep(2); tap("Appeler", exact=True, wait=2); shot("premium-question"); tap("Annuler", must=False); back()
 
 
@@ -297,12 +367,14 @@ def main():
         except Exception as e:  # keep going: later pictures still help
             problems.append(f"{part.__name__}: {e!r}")
             shot("error-" + part.__name__)
+    open(f"{OUT}/gfxinfo.txt", "w").write(sh(f"dumpsys gfxinfo {PKG}"))
     log = adb("logcat", "-d", "-v", "time", timeout=120)
     open(f"{OUT}/logcat.txt", "w").write(log)
-    crashes = re.findall(r"FATAL EXCEPTION.*?(?=\n.*?(?:I|D|W)/)", log, re.S)
     ours = [b for b in log.split("FATAL EXCEPTION")[1:] if PKG in b[:600]]
     for b in ours[:5]:
         problems.append("crash" + b[:1800])
+    for l in [l for l in log.splitlines() if f"ANR in {PKG}" in l][:3]:
+        problems.append(l)
     report = "\n\n".join(problems) or "No problem found."
     open(f"{OUT}/report.txt", "w").write(report)
     print("\n==== report ====\n" + report)

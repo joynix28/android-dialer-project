@@ -96,7 +96,7 @@
     <string name="answer_buttons">Due pulsanti</string>
     <string name="answer_slide">Scorri</string>
     <string name="answer_with">Rispondi con</string>
-    <string name="app_name">Joynix Telefono</string>
+    <string name="app_name">Telefono</string>
     <string name="application">App</string>
     <string name="assistant">Assistente</string>
     <string name="assistant_ask">Cosa chiede</string>
@@ -248,7 +248,7 @@
     <string name="created_by">Creata da joynix28</string>
     <string name="data_network">Dati</string>
     <string name="decline">Rifiuta</string>
-    <string name="default_banner_action">Usa Joynix Telefono</string>
+    <string name="default_banner_action">Usa questa app</string>
     <string name="default_banner_text">Finché non è l\'app Telefono, le chiamate si aprono altrove e nulla viene filtrato.</string>
     <string name="default_banner_title">Ancora un passo</string>
     <string name="delete">Elimina</string>
@@ -374,6 +374,7 @@
     <string name="hint_xiaomi">Trova l\'app nell\'elenco e consenti l\'avvio automatico. Poi imposta il risparmio batteria su «Nessuna restrizione»</string>
     <string name="history">Cronologia</string>
     <string name="hold">Attesa</string>
+    <string name="import_ask">Salvare nella rubrica i contatti di questo file?</string>
     <string name="import_vcf">Importa un file</string>
     <string name="import_vcf_text">Un .vcf da un altro telefono, Google o iPhone</string>
     <string name="incoming_calls">Chiamate in arrivo</string>
@@ -553,7 +554,7 @@
     <string name="price_normal">Prezzo di una chiamata normale</string>
     <string name="price_surcharged">A sovrapprezzo, fino a %1$s al minuto o %2$s a chiamata</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_text">Nessun account, nessuna pubblicità, nessun tracciamento. Internet serve solo per gli elenchi che aggiungi.</string>
+    <string name="privacy_text">Nessun account, pubblicità o tracciamento. Internet serve solo per le liste antispam e il servizio di IA, se ne scegli uno.</string>
     <string name="private_caller">Chiamata privata</string>
     <string name="protection">Protezione</string>
     <string name="proximity">Schermo spento all\'orecchio</string>
@@ -650,7 +651,7 @@
     <string name="report_copy_text">Da incollare quando segnali un problema. Nessun nome né numero.</string>
     <string name="restore">Ripristina un backup</string>
     <string name="restore_done">Backup ripristinato</string>
-    <string name="restore_failed">Questo file non è un backup di Joynix Telefono</string>
+    <string name="restore_failed">Questo file non è un backup di questa app</string>
     <string name="restore_text">Si aggiunge a ciò che c\'è già</string>
     <string name="restricted">Un\'impostazione è in grigio?</string>
     <string name="restricted_text">Informazioni app &gt; menu in alto a destra &gt; Consenti impostazioni con restrizioni. Android lo richiede per le app installate fuori dallo store.</string>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.data
 
+import kotlinx.coroutines.flow.combine
 import android.Manifest
 import android.accounts.Account
 import android.content.ContentProviderOperation
@@ -96,8 +97,13 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
 
     private fun canReadNow() = ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
+    private val languages = MutableStateFlow(0)
+
+    /** "Mobile" and "Home" are read in the language of the moment. */
+    fun languageChanged() { cache.evictAll(); languages.value++ }
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val changes = access.flatMapLatest { allowed -> observe(allowed) }
+    private val changes = combine(access, languages) { allowed, _ -> allowed }.flatMapLatest { allowed -> observe(allowed) }
 
     private fun observe(allowed: Boolean) = callbackFlow {
         val obs = object : ContentObserver(Handler(Looper.getMainLooper())) {

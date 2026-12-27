@@ -96,7 +96,7 @@
     <string name="answer_buttons">Zwei Tasten</string>
     <string name="answer_slide">Wischen</string>
     <string name="answer_with">Annehmen mit</string>
-    <string name="app_name">Joynix Telefon</string>
+    <string name="app_name">Telefon</string>
     <string name="application">App</string>
     <string name="assistant">Assistent</string>
     <string name="assistant_ask">Was er fragt</string>
@@ -248,7 +248,7 @@
     <string name="created_by">Erstellt von joynix28</string>
     <string name="data_network">Daten</string>
     <string name="decline">Ablehnen</string>
-    <string name="default_banner_action">Joynix Telefon verwenden</string>
+    <string name="default_banner_action">Diese App verwenden</string>
     <string name="default_banner_text">Solange sie nicht die Telefon-App ist, öffnen Anrufe woanders und nichts wird gefiltert.</string>
     <string name="default_banner_title">Noch ein Schritt</string>
     <string name="delete">Löschen</string>
@@ -374,6 +374,7 @@
     <string name="hint_xiaomi">App in der Liste suchen und Autostart erlauben. Dann Energiesparen auf „Keine Beschränkungen“ stellen</string>
     <string name="history">Verlauf</string>
     <string name="hold">Halten</string>
+    <string name="import_ask">Kontakte aus dieser Datei im Adressbuch speichern?</string>
     <string name="import_vcf">Datei importieren</string>
     <string name="import_vcf_text">Eine .vcf von einem anderen Telefon, Google oder iPhone</string>
     <string name="incoming_calls">Eingehende Anrufe</string>
@@ -553,7 +554,7 @@
     <string name="price_normal">Preis eines normalen Anrufs</string>
     <string name="price_surcharged">Kostenpflichtig, bis %1$s pro Minute oder %2$s pro Anruf</string>
     <string name="privacy">Datenschutz</string>
-    <string name="privacy_text">Kein Konto, keine Werbung, kein Tracking. Internet nur für Listen, die du hinzufügst.</string>
+    <string name="privacy_text">Kein Konto, keine Werbung, kein Tracking. Internet nur für Sperrlisten und den KI-Dienst, falls du einen wählst.</string>
     <string name="private_caller">Privater Anruf</string>
     <string name="protection">Schutz</string>
     <string name="proximity">Bildschirm am Ohr aus</string>
@@ -650,7 +651,7 @@
     <string name="report_copy_text">Zum Einfügen bei einer Fehlermeldung. Kein Name, keine Nummer.</string>
     <string name="restore">Sicherung wiederherstellen</string>
     <string name="restore_done">Sicherung wiederhergestellt</string>
-    <string name="restore_failed">Diese Datei ist keine Sicherung von Joynix Telefon</string>
+    <string name="restore_failed">Diese Datei ist keine Sicherung dieser App</string>
     <string name="restore_text">Wird zum Vorhandenen hinzugefügt</string>
     <string name="restricted">Ist eine Einstellung ausgegraut?</string>
     <string name="restricted_text">App-Info &gt; Menü oben rechts &gt; Eingeschränkte Einstellungen zulassen. Android verlangt das bei Apps von außerhalb des Stores.</string>

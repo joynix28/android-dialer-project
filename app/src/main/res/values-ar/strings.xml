@@ -96,7 +96,7 @@
     <string name="answer_buttons">زران</string>
     <string name="answer_slide">السحب</string>
     <string name="answer_with">الرد باستخدام</string>
-    <string name="app_name">هاتف Joynix</string>
+    <string name="app_name">الهاتف</string>
     <string name="application">التطبيق</string>
     <string name="assistant">المساعد</string>
     <string name="assistant_ask">ما الذي يسأله</string>
@@ -248,7 +248,7 @@
     <string name="created_by">من إنشاء joynix28</string>
     <string name="data_network">البيانات</string>
     <string name="decline">رفض</string>
-    <string name="default_banner_action">استخدام هاتف Joynix</string>
+    <string name="default_banner_action">استخدام هذا التطبيق</string>
     <string name="default_banner_text">ما لم يكن تطبيق الهاتف، تفتح المكالمات في تطبيق آخر ولا يُصفّى شيء.</string>
     <string name="default_banner_title">بقيت خطوة واحدة</string>
     <string name="delete">حذف</string>
@@ -374,6 +374,7 @@
     <string name="hint_xiaomi">ابحث عن التطبيق في القائمة واسمح بالتشغيل التلقائي، ثم اضبط توفير البطارية على «بلا قيود»</string>
     <string name="history">السجل</string>
     <string name="hold">انتظار</string>
+    <string name="import_ask">هل تريد حفظ جهات الاتصال الموجودة في هذا الملف؟</string>
     <string name="import_vcf">استيراد ملف</string>
     <string name="import_vcf_text">ملف .vcf من هاتف آخر أو Google أو iPhone</string>
     <string name="incoming_calls">المكالمات الواردة</string>
@@ -553,7 +554,7 @@
     <string name="price_normal">سعر مكالمة عادية</string>
     <string name="price_surcharged">برسوم إضافية حتى %1$s في الدقيقة أو %2$s للمكالمة</string>
     <string name="privacy">الخصوصية</string>
-    <string name="privacy_text">لا حساب ولا إعلانات ولا تتبع. يُستخدم الإنترنت فقط للقوائم التي تضيفها.</string>
+    <string name="privacy_text">لا حساب ولا إعلانات ولا تتبّع. لا يُستخدم الإنترنت إلا لقوائم الحظر ولخدمة الذكاء الاصطناعي إن اخترت واحدة.</string>
     <string name="private_caller">مكالمة خاصة</string>
     <string name="protection">الحماية</string>
     <string name="proximity">إطفاء الشاشة عند الأذن</string>
@@ -650,7 +651,7 @@
     <string name="report_copy_text">للصقه عند الإبلاغ عن مشكلة. دون أسماء أو أرقام.</string>
     <string name="restore">استعادة نسخة احتياطية</string>
     <string name="restore_done">تمت الاستعادة</string>
-    <string name="restore_failed">هذا الملف ليس نسخة احتياطية من هاتف Joynix</string>
+    <string name="restore_failed">هذا الملف ليس نسخة احتياطية من هذا التطبيق</string>
     <string name="restore_text">تُضاف إلى الموجود</string>
     <string name="restricted">هل يظهر إعداد باللون الرمادي؟</string>
     <string name="restricted_text">معلومات التطبيق &gt; القائمة أعلى اليمين &gt; السماح بالإعدادات المقيّدة. يطلب أندرويد ذلك للتطبيقات المثبّتة من خارج المتجر.</string>

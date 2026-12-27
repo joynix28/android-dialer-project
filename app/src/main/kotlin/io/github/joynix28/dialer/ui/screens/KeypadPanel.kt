@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import io.github.joynix28.dialer.ui.components.topInset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.os.Build
 import android.view.textclassifier.TextClassifier
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -87,6 +87,7 @@ import io.github.joynix28.dialer.data.Sim
 import io.github.joynix28.dialer.ui.MainButton
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
+import io.github.joynix28.dialer.ui.components.Glide
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.KeypadGrid
 import io.github.joynix28.dialer.ui.components.KeypadState
@@ -124,30 +125,29 @@ fun KeypadPanel(
     val tones = rememberKeyTones()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val sink = remember { Animatable(0f) }
+    val sink = remember { Glide() }
     val f = if (side) 0f else keypad.rise.value
     var docked by remember { mutableStateOf(0.dp) }
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val top = topInset()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    val small = (if (side) 46.dp else 56.dp) * size.scale
+    // On a short screen the keys leave a line or two of the list visible.
+    val small = (if (side) 46.dp else if (area < 700.dp) 49.dp else 56.dp) * size.scale
     // What the keys can use once the header, the number and the call button have their room.
     val large = minOf((area - top - bottom - 322.dp) / 4, 84.dp * size.scale).coerceAtLeast(small)
     val key = lerp(small, large, f)
 
     var wasFull by remember { mutableStateOf(false) }
     val drag = rememberDraggableState { d ->
-        scope.launch {
-            val range = with(density) { (area - docked).toPx() }.coerceAtLeast(1f)
-            if (sink.value <= 0f && (keypad.rise.value > 0f || d < 0f)) keypad.rise.snapTo((keypad.rise.value - d / range).coerceIn(0f, 1f))
-            else sink.snapTo((sink.value + d).coerceAtLeast(0f))
-        }
+        val range = with(density) { (area - docked).toPx() }.coerceAtLeast(1f)
+        if (sink.value <= 0f && (keypad.rise.value > 0f || d < 0f)) keypad.rise.set((keypad.rise.value - d / range).coerceIn(0f, 1f))
+        else sink.set((sink.value + d).coerceAtLeast(0f))
     }
     val pull = Modifier.draggable(
         drag, Orientation.Vertical, enabled = !side, onDragStarted = { wasFull = keypad.rise.value > 0.5f },
         onDragStopped = { v ->
             when {
-                sink.value > 0f -> if (sink.value > with(density) { 90.dp.toPx() } || v > 1400f) onHide() else sink.animateTo(0f)
+                sink.value > 0f -> if (sink.value > with(density) { 90.dp.toPx() } || v > 1400f) onHide() else sink.to(0f, spring())
                 v < -900f -> keypad.raise(true)
                 v > 900f -> keypad.raise(false)
                 else -> keypad.raise(keypad.rise.value > if (wasFull) 0.75f else 0.25f)

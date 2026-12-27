@@ -1,6 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -94,16 +108,23 @@ private fun Color.turned(degrees: Float): Color {
 fun CallBackdrop(tone: PersonTone, photo: ImageBitmap?, rings: RingsAnchor?, step: Dp, strength: Float, beat: () -> Float, modifier: Modifier = Modifier) {
     val left = remember(tone) { tone.base.turned(38f) }
     val low = remember(tone) { tone.base.turned(-32f) }
+    // Painted once at an eighth of the size, then stretched: three gradients over the whole screen at
+    // each frame would cost more than everything else.
+    val lights = remember(tone) { LightsCache() }
     Box(modifier.fillMaxSize().background(tone.deep)) {
         Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val r = maxOf(w, h * 0.55f)
-            fun light(c: Color, x: Float, y: Float, k: Float, a: Float) =
-                drawRect(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = a * 0.45f), c.copy(alpha = 0f)), Offset(w * x, h * y), r * k))
-            light(tone.base, 0.86f, 0.38f, 0.82f, 0.95f)
-            light(left, 0f, 0.56f, 0.7f, 0.6f)
-            light(low, 0.72f, 1.02f, 0.8f, 0.6f)
+            val sky = lights.get(size, layoutDirection) {
+                drawRect(tone.deep)
+                val w = size.width
+                val h = size.height
+                val r = maxOf(w, h * 0.55f)
+                fun light(c: Color, x: Float, y: Float, k: Float, a: Float) =
+                    drawRect(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = a * 0.45f), c.copy(alpha = 0f)), Offset(w * x, h * y), r * k))
+                light(tone.base, 0.86f, 0.38f, 0.82f, 0.95f)
+                light(left, 0f, 0.56f, 0.7f, 0.6f)
+                light(low, 0.72f, 1.02f, 0.8f, 0.6f)
+            }
+            drawImage(sky, dstSize = IntSize(size.width.toInt() + 1, size.height.toInt() + 1), filterQuality = FilterQuality.Medium)
             if (rings != null && photo == null && rings.radius > 0f && rings.centre != Offset.Unspecified) {
                 val p = beat()
                 for (i in RINGS downTo 0) {
@@ -132,22 +153,43 @@ fun CallBackdrop(tone: PersonTone, photo: ImageBitmap?, rings: RingsAnchor?, ste
 
 private const val RINGS = 4
 
+private class LightsCache {
+    private var made: ImageBitmap? = null
+
+    fun get(size: Size, direction: LayoutDirection, paint: DrawScope.() -> Unit): ImageBitmap {
+        val w = (size.width / 8).toInt().coerceAtLeast(1)
+        val h = (size.height / 8).toInt().coerceAtLeast(1)
+        made?.takeIf { it.width == w && it.height == h }?.let { return it }
+        return ImageBitmap(w, h).also { b ->
+            CanvasDrawScope().draw(Density(1f), direction, androidx.compose.ui.graphics.Canvas(b), Size(w.toFloat(), h.toFloat()), paint)
+            made = b
+        }
+    }
+}
+
 /** Clear glass over the backdrop; plain translucent white when glass is off. */
 @Composable
 fun Modifier.callGlass(corner: Dp, tint: Color = Color.White, veil: Float = 0.13f, press: () -> Float = { 0f }): Modifier =
     glass(LocalCallGlass.current, corner, tint, Color.White.copy(alpha = 0.34f), solid = tint.copy(alpha = if (tint == Color.White) 0.17f else 0.92f), veil = veil, press = press)
 
-/** Small round button with its name under it. */
+/** Small round button with its name under it. The lens swells under the finger, like a drop. */
 @Composable
-fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Color = Color.White, veil: Float = 0.13f, size: Dp = 60.dp, onClick: () -> Unit) =
-    Column(modifier.widthIn(min = 72.dp, max = 104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(size).callGlass(size / 2, tint, veil).clip(CircleShape).clickableRow(onClick = onClick), contentAlignment = Alignment.Center) {
+fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Color = Color.White, veil: Float = 0.13f, size: Dp = 60.dp, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "press")
+    // The name belongs to the button: it can be touched, and is read with it.
+    Column(
+        modifier.widthIn(min = 72.dp, max = 104.dp).clickable(source, indication = null, role = Role.Button, onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(size).graphicsLayer { val k = 1f + 0.1f * press; scaleX = k; scaleY = k }.callGlass(size / 2, tint, veil) { press.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
             AppIcon(icon, null, Modifier.size(size * 0.45f), Color.White)
         }
         Text(
             label, style = MaterialTheme.typography.labelMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp),
         )
     }
+}
 
 @Composable
 fun GlassChip(icon: Int, text: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) = Row(

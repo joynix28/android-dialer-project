@@ -52,6 +52,8 @@ class Ringer(private val ctx: Context) {
         }
     }
 
+    private val again = Runnable { tone?.let { if (!it.isPlaying) runCatching { it.play() } } }
+
     /** @param preview from the settings: plays whatever the ringer mode allows, without vibration if [vibration] is PHONE. */
     fun start(call: UiCall?, preview: String? = null, vibration: RingVibration = Graph.settings.ringVibration.value) {
         stop()
@@ -67,6 +69,8 @@ class Ringer(private val ctx: Context) {
             }
             focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(usage).build().also { audio?.requestAudioFocus(it) }
             runCatching { tone?.play() }
+            // Android 17 refuses sound until the call's foreground service is up: try once more.
+            main.postDelayed(again, 600)
             if (s.ringRise.value) main.post(rise)
         }
         vibrate(vibration, preview != null)
@@ -90,6 +94,7 @@ class Ringer(private val ctx: Context) {
 
     fun stop() {
         main.removeCallbacks(rise)
+        main.removeCallbacks(again)
         tone?.let { runCatching { it.stop() } }
         tone = null
         focus?.let { audio?.abandonAudioFocusRequest(it) }

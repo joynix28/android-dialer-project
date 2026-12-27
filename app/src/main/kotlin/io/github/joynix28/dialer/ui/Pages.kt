@@ -54,7 +54,7 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.SET_ADB -> AdbPage(nav)
     Dest.SET_BACKUP -> BackupPage(nav)
     Dest.ABOUT -> AboutPage(nav)
-    Dest.ACCOUNTS -> AccountsPage(nav)
+    Dest.ACCOUNTS -> AccountsPage(route.arg, nav)
     Dest.SET_RING -> RingPage(nav)
     Dest.SET_REPLIES -> RepliesPage(nav)
     Dest.SET_AI -> AiPage(nav)

@@ -1,4 +1,4 @@
-Joynix Phone
+Téléphone ("Phone" in English), formerly Joynix Phone
 Copyright (C) 2026 joynix28 and contributors
 https://github.com/joynix28/android-dialer-project
 
@@ -13,7 +13,7 @@ ADDITIONAL TERM, under section 7(b) of the GNU General Public License version 3
   file, in its README and in the "About" page shown to users, the following author
   attribution, readable and unaltered:
 
-      Based on Joynix Phone by joynix28
+      Based on Téléphone by joynix28
       https://github.com/joynix28/android-dialer-project
 
 REQUEST, not a condition of the license
@@ -33,6 +33,24 @@ THIRD-PARTY CODE INCLUDED IN THIS REPOSITORY
   https://github.com/google/material-design-icons
   Icons in app/src/main/res/drawable/ic_*.xml, converted to Android vectors.
 
+IDEAS AND METHODS FOLLOWED CLOSELY
+
+  Liquid-Glass-Android, by QWEA0, MIT License
+  https://github.com/QWEA0/Liquid-Glass-Android
+  liquid-glass, by nikdelvin, MIT License
+  https://github.com/nikdelvin/liquid-glass
+  The optical model of the glass in ui/theme/Glass.kt: signed distance to a rounded
+  box, bevel, dispersion, two lobes of light. The shader was written for this app.
+
+PUBLIC DATA, downloaded by the app when the user switches it on
+
+  numeros-fr, by pdg-yns, MIT License, from the open data of the Arcep (Licence Ouverte)
+  https://github.com/pdg-yns/numeros-fr
+  SpamCallerBlocklist, by foureight84, MIT License, from public complaints (FTC, FCC)
+  https://github.com/foureight84/SpamCallerBlocklist
+  PhoneBlock, with the user's own account
+  https://phoneblock.net
+
 LIBRARIES DOWNLOADED WHEN BUILDING
 
   AndroidX and Jetpack Compose (Apache-2.0), Kotlin and kotlinx.coroutines
@@ -43,8 +61,8 @@ LIBRARIES DOWNLOADED WHEN BUILDING
 INSPIRATION, no code copied
 
   One Dialer (syedarhamraza), NeonDialer (saeedBzdev), Dial (Hk-178), Diller
-  (technicalnihilist-lgtm), RPhone (Goodwy), Liquid-Glass-Android (QWEA0), NovaDial
-  (dhilipmpms), Fossify Phone (FossifyOrg), Saracroche (cbouvat).
+  (technicalnihilist-lgtm), RPhone (Goodwy), NovaDial (dhilipmpms), Fossify Phone
+  (FossifyOrg), Saracroche (cbouvat), liquid-glass-skill (haider-nawaz).
 
 French number ranges come from the numbering plan published by the Arcep.
-Joynix Phone is not affiliated with Xiaomi, Google, Orange or any project above.
+This app is not affiliated with Xiaomi, Google, Orange or any project above.

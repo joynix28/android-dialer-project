@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer
 
+import android.content.res.Configuration
+import android.os.LocaleList
 import android.app.Application
 import android.content.Context
 import io.github.joynix28.dialer.core.Locales
@@ -17,8 +19,21 @@ class App : Application() {
         super.attachBaseContext(Locales.wrap(base))
     }
 
+    private var spoken: LocaleList? = null
+
+    /** Android 13 and later change the language of an app without restarting it. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.locales == spoken) return
+        spoken = newConfig.locales
+        Notices.createChannels(this)
+        Graph.contacts.languageChanged()
+        Graph.scope.launch { Shortcuts.publish(this@App) }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        spoken = resources.configuration.locales
         Graph.init(this)
         Notices.createChannels(this)
         // Telecom may have started this process for an incoming call: everything else can wait.

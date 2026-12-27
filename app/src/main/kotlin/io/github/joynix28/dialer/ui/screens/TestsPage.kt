@@ -209,7 +209,7 @@ private fun Near() {
 
 /** Nothing personal: no number, no name, no account. */
 private suspend fun report(ctx: android.content.Context): String = buildString {
-    appendLine("Joynix Phone ${BuildConfig.VERSION_NAME}")
+    appendLine("Téléphone ${BuildConfig.VERSION_NAME}, joynix28")
     appendLine("${Build.MANUFACTURER} ${Build.MODEL} (${Device.skin}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
     appendLine("SIM: ${Graph.sims.list().size}, ${Graph.sims.countryIso}")

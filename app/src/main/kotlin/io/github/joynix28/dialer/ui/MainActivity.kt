@@ -82,7 +82,17 @@ class MainActivity : ComponentActivity() {
         request = read(intent)
     }
 
-    private fun read(i: Intent?): ShellRequest? = when (i?.action) {
+    /** Contacts in a file, opened or shared from another app. Nothing is saved before a yes on the page. */
+    private fun cards(i: Intent): Uri? {
+        val u = when (i.action) {
+            Intent.ACTION_VIEW -> i.data
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+            else -> null
+        }
+        return u?.takeIf { it.scheme == "content" && i.type?.contains("vcard") == true }
+    }
+
+    private fun read(i: Intent?): ShellRequest? = if (i != null && cards(i) != null) ShellRequest.Open(Tab.MORE, Dest.ACCOUNTS, cards(i).toString()) else when (i?.action) {
         Intent.ACTION_DIAL, Intent.ACTION_VIEW -> {
             val number = i.data?.takeIf { it.scheme == "tel" }?.schemeSpecificPart
             // DIAL without a number asks for the keypad; VIEW without one is "show the call log".

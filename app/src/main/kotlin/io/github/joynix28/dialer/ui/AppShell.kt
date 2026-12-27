@@ -190,7 +190,7 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
         val live = calls.primary?.takeIf { it.phase.live }
         androidx.compose.animation.AnimatedVisibility(live != null) { ReturnBar(live) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(if (live != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
-        val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp && maxHeight >= 500.dp, short = maxHeight < 500.dp)
+        val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp && maxHeight >= 500.dp, short = maxHeight < 500.dp, barred = live != null)
         CompositionLocalProvider(LocalShell provides layout) {
             val home: @Composable () -> Unit = {
                 Home(tab, dialling, keypad, nav, layout, missedOnly, { missedOnly = it }, ::pick, ::main)

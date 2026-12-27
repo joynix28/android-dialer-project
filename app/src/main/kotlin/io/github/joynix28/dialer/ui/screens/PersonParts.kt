@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import io.github.joynix28.dialer.ui.components.topInset
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -84,7 +85,7 @@ fun PersonScaffold(
     val titleAlpha by animateFloatAsState(if (collapsed) 1f else 0f, label = "title")
     LightStatusBarIcons(!panes)
     val inset = WindowInsets.safeDrawing.asPaddingValues()
-    val top = inset.calculateTopPadding()
+    val top = topInset()
     val outer = if (panes) Modifier.padding(start = 12.dp, end = 12.dp, top = top + 8.dp) else Modifier
     val headerTop = if (panes) 0.dp else top
 
@@ -193,6 +194,8 @@ fun HistoryRow(e: CallEntry, longest: Long, color: Color, showDay: Boolean = tru
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     val lost = e.kind == CallKind.MISSED || e.kind == CallKind.REJECTED || e.kind == CallKind.BLOCKED
+    // Very large letters need the whole width for the date.
+    val bars = LocalDensity.current.fontScale < 1.5f
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         AppIcon(kindIcon(e.kind), stringResource(Labels.kind(e.kind)), Modifier.size(20.dp), if (e.kind == CallKind.MISSED) c.error else c.onSurfaceVariant)
         HSpace(14.dp)
@@ -200,7 +203,7 @@ fun HistoryRow(e: CallEntry, longest: Long, color: Color, showDay: Boolean = tru
             if (showDay) Labels.dayAndTime(ctx, e.dateMillis) else Labels.time(ctx, e.dateMillis), style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1.25f), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+        if (!bars) HSpace(10.dp) else Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             if (e.durationSec > 0) {
                 val part = (e.durationSec.toFloat() / longest).coerceIn(0.04f, 1f)
                 Box(Modifier.fillMaxWidth(part).height(8.dp).clip(CircleShape).background(color.copy(alpha = 0.8f)))

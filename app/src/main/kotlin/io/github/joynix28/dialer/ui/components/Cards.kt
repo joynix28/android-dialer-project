@@ -2,7 +2,6 @@
 package io.github.joynix28.dialer.ui.components
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -22,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ui.theme.CallColors
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -67,22 +64,19 @@ fun CardItem(first: Boolean, last: Boolean, modifier: Modifier = Modifier, lineI
 fun SwipeRow(enabled: Boolean, onCall: () -> Unit, onMessage: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val on by Graph.settings.swipeActions.flow.collectAsStateWithLifecycle()
     if (!enabled || !on) { Box(modifier) { content() }; return }
-    val scope = rememberCoroutineScope()
     val view = LocalView.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val limit = with(LocalDensity.current) { 84.dp.toPx() }
-    val x = remember { Animatable(0f) }
+    val x = remember { Glide() }
     var armed by remember { mutableStateOf(false) }
     val call by rememberUpdatedState(onCall)
     val write by rememberUpdatedState(onMessage)
     val towardsEnd = if (rtl) -x.value else x.value
     val drag = rememberDraggableState { d ->
-        scope.launch {
-            // Past the limit the row resists: there is nothing further.
-            x.snapTo(x.value + if (abs(x.value) > limit && d * x.value > 0) d * 0.25f else d)
-            val now = abs(x.value) >= limit
-            if (now != armed) { armed = now; if (now) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-        }
+        // Past the limit the row resists: there is nothing further.
+        x.set(x.value + if (abs(x.value) > limit && d * x.value > 0) d * 0.25f else d)
+        val now = abs(x.value) >= limit
+        if (now != armed) { armed = now; if (now) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     }
     Box(modifier) {
         if (x.value != 0f) {
@@ -101,7 +95,7 @@ fun SwipeRow(enabled: Boolean, onCall: () -> Unit, onMessage: () -> Unit, modifi
                     val calling = (if (rtl) -x.value else x.value) > 0
                     armed = false
                     if (act) if (calling) call() else write()
-                    x.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
+                    x.to(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
                 }),
         ) { content() }
     }

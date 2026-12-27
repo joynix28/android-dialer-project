@@ -105,7 +105,7 @@ private fun textOf(i: Health.Item) = when (i) {
     Health.Item.RECORDING -> ItemText(R.drawable.ic_record, R.string.h_recording, R.string.h_recording_text, R.string.open)
 }
 
-/** Opens the system question "use Joynix Phone as the phone app?". */
+/** Opens the system question "use this app as the phone app?". */
 @Composable
 fun rememberDefaultAppRequest(onDone: () -> Unit = {}): () -> Unit {
     val ctx = LocalContext.current

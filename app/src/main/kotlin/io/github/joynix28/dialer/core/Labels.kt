@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.core
 
+import android.view.View
+import android.text.TextUtils
 import android.content.Context
 import android.telephony.PhoneNumberUtils
 import android.text.format.DateUtils
@@ -18,7 +20,14 @@ import java.util.Locale
 /** Wording shared by the screens, the notifications and the widgets. */
 object Labels {
 
+    /** A number as people read it. In a right-to-left language it is marked so that its groups keep their order. */
     fun number(raw: String): String {
+        val n = plainNumber(raw)
+        return if (n.isNotBlank() && TextUtils.getLayoutDirectionFromLocale(Locale.getDefault()) == View.LAYOUT_DIRECTION_RTL) "\u2066$n\u2069" else n
+    }
+
+    /** Same, without marks: for a search, a file name or another app. */
+    fun plainNumber(raw: String): String {
         if (raw.isBlank() || PhoneNumbers.isServiceCode(raw)) return raw
         val iso = Graph.sims.countryIso.ifBlank { Locale.getDefault().country }
         val intl = PhoneNumbers.international(raw, iso)

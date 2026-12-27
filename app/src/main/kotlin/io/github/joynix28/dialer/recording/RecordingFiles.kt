@@ -40,7 +40,7 @@ object RecordingFiles {
     /** "Inès Marchand 2026-12-27 18-05.m4a": readable in any file manager, sortable by person. */
     fun fileName(r: Recording): String {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.ROOT).format(Date(r.startedAt))
-        val who = (r.name ?: Labels.number(r.number).ifBlank { "appel" }).replace(Regex("[^\\p{L}\\p{N} +._-]"), "").trim()
+        val who = (r.name ?: Labels.plainNumber(r.number).ifBlank { "appel" }).replace(Regex("[^\\p{L}\\p{N} +._-]"), "").trim()
         return "$who $stamp." + extension(r.path)
     }
 

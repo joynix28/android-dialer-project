@@ -190,7 +190,7 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
     }
     BackHandler(enabled = showKeypad && keypad.full) { scope.launch { keypad.raise(false) } }
     LaunchedEffect(showKeypad) {
-        if (!showKeypad) keypad.rise.snapTo(0f) else if (Graph.settings.keypadFull.value && !shell.short) keypad.raise(true)
+        if (!showKeypad) keypad.rise.set(0f) else if (Graph.settings.keypadFull.value && !shell.short) keypad.raise(true)
     }
 
     fun longKey(c: Char): Boolean = when {

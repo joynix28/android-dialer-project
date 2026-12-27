@@ -167,7 +167,7 @@ class RecorderService : IRecorderService.Stub() {
         downlinkJob = null
     }
 
-    // --- Joynix Phone: assistant and calling over Wi-Fi
+    // --- Added for the phone app: assistant and calling over Wi-Fi
 
     private val bridge by lazy { CallBridge(captureContext) }
 

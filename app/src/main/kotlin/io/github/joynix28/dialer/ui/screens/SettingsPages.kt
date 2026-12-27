@@ -305,7 +305,7 @@ fun BackupPage(nav: Navigator) {
     Page(stringResource(R.string.set_backup), onBack = nav::back) { p ->
         GroupColumn(p) {
             Group {
-                NavRow(stringResource(R.string.backup), stringResource(R.string.backup_text), R.drawable.ic_upload, chevron = false) { save.launch("joynix-phone-${LocalDate.now()}.json") }
+                NavRow(stringResource(R.string.backup), stringResource(R.string.backup_text), R.drawable.ic_upload, chevron = false) { save.launch("telephone-${LocalDate.now()}.json") }
                 NavRow(stringResource(R.string.restore), stringResource(R.string.restore_text), R.drawable.ic_download, chevron = false) { load.launch(arrayOf("application/json", "application/octet-stream", "text/*")) }
             }
             Text(

@@ -96,7 +96,7 @@
     <string name="answer_buttons">Two buttons</string>
     <string name="answer_slide">Slide</string>
     <string name="answer_with">Answer with</string>
-    <string name="app_name">Joynix Phone</string>
+    <string name="app_name">Phone</string>
     <string name="application">App</string>
     <string name="assistant">Assistant</string>
     <string name="assistant_ask">What it asks</string>
@@ -248,7 +248,7 @@
     <string name="created_by">Created by joynix28</string>
     <string name="data_network">Data</string>
     <string name="decline">Decline</string>
-    <string name="default_banner_action">Use Joynix Phone</string>
+    <string name="default_banner_action">Use this app for calls</string>
     <string name="default_banner_text">Until it is the phone app, incoming calls open somewhere else and nothing is filtered.</string>
     <string name="default_banner_title">One step left</string>
     <string name="delete">Delete</string>
@@ -374,6 +374,7 @@
     <string name="hint_xiaomi">Find the app in the list and allow automatic start. Then set its battery saver to \"No restrictions\"</string>
     <string name="history">History</string>
     <string name="hold">Hold</string>
+    <string name="import_ask">Save the contacts in this file to your address book?</string>
     <string name="import_vcf">Import from a file</string>
     <string name="import_vcf_text">A .vcf from another phone, Google or an iPhone</string>
     <string name="incoming_calls">Incoming calls</string>
@@ -553,7 +554,7 @@
     <string name="price_normal">Price of an ordinary call</string>
     <string name="price_surcharged">Surcharged, up to %1$s per minute or %2$s per call</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_text">No account, no advertising, no tracking. The internet is used only for lists you add yourself.</string>
+    <string name="privacy_text">No account, no advertising, no tracking. The internet is used only for block lists and for the AI service, if you choose one.</string>
     <string name="private_caller">Private call</string>
     <string name="protection">Protection</string>
     <string name="proximity">Screen off at the ear</string>
@@ -650,7 +651,7 @@
     <string name="report_copy_text">To paste when you report a problem. No name, no number.</string>
     <string name="restore">Restore a backup</string>
     <string name="restore_done">Backup restored</string>
-    <string name="restore_failed">This file is not a Joynix Phone backup</string>
+    <string name="restore_failed">This file is not a backup of this app</string>
     <string name="restore_text">Added to what is already here</string>
     <string name="restricted">Is a setting greyed out?</string>
     <string name="restricted_text">App info &gt; menu at the top right &gt; Allow restricted settings. Android requires it for apps installed outside the store.</string>

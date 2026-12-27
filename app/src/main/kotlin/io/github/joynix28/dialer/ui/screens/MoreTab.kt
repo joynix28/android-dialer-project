@@ -236,7 +236,7 @@ private fun SetupCard(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** Top of the call list until Joynix Phone is the default phone app. */
+/** Top of the call list until this app is the default phone app. */
 @Composable
 fun SetupBanner() {
     val request = rememberDefaultAppRequest()

@@ -94,7 +94,7 @@ interface IRecorderService {
 
     // = 30 reserved (was grantPermission — removed in v0.3, never used by app)
 
-    // --- Added by Joynix Phone: the assistant that answers calls, and calling over Wi-Fi.
+    // --- Added for the phone app: the assistant that answers calls, and calling over Wi-Fi.
 
     /** @return 1 when this phone lets the system read and replace the sound of a cellular call, else 0. */
     int bridgeProbe() = 40;

@@ -95,7 +95,13 @@ data class ShellLayout(
     val panes: Boolean = false,
     /** Phone held sideways: no height to waste. */
     val short: Boolean = false,
+    /** The "return to the call" bar already stands under the clock. */
+    val barred: Boolean = false,
 )
+
+/** Room to leave for the clock and the camera. */
+@Composable
+fun topInset(): Dp = if (LocalShell.current.barred) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
 val LocalShell = compositionLocalOf { ShellLayout() }
 

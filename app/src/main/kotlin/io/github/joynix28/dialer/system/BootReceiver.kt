@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 
 /**
  * After a reboot or an update. Calls need nothing from here: Telecom starts the app
- * by itself. This only revives the recorder link, the widgets and the daily job.
+ * by itself. This only revives the reminders, the recorder link, the widgets and the daily job.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -20,6 +20,7 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Graph.scope.launch(Dispatchers.IO) {
             try {
+                Reminders.restore(context)
                 ListUpdateJob.schedule(context)
                 Graph.recorder.warmUp()
                 ShizukuWatch.schedule(context)

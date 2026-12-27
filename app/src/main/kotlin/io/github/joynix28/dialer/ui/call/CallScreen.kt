@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import androidx.compose.runtime.derivedStateOf
+import kotlin.math.floor
 import android.content.Intent
 import android.Manifest
 import android.app.KeyguardManager
@@ -149,8 +151,10 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
         // The rings only move while somebody waits: a long call must not keep the screen busy.
         val beat: () -> Float = if (waiting) {
             val wave = rememberInfiniteTransition(label = "wave")
-            val v = wave.animateFloat(0f, 1f, infiniteRepeatable(tween(2100, easing = LinearEasing)), label = "phase");
-            { v.value }
+            val v = wave.animateFloat(0f, 1f, infiniteRepeatable(tween(2100, easing = LinearEasing)), label = "phase")
+            // Thirty steps a second: slow circles look the same, and the glass above them is drawn half as often.
+            val step = remember(v) { derivedStateOf { floor(v.value * 63f) / 63f } };
+            { step.value }
         } else ({ 0.55f })
         CompositionLocalProvider(LocalCallGlass provides glass) {
             Box(Modifier.fillMaxSize()) {
@@ -703,8 +707,8 @@ private fun EndedControls(call: UiCall) {
 /** Round button inside a glass panel: glass cannot look through glass, so it is plain. */
 @Composable
 private fun FlatRound(icon: Int, label: String, modifier: Modifier, color: Color = Color.White.copy(alpha = 0.18f), onClick: () -> Unit) =
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(54.dp).clip(CircleShape).background(color).clickableRow(onClick = onClick), contentAlignment = Alignment.Center) { AppIcon(icon, null, Modifier.size(24.dp), Color.White) }
+    Column(modifier.clip(RoundedCornerShape(18.dp)).clickableRow(onClick = onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(54.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) { AppIcon(icon, null, Modifier.size(24.dp), Color.White) }
         Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 

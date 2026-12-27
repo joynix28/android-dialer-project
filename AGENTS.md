@@ -1,4 +1,4 @@
-# Joynix Phone
+# Téléphone, by joynix28
 
 Android phone app: Kotlin, Compose, Material 3. No Google services, no account.
 
@@ -12,8 +12,9 @@ JDK 21, compileSdk 37, minSdk 29.
 
 ## Map
 
+- Skills for each subject are in `.claude/skills`: read the one that fits before changing anything.
 - `core/` pure helpers and settings, `data/` providers and SQLite, `spam/` call filter,
-  `telecom/` calls, `recording/` recorder front, `system/` Android integration, `ui/` Compose.
+  `telecom/` calls, `ai/` summaries, `assistant/` answers calls, `recording/` recorder front, `system/` Android integration, `ui/` Compose.
 - `dev/lyo/callrec`, `:userservice`, `:aidl`: engine from Joynix Androcord. The package name stays.
 - `Graph` is the whole dependency injection. No Hilt, Room, DataStore or navigation library.
 
@@ -22,10 +23,14 @@ JDK 21, compileSdk 37, minSdk 29.
 - `spam/SpamEngine`, `core/PhoneNumbers`, `core/T9`, `core/KeypadSearch`, `core/Palette` and
   `data/CallGrouping` have no Android import. Keep it so, and test every change.
 - `CallManager` runs on the main thread only. A failure in filtering must let the call through.
-- Telecom rings and vibrates. Do not play a ringtone here: Android 17 mutes it in the background.
+- Android rings by itself. The app only does it for a sound the user chose (`telecom/Ringer`), and
+  only while the call's foreground service runs: Android 17 mutes everything else in the background.
 - Change `userServiceVersion` with every change in `:userservice` or its AIDL file.
 - `applicationId` and `appPackageId` in `:userservice` must be the same.
 - Every text goes in the seven `values*/strings.xml`, with the same placeholders.
 - Person colours come from `ui/theme/Person.kt`. No new colour on the call screen.
-- Nothing about a call, a contact or a number may leave the phone.
+- Nothing about a call, a contact or a number may leave the phone, except the call the user asks the
+  AI service of their choice to summarise, after the consent dialog.
+- Keys typed by users live in `ai/Keys`. Never in settings, logs, backups or tests.
+- The app is called "Téléphone" ("Phone" in English). Joynix is the author, not part of the name.
 - Never copy assets, names or layouts from Xiaomi or another vendor.

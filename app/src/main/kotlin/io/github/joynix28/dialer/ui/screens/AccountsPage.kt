@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.Manifest
 import android.accounts.Account
 import android.content.Intent
@@ -57,9 +58,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDate
 
-/** Contacts in the Google account, on the phone, or in a file. */
+/** Contacts in the Google account, on the phone, or in a file. [file]: a .vcf opened from another app. */
 @Composable
-fun AccountsPage(nav: Navigator) {
+fun AccountsPage(file: String, nav: Navigator) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val messages = LocalMessages.current
@@ -72,6 +73,7 @@ fun AccountsPage(nav: Navigator) {
     var busy by remember { mutableStateOf<Int?>(null) }
     var syncing by remember { mutableStateOf(false) }
     var askMove by remember { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(file) }
 
     fun work(label: Int, block: suspend () -> String) {
         if (busy != null) return
@@ -170,6 +172,11 @@ fun AccountsPage(nav: Navigator) {
             }
             Box(Modifier.padding(bottom = 4.dp))
         }
+    }
+    if (opened.isNotBlank() && Graph.contacts.canRead) ConfirmDialog(stringResource(R.string.import_vcf), stringResource(R.string.import_ask), stringResource(R.string.save), onDismiss = { opened = "" }) {
+        val u = Uri.parse(opened)
+        opened = ""
+        work(R.string.import_vcf) { many(R.plurals.imported_n, Graph.accounts.import(u)) }
     }
     val to = google.firstOrNull { Accounts.key(it) == Accounts.key(target) } ?: google.firstOrNull()
     if (askMove && to != null) ConfirmDialog(

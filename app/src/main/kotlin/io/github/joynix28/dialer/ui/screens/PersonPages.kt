@@ -196,7 +196,7 @@ fun NumberPage(number: String, nav: Navigator) {
                     MenuEntry(R.drawable.ic_content_copy, R.string.copy_number) { menu = false; ctx.copy(number) }
                     MenuEntry(R.drawable.ic_search, R.string.search_web) {
                         menu = false
-                        ctx.open(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, Labels.number(number)))
+                        ctx.open(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, Labels.plainNumber(number)))
                     }
                     MenuEntry(R.drawable.ic_home, R.string.add_to_home) { menu = false; Shortcuts.pin(ctx, Labels.number(number), number, null) }
                 }

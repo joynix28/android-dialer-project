@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import androidx.compose.runtime.derivedStateOf
+import kotlin.math.floor
+import io.github.joynix28.dialer.ui.components.Glide
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.State
 import io.github.joynix28.dialer.ui.components.NavRow
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.LinearEasing
 import io.github.joynix28.dialer.ui.toast
@@ -17,7 +26,6 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -229,43 +237,56 @@ private fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
         },
     ) {
         val travel = with(LocalDensity.current) { (maxWidth - TRACK).toPx() }
-        val x = remember { Animatable(0f) }
+        // Read while drawing or placing only: the slider is not rebuilt at each move of the finger.
+        val x = remember { Glide() }
         var armed by remember { mutableStateOf(false) }
-        val part = (x.value / travel).coerceIn(0f, 1f)
         val drag = rememberDraggableState { d ->
-            scope.launch {
-                x.snapTo((x.value + if (rtl) -d else d).coerceIn(0f, travel))
-                val now = x.value / travel > TRIGGER
-                if (now != armed) { armed = now; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-            }
+            x.set((x.value + if (rtl) -d else d).coerceIn(0f, travel))
+            val now = x.value / travel > TRIGGER
+            if (now != armed) { armed = now; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
         }
         val shine = rememberInfiniteTransition(label = "shine")
-        val sweep by shine.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "sweep")
+        val sweep = shine.animateFloat(-0.5f, 1.5f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sweep")
+        // Thirty steps a second are plenty for a glow, on a screen that may refresh 120 times.
+        val gleam = remember(sweep) { Gleam(derivedStateOf { floor(sweep.value * 40f) / 40f }) }
         Box(Modifier.matchParentSize().callGlass(TRACK / 2))
         // The path behind the thumb turns green: what happens at the end is visible from the start.
-        Box(Modifier.align(Alignment.CenterStart).padding(5.dp).size(width = with(LocalDensity.current) { x.value.toDp() } + TRACK - 10.dp, height = TRACK - 10.dp).clip(CircleShape).background(CallColors.answer.copy(alpha = (part * 1.5f).coerceAtMost(1f))))
+        Box(
+            Modifier.matchParentSize().padding(5.dp).drawBehind {
+                val w = size.height + x.value
+                drawRoundRect(
+                    CallColors.answer, Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height), CornerRadius(size.height / 2), alpha = (x.value / travel * 1.5f).coerceIn(0f, 1f),
+                )
+            },
+        )
         Text(
-            stringResource(R.string.slide_to_answer), style = MaterialTheme.typography.titleMedium.merge(TextStyle(
-                brush = Brush.horizontalGradient(
-                    (sweep - 0.25f).coerceIn(0f, 1f) to Color.White.copy(alpha = 0.72f), sweep.coerceIn(0f, 1f) to Color.White, (sweep + 0.25f).coerceIn(0f, 1f) to Color.White.copy(alpha = 0.72f),
-                ),
-            )),
+            stringResource(R.string.slide_to_answer), style = MaterialTheme.typography.titleMedium.merge(TextStyle(brush = gleam)),
             textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.Center).padding(start = TRACK - 4.dp, end = 22.dp).graphicsLayer { alpha = (1f - part * 2.2f).coerceIn(0f, 1f) },
+            modifier = Modifier.align(Alignment.Center).padding(start = TRACK - 4.dp, end = 22.dp).graphicsLayer { alpha = (1f - x.value / travel * 2.2f).coerceIn(0f, 1f) },
         )
         Box(
             Modifier.align(Alignment.CenterStart).offset { IntOffset(x.value.roundToInt(), 0) }.padding(5.dp).size(TRACK - 10.dp).clip(CircleShape).background(Color.White)
                 .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
                     val along = if (rtl) -v else v
-                    if (x.value / travel > TRIGGER || (x.value / travel > 0.4f && along > 1800f)) { x.animateTo(travel, tween(110)); onAnswer() }
-                    else x.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
+                    val far = x.value / travel
                     armed = false
+                    if (far > TRIGGER || (far > 0.4f && along > 1800f)) { if (x.to(travel, tween(110))) onAnswer() }
+                    else x.to(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
                 })
                 // A tap shows the way instead of answering.
-                .pointerInput(Unit) { detectTapGestures { scope.launch { x.animateTo(travel * 0.16f, tween(140)); x.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) } } },
+                .pointerInput(travel) { detectTapGestures { scope.launch { if (x.to(travel * 0.16f, tween(140))) x.to(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) } } },
             contentAlignment = Alignment.Center,
         ) { AppIcon(R.drawable.ic_call, tint = CallColors.answer, modifier = Modifier.size(34.dp)) }
     } }
+}
+
+/** Light running along the words. Read while drawing: nothing is laid out again. */
+private class Gleam(private val at: State<Float>) : ShaderBrush() {
+    override fun createShader(size: Size): androidx.compose.ui.graphics.Shader {
+        val x = at.value * size.width
+        val dim = Color.White.copy(alpha = 0.76f)
+        return LinearGradientShader(Offset(x - size.width * 0.3f, 0f), Offset(x + size.width * 0.3f, 0f), listOf(dim, Color.White, dim))
+    }
 }
 
 private val TRACK = 78.dp

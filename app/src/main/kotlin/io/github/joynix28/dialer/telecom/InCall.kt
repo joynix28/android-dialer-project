@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.telecom
 
+import io.github.joynix28.dialer.system.Reminders
 import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Handler
@@ -21,7 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/** Bound by Telecom while calls exist and Joynix Phone is the default phone app. */
+/** Bound by Telecom while calls exist and this app is the default phone app. */
 class InCall : InCallService() {
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -60,6 +61,8 @@ class InCall : InCallService() {
         val s = Graph.settings
         if (p == CallPhase.ACTIVE && (before == CallPhase.DIALING || before == CallPhase.RINGING) && s.vibrateOnAnswer.value) Haptics.tick(this)
         if (before != null && before.live && (p == null || !p.live) && s.vibrateOnEnd.value) Haptics.tick(this, 2)
+        val reached = calls.primary?.takeIf { p == CallPhase.ACTIVE && it.number.isNotBlank() }?.number
+        if (reached != null) Graph.scope.launch(Dispatchers.IO) { Reminders.done(applicationContext, reached) }
     }
 
     override fun onCallAdded(call: Call) {
