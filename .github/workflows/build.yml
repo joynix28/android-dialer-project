@@ -139,13 +139,15 @@ jobs:
             dist/sha256.txt
 
   # Installs the APK on an emulator, goes through the screens and simulates calls.
-  # The pictures and the log are in the "device-test" artifact of the run.
+  # The pictures and the log are in device-test.zip, on the "latest build" release.
   device:
     needs: apk
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref_name == 'joynix-phone'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     continue-on-error: true
+    permissions:
+      contents: write # adds the pictures to the "latest build" release
     steps:
       - name: Get the code
         env:
@@ -171,11 +173,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
           disable-animations: true
           script: python3 tools/device/run.py dist/joynix-phone.apk device-test
-      - uses: actions/upload-artifact@v4
+      - name: Keep the pictures and the log
         if: always()
-        with:
-          name: device-test
-          path: device-test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d device-test ] || exit 0
+          zip -qr device-test.zip device-test
+          gh release upload joynix-phone-latest device-test.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   lint:
     runs-on: ubuntu-latest
@@ -199,3 +204,5 @@ jobs:
           path: |
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.txt
+      - run: cat app/build/reports/lint-results-debug.txt
+        if: always()
