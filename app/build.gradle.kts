@@ -21,7 +21,8 @@ android {
         applicationId = "io.github.joynix28.phone"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
+        // The CI passes its run number so that each APK installs over the previous one.
+        versionCode = providers.gradleProperty("buildNumber").map { it.toInt() }.getOrElse(1)
         versionName = "1.0.0"
     }
 
@@ -76,6 +77,7 @@ android {
         // Lint has its own CI step; a new warning must not stop an APK from being built.
         checkReleaseBuilds = false
         abortOnError = false
+        textReport = true
     }
 }
 

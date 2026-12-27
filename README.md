@@ -21,17 +21,17 @@ Android 10 ou plus récent. L'enregistrement des deux voix demande Android 12.
 
 ## Installer
 
-1. Télécharge `joynix-phone.apk` depuis la page [Releases](../../releases) et ouvre-le.
-2. L'appli te guide : application Téléphone par défaut, autorisations, réglages du constructeur.
+1. Téléchargez `joynix-phone.apk` depuis la page [Releases](../../releases) et ouvrez-le.
+2. L'appli vous guide : application Téléphone par défaut, autorisations, réglages du constructeur.
 3. Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autoriser les paramètres restreints**.
 
-Sur Xiaomi, Redmi et Poco, active aussi *Démarrage automatique*, *Afficher sur l'écran verrouillé* et *Afficher des fenêtres contextuelles en arrière-plan*. La page **Plus → Vérifier l'installation** y mène directement.
+Sur Xiaomi, Redmi et Poco, activez aussi *Démarrage automatique*, *Afficher sur l'écran verrouillé* et *Afficher des fenêtres contextuelles en arrière-plan*. La page **Plus → Vérifier l'installation** y mène directement.
 
-Avant de l'utiliser au quotidien, fais un appel entrant et un appel sortant de test, téléphone verrouillé compris. Garde l'appli Téléphone d'origine installée.
+Avant de l'utiliser au quotidien, faites un appel entrant et un appel sortant de test, téléphone verrouillé compris. Gardez l'appli Téléphone d'origine installée.
 
 ## Enregistrer un appel
 
-Prévenir l'autre personne est de ta responsabilité. En France, enregistrer des paroles privées sans consentement est un délit (article 226-1 du code pénal). L'appli le rappelle avant le premier enregistrement.
+Prévenir l'autre personne est de votre responsabilité. En France, enregistrer des paroles privées sans consentement est un délit (article 226-1 du code pénal). L'appli le rappelle avant le premier enregistrement.
 
 ## Compiler
 
@@ -41,23 +41,23 @@ Prévenir l'autre personne est de ta responsabilité. En France, enregistrer des
 
 JDK 21. À chaque envoi de code, GitHub compile l'APK et le publie dans Releases.
 
-Android n'accepte une mise à jour que si elle est signée avec la même clé. Sans réglage, une clé est créée au premier passage et gardée dans le cache de GitHub, qui peut l'oublier. Pour une clé durable, crée-la une fois puis ajoute quatre secrets dans *Settings → Secrets and variables → Actions* :
+Android n'accepte une mise à jour que si elle est signée avec la même clé. Sans réglage, une clé est créée au premier passage et gardée dans le cache de GitHub, qui peut l'oublier. Pour une clé durable, créez-la une fois puis ajoutez quatre secrets dans *Settings → Secrets and variables → Actions* :
 
 ```sh
 keytool -genkeypair -keystore joynix.jks -storetype PKCS12 -alias joynix -keyalg RSA -keysize 3072 -validity 20000
 base64 -w0 joynix.jks
 ```
 
-`SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Garde une copie du fichier `joynix.jks` hors du dépôt.
+`SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Gardez une copie du fichier `joynix.jks` hors du dépôt.
 
 ## Licence
 
-[GPL-3.0 ou ultérieure](LICENSE). Tu peux utiliser, modifier et partager ce projet. Toute copie, tout fork et toute version modifiée doit :
+[GPL-3.0 ou ultérieure](LICENSE). Vous pouvez utiliser, modifier et partager ce projet. Toute copie, tout fork et toute version modifiée doit :
 
 - rester open source sous la même licence ;
 - **garder la mention de joynix28** dans le fichier [NOTICE](NOTICE), le README et la page À propos (section 7(b) de la GPL).
 
-Merci aussi de [prévenir joynix28](../../issues/new) si tu crées un fork. C'est une demande, pas une condition : la GPL ne permet pas de l'imposer. Un petit workflow GitHub ouvre de toute façon un message quand quelqu'un fait un fork public.
+Merci aussi de [prévenir joynix28](../../issues/new) si vous créez un fork. C'est une demande, pas une condition : la GPL ne permet pas de l'imposer. Un petit workflow GitHub ouvre de toute façon un message quand quelqu'un fait un fork public.
 
 ## Credits
 
