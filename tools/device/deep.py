@@ -62,6 +62,12 @@ def world():
     print("  service:", sh(f"ping -c1 -W1 {HOST} | head -1").strip())
 
 
+def hide_keys():
+    """Escape closes the keyboard; without one it would leave the page."""
+    if "mInputShown=true" in sh("dumpsys input_method | grep mInputShown"):
+        sh("input keyevent 111"); time.sleep(0.8)
+
+
 def contacts():
     """Android 16 and later refuse contacts meant for the phone itself when an online account is the place for new ones."""
     print("  default:", sh(f"content call --uri content://com.android.contacts --method setDefaultAccountForNewContacts --extra key_default_account_state:i:3 --extra account_name:s:{ACCOUNT} --extra account_type:s:com.google").strip()[-300:])
@@ -72,7 +78,7 @@ def contacts():
         print("  (this Android does not have the rule: the rest still tests the forms)")
     launch(); tap("Masquer le clavier", must=False, tries=1)
     tab("Contacts"); tap("Nouveau contact", must=False) or tap("Ajouter", must=False); time.sleep(1)
-    tap("Prénom"); sh("input text Zelda"); tap("Téléphone", exact=True, must=False); sh("input text 0639980011"); sh("input keyevent 111")
+    tap("Prénom"); sh("input text Zelda"); tap("Téléphone", exact=True, must=False); sh("input text 0639980011"); hide_keys()
     shot("new-contact"); tap("Enregistrer", exact=True, wait=3); shot("contact-saved")
     rows = sh("content query --uri content://com.android.contacts/raw_contacts --projection display_name:account_name:account_type:deleted")
     line = next((l for l in rows.splitlines() if "Zelda" in l), "")
@@ -82,7 +88,7 @@ def contacts():
     elif refused and ACCOUNT not in line:
         problems.append("the new contact is not in the account the phone chose: " + line)
     # Changing it, then the file.
-    back(2); launch(); tab("Contacts"); tap("Zelda", must=False); tap("Modifier", must=False); tap("Société", must=False) ; sh("input text Atelier"); sh("input keyevent 111")
+    back(2); launch(); tab("Contacts"); tap("Zelda", must=False); tap("Modifier", must=False); tap("Entreprise"); sh("input text Atelier"); hide_keys()
     tap("Enregistrer", exact=True, wait=3); shot("contact-changed")
     if "Atelier" not in sh("content query --uri content://com.android.contacts/data --projection data1 --where \"mimetype='vnd.android.cursor.item/organization'\""):
         problems.append("changing a contact did not work")
@@ -108,9 +114,9 @@ def contacts():
 def shizuku():
     adb("install", "-r", SHIZUKU, timeout=180)
     lib = re.sub(r"base\.apk$", "", sh("pm path moe.shizuku.privileged.api").strip().split("\n")[0].replace("package:", "")) + "lib/x86_64/libshizuku.so"
-    adb("unroot"); time.sleep(4); adb("wait-for-device")
-    print("  start:", sh(lib, timeout=40).strip()[-160:])
-    time.sleep(3); root()
+    # As the shell user, like on a real phone. Leaving root would restart adb, and stop the server with it.
+    print("  start:", sh(f"su shell {lib}", timeout=40).strip()[-160:])
+    time.sleep(3)
     print("  server:", sh("ps -A -o USER,NAME | grep shizuku").strip())
     for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
         sh(f"appops set {PKG} {op} deny")
@@ -132,7 +138,7 @@ def shizuku():
 def key(text):
     """Types into the key field of the AI page."""
     tap("Collez votre clé", must=False) or tap("Une autre clé")
-    sh(f"input text {text}"); sh("input keyevent 111"); time.sleep(1)
+    sh(f"input text {text}"); hide_keys(); time.sleep(1)
     tap("Enregistrer et vérifier", wait=2)
 
 
