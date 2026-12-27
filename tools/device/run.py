@@ -105,6 +105,13 @@ def tap(label, exact=False, wait=1.2, must=True, tries=3, lowest=False):
 
 def tab(label, wait=1.2, must=True):
     """A tab of the bottom bar. Pages can hold a row with the same name."""
+    # On a busy emulator a swipe can arrive as a touch, and open the page under the finger.
+    for _ in range(3):
+        if find("Favoris", True, True) and find("Contacts", True, True):
+            break
+        back()
+        if not front():
+            launch()
     return tap(label, exact=True, wait=wait, must=must, lowest=True)
 
 
