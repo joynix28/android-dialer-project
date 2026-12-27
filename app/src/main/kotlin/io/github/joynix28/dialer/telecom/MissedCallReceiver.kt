@@ -22,7 +22,8 @@ class MissedCallReceiver : BroadcastReceiver() {
         Graph.scope.launch(Dispatchers.IO) {
             try {
                 if (count == 0) {
-                    Notices.cancelMissed(context)
+                    // Only our own notification: telling Telecom would make it send this broadcast again, forever.
+                    Notices.hideMissed(context)
                 } else {
                     // The call log row is sometimes written just after this broadcast.
                     delay(400)

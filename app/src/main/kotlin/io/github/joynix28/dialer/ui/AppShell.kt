@@ -156,7 +156,7 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp, short = maxHeight < 500.dp)
+        val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp && maxHeight >= 500.dp, short = maxHeight < 500.dp)
         CompositionLocalProvider(LocalShell provides layout) {
             val home: @Composable () -> Unit = {
                 Home(tab, dialling, keypad, nav, layout, missedOnly, { missedOnly = it }, ::pick, ::main)

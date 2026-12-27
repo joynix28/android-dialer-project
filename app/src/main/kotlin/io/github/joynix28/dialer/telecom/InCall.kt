@@ -41,6 +41,8 @@ class InCall : InCallService() {
         scope.launch {
             combine(CallManager.ui, Graph.recorder.ui, CallActivity.visible) { calls, rec, visible -> Triple(calls, rec, visible) }
                 .collect { (calls, rec, visible) ->
+                    // The ringing screen is up: a banner on top of it would hide the caller.
+                    if (visible && calls.ringing != null && CallActivity.fullSize) notifier.quiet = true
                     notifier.update(calls, rec)
                     proximity.update(calls)
                     bubble.update(calls, visible)
@@ -74,6 +76,7 @@ class InCall : InCallService() {
         if (ringing.verdict?.action == SpamAction.SILENCE) { notifier.quiet = true; notifier.refresh(); return }
         ring.start(ringing)
         val fullScreen = Graph.settings.incomingStyle.value == IncomingStyle.FULL_SCREEN
+        notifier.quiet = CallActivity.visible.value && CallActivity.fullSize
         if (!deviceInUse()) {
             // The full-screen intent does the work; starting the screen too covers phones that ignore it.
             openScreen()

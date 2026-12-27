@@ -120,9 +120,12 @@ object Notices {
         show(ctx, ID_MISSED, b)
     }
 
+    fun hideMissed(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_MISSED)
+
+    /** The user has seen the missed calls: tell Telecom too. It answers with a broadcast, see MissedCallReceiver. */
     @SuppressLint("MissingPermission")
     fun cancelMissed(ctx: Context) {
-        NotificationManagerCompat.from(ctx).cancel(ID_MISSED)
+        hideMissed(ctx)
         runCatching { ctx.getSystemService(TelecomManager::class.java)?.cancelMissedCallsNotification() }
     }
 

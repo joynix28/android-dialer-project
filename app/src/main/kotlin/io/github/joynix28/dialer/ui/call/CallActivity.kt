@@ -54,6 +54,7 @@ class CallActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(clear), SystemBarStyle.dark(clear))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         small = isInPictureInPictureMode
+        fullSize = !small
         handle(intent)
 
         setContent {
@@ -132,6 +133,7 @@ class CallActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         small = isInPictureInPictureMode
+        fullSize = !small
     }
 
     companion object {
@@ -140,6 +142,10 @@ class CallActivity : ComponentActivity() {
 
         /** On screen, full size or floating. */
         val visible: StateFlow<Boolean> = shown
+
+        /** Not shrunk to a floating window. */
+        var fullSize = true
+            private set
 
         /** False when the system refused to open the screen at all. */
         var created = false

@@ -55,6 +55,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -217,7 +219,8 @@ private fun AnswerSlider(onAnswer: () -> Unit, onDecline: () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val answer = stringResource(R.string.answer)
     val decline = stringResource(R.string.decline)
-    BoxWithConstraints(
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.1f))) { BoxWithConstraints(
         Modifier.widthIn(max = 420.dp).fillMaxWidth().height(88.dp).clip(CircleShape).semantics {
             contentDescription = "$answer / $decline"
             customActions = listOf(CustomAccessibilityAction(answer) { onAnswer(); true }, CustomAccessibilityAction(decline) { onDecline(); true })
@@ -244,16 +247,16 @@ private fun AnswerSlider(onAnswer: () -> Unit, onDecline: () -> Unit) {
         }
         Box(Modifier.matchParentSize().background(tint))
         Row(
-            Modifier.matchParentSize().padding(horizontal = 28.dp).graphicsLayer { alpha = (1f - part.absoluteValue * 1.6f).coerceIn(0f, 1f) },
+            Modifier.matchParentSize().padding(horizontal = 20.dp).graphicsLayer { alpha = (1f - part.absoluteValue * 1.6f).coerceIn(0f, 1f) },
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppIcon(R.drawable.ic_call_end, tint = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppIcon(R.drawable.ic_call_end, tint = Color.White, modifier = Modifier.size(20.dp))
                 Text(decline, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(answer, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                AppIcon(R.drawable.ic_call, tint = Color.White)
+                AppIcon(R.drawable.ic_call, tint = Color.White, modifier = Modifier.size(20.dp))
             }
         }
         Box(
@@ -276,7 +279,7 @@ private fun AnswerSlider(onAnswer: () -> Unit, onDecline: () -> Unit) {
                 modifier = Modifier.size(34.dp).graphicsLayer { rotationZ = turn },
             )
         }
-    }
+    } }
 }
 
 private const val TRIGGER = 0.62f

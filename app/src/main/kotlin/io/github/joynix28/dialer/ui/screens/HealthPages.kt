@@ -23,15 +23,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +73,7 @@ import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.HSpace
+import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
@@ -227,7 +233,7 @@ fun Onboarding(onDone: () -> Unit) {
                     step == Step.PERMISSIONS && missing(Health.Item.PERMISSIONS) -> R.string.allow to { fix(Health.Item.PERMISSIONS) }
                     else -> null
                 }
-                Button(onClick = action?.second ?: ::next, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Button(onClick = action?.second ?: ::next, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(stringResource(action?.first ?: if (step == Step.DONE) R.string.start else R.string.next), style = MaterialTheme.typography.titleMedium)
                 }
                 if (action != null) TextButton(onClick = ::next, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(stringResource(R.string.later)) }
@@ -238,7 +244,9 @@ fun Onboarding(onDone: () -> Unit) {
             body(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding())
         } else Column(Modifier.fillMaxSize()) {
             hero(Modifier.fillMaxWidth().weight(if (step == Step.SYSTEM) 0.34f else 0.8f))
-            body(Modifier.weight(1f).widthIn(max = 640.dp).align(Alignment.CenterHorizontally).safeDrawingPadding())
+            // The coloured part already covers the status bar.
+            body(Modifier.weight(1f).widthIn(max = 640.dp).align(Alignment.CenterHorizontally).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
+            LightStatusBarIcons()
         }
     }
 }

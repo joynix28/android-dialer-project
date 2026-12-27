@@ -1,5 +1,25 @@
 # Versions
 
+## 1.0.1
+
+À installer à la place de la 1.0.0 / Replaces 1.0.0.
+
+**Français**
+
+- Corrigé : un message d'Android repassait en boucle dans l'appli et vidait la batterie. Il effaçait aussi la notification d'appel manqué.
+- Corrigé : un contact enregistré en +33 est reconnu quand l'appel arrive en 06, et l'inverse, même à l'étranger.
+- Corrigé : la bannière d'appel ne recouvre plus l'écran d'appel quand le téléphone est verrouillé.
+- Corrigé : liste écrasée quand le téléphone est tenu en largeur, textes qui se chevauchaient sur les petits écrans.
+- Nouveau : mode poche, bouton « Coller le numéro copié », vibration en décrochant et en raccrochant.
+
+**English**
+
+- Fixed: an Android message kept looping through the app and drained the battery. It also removed the missed-call notification.
+- Fixed: a contact saved as +33 is recognised when the call comes in as 06, and the other way round, even abroad.
+- Fixed: the call banner no longer covers the call screen when the phone is locked.
+- Fixed: squeezed list when the phone is held sideways, overlapping words on small screens.
+- New: pocket mode, a "paste copied number" button, a vibration when answering and hanging up.
+
 ## 1.0.0
 
 Première version / First version.

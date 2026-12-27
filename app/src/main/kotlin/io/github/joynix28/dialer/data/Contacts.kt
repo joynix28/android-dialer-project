@@ -85,7 +85,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
     private val resolver = ctx.contentResolver
     private val cache = LruCache<String, CacheEntry>(400)
 
-    private class CacheEntry(val caller: Caller?)
+    private class CacheEntry(val caller: Caller?, val at: Long = android.os.SystemClock.elapsedRealtime())
 
     val canRead: Boolean get() = canReadNow()
 
@@ -167,7 +167,8 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
     /** Blocking and cached. Null when the number is not a contact. */
     fun callerNow(number: String?): Caller? {
         if (number.isNullOrBlank() || !canRead) return null
-        cache.get(number)?.let { return it.caller }
+        // Contacts also change while no screen of ours is watching them.
+        cache.get(number)?.takeIf { android.os.SystemClock.elapsedRealtime() - it.at < CACHE_MS }?.let { return it.caller }
         var found: Caller? = null
         val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
         query(
@@ -184,7 +185,36 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 )
             }
         }
+        if (found == null) found = looseLookup(number)
         cache.put(number, CacheEntry(found))
+        return found
+    }
+
+    /**
+     * Android compares numbers with the rules of the country it believes to be in. Abroad, or without a
+     * network, it misses "+33 6…" saved as "06…". This compares them with the country of the SIM instead.
+     */
+    private fun looseLookup(number: String): Caller? {
+        val tail = PhoneNumbers.digits(number).takeLast(7)
+        if (tail.length < 7) return null
+        val iso = sims.countryIso
+        var found: Caller? = null
+        query(
+            CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(
+                CommonDataKinds.Phone.CONTACT_ID, CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY, CommonDataKinds.Phone.PHOTO_URI,
+                CommonDataKinds.Phone.TYPE, CommonDataKinds.Phone.LABEL, CommonDataKinds.Phone.STARRED, CommonDataKinds.Phone.NUMBER,
+            ),
+            // The digits in order, whatever stands between them: "06 39 98 12 40", "06.39.98.12.40".
+            "${CommonDataKinds.Phone.NUMBER} LIKE ?", arrayOf("%" + tail.toList().joinToString("%")),
+        ) { c ->
+            if (found == null && PhoneNumbers.same(c.getString(6), number, iso)) {
+                found = Caller(
+                    contactId = c.getLong(0), name = c.getString(1) ?: number, photoUri = c.getString(2),
+                    label = phoneLabel(c.getInt(3), c.getString(4)), starred = c.getInt(5) != 0,
+                )
+            }
+        }
         return found
     }
 
@@ -409,5 +439,8 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         out.toList()
     }
 
-    private companion object { const val PHOTO_PX = 720 }
+    private companion object {
+        const val PHOTO_PX = 720
+        const val CACHE_MS = 60_000L
+    }
 }
