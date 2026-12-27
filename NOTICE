@@ -42,6 +42,10 @@ IDEAS AND METHODS FOLLOWED CLOSELY
   The optical model of the glass in ui/theme/Glass.kt: signed distance to a rounded
   box, bevel, dispersion, two lobes of light. The shader was written for this app.
 
+  SparkTour, article on speaking into a call with MODE_CALL_REDIRECT
+  agent-line, pull request 33, on the attributes such a track needs
+  Read before writing userservice/.../CallBridge.kt. No code copied.
+
 PUBLIC DATA, downloaded by the app when the user switches it on
 
   numeros-fr, by pdg-yns, MIT License, from the open data of the Arcep (Licence Ouverte)

@@ -35,6 +35,8 @@ JDK 21, compileSdk 37, minSdk 29.
   coroutine: the end of a quick swipe would be lost.
 - `USE_EXACT_ALARM` serves call-back reminders. Google Play refuses it here: remove it for a Play build.
 - `tools/device/run.py` drives the APK on an emulator and saves a picture of each step. Look at them.
+- `tools/device/deep.py` goes further: a cloud account as the default place for contacts, a real Shizuku, a fake AI
+  service (`fake_google.py`), a recorded call and its summary. It cannot prove the assistant's sound: only a real call can.
   It keeps animations on: a spring overshoots, and a negative padding, corner or weight throws.
 - Keys typed by users live in `ai/Keys`. Never in settings, logs, backups or tests.
 - The app is called "Téléphone" ("Phone" in English). Joynix is the author, not part of the name.

@@ -1,5 +1,27 @@
 # Versions
 
+## 1.1.2
+
+À installer par-dessus la 1.1.1, sans rien perdre / Installs over 1.1.1 and keeps everything.
+
+**Français**
+
+- Résumé par IA : il part tout seul quand vous raccrochez et s'affiche en moins de 1 min 30, avec Gemini par défaut. Il suffit de coller sa clé ; l'appli la vérifie. En cas de refus, elle dit pourquoi et propose de réessayer.
+- Contacts : ils s'enregistrent là où le téléphone range les siens. Fini les choix de compte. Une page « Importer et exporter » reprend les contacts de tous les comptes Google et sort tout dans un fichier `.vcf`.
+- Assistant qui répond, réécrit : l'appel reste muet jusqu'au bouton « Écouter », tout est vérifié avant de décrocher, et l'appel vous est rendu si quelque chose manque. Toujours expérimental : cela dépend du téléphone.
+- « Tout autoriser avec Shizuku » : un bouton accorde ce qui manque, dont les paramètres restreints, le démarrage automatique et l'affichage sur l'écran verrouillé de Xiaomi.
+- Santé de l'appli : étapes adaptées à la marque et au modèle.
+- Rapport de test complet, sans numéro ni clé, dans Plus → Tests.
+
+**English**
+
+- AI summary: it leaves by itself when you hang up and shows within 1 min 30, with Gemini by default. Paste your key, the app checks it. When it is refused, the app says why and offers to try again.
+- Contacts are saved where the phone keeps its own. No more account choices. An "Import and export" page brings in the contacts of every Google account and writes everything to a `.vcf` file.
+- The assistant that answers was rewritten: the call stays silent until you press "Listen", everything is checked before answering, and the call is handed back when something is missing. Still experimental: it depends on the phone.
+- "Set everything up with Shizuku": one button grants what is missing, including restricted settings and Xiaomi's autostart and lock-screen display.
+- App health: steps for each brand and model.
+- Full test report, without numbers or keys, in More → Tests.
+
 ## 1.1.1
 
 À installer à la place de la 1.1.0 / Replaces 1.1.0.
