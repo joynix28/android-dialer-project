@@ -52,6 +52,7 @@ import io.github.joynix28.dialer.ui.components.clickableRow
 import kotlinx.coroutines.launch
 
 const val PICK_STAR = "star"
+const val PICK_RING = "ring"
 private const val PICK_SPEED = "speed:"
 
 /** Chooses a person. [arg]: [PICK_STAR], "speed:<slot>", or a number to add to that person. */
@@ -65,9 +66,12 @@ fun PickContactPage(arg: String, nav: Navigator) {
         Graph.scope.launch { Graph.db.setSpeedDial(slot, number, c.name) }
         nav.back()
     }
+    val messages = LocalMessages.current
+    val ctx = LocalContext.current
+    val tone = rememberContactTone { messages.show(ctx.getString(R.string.ring_saved)) }
     Page(
         stringResource(
-            when { arg == PICK_STAR -> R.string.add_favourite; arg.startsWith(PICK_SPEED) -> R.string.speed_dial; else -> R.string.add_to_contact },
+            when { arg == PICK_STAR -> R.string.add_favourite; arg == PICK_RING -> R.string.ring_one; arg.startsWith(PICK_SPEED) -> R.string.speed_dial; else -> R.string.add_to_contact },
         ),
         onBack = nav::back, large = false,
     ) { p ->
@@ -75,6 +79,7 @@ fun PickContactPage(arg: String, nav: Navigator) {
             SearchField(query, { query = it }, stringResource(R.string.search_contacts), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             ContactList(query, androidx.compose.foundation.layout.PaddingValues(bottom = p.calculateBottomPadding())) { c ->
                 when {
+                    arg == PICK_RING -> tone(c.id, null)
                     arg == PICK_STAR -> { scope.launch { Graph.contacts.star(c.id, true); nav.back() } }
                     arg.startsWith(PICK_SPEED) -> when (c.phones.size) {
                         0 -> Unit

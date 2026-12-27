@@ -53,6 +53,12 @@ object CallManager {
     private val _postDial = MutableStateFlow<Pair<String, String>?>(null)
     val postDial: StateFlow<Pair<String, String>?> = _postDial
 
+    private val _summaryWanted = MutableStateFlow(false)
+    /** The user asked for a summary of the call in progress. */
+    val summaryWanted: StateFlow<Boolean> = _summaryWanted
+    /** Started for the summary, not by the user: ends with it. */
+    private var recordingForSummary = false
+
     private val clearEnded = Runnable { _ui.value = _ui.value.copy(ended = null) }
 
     private val callback = object : Call.Callback() {
@@ -121,7 +127,7 @@ object CallManager {
             if (m and CallAudioState.ROUTE_WIRED_HEADSET != 0) add(AudioRoute(RouteKind.WIRED, "", "r${CallAudioState.ROUTE_WIRED_HEADSET}"))
             if (m and CallAudioState.ROUTE_BLUETOOTH != 0) {
                 val name = runCatching { s.activeBluetoothDevice?.name }.getOrNull().orEmpty()
-                add(AudioRoute(RouteKind.BLUETOOTH, name, "r${CallAudioState.ROUTE_BLUETOOTH}"))
+                add(AudioRoute(bluetoothKind(name), name, "r${CallAudioState.ROUTE_BLUETOOTH}"))
             }
         }
         audio = AudioUi(s.isMuted, routes.firstOrNull { it.key == "r${s.route}" }, routes)
@@ -150,13 +156,20 @@ object CallManager {
             CallEndpoint.TYPE_EARPIECE -> RouteKind.EARPIECE
             CallEndpoint.TYPE_SPEAKER -> RouteKind.SPEAKER
             CallEndpoint.TYPE_WIRED_HEADSET -> RouteKind.WIRED
-            CallEndpoint.TYPE_BLUETOOTH -> RouteKind.BLUETOOTH
+            CallEndpoint.TYPE_BLUETOOTH -> bluetoothKind(e.endpointName.toString())
             CallEndpoint.TYPE_STREAMING -> RouteKind.STREAMING
             else -> RouteKind.UNKNOWN
         },
         name = e.endpointName.toString(),
         key = e.identifier.toString(),
     )
+
+    /** A car and a hearing aid are Bluetooth too, but nobody calls them that. */
+    @android.annotation.SuppressLint("MissingPermission") // refused: plain Bluetooth
+    private fun bluetoothKind(name: String): RouteKind = runCatching {
+        val d = Graph.app.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices?.firstOrNull { it.name == name }
+        when (d?.bluetoothClass?.deviceClass) { 0x0420, 0x0408 -> RouteKind.CAR; 0x0428, 0x0940 -> RouteKind.HEARING; else -> RouteKind.BLUETOOTH }
+    }.getOrDefault(RouteKind.BLUETOOTH)
 
     // --- Snapshot
 
@@ -233,6 +246,7 @@ object CallManager {
         }
         _ui.value = CallsUi(list, audio, canAdd, if (list.isEmpty()) ended else null)
         autoRecord(list)
+        Graph.assistant.follow(list)
     }
 
     // --- Recording
@@ -240,7 +254,8 @@ object CallManager {
     private fun autoRecord(calls: List<UiCall>) {
         val c = calls.firstOrNull { it.phase == CallPhase.ACTIVE } ?: return
         val t = tracked.values.firstOrNull { it.id == c.id } ?: return
-        if (t.recordingChecked || c.emergency) return
+        // The assistant writes everything down by itself.
+        if (t.recordingChecked || c.emergency || Graph.assistant.ui.value.active) return
         t.recordingChecked = true
         if (Graph.recorder.shouldRecord(c.number, c.caller != null, Graph.sims.countryIso)) startRecording(c)
     }
@@ -253,7 +268,20 @@ object CallManager {
     private fun stopRecording() {
         if (recordedId == null && !Graph.recorder.ui.value.busy) return
         recordedId = null
-        Graph.recorder.stop()
+        recordingForSummary = false
+        Graph.recorder.stop(_summaryWanted.value)
+        _summaryWanted.value = false
+    }
+
+    fun wantSummary(on: Boolean) {
+        val busy = Graph.recorder.ui.value.busy
+        if (on && !busy) {
+            val c = _ui.value.calls.firstOrNull { it.phase == CallPhase.ACTIVE && !it.emergency } ?: return
+            recordingForSummary = true
+            startRecording(c)
+        }
+        _summaryWanted.value = on
+        if (!on && busy && recordingForSummary) stopRecording()
     }
 
     fun toggleRecording() {
@@ -325,13 +353,19 @@ object CallManager {
     fun toggleSpeaker() {
         val a = audio
         val target = if (a.speaker) {
-            a.routes.firstOrNull { it.kind == RouteKind.BLUETOOTH } ?: a.routes.firstOrNull { it.kind == RouteKind.WIRED }
+            a.routes.firstOrNull { it.kind == RouteKind.BLUETOOTH || it.kind == RouteKind.CAR || it.kind == RouteKind.HEARING } ?: a.routes.firstOrNull { it.kind == RouteKind.WIRED }
                 ?: a.routes.firstOrNull { it.kind == RouteKind.EARPIECE }
         } else {
             a.routes.firstOrNull { it.kind == RouteKind.SPEAKER }
         }
         target?.let { setRoute(it) }
     }
+
+    fun setSpeaker(on: Boolean) { if (audio.speaker != on) toggleSpeaker() }
+    fun useEarpiece() { if (audio.speaker) toggleSpeaker() }
+
+    /** Volume key while it rings. */
+    fun silence() { RingEffects.silence(Graph.app); service?.let { (it as? InCall)?.hush() } }
 
     fun playTone(c: Char) { (first(CallPhase.ACTIVE) ?: first(CallPhase.DIALING))?.playDtmfTone(c) }
     fun stopTone() { (first(CallPhase.ACTIVE) ?: first(CallPhase.DIALING))?.stopDtmfTone() }

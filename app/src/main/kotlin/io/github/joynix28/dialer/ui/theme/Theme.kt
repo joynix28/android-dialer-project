@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -31,8 +32,8 @@ import io.github.joynix28.dialer.core.ThemeMode
 
 /** Colours with a fixed meaning: they must not change with the wallpaper. */
 object CallColors {
-    val answer = Color(0xFF178A54)
-    val hangUp = Color(0xFFD03434)
+    val answer = Color(0xFF16A34A)
+    val hangUp = Color(0xFFDC2F33)
     val onCall = Color.White
 }
 
@@ -51,6 +52,15 @@ private fun Palette.Scheme.toMaterial(dark: Boolean): ColorScheme {
         surfaceContainerHigh = c(surfaceHigh), surfaceContainerHighest = c(surfaceHighest), surfaceBright = c(surface), surfaceDim = c(background),
         outline = c(outline), outlineVariant = c(outlineVariant),
         error = c(error), onError = c(onError), errorContainer = c(errorContainer), onErrorContainer = c(onErrorContainer),
+    )
+}
+
+/** For bright sunlight and tired eyes: secondary text and lines come close to the main ink. */
+private fun ColorScheme.stronger(dark: Boolean): ColorScheme {
+    val ink = if (dark) Color.White else Color.Black
+    return copy(
+        onBackground = ink, onSurface = ink, onSurfaceVariant = lerp(onSurfaceVariant, ink, 0.6f),
+        primary = lerp(primary, ink, 0.25f), outline = lerp(outline, ink, 0.6f), outlineVariant = lerp(outlineVariant, ink, 0.45f), error = lerp(error, ink, 0.2f),
     )
 }
 
@@ -90,15 +100,16 @@ fun JoynixTheme(dark: Boolean = isAppDark(), content: @Composable () -> Unit) {
     val accent by s.accent.flow.collectAsStateWithLifecycle()
     val black by s.pureBlack.flow.collectAsStateWithLifecycle()
     val zoom by s.textScale.flow.collectAsStateWithLifecycle()
+    val strong by s.strongContrast.flow.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
-    val scheme = remember(dark, dynamic, accent, black, ctx) {
+    val scheme = remember(dark, dynamic, accent, black, strong, ctx) {
         if (dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val d = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
             if (dark && black) d.copy(background = Color.Black, surface = Color.Black) else d
         } else {
             val a = accent.argb.toInt()
             (if (dark) Palette.dark(a, black) else Palette.light(a)).toMaterial(dark)
-        }
+        }.let { if (strong) it.stronger(dark) else it }
     }
     val density = LocalDensity.current
     // The in-app zoom multiplies the system font size instead of replacing it.

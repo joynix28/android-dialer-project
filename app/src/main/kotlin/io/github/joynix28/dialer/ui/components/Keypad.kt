@@ -4,6 +4,7 @@ package io.github.joynix28.dialer.ui.components
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -29,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,17 +43,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.T9
-import java.util.Locale
 
 /** Short key tones on the DTMF stream, silent when the phone is. */
 class KeyTones(ctx: android.content.Context) {
@@ -95,6 +102,8 @@ private fun secondScript(choice: KeypadScript, lang: String): T9.Script? = when 
 /**
  * Twelve keys. Always laid out left to right, as on every phone in the world, and with a
  * bounded font scale: digits are already far above the largest accessibility size.
+ *
+ * @param round 0: wide keys side by side. 1: circles as tall as [keyHeight], for the full-screen keypad.
  */
 @Composable
 fun KeypadGrid(
@@ -103,24 +112,33 @@ fun KeypadGrid(
     modifier: Modifier = Modifier,
     keyColor: Color = Color.Transparent,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    round: Float = 0f,
+    gap: Dp = 4.dp,
     onKey: (Char) -> Unit,
     onLong: (Char) -> Boolean,
 ) {
-    val lang = Locale.getDefault().language
+    val lang = LocalConfiguration.current.locales[0].language
     val extra = remember(script, lang) { secondScript(script, lang) }
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Ltr,
         LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
     ) {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
             for (line in listOf("123", "456", "789", "*0#")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (c in line) Key(c, extra, keyHeight, keyColor, contentColor, Modifier.weight(1f), onKey, onLong)
+                    for (c in line) Key(c, extra, keyHeight, keyColor, contentColor, Modifier.weight(1f).keyWidth(keyHeight, round), onKey, onLong)
                 }
             }
         }
     }
+}
+
+/** The width of its cell, or as wide as tall, or anything in between; always centred in the cell. */
+private fun Modifier.keyWidth(height: Dp, round: Float): Modifier = layout { m, c ->
+    val w = lerp(c.maxWidth, minOf(height.roundToPx(), c.maxWidth), round)
+    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(c.maxWidth, p.height) { p.place((c.maxWidth - w) / 2, 0) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -131,7 +149,8 @@ private fun Key(
     val view = LocalView.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, label = "key")
+    val scale by animateFloatAsState(if (pressed) 0.93f else 1f, label = "key")
+    val fill by animateColorAsState(if (pressed) lerp(color.takeOrElse { content.copy(alpha = 0f) }, content.copy(alpha = 1f), 0.16f) else color, label = "fill")
     val latin = if (c in '2'..'9') T9.Script.LATIN.rows[c - '2'] else null
     val second = if (c in '2'..'9') extra?.rows?.get(c - '2') else null
     val voicemail = stringResource(R.string.voicemail)
@@ -149,8 +168,8 @@ private fun Key(
         modifier
             .height(height)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(MaterialTheme.shapes.large)
-            .background(color)
+            .clip(CircleShape)
+            .background(fill)
             .combinedClickable(
                 interactionSource = source, indication = ripple(color = content), role = Role.Button,
                 onLongClick = { if (onLong(c)) buzz(true) else { buzz(false); onKey(c) } },
@@ -160,10 +179,11 @@ private fun Key(
         contentAlignment = Alignment.Center,
     ) {
         val compact = height < 52.dp
+        val big = height > 66.dp
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                c.toString(), color = content, fontWeight = FontWeight.Normal,
-                fontSize = if (compact) 24.sp else 28.sp, lineHeight = if (compact) 26.sp else 30.sp,
+                c.toString(), color = content, fontWeight = FontWeight.Normal, style = TextStyle(fontFeatureSettings = "tnum"),
+                fontSize = if (compact) 24.sp else if (big) 34.sp else 28.sp, lineHeight = if (compact) 26.sp else if (big) 36.sp else 30.sp,
             )
             if (!compact || latin != null) {
                 val sub = when {

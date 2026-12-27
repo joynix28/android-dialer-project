@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -39,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +50,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,57 +64,81 @@ import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.LocalCaller
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
+import io.github.joynix28.dialer.ui.components.Avatar
+import io.github.joynix28.dialer.ui.components.CardItem
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.SearchField
+import io.github.joynix28.dialer.ui.components.SwipeRow
 import io.github.joynix28.dialer.ui.components.TabHeader
+import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.tabListPadding
 import io.github.joynix28.dialer.ui.copy
+import io.github.joynix28.dialer.ui.sendMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private sealed interface Item {
     data class Letter(val text: String) : Item
-    data class Person(val contact: Contact) : Item
+    data class Person(val contact: Contact, val first: Boolean, val last: Boolean) : Item
 }
 
 @Composable
 fun ContactsTab(nav: Navigator) {
     var query by rememberSaveable { mutableStateOf("") }
+    var group by rememberSaveable { mutableStateOf(-1L) }
+    val groups by Graph.contacts.groups.collectAsStateWithLifecycle()
+    val chosen = groups.firstOrNull { it.id == group }
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_contacts)) {
+            IconAction(R.drawable.ic_sync, R.string.accounts) { nav.open(Dest.ACCOUNTS) }
             IconAction(R.drawable.ic_person_add, R.string.new_contact) { nav.open(Dest.EDIT_CONTACT, "new:") }
         }
-        SearchField(query, { query = it }, stringResource(R.string.search_contacts), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
-        ContactList(query, tabListPadding(), Modifier.weight(1f), showMe = true) { nav.show(Dest.CONTACT, it.id) }
+        SearchField(query, { query = it }, stringResource(R.string.search_contacts), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp))
+        if (groups.isNotEmpty() && query.isBlank()) LazyRow(
+            Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "all") { Chip(stringResource(R.string.filter_all), chosen == null) { group = -1 } }
+            items(groups, key = { it.id }) { g -> Chip(g.title, g.id == group) { group = if (group == g.id) -1 else g.id } }
+        }
+        ContactList(query, tabListPadding(), Modifier.weight(1f), home = true, only = chosen?.members) { nav.show(Dest.CONTACT, it.id) }
     }
 }
 
-/** Alphabetical list with its letter index. Also used to pick a contact. */
+/**
+ * Alphabetical list with its letter index. Also used to pick a contact.
+ *
+ * @param home adds what only the tab needs: favourites on top, the user's own numbers, swipes.
+ * @param only limits the list to these contacts.
+ */
 @Composable
-fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modifier, showMe: Boolean = false, onPick: (Contact) -> Unit) {
+fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modifier, home: Boolean = false, only: Set<Long>? = null, onPick: (Contact) -> Unit) {
     val all by Graph.contacts.all.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val caller = LocalCaller.current
     val ask = rememberPermissionRequest()
     val state = rememberLazyListState()
-    val people = all
+    val people = remember(all, only) { all?.let { l -> if (only == null) l else l.filter { it.id in only } } }
     val items = remember(people, query) {
-        val out = ArrayList<Item>()
-        var letter = ""
-        for (c in people.orEmpty()) {
-            if (query.isNotBlank() && !matches(c, query)) continue
-            if (query.isBlank() && c.section != letter) { letter = c.section; out += Item.Letter(letter) }
-            out += Item.Person(c)
+        val kept = people.orEmpty().filter { query.isBlank() || matches(it, query) }
+        val out = ArrayList<Item>(kept.size + 30)
+        kept.forEachIndexed { i, c ->
+            val first = if (query.isBlank()) kept.getOrNull(i - 1)?.section != c.section else i == 0
+            val last = if (query.isBlank()) kept.getOrNull(i + 1)?.section != c.section else i == kept.lastIndex
+            if (first && query.isBlank()) out += Item.Letter(c.section)
+            out += Item.Person(c, first, last)
         }
         out
     }
-    val me by produceState(emptyList<Sim>(), showMe) {
-        if (showMe) value = withContext(Dispatchers.IO) { Graph.sims.list().filter { it.number.isNotBlank() } }
+    val me by produceState(emptyList<Sim>(), home) {
+        if (home) value = withContext(Dispatchers.IO) { Graph.sims.list().filter { it.number.isNotBlank() } }
     }
-    val top = if (query.isBlank() && me.isNotEmpty()) 1 else 0
+    val stars = remember(all, home, only) { if (home && only == null) all.orEmpty().filter { it.starred } else emptyList() }
+    val plain = query.isBlank()
+    val top = (if (plain && me.isNotEmpty() && only == null) 1 else 0) + (if (plain && stars.isNotEmpty()) 1 else 0)
     val index = remember(items, top) { items.mapIndexedNotNull { i, it -> (it as? Item.Letter)?.let { l -> l.text to i + top } } }
 
     if (people == null) {
@@ -118,7 +147,8 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
     }
     Box(modifier.fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = padding) {
-            if (top == 1) item(key = "me") { MyNumbers(me) }
+            if (plain && stars.isNotEmpty()) item(key = "stars") { Stars(stars, onPick) }
+            if (plain && me.isNotEmpty() && only == null) item(key = "me") { MyNumbers(me) }
             if (items.isEmpty()) item(key = "empty") {
                 when {
                     !Graph.contacts.canRead -> EmptyState(
@@ -133,19 +163,21 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
             items(items, key = { if (it is Item.Person) it.contact.id else "s" + (it as Item.Letter).text }, contentType = { it is Item.Person }) { i ->
                 when (i) {
                     is Item.Letter -> Text(
-                        i.text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
+                        i.text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 28.dp, top = 16.dp, bottom = 6.dp).semantics { heading() },
                     )
-                    is Item.Person -> ContactRow(
-                        i.contact, { onPick(i.contact) },
-                        if (query.isNotBlank() && showMe) ({ i.contact.mainNumber?.let { caller.call(it) } }) else null, Modifier.animateItem(),
-                    )
+                    is Item.Person -> CardItem(i.first, i.last, Modifier.padding(end = if (index.size in 4..40) 16.dp else 0.dp).animateItem()) {
+                        val n = i.contact.mainNumber
+                        SwipeRow(home && n != null, { n?.let { caller.call(it) } }, { n?.let { ctx.sendMessage(it) } }) {
+                            ContactRow(i.contact, { onPick(i.contact) }, if (!plain && home) ({ n?.let { caller.call(it) } }) else null)
+                        }
+                    }
                 }
             }
-            if (query.isBlank() && people.isNotEmpty()) item(key = "count") {
+            if (plain && people.isNotEmpty()) item(key = "count") {
                 Text(
-                    pluralStringResource(R.plurals.contacts_n, people.size, people.size), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp),
+                    pluralStringResource(R.plurals.contacts_n, people.size, people.size), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(20.dp),
                 )
             }
         }
@@ -155,15 +187,35 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
     }
 }
 
+/** Favourites in one line, a tap away from their page. */
+@Composable
+private fun Stars(stars: List<Contact>, onPick: (Contact) -> Unit) {
+    LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 14.dp)) {
+        items(stars, key = { it.id }) { c ->
+            Column(
+                Modifier.width(78.dp).clip(MaterialTheme.shapes.large).clickableRow { onPick(c) }.padding(vertical = 8.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Avatar(c.name, c.photoUri, 58.dp)
+                Text(
+                    c.name.substringBefore(' '), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
 /** The user's own numbers, the one people never remember. */
 @Composable
 private fun MyNumbers(sims: List<Sim>) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    Column {
-        sims.forEach { s ->
+    val ctx = LocalContext.current
+    Column(Modifier.padding(top = 10.dp)) {
+        sims.forEachIndexed { i, s ->
             val n = remember(s.number) { Labels.number(s.number) }
-            PersonRow("", null, AnnotatedString(n), AnnotatedString(stringResource(R.string.my_number, s.label)), onClick = { ctx.copy(n) }, clickLabel = stringResource(R.string.copy_number)) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_content_copy, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+            CardItem(i == 0, i == sims.lastIndex) {
+                PersonRow("", null, AnnotatedString(n), AnnotatedString(stringResource(R.string.my_number, s.label)), onClick = { ctx.copy(n) }, clickLabel = stringResource(R.string.copy_number)) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_content_copy, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+                }
             }
         }
     }
@@ -171,12 +223,12 @@ private fun MyNumbers(sims: List<Sim>) {
 
 @Composable
 fun ContactRow(c: Contact, onClick: () -> Unit, onCall: (() -> Unit)? = null, modifier: Modifier = Modifier) {
-    PersonRow(c.name, c.photoUri, AnnotatedString(c.name), null, onClick, modifier) {
+    PersonRow(c.name, c.photoUri, AnnotatedString(c.name), c.company.takeIf { it.isNotBlank() && it != c.name }?.let { AnnotatedString(it) }, onClick, modifier) {
         if (onCall != null && c.mainNumber != null) {
             val label = stringResource(R.string.call_someone, c.name)
             androidx.compose.material3.IconButton(onClick = onCall) { AppIcon(R.drawable.ic_call, label, tint = MaterialTheme.colorScheme.primary) }
         } else if (c.starred) {
-            Box(Modifier.padding(end = 28.dp)) { AppIcon(R.drawable.ic_star_fill, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp)) }
+            Box(Modifier.padding(end = 12.dp)) { AppIcon(R.drawable.ic_star_fill, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp)) }
         }
     }
 }
@@ -189,6 +241,7 @@ private fun LetterIndex(index: List<Pair<String, Int>>, modifier: Modifier, onJu
     var active by remember { mutableStateOf(-1) }
     val c = MaterialTheme.colorScheme
     BoxWithConstraints(modifier.fillMaxHeight().width(120.dp).clearAndSetSemantics { }) {
+        val density = LocalDensity.current
         val row = (maxHeight / index.size).coerceAtMost(19.dp)
         // Not enough height for every letter: show one in two or three, the finger still reaches them all.
         val every = kotlin.math.ceil(12.dp / row).toInt().coerceAtLeast(1)
@@ -215,8 +268,10 @@ private fun LetterIndex(index: List<Pair<String, Int>>, modifier: Modifier, onJu
         ) {
             index.forEachIndexed { i, (l, _) ->
                 Box(Modifier.fillMaxWidth().height(row), contentAlignment = Alignment.Center) {
+                    // The room is fixed, so the letters cannot follow a very large font setting.
+                    val size = with(density) { minOf(10.5.sp.toPx(), row.toPx() * 0.72f).toSp() }
                     if (i % every == 0) Text(
-                        l, fontSize = 10.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Medium,
+                        l, fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold,
                         color = if (i == active) c.primary else c.onSurfaceVariant,
                     )
                 }

@@ -22,6 +22,9 @@ import android.speech.tts.TextToSpeech
 import android.telecom.TelecomManager
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object Haptics {
     fun vibrator(ctx: Context): Vibrator? =
@@ -35,9 +38,8 @@ object Haptics {
 }
 
 /**
- * Extras while the phone rings: torch, flip to silence, spoken name.
- * Ringtone, vibration and Do Not Disturb stay with Android, which handles them
- * even when this app is slow to start.
+ * Extras while the phone rings: torch, flip to silence, spoken name, and the sounds chosen in the
+ * app. Android keeps ringing by itself in every other case, see [Ringer].
  */
 class RingEffects(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
@@ -48,6 +50,7 @@ class RingEffects(private val ctx: Context) {
     private var torchOn = false
     private var tts: TextToSpeech? = null
     private var wasFaceUp = false
+    private val ringer = Ringer(ctx)
 
     private val flip = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
@@ -75,6 +78,11 @@ class RingEffects(private val ctx: Context) {
         if (active) return
         active = true
         val s = Graph.settings
+        // The name was looked up a moment ago by the filter: this only reads its answer.
+        if (Ringer.promised(call.number)) Graph.scope.launch(Dispatchers.IO) {
+            val known = call.copy(caller = Graph.contacts.callerNow(call.number))
+            withContext(Dispatchers.Main) { if (active) ringer.start(known) }
+        }
         if (s.flipToSilence.value) {
             wasFaceUp = false
             sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensors.registerListener(flip, it, SensorManager.SENSOR_DELAY_NORMAL) }
@@ -111,6 +119,7 @@ class RingEffects(private val ctx: Context) {
     fun stop() {
         if (!active) return
         active = false
+        ringer.stop()
         sensors?.unregisterListener(flip)
         main.removeCallbacksAndMessages(null)
         torchId?.let { runCatching { camera?.setTorchMode(it, false) } }

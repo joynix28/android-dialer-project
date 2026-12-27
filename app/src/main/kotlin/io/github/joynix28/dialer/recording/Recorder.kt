@@ -19,7 +19,9 @@ import dev.lyo.callrec.settings.AppSettings
 import dev.lyo.callrec.settings.RecordingFormat
 import dev.lyo.callrec.settings.TransportMode
 import dev.lyo.callrec.storage.RecordingStorage
+import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.Settings
@@ -28,6 +30,7 @@ import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.system.MicAccessService
 import io.github.joynix28.dialer.system.Notices
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -185,7 +189,8 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    fun stop() {
+    /** @param summary send it to the artificial intelligence once it is saved. */
+    fun stop(summary: Boolean = false) {
         scope.launch {
             starting?.join()
             lock.withLock {
@@ -205,8 +210,12 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                     f.delete()
                     return@withLock
                 }
-                val rec = Recording(0, callId, c.number, c.name, startedWall, duration, c.incoming, f.path, null, method, false)
+                var rec = Recording(0, callId, c.number, c.name, startedWall, duration, c.incoming, f.path, null, method, false)
+                val folder = settings.recordFolder.value
+                if (folder.isNotEmpty()) withContext(Dispatchers.IO) { RecordingFiles.moveToFolder(ctx, rec, folder) }?.let { rec = rec.copy(path = it) }
                 db.saveRecording(rec)
+                val wanted = summary || (settings.aiAutoSummary.value && settings.aiConsentSeen.value && duration > AUTO_SUMMARY_MS)
+                if (wanted && AiClient.ready(settings.aiProvider.value, Graph.keys.known.value)) Graph.summaries.request(rec)
                 if (settings.recordNotify.value) Notices.recorded(ctx, rec, micOnly)
             }
         }
@@ -241,5 +250,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     private companion object {
         const val MIN_BYTES = 1_024L
         const val MIN_MS = 1_500L
+        /** Below that, an automatic summary would say nothing. */
+        const val AUTO_SUMMARY_MS = 20_000L
     }
 }

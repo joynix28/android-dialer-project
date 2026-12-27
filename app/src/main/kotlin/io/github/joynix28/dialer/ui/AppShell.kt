@@ -7,6 +7,9 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.rememberTransition
@@ -25,7 +28,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,7 +46,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -52,6 +58,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,18 +68,32 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.GlassLevel
+import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.StartTab
+import io.github.joynix28.dialer.telecom.CallManager
+import io.github.joynix28.dialer.telecom.UiCall
+import io.github.joynix28.dialer.ui.call.CallActivity
 import io.github.joynix28.dialer.ui.components.AppIcon
+import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
+import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.KeypadState
 import io.github.joynix28.dialer.ui.components.LocalBarHeight
@@ -89,7 +111,9 @@ import io.github.joynix28.dialer.ui.theme.glass
 import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
 
 /** What an intent from outside asks the shell to show. */
 sealed interface ShellRequest {
@@ -155,7 +179,17 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
         tab = t
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val calls by CallManager.ui.collectAsStateWithLifecycle()
+    var count by remember { mutableIntStateOf(calls.calls.size) }
+    LaunchedEffect(calls.calls.size) {
+        // The number was used: the next one starts from an empty keypad.
+        if (calls.calls.size > count) keypad.clear()
+        count = calls.calls.size
+    }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val live = calls.primary?.takeIf { it.phase.live }
+        androidx.compose.animation.AnimatedVisibility(live != null) { ReturnBar(live) }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(if (live != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
         val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp && maxHeight >= 500.dp, short = maxHeight < 500.dp)
         CompositionLocalProvider(LocalShell provides layout) {
             val home: @Composable () -> Unit = {
@@ -177,6 +211,30 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
                 PageHost(nav, Modifier.fillMaxSize(), home)
             }
         }
+        }
+    }
+}
+
+/** A call goes on behind the app: always one tap away. */
+@Composable
+private fun ReturnBar(call: UiCall?) {
+    var last by remember { mutableStateOf(call) }
+    if (call != null) last = call
+    val c = last ?: return
+    val ctx = LocalContext.current
+    LightStatusBarIcons()
+    val now by produceState(System.currentTimeMillis(), c.connectedAt) { while (true) { value = System.currentTimeMillis(); delay(1000) } }
+    Row(
+        Modifier.fillMaxWidth().background(CallColors.answer).clickableRow { ctx.startActivity(CallActivity.intent(ctx)) }.windowInsetsPadding(WindowInsets.statusBars).heightIn(min = 44.dp).padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AppIcon(R.drawable.ic_call, tint = CallColors.onCall, modifier = Modifier.size(20.dp))
+        Text(Labels.callTitle(ctx, c), color = CallColors.onCall, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+            if (c.connectedAt > 0) Labels.clock((now - c.connectedAt) / 1000) else Labels.callStatus(ctx, c), color = CallColors.onCall,
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+        )
+        Text(stringResource(R.string.return_short), color = CallColors.onCall, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -187,8 +245,8 @@ private fun Home(
     tab: Tab, dialling: Boolean, keypad: KeypadState, nav: Navigator, layout: ShellLayout,
     missedOnly: Boolean, onMissedOnly: (Boolean) -> Unit, onTab: (Tab) -> Unit, onMain: () -> Unit,
 ) {
-    val glassOn by Graph.settings.glass.flow.collectAsStateWithLifecycle()
-    val glass = rememberGlassState(glassOn && !layout.rail)
+    val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
+    val glass = rememberGlassState(if (layout.rail) GlassLevel.OFF else level)
     val holder = rememberSaveableStateHolder()
     Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         if (layout.rail) Rail(tab, layout.short, onTab, onMain)
@@ -207,59 +265,75 @@ private fun Home(
                     }
                 }
             }
-            if (!layout.rail) {
-                BottomBar(tab, dialling, keypad.lineBadge, glass, onTab, onMain, Modifier.align(Alignment.BottomCenter))
-            }
+            // The full-screen keypad has its own call button: the bar slides away as it opens.
+            if (!layout.rail) BottomBar(
+                tab, dialling, keypad.lineBadge, glass, onTab, onMain,
+                Modifier.align(Alignment.BottomCenter).graphicsLayer { val f = if (dialling) keypad.rise.value else 0f; translationY = f * size.height * 1.3f; alpha = 1f - f },
+            )
         }
     }
 }
 
 private val BAR_ROOM = 84.dp
 
-/** Floating bar. Its centre opens the keypad, then turns into the call button. */
+/**
+ * Floating bar. Its centre opens the keypad, then turns into the call button. The mark of the
+ * current tab is a drop of glass: it travels over the bar and magnifies what it passes.
+ */
 @Composable
 private fun BottomBar(
     tab: Tab, dialling: Boolean, badge: String?, glass: GlassState, onTab: (Tab) -> Unit, onMain: () -> Unit, modifier: Modifier,
 ) {
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
+    val under = rememberGlassState(glass.level)
     // Same bound as Android's own navigation bars: labels must stay on one line.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.25f))) {
-        Row(
-            modifier
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .glass(glass, RoundedCornerShape(34.dp), c.surfaceContainer, c.outlineVariant)
-                .height(68.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        BoxWithConstraints(
+            modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                .widthIn(max = 520.dp).fillMaxWidth().height(BAR_HEIGHT),
         ) {
-            tabs.take(2).forEach { BarItem(it, tab == it.tab, onTab) }
-            MainButton(dialling, badge, onMain)
-            tabs.drop(2).forEach { BarItem(it, tab == it.tab, onTab) }
+            val slot = (maxWidth - 8.dp - 60.dp) / 4
+            fun centre(t: Tab): Dp { val i = tabs.indexOfFirst { it.tab == t }; return 4.dp + slot * (i + 0.5f) + if (i >= 2) 60.dp else 0.dp }
+            val target = centre(tab)
+            val x by animateDpAsState(target, spring(dampingRatio = 0.72f, stiffness = 260f), label = "drop")
+            val moving = (x - target).value.absoluteValue > 1.5f
+            // Stretched while it runs, round when it arrives.
+            val swell by animateFloatAsState(if (moving) 1f else 0f, tween(if (moving) 90 else 260), label = "swell")
+            Row(
+                Modifier.matchParentSize().glassSource(under).glass(glass, 34.dp, c.surfaceContainer, c.outlineVariant).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.take(2).forEach { BarItem(it, tab == it.tab, onTab) }
+                MainButton(dialling, badge, onMain)
+                tabs.drop(2).forEach { BarItem(it, tab == it.tab, onTab) }
+            }
+            val w = minOf(slot, 84.dp) + 18.dp * swell
+            val h = 56.dp + 10.dp * swell
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val at = Modifier.absoluteOffset(x = (if (rtl) maxWidth - x else x) - w / 2, y = (BAR_HEIGHT - h) / 2).size(w, h)
+            if (swell > 0f && under.enabled) {
+                Box(at.alpha(swell).glass(under, 40.dp, c.primaryContainer, c.outlineVariant, veil = 0.12f, blur = 0.dp, press = { swell }))
+            }
         }
     }
 }
 
+private val BAR_HEIGHT = 68.dp
+
 @Composable
 private fun RowScope.BarItem(item: TabItem, selected: Boolean, onTab: (Tab) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val pill by animateColorAsState(if (selected) c.primaryContainer else c.primaryContainer.copy(alpha = 0f), label = "pill")
+    val pill by animateColorAsState(if (selected) c.primary.copy(alpha = 0.16f) else c.primary.copy(alpha = 0f), tween(260), label = "pill")
+    val ink by animateColorAsState(if (selected) c.primary else c.onSurfaceVariant, label = "ink")
     Column(
-        Modifier.weight(1f).fillMaxHeight().clip(CircleShape).selectable(selected, role = Role.Tab, onClick = { onTab(item.tab) }),
+        Modifier.weight(1f).fillMaxHeight().padding(vertical = 6.dp).clip(CircleShape).background(pill).selectable(selected, role = Role.Tab, onClick = { onTab(item.tab) }),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(width = 52.dp, height = 30.dp).clip(CircleShape).background(pill), contentAlignment = Alignment.Center) {
-            AppIcon(
-                if (selected && item.tab == Tab.FAVOURITES) R.drawable.ic_star_fill else item.icon,
-                tint = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-            )
-        }
+        AppIcon(if (selected && item.tab == Tab.FAVOURITES) R.drawable.ic_star_fill else item.icon, tint = ink)
         Text(
             stringResource(item.label), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (selected) c.onSurface else c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
+            color = if (selected) c.primary else c.onSurfaceVariant, fontWeight = if (selected) FontWeight.SemiBold else null, modifier = Modifier.padding(top = 1.dp),
         )
     }
 }

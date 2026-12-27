@@ -235,6 +235,6 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
 
     companion object {
         private const val REQUEST_CODE = 0xCA11
-        private const val USER_SERVICE_VERSION = 12
+        private const val USER_SERVICE_VERSION = 13
     }
 }

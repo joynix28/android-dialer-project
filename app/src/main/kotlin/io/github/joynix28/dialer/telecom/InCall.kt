@@ -39,10 +39,10 @@ class InCall : InCallService() {
         bubble = Bubble(this)
         CallManager.attach(this)
         scope.launch {
-            combine(CallManager.ui, Graph.recorder.ui, CallActivity.visible) { calls, rec, visible -> Triple(calls, rec, visible) }
+            combine(CallManager.ui, Graph.recorder.ui, CallActivity.visible, io.github.joynix28.dialer.ui.MainActivity.visible) { calls, rec, visible, home -> Triple(calls, rec, visible || home) }
                 .collect { (calls, rec, visible) ->
                     // The ringing screen is up: a banner on top of it would hide the caller.
-                    if (visible && calls.ringing != null && CallActivity.fullSize) notifier.quiet = true
+                    if (CallActivity.visible.value && calls.ringing != null && CallActivity.fullSize) notifier.quiet = true
                     notifier.update(calls, rec)
                     proximity.update(calls)
                     bubble.update(calls, visible)
@@ -75,6 +75,11 @@ class InCall : InCallService() {
         // Filtered calls stay in the shade: no screen, no sound.
         if (ringing.verdict?.action == SpamAction.SILENCE) { notifier.quiet = true; notifier.refresh(); return }
         ring.start(ringing)
+        Graph.assistant.prepare()
+        if (Graph.assistant.takesAlone(ringing)) {
+            // Three seconds for the user to pick up first.
+            main.postDelayed({ if (CallManager.ui.value.ringing?.id == ringing.id) Graph.assistant.take(ringing.id) }, 3_000)
+        }
         val fullScreen = Graph.settings.incomingStyle.value == IncomingStyle.FULL_SCREEN
         notifier.quiet = CallActivity.visible.value && CallActivity.fullSize
         if (!deviceInUse()) {
@@ -122,6 +127,8 @@ class InCall : InCallService() {
         super.onBringToForeground(showDialpad)
         openScreen()
     }
+
+    fun hush() = ring.stop()
 
     override fun onSilenceRinger() {
         super.onSilenceRinger()

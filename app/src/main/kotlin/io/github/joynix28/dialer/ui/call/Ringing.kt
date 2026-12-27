@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import io.github.joynix28.dialer.ui.components.NavRow
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.animation.core.LinearEasing
+import io.github.joynix28.dialer.ui.toast
+import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.ui.components.RemindSheet
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -114,46 +122,49 @@ fun View.felt(yes: Boolean) {
     )
 }
 
-/** Everything the thumb needs while the phone rings, at the bottom of the screen. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Everything the thumb needs while the phone rings. Answering takes a slide, which no pocket does
+ * by accident; the other choices are small, apart, and named.
+ */
 @Composable
-fun RingingControls(call: UiCall, other: UiCall?, modifier: Modifier = Modifier) {
+fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val style by Graph.settings.answerStyle.flow.collectAsStateWithLifecycle()
+    val assistant by Graph.assistant.offered.collectAsStateWithLifecycle()
     // A slider is unusable with a screen reader: plain buttons then, whatever the setting.
     val explore = remember { ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
+    val slide = style == AnswerStyle.SLIDE && !explore
     var replies by remember { mutableStateOf(false) }
     var remind by remember { mutableStateOf(false) }
     val view = LocalView.current
     fun answer() { view.felt(true); CallManager.answer(call.id) }
     fun decline() { view.felt(false); CallManager.decline(call.id) }
 
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (other != null) GlassChip(R.drawable.ic_swap_calls, stringResource(R.string.end_and_answer)) {
-                CallManager.hangUp(other.id)
-                CallManager.answer(call.id)
-            }
-            if (!call.hidden) GlassChip(R.drawable.ic_message, stringResource(R.string.reply_by_text)) { replies = true }
-            if (!call.hidden) Box {
-                GlassChip(R.drawable.ic_schedule, stringResource(R.string.remind_me)) { remind = true }
-                DropdownMenu(remind, { remind = false }) {
-                    listOf(10 to R.string.in_10_min, 60 to R.string.in_1_h, 180 to R.string.in_3_h).forEach { (m, label) ->
-                        DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
-                            remind = false
-                            Reminders.schedule(ctx, call.number, call.name, m)
-                            CallManager.decline(call.id)
-                        })
-                    }
-                }
-            }
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 28.dp else 18.dp)) {
+        if (other != null) GlassChip(R.drawable.ic_swap_calls, stringResource(R.string.end_and_answer)) {
+            CallManager.hangUp(other.id)
+            CallManager.answer(call.id)
         }
-        if (style == AnswerStyle.SLIDE && !explore) AnswerSlider(::answer, ::decline) else AnswerButtons(::answer, ::decline)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            if (slide) RoundGlass(R.drawable.ic_call_end, stringResource(R.string.decline), Modifier.weight(1f), CallColors.hangUp, 0.82f, onClick = ::decline)
+            if (!call.hidden) RoundGlass(R.drawable.ic_message, stringResource(R.string.message), Modifier.weight(1f)) { replies = true }
+            if (!call.hidden) RoundGlass(R.drawable.ic_schedule, stringResource(R.string.remind_me), Modifier.weight(1f)) { remind = true }
+            if (assistant) RoundGlass(R.drawable.ic_assistant, stringResource(R.string.assistant), Modifier.weight(1f)) { view.felt(true); Graph.assistant.take(call.id) }
+        }
+        if (slide) SlideToAnswer(::answer, ::decline) else AnswerButtons(::answer, ::decline)
     }
-    if (replies) ReplySheet({ replies = false }) { text ->
+    if (replies) ReplySheet({ replies = false }, onOpen = { replies = false; CallManager.decline(call.id); ctx.unlocked { ctx.sendMessage(call.number) } }) { text ->
         replies = false
-        if (call.canReplyByText) CallManager.decline(call.id, text)
-        else { CallManager.decline(call.id); ctx.sendMessage(call.number, text) }
+        // The network sends the text itself, or the message app opens with it to be read again.
+        if (call.canReplyByText && Graph.settings.replyAtOnce.value) CallManager.decline(call.id, text)
+        else { CallManager.decline(call.id); ctx.unlocked { ctx.sendMessage(call.number, text) } }
+    }
+    if (remind) RemindSheet({ remind = false }) { m ->
+        remind = false
+        Reminders.schedule(ctx, call.number, call.name, m)
+        val tell = if (Graph.settings.remindTell.value && call.canReplyByText) ctx.getString(R.string.remind_tell_message, Labels.delay(ctx, m)) else null
+        CallManager.decline(call.id, tell)
+        ctx.toast(ctx.getString(R.string.remind_done, Labels.time(ctx, System.currentTimeMillis() + m * 60_000L)))
     }
 }
 
@@ -202,87 +213,63 @@ fun PocketLock(onOpen: () -> Unit) {
     }
 }
 
+/** The whole width has to be crossed. Letting go early changes nothing. */
 @Composable
-fun GlassChip(icon: Int, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Row(
-    modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickableRow(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp),
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    AppIcon(icon, tint = Color.White, modifier = Modifier.size(20.dp))
-    Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-/** Drag towards the end to answer, towards the start to decline. Letting go early changes nothing. */
-@Composable
-private fun AnswerSlider(onAnswer: () -> Unit, onDecline: () -> Unit) {
+private fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val answer = stringResource(R.string.answer)
     val decline = stringResource(R.string.decline)
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.1f))) { BoxWithConstraints(
-        Modifier.widthIn(max = 420.dp).fillMaxWidth().height(88.dp).clip(CircleShape).semantics {
-            contentDescription = "$answer / $decline"
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.2f))) { BoxWithConstraints(
+        Modifier.widthIn(max = 400.dp).fillMaxWidth().height(TRACK).semantics(mergeDescendants = true) {
+            contentDescription = answer
             customActions = listOf(CustomAccessibilityAction(answer) { onAnswer(); true }, CustomAccessibilityAction(decline) { onDecline(); true })
         },
     ) {
-        val travel = with(LocalDensity.current) { (maxWidth - 88.dp).toPx() / 2 }
+        val travel = with(LocalDensity.current) { (maxWidth - TRACK).toPx() }
         val x = remember { Animatable(0f) }
-        var armed by remember { mutableStateOf(0) }
-        /** -1 decline … +1 answer, whatever the reading direction. */
-        val part = (if (rtl) -x.value else x.value) / travel
-        val tint = when {
-            part > 0 -> lerp(Color.White.copy(alpha = 0.16f), CallColors.answer, part.coerceAtMost(1f))
-            else -> lerp(Color.White.copy(alpha = 0.16f), CallColors.hangUp, (-part).coerceAtMost(1f))
-        }
-        val pulse = rememberInfiniteTransition(label = "pulse")
-        val beat by pulse.animateFloat(1f, 1.07f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat")
+        var armed by remember { mutableStateOf(false) }
+        val part = (x.value / travel).coerceIn(0f, 1f)
         val drag = rememberDraggableState { d ->
             scope.launch {
-                x.snapTo((x.value + d).coerceIn(-travel, travel))
-                val p = x.value / travel
-                val now = if (p > TRIGGER) 1 else if (p < -TRIGGER) -1 else 0
+                x.snapTo((x.value + if (rtl) -d else d).coerceIn(0f, travel))
+                val now = x.value / travel > TRIGGER
                 if (now != armed) { armed = now; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
             }
         }
-        Box(Modifier.matchParentSize().background(tint))
-        Row(
-            Modifier.matchParentSize().padding(horizontal = 20.dp).graphicsLayer { alpha = (1f - part.absoluteValue * 1.6f).coerceIn(0f, 1f) },
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppIcon(R.drawable.ic_call_end, tint = Color.White, modifier = Modifier.size(20.dp))
-                Text(decline, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(answer, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                AppIcon(R.drawable.ic_call, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
-        }
+        val shine = rememberInfiniteTransition(label = "shine")
+        val sweep by shine.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "sweep")
+        Box(Modifier.matchParentSize().callGlass(TRACK / 2))
+        // The path behind the thumb turns green: what happens at the end is visible from the start.
+        Box(Modifier.align(Alignment.CenterStart).padding(5.dp).size(width = with(LocalDensity.current) { x.value.toDp() } + TRACK - 10.dp, height = TRACK - 10.dp).clip(CircleShape).background(CallColors.answer.copy(alpha = (part * 1.5f).coerceAtMost(1f))))
+        Text(
+            stringResource(R.string.slide_to_answer), style = MaterialTheme.typography.titleMedium.merge(TextStyle(
+                brush = Brush.horizontalGradient(
+                    (sweep - 0.25f).coerceIn(0f, 1f) to Color.White.copy(alpha = 0.72f), sweep.coerceIn(0f, 1f) to Color.White, (sweep + 0.25f).coerceIn(0f, 1f) to Color.White.copy(alpha = 0.72f),
+                ),
+            )),
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.Center).padding(start = TRACK - 4.dp, end = 22.dp).graphicsLayer { alpha = (1f - part * 2.2f).coerceIn(0f, 1f) },
+        )
         Box(
-            Modifier.align(Alignment.Center).offset { IntOffset(if (rtl) -x.value.roundToInt() else x.value.roundToInt(), 0) }
-                .scale(if (x.value == 0f) beat else 1f).size(72.dp).clip(CircleShape).background(Color.White)
-                .draggable(drag, Orientation.Horizontal, onDragStopped = {
-                    val p = x.value / travel * if (rtl) -1 else 1
-                    when {
-                        p > TRIGGER -> onAnswer()
-                        p < -TRIGGER -> onDecline()
-                        else -> x.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
-                    }
-                    armed = 0
-                }),
+            Modifier.align(Alignment.CenterStart).offset { IntOffset(x.value.roundToInt(), 0) }.padding(5.dp).size(TRACK - 10.dp).clip(CircleShape).background(Color.White)
+                .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
+                    val along = if (rtl) -v else v
+                    if (x.value / travel > TRIGGER || (x.value / travel > 0.4f && along > 1800f)) { x.animateTo(travel, tween(110)); onAnswer() }
+                    else x.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
+                    armed = false
+                })
+                // A tap shows the way instead of answering.
+                .pointerInput(Unit) { detectTapGestures { scope.launch { x.animateTo(travel * 0.16f, tween(140)); x.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) } } },
             contentAlignment = Alignment.Center,
-        ) {
-            val turn = if (part < 0) (-part * 135f).coerceAtMost(135f) else 0f
-            AppIcon(
-                R.drawable.ic_call, tint = lerp(CallColors.answer, CallColors.hangUp, (-part).coerceIn(0f, 1f)),
-                modifier = Modifier.size(34.dp).graphicsLayer { rotationZ = turn },
-            )
-        }
+        ) { AppIcon(R.drawable.ic_call, tint = CallColors.answer, modifier = Modifier.size(34.dp)) }
     } }
 }
 
-private const val TRIGGER = 0.62f
+private val TRACK = 78.dp
+private const val TRIGGER = 0.7f
 
 @Composable
 private fun AnswerButtons(onAnswer: () -> Unit, onDecline: () -> Unit) {
@@ -305,7 +292,7 @@ private fun BigButton(icon: Int, label: String, color: Color, onClick: () -> Uni
 /** Ready-made answers, or a sentence typed on the spot. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReplySheet(onDismiss: () -> Unit, onSend: (String) -> Unit) {
+fun ReplySheet(onDismiss: () -> Unit, onOpen: (() -> Unit)? = null, onSend: (String) -> Unit) {
     val own by Graph.settings.quickReplies.flow.collectAsStateWithLifecycle()
     val list = own.ifEmpty { defaultReplies() }
     var text by remember { mutableStateOf("") }
@@ -329,6 +316,7 @@ fun ReplySheet(onDismiss: () -> Unit, onSend: (String) -> Unit) {
                 )
                 IconAction(R.drawable.ic_send, R.string.send, enabled = text.isNotBlank()) { onSend(text.trim()) }
             }
+            if (onOpen != null) NavRow(stringResource(R.string.open_messages), null, R.drawable.ic_message, chevron = false, onClick = onOpen)
         }
     }
 }

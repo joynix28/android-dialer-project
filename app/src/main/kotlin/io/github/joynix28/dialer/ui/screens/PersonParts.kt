@@ -70,7 +70,7 @@ import io.github.joynix28.dialer.ui.theme.rings
 /** Page of a person or a number: a coloured header the cards slide over. */
 @Composable
 fun PersonScaffold(
-    title: String, subtitle: String?, avatarName: String, photoUri: String?, tone: PersonTone, onBack: () -> Unit,
+    title: String, subtitle: String?, avatarName: String, photoUri: String?, tone: PersonTone, onBack: () -> Unit, onPhoto: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit, content: LazyListScope.() -> Unit,
 ) {
     val panes = LocalShell.current.panes
@@ -94,7 +94,7 @@ fun PersonScaffold(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "header") {
-                Header(title, subtitle, avatarName, photoUri, tone, headerTop, short, if (panes) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp))
+                Header(title, subtitle, avatarName, photoUri, tone, onPhoto, headerTop, short, if (panes) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp))
             }
             content()
         }
@@ -120,7 +120,7 @@ fun PersonScaffold(
 
 @Composable
 private fun Header(
-    title: String, subtitle: String?, avatarName: String, photoUri: String?, tone: PersonTone, top: androidx.compose.ui.unit.Dp, short: Boolean, shape: RoundedCornerShape,
+    title: String, subtitle: String?, avatarName: String, photoUri: String?, tone: PersonTone, onPhoto: (() -> Unit)?, top: androidx.compose.ui.unit.Dp, short: Boolean, shape: RoundedCornerShape,
 ) {
     Box(Modifier.fillMaxWidth().clip(shape).background(tone.deep), contentAlignment = Alignment.Center) {
         Row(
@@ -137,7 +137,15 @@ private fun Header(
                     Text(subtitle, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            Avatar(avatarName, photoUri, 100.dp, Modifier.rings(3, 58.dp, 0.12f), inverse = true)
+            Box(contentAlignment = Alignment.BottomEnd) {
+                Avatar(
+                    avatarName, photoUri, 108.dp,
+                    Modifier.rings(3, 58.dp, 0.12f).clip(CircleShape).then(if (onPhoto != null) Modifier.clickableRow(onClickLabel = stringResource(R.string.choose_photo), onClick = onPhoto) else Modifier), inverse = true,
+                )
+                if (onPhoto != null) Box(Modifier.size(32.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                    AppIcon(R.drawable.ic_camera, tint = tone.deep, modifier = Modifier.size(18.dp))
+                }
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import android.content.Intent
 import android.Manifest
 import android.app.KeyguardManager
 import androidx.activity.compose.BackHandler
@@ -105,11 +106,17 @@ import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
+import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.screens.LegalDialog
 import io.github.joynix28.dialer.ui.screens.MenuEntry
 import io.github.joynix28.dialer.ui.screens.report33700
+import io.github.joynix28.dialer.ui.copy
+import io.github.joynix28.dialer.ui.screens.rememberAiProvider
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
+import io.github.joynix28.dialer.ui.theme.PersonTone
+import io.github.joynix28.dialer.ui.theme.glassSource
+import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import io.github.joynix28.dialer.ui.theme.rememberTone
 import io.github.joynix28.dialer.ui.theme.rings
 import io.github.joynix28.dialer.ui.toast
@@ -118,51 +125,80 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The person's colour fills the screen; what changes with the call sits on top of it. */
+/** The person fills the screen, in a photo or in their colours; the buttons float above it in glass. */
 @Composable
 fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
     val ui by CallManager.ui.collectAsStateWithLifecycle()
+    val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
     val shown = ui.primary ?: ui.ended
     // Keeps the last picture while the window closes.
     var last by remember { mutableStateOf<UiCall?>(null) }
     if (shown != null) last = shown
-    val call = last ?: return Box(Modifier.fillMaxSize().background(Color.Black))
+    val raw = last ?: return Box(Modifier.fillMaxSize().background(Color.Black))
+    val call = rememberLockedView(raw)
     val alert = call.caller == null && (call.verdict?.action ?: SpamAction.ALLOW) != SpamAction.ALLOW
-    val tone = rememberTone(if (call.conference) null else call.name, alert)
-    val back by animateColorAsState(tone.deep, tween(420), label = "person")
+    val target = rememberTone(if (call.conference) null else call.name, alert)
+    val deep by animateColorAsState(target.deep, tween(420), label = "deep")
+    val base by animateColorAsState(target.base, tween(420), label = "base")
     CompositionLocalProvider(LocalContentColor provides Color.White) {
-        Box(Modifier.fillMaxSize().background(back)) {
-            if (small) PipContent(call) else BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-                val wide = maxWidth > maxHeight && maxHeight < 560.dp
-                // Sizes follow the height so that the smallest phones keep every button on screen.
-                val tall = maxHeight >= 700.dp
-                Content(ui, call, wide, tall, onMinimise)
-            }
-            if (!small && call.phase == CallPhase.RINGING) {
-                val covered = rememberCovered()
-                var opened by remember(call.id) { mutableStateOf(false) }
-                if (covered && !opened) PocketLock { opened = true }
+        if (small) { Box(Modifier.fillMaxSize().background(deep)) { PipContent(call) }; return@CompositionLocalProvider }
+        val glass = rememberGlassState(level)
+        val photo = rememberCallPhoto(call)
+        val anchor = remember { RingsAnchor() }
+        val waiting = call.phase == CallPhase.RINGING || call.phase == CallPhase.DIALING
+        // The rings only move while somebody waits: a long call must not keep the screen busy.
+        val beat: () -> Float = if (waiting) {
+            val wave = rememberInfiniteTransition(label = "wave")
+            val v = wave.animateFloat(0f, 1f, infiniteRepeatable(tween(2100, easing = LinearEasing)), label = "phase");
+            { v.value }
+        } else ({ 0.55f })
+        CompositionLocalProvider(LocalCallGlass provides glass) {
+            Box(Modifier.fillMaxSize()) {
+                CallBackdrop(PersonTone(base, deep), photo, anchor, 52.dp, if (waiting) 0.24f else 0.15f, beat, Modifier.glassSource(glass))
+                BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    val wide = maxWidth > maxHeight && maxHeight < 560.dp
+                    // Sizes follow the height so that the smallest phones keep every button on screen.
+                    val tall = maxHeight >= 700.dp
+                    Content(ui, call, photo != null, anchor, wide, tall, onMinimise)
+                }
+                if (call.phase == CallPhase.RINGING) {
+                    val covered = rememberCovered()
+                    var opened by remember(call.id) { mutableStateOf(false) }
+                    if (covered && !opened) PocketLock { opened = true }
+                }
             }
         }
     }
 }
 
+/** What a locked phone may show of the caller, by the user's choice. Unlocked, everything. */
 @Composable
-private fun Content(ui: CallsUi, call: UiCall, wide: Boolean, tall: Boolean, onMinimise: () -> Unit) {
+private fun rememberLockedView(c: UiCall): UiCall {
+    val ctx = LocalContext.current
+    val info by Graph.settings.lockInfo.flow.collectAsStateWithLifecycle()
+    val resumed = rememberResumeCount()
+    val locked = remember(resumed, c.phase) { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true }
+    return remember(c, info, locked) { if (locked) c.discreet(info, ctx.getString(R.string.private_caller)) else c }
+}
+
+@Composable
+private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnchor, wide: Boolean, tall: Boolean, onMinimise: () -> Unit) {
     val stage = when {
         call.phase == CallPhase.PICK_SIM -> Stage.SIM
         call.phase == CallPhase.RINGING -> Stage.RINGING
         ui.calls.isEmpty() -> Stage.ENDED
         else -> Stage.TALKING
     }
+    val helper by Graph.assistant.ui.collectAsStateWithLifecycle()
+    val helped = helper.active && helper.callId == call.id && stage == Stage.TALKING
     BackHandler { if (stage == Stage.ENDED) CallManager.dismissEnded() else if (stage != Stage.RINGING) onMinimise() }
-    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, tall, wide, m) }
+    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped, anchor, tall, wide, m) }
     val bottom: @Composable (Modifier) -> Unit = { m ->
         AnimatedContent(stage, m, label = "stage", transitionSpec = { fadeIn(tween(240, 60)) togetherWith fadeOut(tween(120)) }, contentAlignment = Alignment.BottomCenter) { s ->
             when (s) {
                 Stage.SIM -> SimChoice(call)
-                Stage.RINGING -> RingingControls(call, ui.background)
-                Stage.TALKING -> TalkingControls(ui, call, tall)
+                Stage.RINGING -> RingingControls(call, ui.background, tall)
+                Stage.TALKING -> if (helped) AssistantControls(helper, call) else TalkingControls(ui, call, tall)
                 Stage.ENDED -> EndedControls(call)
             }
         }
@@ -170,10 +206,11 @@ private fun Content(ui: CallsUi, call: UiCall, wide: Boolean, tall: Boolean, onM
     Box(Modifier.fillMaxSize()) {
         if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             top(Modifier.weight(1f).fillMaxHeight())
-            bottom(Modifier.weight(1.1f))
-        } else Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            top(Modifier.weight(1f).fillMaxWidth())
-            bottom(Modifier.padding(bottom = if (tall) 32.dp else 16.dp).widthIn(max = 460.dp).fillMaxWidth())
+            Box(Modifier.weight(1.15f)) { bottom(Modifier) }
+        } else Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            top(if (helped) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth())
+            if (helped) AssistantTalk(helper, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
+            bottom(Modifier.padding(bottom = if (tall) 26.dp else 12.dp).widthIn(max = 460.dp).fillMaxWidth())
         }
         if (stage == Stage.TALKING) TopBar(call, onMinimise)
     }
@@ -184,50 +221,57 @@ private enum class Stage { SIM, RINGING, TALKING, ENDED }
 
 // --- Who
 
+/** Name first, large, at the top: the only thing to read when a phone rings. The picture comes under it. */
 @Composable
-private fun Identity(ui: CallsUi, call: UiCall, stage: Stage, tall: Boolean, wide: Boolean, modifier: Modifier) {
+private fun Identity(ui: CallsUi, call: UiCall, stage: Stage, noAvatar: Boolean, anchor: RingsAnchor, tall: Boolean, wide: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
     val ringing = stage == Stage.RINGING
     val name = Labels.callTitle(ctx, call)
-    val size by animateDpAsState(if (wide || !tall) 84.dp else if (ringing) 148.dp else 112.dp, tween(320), label = "avatar")
-    val wave = rememberInfiniteTransition(label = "wave")
-    val beat by wave.animateFloat(0f, 1f, infiniteRepeatable(tween(1900, easing = LinearEasing)), label = "phase")
     val sim = rememberSim(call.simId)
-
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (ringing && !wide) Text(
-            if (sim != null) stringResource(R.string.incoming_on, sim) else stringResource(R.string.call_incoming),
-            style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = if (tall) 84.dp else 24.dp),
-        )
-        Avatar(
-            if (call.conference) "" else call.name.orEmpty(), call.caller?.photoUri, size,
-            Modifier.rings(4, size * if (ringing) 0.42f else 0.5f, if (ringing) 0.2f else 0.13f) { if (ringing || call.phase == CallPhase.DIALING) beat else 0.55f }, inverse = true,
-        )
-        Spacer(Modifier.height(if (ringing && tall && !wide) 64.dp else 20.dp))
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = if (wide) Arrangement.Center else Arrangement.Top) {
+        Spacer(Modifier.height(if (wide) 0.dp else if (stage == Stage.TALKING) (if (tall) 52.dp else 44.dp) else if (tall) 44.dp else 20.dp))
+        if (ringing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.call_incoming), style = MaterialTheme.typography.titleSmall)
+            sim?.let { SimTag(it) }
+        }
         Text(
             name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            fontSize = if (name.length > 18 || !tall) 27.sp else 34.sp, lineHeight = if (name.length > 18 || !tall) 33.sp else 40.sp, modifier = Modifier.semantics { heading() },
+            fontSize = if (name.length > 18 || !tall) 28.sp else 38.sp, lineHeight = if (name.length > 18 || !tall) 34.sp else 44.sp, modifier = Modifier.padding(top = if (ringing) 8.dp else 0.dp).semantics { heading() },
         )
         val number = call.number.takeIf { it.isNotBlank() && call.name != null }?.let { Labels.number(it) }
-        val line = listOfNotNull(call.caller?.label?.takeIf { it.isNotBlank() }, number).joinToString(", ")
-        if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.9f), modifier = Modifier.padding(top = 4.dp))
-        Spacer(Modifier.height(if (tall) 10.dp else 6.dp))
+        val country = if (call.caller == null && call.number.isNotBlank()) remember(call.number) { Labels.country(ctx, call.number) } else null
+        val line = listOfNotNull(call.caller?.label?.takeIf { it.isNotBlank() }, number, country).joinToString(", ")
+        if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(6.dp))
         Status(call, stage)
-        call.verdict?.takeIf { it.action != SpamAction.ALLOW && stage == Stage.RINGING }?.let { v ->
+        call.verdict?.takeIf { it.action != SpamAction.ALLOW && ringing }?.let { v ->
             Row(
-                Modifier.padding(top = 14.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.padding(top = 14.dp).callGlass(18.dp, Color(0xFF7F1212), 0.62f).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 AppIcon(R.drawable.ic_warning, tint = Color.White)
                 Text(Labels.reason(ctx, v.reason, v.detail), style = MaterialTheme.typography.titleSmall)
             }
         }
-        if (stage == Stage.TALKING || ringing) NoteLine(call)
-        if (stage == Stage.TALKING) {
-            RecordingChip()
-            ui.background?.let { OtherCall(it) }
+        if (stage == Stage.TALKING) RecordingChip()
+        if (!noAvatar) BoxWithConstraints(Modifier.weight(1f, fill = !wide).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+            val room = minOf(maxWidth, maxHeight)
+            val size by animateDpAsState(minOf(if (ringing || stage == Stage.TALKING && tall) 148.dp else 104.dp, room), tween(320), label = "avatar")
+            if (size > 40.dp) Avatar(if (call.conference) "" else call.name.orEmpty(), call.caller?.photoUri, size, Modifier.anchor(anchor), inverse = true)
         }
+        if (stage == Stage.TALKING || ringing) NoteLine(call)
+        if (stage == Stage.TALKING) ui.background?.let { OtherCall(it) }
+        if (!wide) Spacer(Modifier.height(16.dp))
     }
+}
+
+/** Which line rings, in the colour of that SIM. */
+@Composable
+private fun SimTag(s: io.github.joynix28.dialer.data.Sim) = Row(
+    Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.26f)).padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    io.github.joynix28.dialer.ui.screens.SimBadge(s)
+    Text(s.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
 }
 
 @Composable
@@ -267,8 +311,8 @@ private fun rememberElapsed(call: UiCall): Long {
 }
 
 @Composable
-private fun rememberSim(id: String?): String? {
-    val s by produceState<String?>(null, id) { value = withContext(Dispatchers.IO) { Graph.sims.list().takeIf { it.size > 1 }?.firstOrNull { it.id == id }?.label } }
+private fun rememberSim(id: String?): io.github.joynix28.dialer.data.Sim? {
+    val s by produceState<io.github.joynix28.dialer.data.Sim?>(null, id) { value = withContext(Dispatchers.IO) { Graph.sims.list().takeIf { it.size > 1 }?.firstOrNull { it.id == id } } }
     return s
 }
 
@@ -279,7 +323,7 @@ private fun NoteLine(call: UiCall) {
     val note by Graph.db.note(key).collectAsStateWithLifecycle("")
     if (note.isBlank()) return
     Row(
-        Modifier.padding(top = 12.dp).widthIn(max = 420.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.padding(top = 10.dp).widthIn(max = 420.dp).callGlass(18.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         AppIcon(R.drawable.ic_notes, stringResource(R.string.note), Modifier.size(20.dp), Color.White)
@@ -291,7 +335,7 @@ private fun NoteLine(call: UiCall) {
 private fun OtherCall(c: UiCall) {
     val ctx = LocalContext.current
     Row(
-        Modifier.padding(top = 14.dp).widthIn(max = 420.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = 0.24f))
+        Modifier.padding(top = 12.dp).widthIn(max = 420.dp).fillMaxWidth().callGlass(22.dp).clip(RoundedCornerShape(22.dp))
             .clickableRow(onClickLabel = stringResource(R.string.swap)) { CallManager.swap() }.padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -315,7 +359,7 @@ private fun RecordingChip() {
     AnimatedVisibility(rec.phase != RecorderUi.Phase.IDLE) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
-                Modifier.padding(top = 14.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.28f)).heightIn(min = 38.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.padding(top = 14.dp).callGlass(22.dp, Color.Black, 0.3f).heightIn(min = 38.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 if (rec.phase == RecorderUi.Phase.FAILED) {
@@ -371,7 +415,7 @@ private fun TopBar(call: UiCall, onMinimise: () -> Unit) {
                     MenuEntry(R.drawable.ic_note, R.string.note) { menu = false; note = true }
                     MenuEntry(R.drawable.ic_message, R.string.send_message) { menu = false; ctx.unlocked { ctx.sendMessage(call.number) } }
                 }
-                MenuEntry(R.drawable.ic_contacts, R.string.tab_contacts) { menu = false; ctx.unlocked { ctx.startActivity(MainActivity.intent(ctx, MainActivity.TARGET_CONTACTS)) } }
+                MenuEntry(R.drawable.ic_contacts, R.string.tab_contacts) { menu = false; ctx.unlocked { ctx.startActivity(MainActivity.intent(ctx, MainActivity.TARGET_CONTACTS).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)) } }
             }
         }
     }
@@ -413,18 +457,52 @@ private fun ConferenceSheet(call: UiCall, onDismiss: () -> Unit) {
 private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
     var keypad by rememberSaveable { mutableStateOf(false) }
     BackHandler(keypad) { keypad = false }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 26.dp else 14.dp)) {
-        AnimatedContent(keypad, label = "keypad", transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(110)) }, contentAlignment = Alignment.BottomCenter) { open ->
-            if (open) DtmfPad(tall) else Grid(ui, call, tall) { keypad = true }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Same width on both sides keeps the red button in the middle of the screen.
-            Spacer(Modifier.width(72.dp))
-            HangUp(if (tall) 72.dp else 60.dp) { CallManager.hangUp(call.id) }
-            Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
-                if (keypad) IconAction(R.drawable.ic_keypad_hide, R.string.hide_keypad) { keypad = false }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 14.dp else 10.dp)) {
+        if (!keypad) SummaryChip(call)
+        Column(
+            Modifier.fillMaxWidth().callGlass(34.dp, veil = 0.1f).padding(horizontal = 6.dp, vertical = if (tall) 20.dp else 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 22.dp else 12.dp),
+        ) {
+            AnimatedContent(keypad, label = "keypad", transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(110)) }, contentAlignment = Alignment.BottomCenter) { open ->
+                if (open) DtmfPad(tall) else Grid(ui, call, tall) { keypad = true }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Same width on both sides keeps the red button in the middle of the screen.
+                Spacer(Modifier.width(72.dp))
+                HangUp(if (tall) 68.dp else 58.dp) { CallManager.hangUp(call.id) }
+                Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                    if (keypad) IconAction(R.drawable.ic_keypad_hide, R.string.hide_keypad) { keypad = false }
+                }
             }
         }
+    }
+}
+
+/** Small on purpose: asks for a summary once the call is over. Recording starts with it. */
+@Composable
+private fun SummaryChip(call: UiCall) {
+    val ctx = LocalContext.current
+    if (rememberAiProvider() == null || call.emergency || call.number.isBlank() && !call.hidden) return
+    val mode by Graph.settings.recordMode.flow.collectAsStateWithLifecycle()
+    if (mode == RecordMode.OFF) return
+    val rec by Graph.recorder.ui.collectAsStateWithLifecycle()
+    val wanted by CallManager.summaryWanted.collectAsStateWithLifecycle()
+    var ask by remember { mutableStateOf(false) }
+    val mic = rememberPermissionRequest { ok -> if (ok) CallManager.wantSummary(true) }
+    fun go() {
+        when {
+            wanted -> CallManager.wantSummary(false)
+            !Graph.settings.recordConsentSeen.value || !Graph.settings.aiConsentSeen.value -> ask = true
+            !Health.granted(ctx, Manifest.permission.RECORD_AUDIO) -> mic(listOf(Manifest.permission.RECORD_AUDIO))
+            else -> CallManager.wantSummary(true)
+        }
+    }
+    if (call.phase == CallPhase.ACTIVE || rec.busy) GlassChip(R.drawable.ic_ai, stringResource(if (wanted) R.string.summary_wanted else R.string.summary_button), on = wanted, onClick = ::go)
+    if (ask) io.github.joynix28.dialer.ui.screens.AiConsent({ ask = false }) {
+        ask = false
+        Graph.settings.recordConsentSeen.value = true
+        Graph.settings.aiConsentSeen.value = true
+        go()
     }
 }
 
@@ -445,7 +523,7 @@ private fun Grid(ui: CallsUi, call: UiCall, tall: Boolean, onKeypad: () -> Unit)
     var legal by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(false) }
     val mic = rememberPermissionRequest { ok -> if (ok) CallManager.toggleRecording() }
-    val size = if (tall) 72.dp else 58.dp
+    val size = if (tall) 66.dp else 54.dp
     fun record() {
         when {
             !Graph.settings.recordConsentSeen.value -> legal = true
@@ -453,7 +531,7 @@ private fun Grid(ui: CallsUi, call: UiCall, tall: Boolean, onKeypad: () -> Unit)
             else -> CallManager.toggleRecording()
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (tall) 18.dp else 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Control(R.drawable.ic_mic_off, stringResource(R.string.mute), size, ui.audio.muted, call.canMute) { CallManager.setMuted(!ui.audio.muted) }
             Control(R.drawable.ic_dialpad, stringResource(R.string.keypad), size, false, onClick = onKeypad)
@@ -462,7 +540,7 @@ private fun Grid(ui: CallsUi, call: UiCall, tall: Boolean, onKeypad: () -> Unit)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (call.canMerge) Control(R.drawable.ic_call_merge, stringResource(R.string.merge), size, false) { CallManager.merge() }
             else Control(R.drawable.ic_person_add, stringResource(R.string.add_call), size, false, ui.canAdd) {
-                ctx.unlocked { ctx.startActivity(MainActivity.intent(ctx, MainActivity.TARGET_KEYPAD)) }
+                ctx.unlocked { ctx.startActivity(MainActivity.intent(ctx, MainActivity.TARGET_KEYPAD).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)) }
             }
             if (mode == RecordMode.OFF || call.emergency) Control(R.drawable.ic_note, stringResource(R.string.note), size, false, call.number.isNotBlank()) { note = true }
             else Control(R.drawable.ic_record, stringResource(R.string.record), size, rec.busy, call.phase == CallPhase.ACTIVE || rec.busy) { record() }
@@ -501,13 +579,13 @@ private fun AudioControl(audio: AudioUi, size: Dp) {
         Control(
             if (many || audio.speaker) routeIcon(route?.kind) else R.drawable.ic_volume_up,
             if (many) route?.let { routeName(it.kind, it.name) } ?: stringResource(R.string.audio) else stringResource(R.string.speaker),
-            size, audio.speaker || route?.kind == RouteKind.BLUETOOTH,
+            size, audio.speaker || route?.kind in setOf(RouteKind.BLUETOOTH, RouteKind.CAR, RouteKind.HEARING),
         ) { if (many) menu = true else CallManager.toggleSpeaker() }
         DropdownMenu(menu, { menu = false }) {
             audio.routes.forEach { r ->
                 DropdownMenuItem(
                     text = { Text(routeName(r.kind, r.name)) }, leadingIcon = { AppIcon(routeIcon(r.kind)) },
-                    trailingIcon = { if (r.key == route?.key) AppIcon(R.drawable.ic_check, stringResource(R.string.selected)) },
+                    trailingIcon = { if (r.key == route?.key) AppIcon(R.drawable.ic_check, stringResource(R.string.selected_item)) },
                     onClick = { menu = false; CallManager.setRoute(r) },
                 )
             }
@@ -519,6 +597,8 @@ private fun routeIcon(k: RouteKind?) = when (k) {
     RouteKind.EARPIECE -> R.drawable.ic_earpiece
     RouteKind.WIRED -> R.drawable.ic_headphones
     RouteKind.BLUETOOTH -> R.drawable.ic_bluetooth
+    RouteKind.CAR -> R.drawable.ic_car
+    RouteKind.HEARING -> R.drawable.ic_hearing
     else -> R.drawable.ic_volume_up
 }
 
@@ -554,7 +634,7 @@ private fun SimChoice(call: UiCall) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         sims.filter { s -> call.simChoices.isEmpty() || s.handle in call.simChoices }.forEach { s ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.16f)).clickableRow { CallManager.pickSim(call.id, s.handle, false) }
+                Modifier.fillMaxWidth().callGlass(24.dp).clip(RoundedCornerShape(24.dp)).clickableRow { CallManager.pickSim(call.id, s.handle, false) }
                     .heightIn(min = 72.dp).padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -569,40 +649,64 @@ private fun SimChoice(call: UiCall) {
     }
 }
 
-/** After a call with somebody unknown: the only moment when saving or blocking them is easy. */
+/**
+ * After a call: what people do next, for a few seconds. With somebody unknown it stays longer, since
+ * it is the only moment when saving or blocking them is easy.
+ */
 @Composable
 private fun EndedControls(call: UiCall) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val card by Graph.settings.afterCallCard.flow.collectAsStateWithLifecycle()
-    val unknown = card && call.caller == null && call.number.isNotBlank() && !call.conference && !call.emergency
+    val useful = card && call.number.isNotBlank() && !call.conference && !call.emergency
+    val unknown = call.caller == null
     var note by remember { mutableStateOf(false) }
-    if (!unknown) { Spacer(Modifier.height(120.dp)); return }
-    LaunchedEffect(call.id, note) {
+    var remind by remember { mutableStateOf(false) }
+    var starred by remember { mutableStateOf(call.caller?.starred == true) }
+    if (!useful) { Spacer(Modifier.height(120.dp)); return }
+    LaunchedEffect(call.id, note, remind) {
         CallManager.keepEnded()
-        if (!note) { delay(15_000); CallManager.dismissEnded() }
+        if (!note && !remind) { delay(if (unknown) 15_000 else 5_000); CallManager.dismissEnded() }
     }
     fun leave(block: () -> Unit) = ctx.unlocked { block(); CallManager.dismissEnded() }
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.after_call_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconAction(R.drawable.ic_close, R.string.close) { CallManager.dismissEnded() }
-            }
-            NavRow(stringResource(R.string.add_contact), null, R.drawable.ic_person_add, chevron = false) { leave { ctx.startActivity(MainActivity.newContact(ctx, call.number)) } }
-            NavRow(stringResource(R.string.send_message), null, R.drawable.ic_message, chevron = false) { leave { ctx.sendMessage(call.number) } }
-            NavRow(stringResource(R.string.add_note), null, R.drawable.ic_note, chevron = false) { note = true }
-            if (call.incoming) {
-                NavRow(stringResource(R.string.block_number), null, R.drawable.ic_block, danger = true, chevron = false) {
-                    Graph.scope.launch { Graph.spam.block(call.number) }
-                    ctx.toast(R.string.blocked_done)
-                    CallManager.dismissEnded()
-                }
-                if (Graph.sims.countryIso == "FR") NavRow(stringResource(R.string.report_33700), null, R.drawable.ic_report, chevron = false) { leave { ctx.report33700(call.number) } }
+    Column(Modifier.fillMaxWidth().callGlass(30.dp, veil = 0.1f).padding(horizontal = 6.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            val m = Modifier.weight(1f)
+            FlatRound(R.drawable.ic_call, stringResource(R.string.call_back), m, CallColors.answer) { leave { ctx.startActivity(io.github.joynix28.dialer.ui.PlaceCallActivity.intent(ctx, call.number)) } }
+            FlatRound(R.drawable.ic_message, stringResource(R.string.message), m) { leave { ctx.sendMessage(call.number) } }
+            FlatRound(R.drawable.ic_note, stringResource(R.string.note), m) { note = true }
+            FlatRound(R.drawable.ic_schedule, stringResource(R.string.remind_me), m) { remind = true }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            val m = Modifier.weight(1f)
+            if (unknown) FlatRound(R.drawable.ic_person_add, stringResource(R.string.add), m) { leave { ctx.startActivity(MainActivity.newContact(ctx, call.number)) } }
+            else FlatRound(if (starred) R.drawable.ic_star_fill else R.drawable.ic_star, stringResource(R.string.favourite), m) { starred = !starred; scope.launch { call.caller?.let { Graph.contacts.star(it.contactId, starred) } } }
+            FlatRound(R.drawable.ic_content_copy, stringResource(R.string.copy), m) { ctx.copy(call.number) }
+            if (unknown && call.incoming) {
+                FlatRound(R.drawable.ic_block, stringResource(R.string.block), m, CallColors.hangUp) { Graph.scope.launch { Graph.spam.block(call.number) }; ctx.toast(R.string.blocked_done); CallManager.dismissEnded() }
+                if (Graph.sims.countryIso == "FR") FlatRound(R.drawable.ic_report, "33700", m) { leave { ctx.report33700(call.number) } } else FlatRound(R.drawable.ic_close, stringResource(R.string.close), m) { CallManager.dismissEnded() }
+            } else {
+                FlatRound(R.drawable.ic_close, stringResource(R.string.close), m) { CallManager.dismissEnded() }
+                Spacer(m)
             }
         }
     }
     if (note) NoteDialog(call.number) { note = false }
+    if (remind) io.github.joynix28.dialer.ui.components.RemindSheet({ remind = false }) { m ->
+        remind = false
+        io.github.joynix28.dialer.system.Reminders.schedule(ctx, call.number, call.name, m)
+        ctx.toast(ctx.getString(R.string.remind_done, Labels.time(ctx, System.currentTimeMillis() + m * 60_000L)))
+        CallManager.dismissEnded()
+    }
 }
+
+/** Round button inside a glass panel: glass cannot look through glass, so it is plain. */
+@Composable
+private fun FlatRound(icon: Int, label: String, modifier: Modifier, color: Color = Color.White.copy(alpha = 0.18f), onClick: () -> Unit) =
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(54.dp).clip(CircleShape).background(color).clickableRow(onClick = onClick), contentAlignment = Alignment.Center) { AppIcon(icon, null, Modifier.size(24.dp), Color.White) }
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 
 @Composable
 private fun PostDialQuestion() {
@@ -639,7 +743,7 @@ private fun PipContent(call: UiCall) {
 }
 
 /** Runs [block] once the phone is unlocked; at once when it already is. */
-private fun android.content.Context.unlocked(block: () -> Unit) {
+internal fun android.content.Context.unlocked(block: () -> Unit) {
     val a = activity()
     val km = getSystemService(KeyguardManager::class.java)
     if (a == null || km?.isKeyguardLocked != true) { block(); return }

@@ -26,6 +26,7 @@ data class PlayerUi(
 
 /** Plays one recording at a time. Main thread only; create it in a composable and call [release]. */
 class Player(ctx: Context, private val scope: CoroutineScope) {
+    private val app = ctx.applicationContext
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -51,7 +52,7 @@ class Player(ctx: Context, private val scope: CoroutineScope) {
         val m = MediaPlayer()
         try {
             m.setAudioAttributes(attrs)
-            m.setDataSource(r.path)
+            if (r.path.startsWith("content:")) m.setDataSource(app, android.net.Uri.parse(r.path)) else m.setDataSource(r.path)
             m.setOnCompletionListener {
                 ticker?.cancel()
                 audio?.abandonAudioFocusRequest(focus)

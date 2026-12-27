@@ -11,31 +11,36 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.BuildConfig
@@ -45,16 +50,20 @@ import io.github.joynix28.dialer.core.Accent
 import io.github.joynix28.dialer.core.AnswerStyle
 import io.github.joynix28.dialer.core.CallerIdMode
 import io.github.joynix28.dialer.core.FloatingMode
+import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.IncomingStyle
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.KeypadSize
 import io.github.joynix28.dialer.core.Locales
+import io.github.joynix28.dialer.core.LockInfo
+import io.github.joynix28.dialer.core.NumberStyle
 import io.github.joynix28.dialer.core.StartTab
 import io.github.joynix28.dialer.core.ThemeMode
 import io.github.joynix28.dialer.data.Backup
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
+import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.ChoiceRow
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
@@ -65,10 +74,12 @@ import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
-import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.rememberKeyTones
 import io.github.joynix28.dialer.ui.open
+import io.github.joynix28.dialer.ui.theme.glass
+import io.github.joynix28.dialer.ui.theme.glassSource
+import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -93,8 +104,9 @@ fun LookPage(nav: Navigator) {
                 if (canDynamic) SwitchRow(stringResource(R.string.dynamic_colour), s.dynamicColor, stringResource(R.string.dynamic_colour_text))
                 if (!dynamic || !canDynamic) Accents(accent) { s.accent.value = it }
                 SwitchRow(stringResource(R.string.pure_black), s.pureBlack, stringResource(R.string.pure_black_text), enabled = theme != ThemeMode.LIGHT)
-                if (canDynamic) SwitchRow(stringResource(R.string.glass), s.glass, stringResource(R.string.glass_text))
+                SwitchRow(stringResource(R.string.strong_contrast), s.strongContrast, stringResource(R.string.strong_contrast_text))
             }
+            if (canDynamic) Group(stringResource(R.string.glass)) { GlassChoice() }
             Group(stringResource(R.string.reading)) {
                 SliderRow(stringResource(R.string.text_size), sliding, 0.85f..1.6f, 14, "${(sliding * 100).roundToInt()} %", onDone = { s.textScale.value = (sliding * 20).roundToInt() / 20f }) { sliding = it }
                 Text(
@@ -105,8 +117,16 @@ fun LookPage(nav: Navigator) {
                 ChoiceRow(stringResource(R.string.language), current, listOf("" to stringResource(R.string.language_system)) + Locales.available.map { it to Locales.displayName(it) }) {
                     if (Locales.set(ctx, s, it)) ctx.activity()?.recreate()
                 }
+                ChoiceRow(
+                    stringResource(R.string.number_style), s.numberStyle,
+                    listOf(
+                        NumberStyle.NATIONAL to stringResource(R.string.number_national), NumberStyle.INTERNATIONAL to stringResource(R.string.number_international),
+                        NumberStyle.AS_WRITTEN to stringResource(R.string.number_as_written),
+                    ),
+                )
             }
-            Group(stringResource(R.string.start_page)) {
+            Group(stringResource(R.string.screens)) {
+                SwitchRow(stringResource(R.string.call_photo), s.callPhoto, stringResource(R.string.call_photo_text))
                 ChoiceRow(
                     stringResource(R.string.open_on), s.startTab,
                     listOf(StartTab.PHONE to stringResource(R.string.tab_calls), StartTab.CONTACTS to stringResource(R.string.tab_contacts), StartTab.FAVOURITES to stringResource(R.string.tab_favourites)),
@@ -114,6 +134,45 @@ fun LookPage(nav: Navigator) {
             }
         }
     }
+}
+
+/** A real piece of glass over letters and colours: what each strength does is seen, not explained. */
+@Composable
+private fun GlassChoice() {
+    val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
+    val state = rememberGlassState(level)
+    val c = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.matchParentSize().glassSource(state).background(Brush.linearGradient(listOf(Color(0xFF1D7FE0), Color(0xFF7A52E0), Color(0xFFD63E7C), Color(0xFFE2711D)))).padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            repeat(4) { i -> Text(stringResource(R.string.text_size_sample), color = Color.White.copy(alpha = 0.95f), maxLines = 1, softWrap = false, modifier = Modifier.offset(x = (-18 * i).dp)) }
+        }
+        Row(
+            Modifier.glass(state, 40.dp, c.surfaceContainer, c.outlineVariant).padding(horizontal = 26.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppIcon(R.drawable.ic_waves, tint = c.onSurface)
+            Text(stringResource(glassName(level)), style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlassLevel.entries.forEach { l ->
+            val on = l == level
+            Box(
+                Modifier.weight(1f).clip(CircleShape).background(if (on) c.primary else c.surfaceContainerHigh).selectable(on, role = Role.RadioButton) { Graph.settings.glass.value = l }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(glassName(l)), style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+    Text(stringResource(R.string.glass_text), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+}
+
+private fun glassName(l: GlassLevel) = when (l) {
+    GlassLevel.OFF -> R.string.glass_off
+    GlassLevel.LIGHT -> R.string.glass_light
+    GlassLevel.MEDIUM -> R.string.glass_medium
+    GlassLevel.STRONG -> R.string.glass_strong
 }
 
 @Composable
@@ -147,7 +206,7 @@ fun KeypadSettingsPage(nav: Navigator) {
     val tones = rememberKeyTones()
     Page(stringResource(R.string.keypad), onBack = nav::back) { p ->
         GroupColumn(p) {
-            Group { KeypadGrid(48.dp * size.scale, script, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), onKey = { tones.play(it) }, onLong = { false }) }
+            Group { KeypadGrid(48.dp * size.scale, script, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), keyColor = MaterialTheme.colorScheme.surfaceContainerHigh, onKey = { tones.play(it) }, onLong = { false }) }
             Group {
                 ChoiceRow(
                     stringResource(R.string.key_size), s.keypadSize,
@@ -164,6 +223,7 @@ fun KeypadSettingsPage(nav: Navigator) {
                 SwitchRow(stringResource(R.string.key_tones), s.keypadTones)
                 SwitchRow(stringResource(R.string.key_haptics), s.keypadHaptics)
                 SwitchRow(stringResource(R.string.keypad_at_start), s.keypadOpen, stringResource(R.string.keypad_at_start_text))
+                SwitchRow(stringResource(R.string.keypad_full), s.keypadFull, stringResource(R.string.keypad_full_text))
             }
             Group { NavRow(stringResource(R.string.speed_dial), stringResource(R.string.speed_dial_text), R.drawable.ic_speed_dial) { nav.open(Dest.SPEED_DIAL) } }
         }
@@ -175,21 +235,22 @@ fun CallSettingsPage(nav: Navigator) {
     val ctx = LocalContext.current
     val s = Graph.settings
     val floating by s.floating.flow.collectAsStateWithLifecycle()
-    var replies by rememberSaveable { mutableStateOf(false) }
     Page(stringResource(R.string.set_calls), onBack = nav::back) { p ->
         GroupColumn(p) {
             Group(stringResource(R.string.incoming_calls)) {
+                ChoiceRow(stringResource(R.string.answer_with), s.answerStyle, listOf(AnswerStyle.SLIDE to stringResource(R.string.answer_slide), AnswerStyle.BUTTONS to stringResource(R.string.answer_buttons)), icon = R.drawable.ic_call)
                 ChoiceRow(
                     stringResource(R.string.while_using), s.incomingStyle,
-                    listOf(IncomingStyle.FULL_SCREEN to stringResource(R.string.style_full), IncomingStyle.BANNER to stringResource(R.string.style_banner)), stringResource(R.string.while_using_text),
+                    listOf(IncomingStyle.FULL_SCREEN to stringResource(R.string.style_full), IncomingStyle.BANNER to stringResource(R.string.style_banner)), stringResource(R.string.while_using_text), R.drawable.ic_notifications,
                 )
-                ChoiceRow(stringResource(R.string.answer_with), s.answerStyle, listOf(AnswerStyle.SLIDE to stringResource(R.string.answer_slide), AnswerStyle.BUTTONS to stringResource(R.string.answer_buttons)))
-                NavRow(stringResource(R.string.quick_replies), stringResource(R.string.quick_replies_text), R.drawable.ic_message) { replies = true }
+                ChoiceRow(
+                    stringResource(R.string.lock_info), s.lockInfo,
+                    listOf(LockInfo.ALL to stringResource(R.string.lock_all), LockInfo.NAME to stringResource(R.string.lock_name), LockInfo.NOTHING to stringResource(R.string.lock_nothing)), stringResource(R.string.lock_info_text), R.drawable.ic_lock,
+                )
+                NavRow(stringResource(R.string.set_replies), stringResource(R.string.set_replies_text), R.drawable.ic_message) { nav.open(Dest.SET_REPLIES) }
+                NavRow(stringResource(R.string.set_ring), stringResource(R.string.set_ring_text), R.drawable.ic_music) { nav.open(Dest.SET_RING) }
                 SwitchRow(stringResource(R.string.flip_silence), s.flipToSilence, stringResource(R.string.flip_silence_text), R.drawable.ic_screen_rotation)
-                SwitchRow(stringResource(R.string.pocket_mode), s.pocketMode, stringResource(R.string.pocket_mode_text), R.drawable.ic_lock)
-                SwitchRow(stringResource(R.string.flash_ring), s.flashOnRing, null, R.drawable.ic_flash_on)
-                SwitchRow(stringResource(R.string.speak_caller), s.speakCaller, stringResource(R.string.speak_caller_help), R.drawable.ic_voice)
-                NavRow(stringResource(R.string.ringtone), stringResource(R.string.ringtone_text), R.drawable.ic_notifications) { ctx.open(Intent(SystemSettings.ACTION_SOUND_SETTINGS)) }
+                SwitchRow(stringResource(R.string.pocket_mode), s.pocketMode, stringResource(R.string.pocket_mode_text), R.drawable.ic_touch_app)
             }
             Group(stringResource(R.string.during_calls)) {
                 ChoiceRow(
@@ -205,8 +266,9 @@ fun CallSettingsPage(nav: Navigator) {
                 }
                 SwitchRow(stringResource(R.string.proximity), s.proximity, stringResource(R.string.proximity_text), R.drawable.ic_earpiece)
                 SwitchRow(stringResource(R.string.vibrate_answer), s.vibrateOnAnswer, null, R.drawable.ic_vibration)
-                SwitchRow(stringResource(R.string.vibrate_end), s.vibrateOnEnd)
+                SwitchRow(stringResource(R.string.vibrate_end), s.vibrateOnEnd, null, R.drawable.ic_call_end)
                 SwitchRow(stringResource(R.string.after_call), s.afterCallCard, stringResource(R.string.after_call_text), R.drawable.ic_note)
+                NavRow(stringResource(R.string.power_button), stringResource(R.string.power_button_text), R.drawable.ic_accessibility) { ctx.open(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
             }
             Group(stringResource(R.string.outgoing_calls)) {
                 ChoiceRow(
@@ -214,19 +276,15 @@ fun CallSettingsPage(nav: Navigator) {
                     listOf(CallerIdMode.NETWORK to stringResource(R.string.caller_id_network), CallerIdMode.SHOW to stringResource(R.string.caller_id_show), CallerIdMode.HIDE to stringResource(R.string.caller_id_hide)),
                     icon = R.drawable.ic_visibility_off,
                 )
-                SwitchRow(stringResource(R.string.confirm_calls), s.confirmCall, stringResource(R.string.confirm_calls_text), R.drawable.ic_touch_app)
+                SwitchRow(stringResource(R.string.confirm_calls), s.confirmCall, stringResource(R.string.confirm_calls_text), R.drawable.ic_check)
+                if (Graph.sims.countryIso == "FR") SwitchRow(stringResource(R.string.warn_premium), s.warnPremium, stringResource(R.string.warn_premium_text), R.drawable.ic_euro)
             }
             Group(stringResource(R.string.call_list)) {
-                SwitchRow(stringResource(R.string.tap_calls), s.tapToCall, stringResource(R.string.tap_calls_text), R.drawable.ic_call)
+                SwitchRow(stringResource(R.string.tap_calls), s.tapToCall, stringResource(R.string.tap_calls_text), R.drawable.ic_bolt)
+                SwitchRow(stringResource(R.string.swipe_actions), s.swipeActions, stringResource(R.string.swipe_actions_text), R.drawable.ic_swipe)
                 SwitchRow(stringResource(R.string.group_calls), s.groupCalls, stringResource(R.string.group_calls_text), R.drawable.ic_sort)
             }
         }
-    }
-    if (replies) {
-        val list by s.quickReplies.flow.collectAsStateWithLifecycle()
-        TextDialog(
-            stringResource(R.string.quick_replies), list.ifEmpty { defaultReplies() }.joinToString("\n"), stringResource(R.string.one_per_line), { replies = false }, multiline = true,
-        ) { v -> s.quickReplies.value = v.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(8) }
     }
 }
 
@@ -283,7 +341,9 @@ fun AboutPage(nav: Navigator) {
                 NavRow("Material Symbols", "Google, Apache-2.0") { web("https://github.com/google/material-design-icons") }
                 NavRow("Shizuku", "RikkaApps, Apache-2.0") { web("https://github.com/RikkaApps/Shizuku-API") }
                 NavRow("libadb-android", "Muntashir Al-Islam, GPL-3.0-or-later / Apache-2.0") { web("https://github.com/MuntashirAkon/libadb-android") }
-                NavRow(stringResource(R.string.thanks_ideas), "One Dialer, NeonDialer, Dial, Diller, RPhone, Liquid-Glass-Android, NovaDial, Fossify Phone, Saracroche", chevron = false) { web("$PROJECT_URL#credits") }
+                NavRow("Liquid-Glass-Android, liquid-glass", "QWEA0, nikdelvin, MIT") { web("https://github.com/QWEA0/Liquid-Glass-Android") }
+                NavRow("numeros-fr", "pdg-yns, MIT. Arcep, Licence Ouverte") { web("https://github.com/pdg-yns/numeros-fr") }
+                NavRow(stringResource(R.string.thanks_ideas), "One Dialer, NeonDialer, Dial, Diller, RPhone, NovaDial, Fossify Phone, Saracroche", chevron = false) { web("$PROJECT_URL#credits") }
             }
         }
     }

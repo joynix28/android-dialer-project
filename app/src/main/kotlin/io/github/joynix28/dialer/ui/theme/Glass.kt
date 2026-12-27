@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.theme
 
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -14,10 +19,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -26,22 +31,30 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.joynix28.dialer.core.GlassLevel
 
 /**
- * Frosted glass for floating bars: the page is recorded once per frame and drawn
- * again, blurred, behind the bar. Android 12+ only; elsewhere, or when the user turns
- * it off, the bar is a plain opaque surface with the same contrast.
+ * Liquid glass. What lies behind is recorded once per frame, blurred a little, then seen through a
+ * lens whose rim is curved: the picture is squeezed and split into colours near the edge, stays
+ * flat in the middle, and light runs along the side that faces it.
+ *
+ * Android 13 and later draw the lens. Android 12 keeps the blur and a bright edge. Before that, or
+ * when the user turns glass off, surfaces are opaque with the same contrast.
+ *
+ * The optical model (signed distance to a rounded box, bevel, dispersion along the normal, two
+ * lobes of light) follows QWEA0/Liquid-Glass-Android (MIT); the shader is written for this app.
  */
 @Stable
-class GlassState(internal val layer: GraphicsLayer, val enabled: Boolean) {
+class GlassState(internal val layer: GraphicsLayer, val level: GlassLevel) {
+    val enabled: Boolean get() = level != GlassLevel.OFF
     internal var origin by mutableStateOf(Offset.Zero)
 }
 
 @Composable
-fun rememberGlassState(enabled: Boolean): GlassState {
+fun rememberGlassState(level: GlassLevel): GlassState {
     val layer = rememberGraphicsLayer()
-    val on = enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    return remember(layer, on) { GlassState(layer, on) }
+    val real = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) level else GlassLevel.OFF
+    return remember(layer, real) { GlassState(layer, real) }
 }
 
 /** Marks what can be seen through the glass. Must not contain the glass itself. */
@@ -53,23 +66,131 @@ fun Modifier.glassSource(state: GlassState): Modifier =
             drawLayer(state.layer)
         }
 
+/**
+ * @param corner anything larger than half the height gives a capsule.
+ * @param tint colour of the glass. Without glass, [solid] is used instead: it must be readable on its own.
+ * @param veil opacity of [tint] over the picture; the user's choice by default.
+ * @param press 0 at rest, 1 under the finger: the lens swells.
+ */
 @Composable
-fun Modifier.glass(state: GlassState, shape: Shape, tint: Color, line: Color, radius: Dp = 28.dp): Modifier {
-    if (!state.enabled) return this.clip(shape).drawBehind { drawRect(tint) }.border(0.5.dp, line, shape)
-    val blur = rememberGraphicsLayer()
+fun Modifier.glass(
+    state: GlassState, corner: Dp, tint: Color, line: Color, solid: Color = tint, veil: Float = state.level.veil, blur: Dp = state.level.blur.dp, press: () -> Float = { 0f },
+): Modifier {
+    val shape = RoundedCornerShape(corner)
+    if (!state.enabled) return this.clip(shape).drawBehind { drawRect(solid) }.border(0.5.dp, line, shape)
+    val layer = rememberGraphicsLayer()
+    val dark = LocalDark.current
     var position by remember { mutableStateOf(Offset.Zero) }
-    return this
-        .onGloballyPositioned { position = it.positionInRoot() }
-        .clip(shape)
-        .drawBehind {
-            val r = radius.toPx()
-            blur.renderEffect = BlurEffect(r, r, TileMode.Clamp)
-            blur.record {
-                translate(state.origin.x - position.x, state.origin.y - position.y) { drawLayer(state.layer) }
-            }
-            drawLayer(blur)
-            // Opaque enough for text to stay readable over any content.
-            drawRect(tint.copy(alpha = 0.82f))
+    val placed = this.onGloballyPositioned { position = it.positionInRoot() }
+    // Some phones ship a graphics stack that refuses the shader: they get the blur alone.
+    val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) remember { Lens.create() } else null
+    if (lens != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        return placed.drawBehind {
+            if (size.minDimension < 1f) return@drawBehind
+            layer.renderEffect = lens.effect(size, corner.toPx(), blur.toPx(), tint.copy(alpha = veil), density, dark, press()).asComposeRenderEffect()
+            layer.record { translate(state.origin.x - position.x, state.origin.y - position.y) { drawLayer(state.layer) } }
+            drawLayer(layer)
         }
-        .border(0.5.dp, line, shape)
+    }
+    // Light from above: brighter at the top edge, almost gone at the bottom one.
+    val edge = remember(line) { Brush.verticalGradient(listOf(line, line.copy(alpha = line.alpha * 0.3f))) }
+    return placed.clip(shape).drawBehind {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) layer.renderEffect = RenderEffect.createBlurEffect(blur.toPx() * 1.6f, blur.toPx() * 1.6f, Shader.TileMode.CLAMP).asComposeRenderEffect()
+        layer.record { translate(state.origin.x - position.x, state.origin.y - position.y) { drawLayer(state.layer) } }
+        drawLayer(layer)
+        drawRect(tint.copy(alpha = (veil + 0.2f).coerceAtMost(0.9f)))
+    }.border(0.8.dp, edge, shape)
+}
+
+/** One shader per surface; its effect is rebuilt only when something it depends on changes. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class Lens private constructor(private val shader: RuntimeShader) {
+    private data class Look(val size: Size, val corner: Float, val blur: Float, val tint: Color, val density: Float, val dark: Boolean, val press: Float)
+
+    private var look: Look? = null
+    private var effect: RenderEffect? = null
+
+    fun effect(size: Size, corner: Float, blur: Float, tint: Color, density: Float, dark: Boolean, press: Float): RenderEffect {
+        val now = Look(size, corner, blur, tint, density, dark, press)
+        effect?.takeIf { now == look }?.let { return it }
+        val half = size.minDimension / 2
+        // A big panel gets a rim of 26 dp, a small button one that leaves its centre flat.
+        val rim = minOf(26 * density, half * 0.62f)
+        shader.setFloatUniform("size", size.width, size.height)
+        shader.setFloatUniform("corner", minOf(corner, half))
+        shader.setFloatUniform("rim", rim)
+        shader.setFloatUniform("bend", rim * 1.25f)
+        shader.setFloatUniform("split", 0.10f)
+        shader.setFloatUniform("tint", tint.red, tint.green, tint.blue, tint.alpha)
+        shader.setFloatUniform("light", if (dark) 0.62f else 0.9f)
+        shader.setFloatUniform("shade", if (dark) 0.05f else 0.16f)
+        shader.setFloatUniform("px", density)
+        shader.setFloatUniform("press", press)
+        val bent = RenderEffect.createRuntimeShaderEffect(shader, "content")
+        val e = if (blur < 0.5f) bent else RenderEffect.createChainEffect(bent, RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
+        look = now
+        effect = e
+        return e
+    }
+
+    companion object {
+        fun create(): Lens? = runCatching { Lens(RuntimeShader(LENS)) }.getOrNull()
+
+        private const val LENS = """
+            uniform shader content;
+            uniform float2 size;
+            uniform float corner;
+            uniform float rim;     // width of the curved part
+            uniform float bend;    // how far the edge looks inwards
+            uniform float split;   // extra bend for blue, less for red
+            uniform float4 tint;
+            uniform float light;
+            uniform float shade;
+            uniform float px;      // one dp
+            uniform float press;
+
+            float box(float2 p) {
+                float2 q = abs(p) - size * 0.5 + corner;
+                return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - corner;
+            }
+
+            half4 main(float2 at) {
+                float2 p = at - size * 0.5;
+                float d = box(p);
+                float cover = clamp(0.5 - d, 0.0, 1.0);
+                if (cover <= 0.0) return half4(0.0);
+
+                float2 n = float2(box(p + float2(1.0, 0.0)) - box(p - float2(1.0, 0.0)), box(p + float2(0.0, 1.0)) - box(p - float2(0.0, 1.0)));
+                n = n / max(length(n), 0.001);
+
+                // Section of the rim: a quarter circle, upright at the edge and level inside.
+                float in1 = clamp(-d / rim, 0.0, 1.0);
+                float slope = 1.0 - sqrt(max(1.0 - (1.0 - in1) * (1.0 - in1), 0.0));
+                float2 go = -n * slope * bend * (1.0 + 0.7 * press);
+                // Under the finger the middle swells too, like a drop.
+                go -= p * 0.10 * press * in1;
+
+                float2 lo = float2(1.0);
+                float2 hi = size - 1.0;
+                float3 c = float3(
+                    content.eval(clamp(at + go * (1.0 - split), lo, hi)).r,
+                    content.eval(clamp(at + go, lo, hi)).g,
+                    content.eval(clamp(at + go * (1.0 + split), lo, hi)).b);
+
+                float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
+                c = clamp(mix(float3(grey), c, 1.4), float3(0.0), float3(1.0));
+                c = mix(c, tint.rgb, tint.a);
+
+                // Light comes from the top left; the far side catches a weaker reflection.
+                float facing = dot(n, normalize(float2(-0.55, -0.83)));
+                float hair = clamp(1.0 - abs(d + 0.9 * px) / (0.9 * px), 0.0, 1.0);
+                float glow = (1.0 - in1) * (1.0 - in1);
+                c *= 1.0 - shade * clamp(1.0 + d / (1.2 * px), 0.0, 1.0);
+                c += light * (hair * (0.8 * pow(max(facing, 0.0), 1.6) + 0.45 * pow(max(-facing, 0.0), 2.4) + 0.10) + glow * 0.14 * max(facing, 0.0));
+                c += float3(0.06 * press);
+
+                return half4(half3(clamp(c, float3(0.0), float3(1.0)) * cover), half(cover));
+            }
+        """
+    }
 }

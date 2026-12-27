@@ -21,7 +21,56 @@ object Labels {
     fun number(raw: String): String {
         if (raw.isBlank() || PhoneNumbers.isServiceCode(raw)) return raw
         val iso = Graph.sims.countryIso.ifBlank { Locale.getDefault().country }
-        return PhoneNumberUtils.formatNumber(raw, iso) ?: raw
+        val intl = PhoneNumbers.international(raw, iso)
+        val written = when (Graph.settings.numberStyle.value) {
+            NumberStyle.AS_WRITTEN -> raw
+            NumberStyle.INTERNATIONAL -> intl?.let { "+$it" } ?: raw
+            NumberStyle.NATIONAL -> if (intl != null && !PhoneNumbers.isForeign(raw, iso)) PhoneNumbers.national(raw, iso) else intl?.let { "+$it" } ?: raw
+        }
+        PhoneNumbers.typed(written, iso).takeIf { it != written }?.let { return it }
+        return PhoneNumberUtils.formatNumber(written, iso) ?: written
+    }
+
+    /** "🇬🇧 Royaume-Uni" for a foreign number, null for the others. */
+    fun country(ctx: Context, raw: String): String? {
+        val c = Countries.foreign(raw, Graph.sims.countryIso) ?: return null
+        return Countries.flag(c) + " " + Countries.name(c, ctx.resources.configuration.locales[0])
+    }
+
+    /** What a French special number costs or who answers it; null when there is nothing to say. */
+    fun special(ctx: Context, raw: String): String? {
+        val iso = Graph.sims.countryIso
+        if (SpamPacks.forCountry(iso).isEmpty()) return null
+        FrenchNumbers.service(raw)?.let { return ctx.getString(service(it)) }
+        val p = FrenchNumbers.price(PhoneNumbers.national(raw, iso)) ?: return null
+        fun euros(cents: Int) = java.text.NumberFormat.getCurrencyInstance(ctx.resources.configuration.locales[0]).apply { currency = java.util.Currency.getInstance("EUR") }.format(cents / 100.0)
+        return when (p.cost) {
+            FrenchNumbers.Cost.FREE -> ctx.getString(R.string.price_free)
+            FrenchNumbers.Cost.NORMAL -> ctx.getString(R.string.price_normal)
+            FrenchNumbers.Cost.MAYBE -> ctx.getString(R.string.price_maybe, euros(p.perMinute))
+            FrenchNumbers.Cost.SURCHARGED -> ctx.getString(R.string.price_surcharged, euros(p.perMinute), euros(p.perCall))
+        }
+    }
+
+    private fun service(s: FrenchNumbers.Service): Int = when (s) {
+        FrenchNumbers.Service.SAMU -> R.string.sv_samu
+        FrenchNumbers.Service.POLICE -> R.string.sv_police
+        FrenchNumbers.Service.FIRE -> R.string.sv_fire
+        FrenchNumbers.Service.EUROPE -> R.string.sv_europe
+        FrenchNumbers.Service.DEAF -> R.string.sv_deaf
+        FrenchNumbers.Service.SAMU_SOCIAL -> R.string.sv_social
+        FrenchNumbers.Service.CHILDREN -> R.string.sv_children
+        FrenchNumbers.Service.MISSING_CHILDREN -> R.string.sv_missing
+        FrenchNumbers.Service.DOCTOR -> R.string.sv_doctor
+        FrenchNumbers.Service.SEA -> R.string.sv_sea
+        FrenchNumbers.Service.AIR -> R.string.sv_air
+        FrenchNumbers.Service.ATTACK -> R.string.sv_attack
+        FrenchNumbers.Service.SUICIDE -> R.string.sv_suicide
+        FrenchNumbers.Service.WOMEN -> R.string.sv_women
+        FrenchNumbers.Service.CYBER -> R.string.sv_cyber
+        FrenchNumbers.Service.ABUSE -> R.string.sv_abuse
+        FrenchNumbers.Service.PHARMACY -> R.string.sv_pharmacy
+        FrenchNumbers.Service.SPAM_REPORT -> R.string.sv_spam
     }
 
     fun callTitle(ctx: Context, c: UiCall): String = when {
@@ -134,6 +183,20 @@ object Labels {
         val ms = d.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         val flags = DateUtils.FORMAT_SHOW_DATE or if (noYear) DateUtils.FORMAT_NO_YEAR else DateUtils.FORMAT_SHOW_YEAR
         return DateUtils.formatDateTime(ctx, ms, flags)
+    }
+
+    /** "10 min", "1 h 30 min", "1 day", written the way the language does. */
+    fun delay(ctx: Context, minutes: Int): String {
+        val f = android.icu.text.MeasureFormat.getInstance(ctx.resources.configuration.locales[0], android.icu.text.MeasureFormat.FormatWidth.SHORT)
+        fun m(n: Int, u: android.icu.util.MeasureUnit) = android.icu.util.Measure(n, u)
+        if (minutes >= 1440 && minutes % 1440 == 0) return f.formatMeasures(m(minutes / 1440, android.icu.util.MeasureUnit.DAY))
+        val h = minutes / 60
+        val rest = minutes % 60
+        return when {
+            h == 0 -> f.formatMeasures(m(rest, android.icu.util.MeasureUnit.MINUTE))
+            rest == 0 -> f.formatMeasures(m(h, android.icu.util.MeasureUnit.HOUR))
+            else -> f.formatMeasures(m(h, android.icu.util.MeasureUnit.HOUR), m(rest, android.icu.util.MeasureUnit.MINUTE))
+        }
     }
 
     fun minuteOfDay(ctx: Context, m: Int): String {

@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
 object Reminders {
     private const val EXTRA_NAME = "name"
 
+    /** Minutes kept in the settings, cleaned up. */
+    fun delays(raw: List<String>): List<Int> = raw.mapNotNull { it.toIntOrNull() }.filter { it in 1..7 * 1440 }.distinct().sorted().ifEmpty { listOf(60) }
+
     fun schedule(ctx: Context, number: String, name: String?, minutes: Int) {
         if (number.isBlank()) return
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return

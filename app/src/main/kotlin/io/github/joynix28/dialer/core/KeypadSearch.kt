@@ -15,6 +15,8 @@ object KeypadSearch {
         /** Letters of [name] that match. */
         val nameRanges: List<IntRange>,
         val score: Int,
+        /** Set when the company matched, not the name. */
+        val company: String = "",
     )
 
     /** @param recent numbers of the call log that belong to nobody, latest first. */
@@ -32,8 +34,13 @@ object KeypadSearch {
                 out += Hit(c.id, c.name, c.photoUri, main.number, main.label, m.ranges, m.score + star)
                 continue
             }
-            val p = c.phones.firstOrNull { holds(it.number, q, iso) } ?: continue
-            out += Hit(c.id, c.name, c.photoUri, p.number, p.label, emptyList(), 200 + if (c.starred) 0 else 5)
+            val p = c.phones.firstOrNull { holds(it.number, q, iso) }
+            if (p != null) {
+                out += Hit(c.id, c.name, c.photoUri, p.number, p.label, emptyList(), 200 + if (c.starred) 0 else 5)
+            } else if (byName && q.length >= 2 && c.company.isNotBlank() && T9.match(c.company, q) != null) {
+                val main = c.phones.firstOrNull { it.primary } ?: c.phones.first()
+                out += Hit(c.id, c.name, c.photoUri, main.number, main.label, emptyList(), 250, c.company)
+            }
         }
         for (n in recent) {
             if (!holds(n, q, iso)) continue

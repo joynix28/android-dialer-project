@@ -17,6 +17,9 @@
     <!-- Contacts -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.READ_SYNC_STATS" />
 
     <!-- Showing a call at any time -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -35,7 +38,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
-    <!-- Block lists added by the user, and finding the ADB port of this phone -->
+    <!-- Block lists, the AI service chosen by the user, and finding the ADB port of this phone -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -56,7 +59,12 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
-        <!-- Automatic start pages, see system/Device.kt -->
+        <package android:name="com.cbouvat.android.saracroche" />
+        <!-- Automatic start and calling pages, see system/Device.kt -->
+        <package android:name="com.android.phone" />
+        <package android:name="com.android.settings" />
+        <package android:name="com.samsung.android.app.telephonyui" />
+        <package android:name="com.iqoo.secure" />
         <package android:name="com.miui.securitycenter" />
         <package android:name="com.coloros.safecenter" />
         <package android:name="com.oplus.safecenter" />
@@ -193,6 +201,14 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".telecom.VoicemailReceiver"
+            android:exported="true"
+            android:permission="android.permission.MODIFY_PHONE_STATE">
+            <intent-filter>
+                <action android:name="android.telephony.action.SHOW_VOICEMAIL_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+        <receiver
             android:name=".telecom.CallActionReceiver"
             android:exported="false" />
         <receiver
@@ -211,6 +227,17 @@
         </receiver>
         <service
             android:name=".spam.ListUpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".system.ShizukuJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".system.ShizukuTestReceiver"
+            android:exported="false" />
+        <service
+            android:name=".ai.SummaryJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

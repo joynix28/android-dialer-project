@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,15 +57,18 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Setting
+import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.data.FilteredCall
 import io.github.joynix28.dialer.spam.ListUpdateJob
 import io.github.joynix28.dialer.spam.RuleType
+import io.github.joynix28.dialer.spam.Sources
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamPacks
 import io.github.joynix28.dialer.spam.SpamRule
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
+import io.github.joynix28.dialer.ui.components.CardItem
 import io.github.joynix28.dialer.ui.components.ChoiceRow
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.EmptyState
@@ -77,10 +80,13 @@ import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.RowDivider
+import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
+import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.TimeDialog
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.CallColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,7 +113,7 @@ fun ProtectionPage(nav: Navigator) {
                 SwitchRow(stringResource(R.string.filter_calls), s.spamEnabled, stringResource(R.string.filter_calls_text), R.drawable.ic_shield)
             }
             Group(stringResource(R.string.filter_what)) {
-                packs.forEach { ActionRow(stringResource(Labels.packTitle(it.id)), s.pack(it.id), on, it.prefixes.take(4).joinToString(", ") + if (it.prefixes.size > 4) "…" else "", R.drawable.ic_call_missed) }
+                packs.forEach { ActionRow(stringResource(Labels.packTitle(it.id)), s.pack(it.id), on, SpamPacks.prefixes(it).let { l -> l.take(4).joinToString(", ") + if (l.size > 4) "…" else "" }, R.drawable.ic_call_missed) }
                 ActionRow(stringResource(R.string.filter_verification), s.spamVerification, on, stringResource(R.string.filter_verification_text), R.drawable.ic_verified)
                 ActionRow(stringResource(R.string.filter_hidden), s.spamHidden, on, null, R.drawable.ic_visibility_off)
                 ActionRow(stringResource(R.string.filter_foreign), s.spamForeign, on, null, R.drawable.ic_globe)
@@ -119,10 +125,9 @@ fun ProtectionPage(nav: Navigator) {
                     stringResource(R.string.my_rules), if (rules.isEmpty()) stringResource(R.string.my_rules_text) else pluralStringResource(R.plurals.rules_n, rules.size, rules.size),
                     R.drawable.ic_block,
                 ) { nav.open(Dest.RULES) }
-                val total = lists.sumOf { it.count }
+                val total = lists.filter { it.enabled }.sumOf { it.count }
                 NavRow(
-                    stringResource(R.string.lists), if (lists.isEmpty()) stringResource(R.string.lists_text) else pluralStringResource(R.plurals.numbers_n, total, total),
-                    R.drawable.ic_download,
+                    stringResource(R.string.sources), if (total == 0) stringResource(R.string.sources_text) else pluralStringResource(R.plurals.numbers_n, total, total), R.drawable.ic_sync,
                 ) { nav.open(Dest.LISTS) }
                 if (lists.isNotEmpty()) ActionRow(stringResource(R.string.listed_numbers), s.spamListed, on, null, R.drawable.ic_notes)
             }
@@ -318,22 +323,53 @@ fun ListsPage(nav: Navigator) {
             Graph.spam.importText(name.substringBeforeLast('.'), "", text)
         }
     }
-    Page(stringResource(R.string.lists), onBack = nav::back) { p ->
+    val arcep by Graph.settings.arcepUpdatedAt.flow.collectAsStateWithLifecycle()
+    val known by Graph.keys.known.collectAsStateWithLifecycle()
+    var askKey by rememberSaveable { mutableStateOf(false) }
+    val iso = remember { Graph.sims.countryIso }
+    val french = remember { SpamPacks.forCountry(iso).isNotEmpty() }
+    val resumed = rememberResumeCount()
+    val saracroche = remember(resumed) { Sources.saracrocheInstalled(ctx) }
+    fun date(ms: Long?) = if (ms == null || ms == 0L) null else ctx.getString(R.string.updated_on, Labels.full(ctx, ms))
+    fun count(url: String) = lists.firstOrNull { it.url == url }?.let { ctx.resources.getQuantityString(R.plurals.numbers_n, it.count, it.count) + ", " + date(it.updatedAt) }
+
+    Page(
+        stringResource(R.string.sources), onBack = nav::back,
+        actions = { if (busy) CircularProgressIndicator(Modifier.padding(end = 18.dp).size(22.dp), strokeWidth = 2.5.dp) else IconAction(R.drawable.ic_sync, R.string.refresh) {
+            busy = true
+            scope.launch { val ok = Sources.refresh(); busy = false; messages.show(ctx.getString(if (ok) R.string.sources_done else R.string.list_failed)) }
+        } },
+    ) { p ->
         GroupColumn(p) {
-            Group {
-                NavRow(stringResource(R.string.list_from_file), stringResource(R.string.list_from_file_text), R.drawable.ic_folder, chevron = false, enabled = !busy) {
-                    file.launch(arrayOf("text/*", "application/json", "application/octet-stream"))
+            Text(stringResource(R.string.sources_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+            Group(stringResource(R.string.sources_ready)) {
+                if (french) {
+                    val on by Graph.settings.arcepUpdates.flow.collectAsStateWithLifecycle()
+                    SwitchRow(stringResource(R.string.source_arcep), on, date(arcep.toLongOrNull()) ?: stringResource(R.string.source_arcep_text), R.drawable.ic_verified) { v ->
+                        Graph.settings.arcepUpdates.value = v
+                        if (v) work { Sources.arcep() } else { Graph.settings.arcepPrefixes.value = emptyList(); SpamPacks.fresh = emptyList() }
+                    }
                 }
-                NavRow(stringResource(R.string.list_from_url), stringResource(R.string.list_from_url_text), R.drawable.ic_link, chevron = false, enabled = !busy) { askUrl = true }
-                if (busy) Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                    HSpace(16.dp)
-                    Text(stringResource(R.string.importing), style = MaterialTheme.typography.bodyMedium)
+                val block by Graph.settings.phoneBlock.flow.collectAsStateWithLifecycle()
+                SwitchRow("PhoneBlock", block, count(Sources.PHONEBLOCK) ?: stringResource(R.string.source_phoneblock_text), R.drawable.ic_group) { v ->
+                    if (v && Keys.Name.PHONEBLOCK !in known) askKey = true
+                    else { Graph.settings.phoneBlock.value = v; scope.launch { Graph.db.enableList(Sources.PHONEBLOCK, v) }; if (v) work { Sources.phoneBlock() } }
+                }
+                val us by Graph.settings.usList.flow.collectAsStateWithLifecycle()
+                SwitchRow(stringResource(R.string.source_us), us, count(Sources.US) ?: stringResource(R.string.source_us_text), R.drawable.ic_globe) { v ->
+                    Graph.settings.usList.value = v
+                    scope.launch { Graph.db.enableList(Sources.US, v) }
+                    if (v) work { Sources.us() }
                 }
             }
-            if (lists.isEmpty()) EmptyState(R.drawable.ic_download, stringResource(R.string.lists_empty_title), stringResource(R.string.lists_empty_text))
-            else Group {
-                lists.forEach { l ->
+            if (french) Group("Saracroche") {
+                InfoRow(stringResource(if (saracroche) R.string.saracroche_on else R.string.saracroche_off), stringResource(R.string.saracroche_text), R.drawable.ic_shield)
+                NavRow(stringResource(if (saracroche) R.string.saracroche_open else R.string.saracroche_get), null, R.drawable.ic_link) { ctx.open(Sources.saracrocheIntent(ctx)) }
+                if (saracroche) NavRow(stringResource(R.string.saracroche_allow), stringResource(R.string.saracroche_allow_text), R.drawable.ic_settings) { ctx.open(Sources.screeningIntent()) }
+            }
+            val own = lists.filter { it.url != Sources.US && it.url != Sources.PHONEBLOCK }
+            Group(stringResource(R.string.lists)) {
+                own.forEach { l ->
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(l.name, style = MaterialTheme.typography.bodyLarge)
@@ -342,13 +378,20 @@ fun ListsPage(nav: Navigator) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (l.url.isNotBlank()) IconAction(R.drawable.ic_replay, R.string.refresh, enabled = !busy) { work { Graph.spam.download(l.url) } }
                         IconAction(R.drawable.ic_delete, R.string.delete) { delete = l.id }
+                        Switch(l.enabled, { v -> scope.launch { Graph.db.enableList(l.id, v) } }, modifier = Modifier.padding(end = 12.dp))
                     }
                 }
+                NavRow(stringResource(R.string.list_from_file), stringResource(R.string.list_from_file_text), R.drawable.ic_folder, chevron = false, enabled = !busy) {
+                    file.launch(arrayOf("text/*", "application/json", "application/octet-stream"))
+                }
+                NavRow(stringResource(R.string.list_from_url), stringResource(R.string.list_from_url_text), R.drawable.ic_link, chevron = false, enabled = !busy) { askUrl = true }
             }
         }
     }
+    if (askKey) TextDialog(
+        "PhoneBlock", "", stringResource(R.string.ai_key), { askKey = false }, stringResource(R.string.source_phoneblock_key), validate = { it.trim().length > 8 },
+    ) { v -> if (Graph.keys.set(Keys.Name.PHONEBLOCK, v)) { Graph.settings.phoneBlock.value = true; work { Sources.phoneBlock() } } }
     if (askUrl) TextDialog(
         stringResource(R.string.list_from_url), Graph.settings.listUrl.value, stringResource(R.string.web_address), { askUrl = false }, stringResource(R.string.list_url_help),
         keyboard = KeyboardType.Uri, validate = { it.trim().startsWith("https://") && it.trim().length > 12 },
@@ -384,15 +427,15 @@ fun FilteredPage(nav: Navigator) {
             if (list.isEmpty()) item { EmptyState(R.drawable.ic_shield, stringResource(R.string.filtered_empty_title), stringResource(R.string.filtered_empty_text)) }
             days.forEach { (day, l) ->
                 item(key = day + l.first().id) { DayTitle(day) }
-                items(l, key = { it.id }) { f ->
+                itemsIndexed(l, key = { _, it -> it.id }) { i, f ->
                     val name = if (f.number.isBlank()) stringResource(R.string.hidden_number) else remember(f.number) { Labels.number(f.number) }
-                    PersonRow(
+                    CardItem(i == 0, i == l.lastIndex, Modifier.animateItem()) { PersonRow(
                         "", null, AnnotatedString(name),
                         AnnotatedString(Labels.time(ctx, f.dateMillis) + ", " + stringResource(if (f.action == SpamAction.BLOCK) R.string.was_blocked else R.string.was_silenced) + ". " + Labels.reason(ctx, f.reason, f.detail)),
-                        onClick = { if (f.number.isNotBlank()) nav.open(Dest.NUMBER, f.number) }, modifier = Modifier.animateItem(),
+                        onClick = { if (f.number.isNotBlank()) nav.open(Dest.NUMBER, f.number) },
                     ) {
                         if (f.number.isNotBlank()) TextButton(onClick = { scope.launch { Graph.spam.allow(f.number); messages.show(ctx.getString(R.string.allowed_done)) } }) { Text(stringResource(R.string.allow)) }
-                    }
+                    } }
                 }
             }
         }

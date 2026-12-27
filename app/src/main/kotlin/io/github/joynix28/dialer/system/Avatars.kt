@@ -11,28 +11,50 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.util.LruCache
+import io.github.joynix28.dialer.core.Palette
 
 /** Round contact pictures, or initials on a colour derived from the name. */
 object Avatars {
     const val NOTIFICATION_PX = 192
     const val WIDGET_PX = 120
 
-    /** Mid-tones: white initials keep a contrast above 4.5:1 on each of them. */
+    /** White initials keep a contrast above 5:1 on each of them. */
     val palette = longArrayOf(
-        0xFF3B63C9, 0xFF1C7C54, 0xFFB2541C, 0xFFA93C73, 0xFF6B4FC0, 0xFF147A8C, 0xFFA13D3D, 0xFF5C6B2E,
+        0xFF2563EB, 0xFF15803D, 0xFFC2410C, 0xFFBE185D, 0xFF7C3AED, 0xFF0F766E, 0xFFCF2A2A, 0xFF0E7490, 0xFF97600A, 0xFF4F46E5, 0xFFA21CAF, 0xFF5B7018,
     )
 
     /** Numbers without a name share one neutral colour: a colour means "someone you know". */
     const val UNKNOWN = 0xFF59616E
 
     fun color(name: String): Long =
-        if (initials(name).isEmpty()) UNKNOWN else palette[(name.trim().lowercase().hashCode() and 0x7FFFFFFF) % palette.size]
+        if (initials(name).isEmpty()) UNKNOWN else palette[spread(name.trim().lowercase().hashCode()) % palette.size]
 
-    /** "Jean Dupont" -> JD; numbers and symbols -> empty, callers show an icon instead. */
+    /** String hashes of similar names are close to each other: mix the bits so that colours are not. */
+    private fun spread(h: Int): Int {
+        var x = h
+        repeat(2) { x = (x xor (x ushr 16)) * 0x45D9F3B }
+        return (x xor (x ushr 16)) and 0x7FFFFFFF
+    }
+
+    /** "Jean Dupont" -> JD, "🦊 Léa" -> 🦊; numbers and symbols -> empty, callers show an icon instead. */
     fun initials(name: String): String {
+        leadingEmoji(name)?.let { return it }
         val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() && Character.isLetter(it.codePointAt(0)) }
         val picked = if (words.size <= 1) words.take(1) else listOf(words.first(), words.last())
         return picked.joinToString("") { w -> String(Character.toChars(Character.toUpperCase(w.codePointAt(0)))) }
+    }
+
+    /** First character as the eye sees it, when it is a picture. */
+    private fun leadingEmoji(name: String): String? {
+        val t = name.trim()
+        if (t.isEmpty() || t.codePointAt(0) < 0x2190) return null
+        val it = android.icu.text.BreakIterator.getCharacterInstance()
+        it.setText(t)
+        val end = it.next().takeIf { e -> e > 0 } ?: return null
+        val first = t.codePointAt(0)
+        val picture = android.icu.lang.UCharacter.hasBinaryProperty(first, android.icu.lang.UProperty.EMOJI_PRESENTATION) ||
+            (end > Character.charCount(first) && android.icu.lang.UCharacter.hasBinaryProperty(first, android.icu.lang.UProperty.EMOJI))
+        return if (picture) t.substring(0, end) else null
     }
 
     private val photos = LruCache<String, Bitmap>(80)
@@ -51,6 +73,21 @@ object Avatars {
             }
         }.getOrNull()?.also { photos.put(key, it) }
     }
+
+    /**
+     * Blocking. The contact's picture at full size, null when it is too small to fill a screen
+     * without looking blurred.
+     */
+    fun display(ctx: Context, contactId: Long): Bitmap? = runCatching {
+        val uri = android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, contactId)
+        val src = android.provider.ContactsContract.Contacts.openContactPhotoInputStream(ctx.contentResolver, uri, true)?.use { java.nio.ByteBuffer.wrap(it.readBytes()) } ?: return null
+        var small = false
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(src)) { d, info, _ ->
+            small = minOf(info.size.width, info.size.height) < 400
+            val k = minOf(1f, 1600f / maxOf(info.size.width, info.size.height))
+            d.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1))
+        }.takeIf { !small }
+    }.getOrNull()
 
     /** Memory only, safe on the main thread. */
     fun cached(uri: String, px: Int): Bitmap? = photos.get("$uri@$px")
@@ -75,8 +112,10 @@ object Avatars {
             c.drawCircle(r, r, r, p)
             return out
         }
-        p.color = color(name).toInt()
+        val base = color(name).toInt()
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, px.toFloat(), Palette.mix(base, 0xFFFFFFFF.toInt(), 0.16f), base, Shader.TileMode.CLAMP)
         c.drawCircle(r, r, r, p)
+        p.shader = null
         p.color = 0xFFFFFFFF.toInt()
         val text = initials(name)
         if (text.isEmpty()) {

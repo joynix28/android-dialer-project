@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.joynix28.dialer.ui.components.PhotoSheet
 import android.app.Activity
 import android.content.ContentUris
 import android.content.Context
@@ -97,8 +99,13 @@ fun ContactPage(id: Long, nav: Navigator) {
     val company = d.items.firstOrNull { it.kind == DetailItem.Kind.COMPANY }?.value
     var askDelete by remember { mutableStateOf(false) }
 
+    var askPhoto by remember { mutableStateOf(false) }
+    if (askPhoto) PhotoSheet(d.photoUri != null, { askPhoto = false }) { jpeg ->
+        scope.launch { if (!Graph.contacts.setPhoto(d.id, jpeg)) messages.show(ctx.getString(R.string.save_failed)) }
+    }
+
     PersonScaffold(
-        d.name, company, d.name, d.photoUri, tone, nav::back,
+        d.name, company, d.name, d.photoUri, tone, nav::back, onPhoto = { askPhoto = true },
         actions = {
             IconAction(if (d.starred) R.drawable.ic_star_fill else R.drawable.ic_star, if (d.starred) R.string.remove_favourite else R.string.add_favourite) {
                 scope.launch { Graph.contacts.star(d.id, !d.starred) }
@@ -437,21 +444,32 @@ private fun RingtoneRow(d: ContactDetail) {
     val title by produceState("", d.ringtone) {
         value = withContext(Dispatchers.IO) { d.ringtone?.let { u -> runCatching { RingtoneManager.getRingtone(ctx, Uri.parse(u))?.getTitle(ctx) }.getOrNull() }.orEmpty() }
     }
+    val pick = rememberContactTone()
+    NavRow(stringResource(R.string.ringtone), title.ifBlank { stringResource(R.string.by_default) }, R.drawable.ic_music) { pick(d.id, d.ringtone) }
+}
+
+/** Android's own picker, for the sound of one person. */
+@Composable
+fun rememberContactTone(onSaved: () -> Unit = {}): (id: Long, current: String?) -> Unit {
+    val scope = rememberCoroutineScope()
+    var target by rememberSaveable { mutableStateOf(-1L) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) {
+        if (r.resultCode == Activity.RESULT_OK && target >= 0) {
             @Suppress("DEPRECATION")
             val uri = r.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             val default = uri == RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            scope.launch { Graph.contacts.ringtone(d.id, if (default) null else uri?.toString()) }
+            val id = target
+            scope.launch { Graph.contacts.ringtone(id, if (default) null else uri?.toString()); onSaved() }
         }
     }
-    NavRow(stringResource(R.string.ringtone), title.ifBlank { stringResource(R.string.by_default) }, R.drawable.ic_notifications) {
+    return { id, current ->
+        target = id
         runCatching {
             pick.launch(
                 Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
                     .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
                     .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, d.ringtone?.let { Uri.parse(it) }),
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current?.let { Uri.parse(it) }),
             )
         }
     }

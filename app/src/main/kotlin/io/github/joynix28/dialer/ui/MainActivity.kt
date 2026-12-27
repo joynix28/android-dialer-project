@@ -27,6 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.ui.components.LocalMessages
+import androidx.lifecycle.lifecycleScope
+import io.github.joynix28.dialer.R
+import kotlinx.coroutines.launch
 import io.github.joynix28.dialer.ui.components.MessagesHost
 import io.github.joynix28.dialer.ui.components.rememberMessages
 import io.github.joynix28.dialer.ui.screens.Onboarding
@@ -65,7 +68,13 @@ class MainActivity : ComponentActivity() {
         // Permissions may have changed in the system settings.
         Graph.contacts.recheckAccess()
         Graph.callLogs.recheckAccess()
+        // The small window would cover the keypad and the lists.
+        io.github.joynix28.dialer.ui.call.CallActivity.putAway()
+        lifecycleScope.launch { io.github.joynix28.dialer.system.ShizukuWatch.run { check(applicationContext); schedule(applicationContext) } }
     }
+
+    override fun onStart() { super.onStart(); shown.value = true }
+    override fun onStop() { shown.value = false; super.onStop() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -89,6 +98,7 @@ class MainActivity : ComponentActivity() {
             TARGET_RECORDINGS -> ShellRequest.Open(null, Dest.RECORDINGS)
             TARGET_NEW_CONTACT -> ShellRequest.Open(Tab.CONTACTS, Dest.EDIT_CONTACT, "new:" + i.getStringExtra(EXTRA_NUMBER).orEmpty())
             TARGET_CONTACTS -> ShellRequest.Open(Tab.CONTACTS)
+            TARGET_SUMMARY -> ShellRequest.Open(null, Dest.SUMMARY, i.getStringExtra(EXTRA_NUMBER).orEmpty())
             else -> null
         }
         else -> null
@@ -106,6 +116,13 @@ class MainActivity : ComponentActivity() {
         const val TARGET_RECORDINGS = "recordings"
         const val TARGET_NEW_CONTACT = "new_contact"
         const val TARGET_CONTACTS = "contacts"
+        private const val TARGET_SUMMARY = "summary"
+
+        private val shown = kotlinx.coroutines.flow.MutableStateFlow(false)
+        /** On screen: no floating window is needed, the bar at the top leads back to the call. */
+        val visible: kotlinx.coroutines.flow.StateFlow<Boolean> = shown
+
+        fun summary(ctx: Context, callId: String): Intent = intent(ctx, TARGET_SUMMARY).putExtra(EXTRA_NUMBER, callId)
 
         fun intent(ctx: Context, target: String): Intent = Intent(ctx, MainActivity::class.java)
             .setAction(ACTION_OPEN).putExtra(EXTRA_TARGET, target)
@@ -135,6 +152,7 @@ class PlaceCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val number = intent.data?.schemeSpecificPart
+        if (intent.data?.scheme == "voicemail") { if (io.github.joynix28.dialer.telecom.Placer.voicemail(this) != io.github.joynix28.dialer.telecom.Placer.Result.Done) toast(R.string.voicemail_none); finish(); return }
         if (number.isNullOrBlank()) { finish(); return }
         setContent {
             JoynixTheme {
@@ -151,5 +169,7 @@ class PlaceCallActivity : ComponentActivity() {
         fun intent(ctx: Context, number: String): Intent = Intent(ctx, PlaceCallActivity::class.java)
             .setAction(Intent.ACTION_CALL).setData(Uri.fromParts("tel", number, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+
+        fun voicemail(ctx: Context): Intent = intent(ctx, "").setData(Uri.fromParts("voicemail", "", null))
     }
 }

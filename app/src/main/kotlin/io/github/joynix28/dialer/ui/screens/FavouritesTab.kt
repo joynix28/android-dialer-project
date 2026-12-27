@@ -135,7 +135,7 @@ private fun Tile(c: Contact, nav: Navigator, modifier: Modifier, onCall: () -> U
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tone = rememberTone(c.name)
-    val photo = rememberPhoto(c.photoUri, 220.dp)
+    val photo = rememberPhoto(c.largePhotoUri ?: c.photoUri, 220.dp)
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
         Box(

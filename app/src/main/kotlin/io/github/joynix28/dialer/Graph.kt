@@ -4,6 +4,10 @@ package io.github.joynix28.dialer
 import android.annotation.SuppressLint
 import android.content.Context
 import io.github.joynix28.dialer.core.Settings
+import io.github.joynix28.dialer.ai.Keys
+import io.github.joynix28.dialer.ai.Summaries
+import io.github.joynix28.dialer.assistant.Assistant
+import io.github.joynix28.dialer.data.Accounts
 import io.github.joynix28.dialer.data.CallLogs
 import io.github.joynix28.dialer.data.Contacts
 import io.github.joynix28.dialer.data.Db
@@ -11,6 +15,7 @@ import io.github.joynix28.dialer.data.Recents
 import io.github.joynix28.dialer.data.Sims
 import io.github.joynix28.dialer.recording.Recorder
 import io.github.joynix28.dialer.spam.SpamGuard
+import io.github.joynix28.dialer.spam.SpamPacks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,12 +32,17 @@ object Graph {
     val db: Db by lazy { Db(app) }
     val sims: Sims by lazy { Sims(app) }
     val contacts: Contacts by lazy { Contacts(app, scope, sims) }
+    val accounts: Accounts by lazy { Accounts(app, settings, contacts) }
     val callLogs: CallLogs by lazy { CallLogs(app, scope, settings, sims) }
     val recents: Recents by lazy { Recents(scope, callLogs, contacts, sims) }
+    val keys: Keys by lazy { Keys(app) }
     val spam: SpamGuard by lazy { SpamGuard(app, settings, db, contacts, sims) }
+    val summaries: Summaries by lazy { Summaries(app, settings, db) }
+    val assistant: Assistant by lazy { Assistant(app, scope, settings) }
     val recorder: Recorder by lazy { Recorder(app, scope, settings, db) }
 
     fun init(context: Context) {
         app = context.applicationContext
+        SpamPacks.fresh = settings.arcepPrefixes.value
     }
 }

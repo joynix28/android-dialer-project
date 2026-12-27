@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.ai.CallSummary
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.data.CallEntry
 import io.github.joynix28.dialer.data.Recording
@@ -34,11 +35,18 @@ object Notices {
     private const val CH_MISSED = "missed"
     private const val CH_FILTERED = "filtered"
     private const val CH_RECORDINGS = "recordings"
+    private const val CH_VOICEMAIL = "voicemail"
+    private const val CH_SERVICE = "service"
+    private const val CH_ASSISTANT = "assistant"
 
     const val ID_CALL = 1
     private const val ID_MISSED = 2
     private const val ID_FILTERED = 3
     private const val ID_RECORDED = 4
+    private const val ID_SHIZUKU = 5
+    private const val ID_VOICEMAIL = 6
+    private const val ID_ASSISTANT = 7
+    private const val ID_SUMMARY = 0x20000
     private const val ID_REMINDER = 0x10000
 
     fun createChannels(ctx: Context) {
@@ -57,6 +65,9 @@ object Notices {
                 ch(CH_MISSED, R.string.channel_missed, NotificationManager.IMPORTANCE_DEFAULT) { setShowBadge(true) },
                 ch(CH_FILTERED, R.string.channel_filtered, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
                 ch(CH_RECORDINGS, R.string.channel_recordings, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
+                ch(CH_VOICEMAIL, R.string.voicemail, NotificationManager.IMPORTANCE_DEFAULT) { setShowBadge(true) },
+                ch(CH_ASSISTANT, R.string.channel_assistant, NotificationManager.IMPORTANCE_HIGH) { enableVibration(true); vibrationPattern = longArrayOf(0, 400, 150, 400, 150, 400) },
+                ch(CH_SERVICE, R.string.channel_service, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
             ),
         )
     }
@@ -120,6 +131,38 @@ object Notices {
         show(ctx, ID_MISSED, b)
     }
 
+    /** Shizuku stopped, usually after a reboot. */
+    fun shizuku(ctx: Context, state: ShizukuWatch.State) {
+        val open = (ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent()).let { PendingIntent.getActivity(ctx, 50, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+        val test = PendingIntent.getBroadcast(ctx, 51, Intent(ctx, ShizukuTestReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        show(
+            ctx, ID_SHIZUKU,
+            NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_bolt).setContentTitle(ctx.getString(R.string.shizuku_reminder_title))
+                .setContentText(ctx.getString(state.text)).setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(state.text) + "\n" + ctx.getString(R.string.shizuku_reminder_text)))
+                .setContentIntent(open).setOnlyAlertOnce(true)
+                .addAction(R.drawable.ic_bolt, ctx.getString(R.string.shizuku_open), open).addAction(R.drawable.ic_check, ctx.getString(R.string.test), test),
+        )
+    }
+
+    fun shizukuBack(ctx: Context) = show(
+        ctx, ID_SHIZUKU,
+        NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_check).setContentTitle(ctx.getString(R.string.shizuku_state_ready)).setTimeoutAfter(6_000).setAutoCancel(true),
+    )
+
+    fun hideShizuku(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_SHIZUKU)
+
+    /** @param count 0 removes it, -1 when the operator does not say how many. */
+    fun voicemail(ctx: Context, count: Int, number: String?, call: PendingIntent?) {
+        if (count == 0) { NotificationManagerCompat.from(ctx).cancel(ID_VOICEMAIL); return }
+        show(
+            ctx, ID_VOICEMAIL,
+            NotificationCompat.Builder(ctx, CH_VOICEMAIL).setSmallIcon(R.drawable.ic_voicemail).setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setContentTitle(if (count > 0) ctx.resources.getQuantityString(R.plurals.voicemails_n, count, count) else ctx.getString(R.string.voicemail_new))
+                .setContentText(number?.takeIf { it.isNotBlank() }?.let { Labels.number(it) }).setAutoCancel(true)
+                .setContentIntent(call ?: PendingIntent.getActivity(ctx, 60, PlaceCallActivity.voicemail(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)),
+        )
+    }
+
     fun hideMissed(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_MISSED)
 
     /** The user has seen the missed calls: tell Telecom too. It answers with a broadcast, see MissedCallReceiver. */
@@ -161,6 +204,37 @@ object Notices {
                 .addAction(R.drawable.ic_call, ctx.getString(R.string.call), call),
         )
     }
+
+    /** The content only shows once the phone is unlocked. */
+    fun summary(ctx: Context, callId: String, name: String?, number: String, s: CallSummary, assistant: Boolean = false) {
+        val who = name ?: Labels.number(number).ifBlank { ctx.getString(R.string.hidden_number) }
+        val title = ctx.getString(if (assistant) R.string.notif_assistant_done else R.string.notif_summary, who)
+        val b = NotificationCompat.Builder(ctx, if (s.importance >= 2) CH_ASSISTANT else CH_RECORDINGS).setSmallIcon(if (assistant) R.drawable.ic_assistant else R.drawable.ic_ai)
+            .setContentTitle(title).setContentText(s.title).setStyle(NotificationCompat.BigTextStyle().bigText(listOf(s.title, s.summary).filter { it.isNotBlank() }.joinToString("\n")))
+            .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_ai).setContentTitle(ctx.getString(R.string.notif_summary_ready)).build())
+            .setContentIntent(PendingIntent.getActivity(ctx, callId.hashCode(), MainActivity.summary(ctx, callId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        if (number.isNotBlank()) b.addAction(
+            R.drawable.ic_call, ctx.getString(R.string.call_back),
+            PendingIntent.getActivity(ctx, callId.hashCode() + 1, PlaceCallActivity.intent(ctx, number), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+        )
+        show(ctx, ID_SUMMARY + (callId.hashCode() and 0xFFFF), b)
+    }
+
+    fun summaryFailed(ctx: Context, callId: String, why: String) = show(
+        ctx, ID_SUMMARY + (callId.hashCode() and 0xFFFF),
+        NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_ai).setContentTitle(ctx.getString(R.string.notif_summary_failed)).setContentText(why).setAutoCancel(true)
+            .setContentIntent(open(ctx, 41, MainActivity.TARGET_RECORDINGS)),
+    )
+
+    /** The caller says it cannot wait: this one makes noise. */
+    fun urgent(ctx: Context, name: String?, number: String, reason: String) = show(
+        ctx, ID_ASSISTANT,
+        NotificationCompat.Builder(ctx, CH_ASSISTANT).setSmallIcon(R.drawable.ic_assistant).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentTitle(ctx.getString(R.string.notif_urgent, name ?: Labels.number(number).ifBlank { ctx.getString(R.string.hidden_number) })).setContentText(reason)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reason)).setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, 70, io.github.joynix28.dialer.ui.call.CallActivity.intent(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)),
+    )
 
     fun recorded(ctx: Context, r: Recording, micOnly: Boolean) {
         show(

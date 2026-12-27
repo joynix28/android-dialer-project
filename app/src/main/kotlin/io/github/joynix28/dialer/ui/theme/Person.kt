@@ -6,7 +6,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import io.github.joynix28.dialer.core.Palette
 import io.github.joynix28.dialer.system.Avatars
@@ -17,7 +19,10 @@ import kotlin.math.pow
  * [deep] always carries white text at 7:1 or better.
  */
 @Immutable
-data class PersonTone(val base: Color, val deep: Color)
+data class PersonTone(val base: Color, val deep: Color) {
+    /** Slightly lighter at the top, like something lit from above. */
+    val fill: Brush get() = Brush.verticalGradient(listOf(lerp(base, Color.White, 0.16f), base))
+}
 
 object Persons {
     private const val BLACK = 0xFF000000.toInt()
@@ -31,7 +36,7 @@ object Persons {
     fun tone(name: String?): PersonTone = tone(Avatars.color(name.orEmpty()))
 
     /** Suspicious callers all look the same, whatever they claim to be called. */
-    val alert: PersonTone = tone(0xFFB23A2E)
+    val alert: PersonTone = tone(0xFFB91C1C)
 }
 
 @Composable

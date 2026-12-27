@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import io.github.joynix28.dialer.ui.components.CardItem
+import io.github.joynix28.dialer.ai.AiClient
+import io.github.joynix28.dialer.ai.Summaries
+import io.github.joynix28.dialer.data.SummaryRow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,10 +73,8 @@ import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.open
 import kotlinx.coroutines.launch
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun RecordingsPage(nav: Navigator) {
@@ -94,6 +99,17 @@ fun RecordingsPage(nav: Navigator) {
         if (uri != null && r != null) scope.launch { messages.show(ctx.getString(if (RecordingFiles.export(ctx, r, uri)) R.string.exported else R.string.save_failed)) }
     }
 
+    val summaries by Graph.db.summaries.collectAsStateWithLifecycle(emptyList())
+    val states by Graph.summaries.states.collectAsStateWithLifecycle()
+    var consent by remember { mutableStateOf<Recording?>(null) }
+    fun summarise(r: Recording) {
+        when {
+            !AiClient.ready(Graph.settings.aiProvider.value, Graph.keys.known.value) -> nav.open(Dest.SET_AI)
+            !Graph.settings.aiConsentSeen.value -> consent = r
+            else -> Graph.summaries.request(r)
+        }
+    }
+    consent?.let { r -> AiConsent({ consent = null }) { consent = null; Graph.settings.aiConsentSeen.value = true; Graph.summaries.request(r) } }
     val list = all
     val shown = remember(list, query, starred) {
         list.orEmpty().filter { r -> (!starred || r.starred) && (query.isBlank() || TextSearch.matches((r.name ?: "") + " " + r.number + " " + Labels.number(r.number), query)) }
@@ -128,8 +144,8 @@ fun RecordingsPage(nav: Navigator) {
             if (list.isNotEmpty() && shown.isEmpty()) item { EmptyState(R.drawable.ic_search, stringResource(R.string.nothing_found), stringResource(R.string.nothing_found_text)) }
             days.forEach { (day, l) ->
                 item(key = day + l.first().id) { DayTitle(day) }
-                items(l, key = { it.id }) { r ->
-                    RecordingItem(
+                itemsIndexed(l, key = { _, it -> it.id }) { i, r ->
+                    CardItem(i == 0, i == l.lastIndex, Modifier.animateItem()) { RecordingItem(
                         r, ui.takeIf { it.id == r.id }, expanded = open == r.id && selected.isEmpty(), selected = r.id in selected, player = player,
                         onClick = {
                             if (selected.isNotEmpty()) selected = if (r.id in selected) selected - r.id else selected + r.id
@@ -138,12 +154,11 @@ fun RecordingsPage(nav: Navigator) {
                         onLong = { selected = if (r.id in selected) selected - r.id else selected + r.id },
                         onExport = {
                             exporting = r
-                            val stamp = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.ROOT).format(Date(r.startedAt))
-                            val who = (r.name ?: r.number.ifBlank { "appel" }).replace(Regex("[^\\p{L}\\p{N} +._-]"), "")
-                            export.launch("$who $stamp." + r.path.substringAfterLast('.'))
+                            export.launch(RecordingFiles.fileName(r))
                         },
-                        onDelete = { delete = listOf(r) }, onPerson = { if (r.number.isNotBlank()) nav.open(Dest.NUMBER, r.number) }, modifier = Modifier.animateItem(),
-                    )
+                        onDelete = { delete = listOf(r) }, onPerson = { if (r.number.isNotBlank()) nav.open(Dest.NUMBER, r.number) },
+                        summary = summaries.firstOrNull { it.callId == r.callId }, state = states[r.callId], onSummary = { if (summaries.any { it.callId == r.callId }) nav.open(Dest.SUMMARY, r.callId) else summarise(r) },
+                    ) }
                 }
             }
         }
@@ -155,14 +170,15 @@ fun RecordingsPage(nav: Navigator) {
         val gone = delete
         delete = emptyList(); selected = emptyList()
         if (gone.any { it.id == ui.id }) player.release()
-        scope.launch { RecordingFiles.delete(gone) }
+        scope.launch { RecordingFiles.delete(ctx, gone) }
     }
 }
 
 @Composable
 private fun RecordingItem(
     r: Recording, playing: PlayerUi?, expanded: Boolean, selected: Boolean, player: Player,
-    onClick: () -> Unit, onLong: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit, onPerson: () -> Unit, modifier: Modifier,
+    onClick: () -> Unit, onLong: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit, onPerson: () -> Unit,
+    summary: SummaryRow?, state: Summaries.State?, onSummary: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val caller = LocalCaller.current
@@ -170,13 +186,11 @@ private fun RecordingItem(
     val c = MaterialTheme.colorScheme
     val title = r.name ?: Labels.number(r.number).ifBlank { stringResource(R.string.hidden_number) }
     Column(
-        modifier.fillMaxWidth().padding(horizontal = if (expanded) 12.dp else 0.dp, vertical = if (expanded) 4.dp else 0.dp)
-            .clip(if (expanded) MaterialTheme.shapes.extraLarge else androidx.compose.ui.graphics.RectangleShape)
-            .background(if (expanded) c.surfaceContainer else if (selected) c.primaryContainer else Color.Transparent).animateContentSize(),
+        Modifier.fillMaxWidth().background(if (selected) c.primaryContainer else Color.Transparent).animateContentSize(),
     ) {
         Row(
             Modifier.fillMaxWidth().clickableRow(onLongClick = onLong, onLongClickLabel = stringResource(R.string.select), onClick = onClick)
-                .padding(start = if (expanded) 12.dp else 20.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                .padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Avatar(r.name.orEmpty(), null, 44.dp)
@@ -188,6 +202,7 @@ private fun RecordingItem(
                     HSpace(5.dp)
                     Text(Labels.time(ctx, r.startedAt) + ", " + Labels.clock(r.durationMs / 1000), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
+                if (summary != null && summary.title.isNotBlank()) Text(summary.title, style = MaterialTheme.typography.bodyMedium, color = Hue.ai, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (r.starred) Box(Modifier.padding(horizontal = 6.dp)) { AppIcon(R.drawable.ic_star_fill, stringResource(R.string.filter_starred), Modifier.size(18.dp), c.primary) }
             FilledIconButton(onClick = { player.toggle(r) }, shape = CircleShape) {
@@ -196,6 +211,14 @@ private fun RecordingItem(
         }
         if (expanded) {
             Column(Modifier.padding(start = 14.dp, end = 8.dp, bottom = 8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(end = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilledTonalButton(enabled = state !is Summaries.State.Working, onClick = onSummary, modifier = Modifier.weight(1f)) {
+                        if (state is Summaries.State.Working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else AppIcon(R.drawable.ic_ai, modifier = Modifier.size(20.dp))
+                        HSpace(8.dp)
+                        Text(stringResource(if (state is Summaries.State.Working) R.string.summary_working else if (summary != null) R.string.summary_open else R.string.summary_button))
+                    }
+                }
+                if (state is Summaries.State.Failed) Text(stringResource(state.why.kind.text) + if (state.why.detail.isBlank()) "" else " (${state.why.detail})", style = MaterialTheme.typography.bodyMedium, color = c.error)
                 val total = (playing?.durationMs?.takeIf { it > 0 } ?: r.durationMs.toInt()).coerceAtLeast(1)
                 val at = playing?.positionMs ?: 0
                 Slider(value = at.toFloat().coerceIn(0f, total.toFloat()), onValueChange = { player.seek(it.toInt()) }, valueRange = 0f..total.toFloat(), enabled = playing != null && !playing.error)
@@ -205,7 +228,7 @@ private fun RecordingItem(
                 }
                 if (playing?.error == true) Text(stringResource(R.string.play_failed), style = MaterialTheme.typography.bodyMedium, color = c.error)
                 val method = remember(r.method) { Strategy.entries.firstOrNull { it.name == r.method }?.label }
-                val size = remember(r.path) { File(r.path).length() }
+                val size by produceState(0L, r.path) { value = withContext(Dispatchers.IO) { RecordingFiles.size(ctx, r.path) } }
                 Text(
                     listOfNotNull(method?.let { stringResource(it) }, Labels.size(size, ctx)).joinToString(", "), style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant,

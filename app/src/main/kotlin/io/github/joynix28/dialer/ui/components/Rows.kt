@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -86,6 +89,28 @@ fun NavRow(title: String, text: String? = null, @DrawableRes icon: Int? = null, 
     ) { if (chevron) AppIcon(R.drawable.ic_chevron_right, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp)) }
 }
 
+/** Row of a menu: the coloured tile is what the eye looks for. */
+@Composable
+fun TileRow(title: String, text: String?, @DrawableRes icon: Int, color: Color, badge: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 62.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconTile(icon, color)
+        HSpace(14.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (badge != null) Text(badge, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
+        HSpace(6.dp)
+        AppIcon(R.drawable.ic_chevron_right, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+fun IconTile(@DrawableRes icon: Int, color: Color, size: androidx.compose.ui.unit.Dp = 38.dp) =
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(color), contentAlignment = Alignment.Center) {
+        AppIcon(icon, tint = Color.White, modifier = Modifier.size(size * 0.58f))
+    }
+
 /** Plain information. */
 @Composable
 fun InfoRow(title: String, text: String? = null, @DrawableRes icon: Int? = null, trailing: @Composable () -> Unit = {}) =
@@ -125,7 +150,7 @@ fun <T> ChoiceRow(title: String, value: T, choices: List<Pair<T, String>>, text:
                     DropdownMenuItem(
                         text = { Text(label) },
                         onClick = { open = false; onPick(v) },
-                        trailingIcon = { if (v == value) AppIcon(R.drawable.ic_check, stringResource(R.string.selected)) },
+                        trailingIcon = { if (v == value) AppIcon(R.drawable.ic_check, stringResource(R.string.selected_item)) },
                     )
                 }
             }

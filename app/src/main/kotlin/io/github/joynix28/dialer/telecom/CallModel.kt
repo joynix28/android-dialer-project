@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.telecom
 
 import android.telecom.PhoneAccountHandle
+import io.github.joynix28.dialer.core.LockInfo
 import io.github.joynix28.dialer.data.Caller
 import io.github.joynix28.dialer.spam.SpamVerdict
 
@@ -41,9 +42,16 @@ data class UiCall(
     val simChoices: List<PhoneAccountHandle> = emptyList(),
 ) {
     val name: String? get() = caller?.name ?: networkName
+
+    /** The same call with only what a locked screen may show. For display only: the number is needed to act. */
+    fun discreet(info: LockInfo, placeholder: String): UiCall = when (info) {
+        LockInfo.ALL -> this
+        LockInfo.NAME -> if (name == null) copy(caller = null, networkName = placeholder, number = "", hidden = false) else copy(caller = caller?.copy(label = ""), number = "", hidden = false)
+        LockInfo.NOTHING -> copy(caller = null, networkName = placeholder, number = "", hidden = false)
+    }
 }
 
-enum class RouteKind { EARPIECE, SPEAKER, WIRED, BLUETOOTH, STREAMING, UNKNOWN }
+enum class RouteKind { EARPIECE, SPEAKER, WIRED, BLUETOOTH, CAR, HEARING, STREAMING, UNKNOWN }
 
 data class AudioRoute(val kind: RouteKind, val name: String, val key: String)
 
@@ -53,7 +61,6 @@ data class AudioUi(
     val routes: List<AudioRoute> = emptyList(),
 ) {
     val speaker: Boolean get() = route?.kind == RouteKind.SPEAKER
-    val hasBluetooth: Boolean get() = routes.any { it.kind == RouteKind.BLUETOOTH }
 }
 
 data class CallsUi(

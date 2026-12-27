@@ -17,7 +17,7 @@ import io.github.joynix28.dialer.recording.Recorder
 
 /** Everything the app needs from Android and from the manufacturer, checked live. */
 object Health {
-    enum class Item { DEFAULT_APP, PERMISSIONS, FULL_SCREEN, POPUPS, BATTERY, AUTOSTART, OVERLAY, RECORDING }
+    enum class Item { DEFAULT_APP, PERMISSIONS, FULL_SCREEN, POPUPS, BATTERY, AUTOSTART, OVERLAY, ACCESSIBILITY, SHIZUKU, RECORDING }
     enum class Status { OK, MISSING, OPTIONAL, UNKNOWN }
     data class Check(val item: Item, val status: Status)
 
@@ -60,7 +60,7 @@ object Health {
 
     fun overlayIntent(ctx: Context): Intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", ctx.packageName, null))
 
-    fun check(ctx: Context): List<Check> = buildList {
+    suspend fun check(ctx: Context): List<Check> = buildList {
         fun put(i: Item, ok: Boolean, otherwise: Status = Status.MISSING) = add(Check(i, if (ok) Status.OK else otherwise))
         put(Item.DEFAULT_APP, isDefaultApp(ctx))
         put(Item.PERMISSIONS, missingPermissions(ctx).isEmpty())
@@ -70,8 +70,10 @@ object Health {
             add(Check(Item.POPUPS, when (p) { true -> Status.OK; false -> Status.MISSING; null -> Status.UNKNOWN }))
         }
         put(Item.BATTERY, Device.batteryUnrestricted(ctx), Status.OPTIONAL)
-        if (Device.autostartIntent(ctx) != null) add(Check(Item.AUTOSTART, Status.UNKNOWN))
+        if (Device.autostartIntent(ctx) != null) add(Check(Item.AUTOSTART, when (Device.xiaomiAutostart(ctx)) { true -> Status.OK; false -> Status.OPTIONAL; null -> Status.UNKNOWN }))
         if (Graph.settings.floating.value == FloatingMode.BUBBLE) put(Item.OVERLAY, Settings.canDrawOverlays(ctx))
+        put(Item.ACCESSIBILITY, MicAccessService.isEnabled(ctx), Status.OPTIONAL)
+        if (Graph.recorder.privilegedSupported) put(Item.SHIZUKU, ShizukuWatch.state(ctx) == ShizukuWatch.State.READY, Status.OPTIONAL)
         if (Graph.settings.recordMode.value != RecordMode.OFF) {
             put(Item.RECORDING, Graph.recorder.readiness() == Recorder.Readiness.BOTH_SIDES, Status.OPTIONAL)
         }

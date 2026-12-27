@@ -93,4 +93,33 @@ interface IRecorderService {
     // = 20 reserved (was probeSource — removed in v0.3, never used by app)
 
     // = 30 reserved (was grantPermission — removed in v0.3, never used by app)
+
+    // --- Added by Joynix Phone: the assistant that answers calls, and calling over Wi-Fi.
+
+    /** @return 1 when this phone lets the system read and replace the sound of a cellular call, else 0. */
+    int bridgeProbe() = 40;
+
+    /**
+     * Connects the current call to the app instead of the microphone and the earpiece.
+     *
+     * @param sampleRate 8_000 or 16_000, mono, 16-bit little endian, both ways
+     * @param heard      write-end of a pipe: what the other person says
+     * @param spoken     read-end of a pipe: what the other person must hear
+     * @return bitmask: 1 capture started, 2 injection started, 4 and 8 the same once confirmed on the modem's own route
+     */
+    int startBridge(int sampleRate, in ParcelFileDescriptor heard, in ParcelFileDescriptor spoken) = 41;
+
+    /** Forgets speech not played yet: the other person started talking. */
+    void flushBridge() = 42;
+
+    void stopBridge() = 43;
+
+    /** What went wrong, or which routes are used. For the test page. */
+    @nullable
+    String bridgeInfo() = 44;
+
+    /** @param what 0 calling over Wi-Fi, 1 calling over 4G. @return 0, 1, or -1 when the phone does not say. */
+    int getImsSetting(int subId, int what) = 50;
+
+    boolean setImsSetting(int subId, int what, boolean on) = 51;
 }

@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.assistant
+
+import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** Sound of 16-bit mono samples. Pure code. */
+internal object Pcm {
+    fun rms(s: ShortArray): Float { var sum = 0.0; for (v in s) sum += v.toDouble() * v; return sqrt(sum / s.size.coerceAtLeast(1)).toFloat() }
+
+    /** Linear interpolation: plenty for a telephone line. */
+    fun resample(s: ShortArray, from: Int, to: Int): ShortArray {
+        if (from == to || s.isEmpty()) return s
+        val n = (s.size.toLong() * to / from).toInt()
+        return ShortArray(n) { i ->
+            val x = i.toDouble() * from / to
+            val a = x.toInt().coerceAtMost(s.lastIndex)
+            val b = (a + 1).coerceAtMost(s.lastIndex)
+            (s[a] + (s[b] - s[a]) * (x - a)).roundToInt().toShort()
+        }
+    }
+
+    fun bytes(s: ShortArray): ByteArray = ByteArray(s.size * 2).also { b -> for (i in s.indices) { b[2 * i] = s[i].toByte(); b[2 * i + 1] = (s[i].toInt() shr 8).toByte() } }
+    fun shorts(b: ByteArray, n: Int = b.size): ShortArray = ShortArray(n / 2) { ((b[2 * it + 1].toInt() shl 8) or (b[2 * it].toInt() and 0xFF)).toShort() }
+
+    fun wav(s: ShortArray, rate: Int): ByteArray {
+        val o = ByteArrayOutputStream(44 + s.size * 2)
+        fun int(v: Int) { for (i in 0..3) o.write(v shr (8 * i)) }
+        fun short(v: Int) { o.write(v); o.write(v shr 8) }
+        o.write("RIFF".toByteArray()); int(36 + s.size * 2); o.write("WAVEfmt ".toByteArray()); int(16); short(1); short(1); int(rate); int(rate * 2); short(2); short(16)
+        o.write("data".toByteArray()); int(s.size * 2); o.write(bytes(s))
+        return o.toByteArray()
+    }
+
+    /** Samples and rate of a 16-bit .wav, mixed down to one channel. Null when it is something else. */
+    fun parseWav(b: ByteArray): Pair<ShortArray, Int>? {
+        fun int(i: Int) = (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8) or ((b[i + 2].toInt() and 0xFF) shl 16) or (b[i + 3].toInt() shl 24)
+        fun short(i: Int) = (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8)
+        if (b.size < 44 || String(b, 0, 4) != "RIFF" || String(b, 8, 4) != "WAVE") return null
+        var i = 12
+        var rate = 0
+        var channels = 1
+        while (i + 8 <= b.size) {
+            val id = String(b, i, 4)
+            val n = int(i + 4)
+            if (id == "fmt ") { if (short(i + 22) != 16) return null; channels = short(i + 10).coerceAtLeast(1); rate = int(i + 12) }
+            if (id == "data") {
+                // Some engines leave the size at zero while they write.
+                val size = if (n <= 0 || i + 8 + n > b.size) b.size - i - 8 else n
+                val all = shorts(b.copyOfRange(i + 8, i + 8 + size))
+                return (if (channels == 1) all else ShortArray(all.size / channels) { k -> var s = 0; for (c in 0 until channels) s += all[k * channels + c]; (s / channels).toShort() }) to rate
+            }
+            if (n < 0) return null
+            i += 8 + n + (n and 1)
+        }
+        return null
+    }
+}
+
+/**
+ * Finds sentences in a stream of 20 ms frames: loud enough above the background noise to start, silent
+ * long enough to end. The noise level is learned while nobody speaks. Pure code.
+ */
+internal class SpeechCutter(private val rate: Int, private val endMs: Int = 720, private val maxMs: Int = 25_000) {
+    private val before = ArrayDeque<ShortArray>()
+    private val now = ArrayList<ShortArray>()
+    private var noise = 120f
+    private var loud = 0
+    private var quiet = 0
+
+    val speaking: Boolean get() = now.isNotEmpty()
+
+    /** @return a whole utterance when one just ended. */
+    fun add(frame: ShortArray): ShortArray? {
+        val level = Pcm.rms(frame)
+        val voice = level > maxOf(noise * 3f, 260f)
+        val ms = frame.size * 1000 / rate
+        if (!speaking) {
+            if (!voice) noise = noise * 0.95f + level * 0.05f
+            loud = if (voice) loud + 1 else 0
+            before += frame
+            while (before.size > 300 / ms.coerceAtLeast(1)) before.removeFirst()
+            // Three frames in a row: a click on the line is not a word.
+            if (loud >= 3) { now += before; before.clear(); quiet = 0 }
+            return null
+        }
+        now += frame
+        quiet = if (voice) 0 else quiet + ms
+        if (quiet < endMs && now.size * ms < maxMs) return null
+        val said = now.sumOf { it.size } * 1000 / rate - quiet
+        val out = if (said < 260) null else join(now)
+        reset()
+        return out
+    }
+
+    fun reset() { now.clear(); before.clear(); loud = 0; quiet = 0 }
+
+    private fun join(l: List<ShortArray>): ShortArray { val o = ShortArray(l.sumOf { it.size }); var i = 0; for (f in l) { f.copyInto(o, i); i += f.size }; return o }
+}

@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.FrenchNumbers
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.data.Sim
@@ -49,7 +50,12 @@ class CallLauncher internal constructor(private val ctx: Context, private val sc
     fun call(number: String, sim: Sim? = null, video: Boolean = false) {
         if (number.isBlank()) return
         val r = Request(number, sim, video)
-        if (Graph.settings.confirmCall.value && !Placer.isEmergency(number)) confirm = r else place(r)
+        if (!Placer.isEmergency(number) && (Graph.settings.confirmCall.value || expensive(number))) confirm = r else place(r)
+    }
+
+    private fun expensive(number: String): Boolean {
+        val iso = Graph.sims.countryIso
+        return iso == "FR" && Graph.settings.warnPremium.value && FrenchNumbers.price(PhoneNumbers.national(number, iso))?.expensive == true
     }
 
     internal fun place(r: Request) {
@@ -90,7 +96,7 @@ fun CallHost(onDone: () -> Unit = {}, onCancel: () -> Unit = {}, content: @Compo
 
     launcher.confirm?.let { r ->
         ConfirmDialog(
-            title = stringResource(R.string.confirm_call_title), text = Labels.number(r.number), confirm = stringResource(R.string.call),
+            title = stringResource(R.string.confirm_call_title), text = listOfNotNull(Labels.number(r.number), Labels.special(ctx, r.number)).joinToString("\n"), confirm = stringResource(R.string.call),
             onDismiss = { launcher.confirm = null; onCancel() }, onConfirm = { launcher.confirm = null; launcher.place(r) },
         )
     }

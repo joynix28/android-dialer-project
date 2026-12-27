@@ -19,10 +19,7 @@ class ListUpdateJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         job = Graph.scope.launch(Dispatchers.IO) {
-            var retry = false
-            Graph.db.listsNow().filter { it.url.isNotBlank() }.forEach { l ->
-                if (runCatching { Graph.spam.download(l.url) }.isFailure) retry = true
-            }
+            val retry = !runCatching { Sources.refresh() }.getOrDefault(false)
             runCatching { RecordingCleanup.run(applicationContext) }
             jobFinished(params, retry)
         }

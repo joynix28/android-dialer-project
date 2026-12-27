@@ -134,32 +134,33 @@ class SpamGuard(
     }
 
     /** Downloads a list the user subscribed to. HTTPS only; nothing about the user is sent. */
-    suspend fun download(url: String): Int {
-        val text = withContext(Dispatchers.IO) {
-            val u = URL(url)
-            if (u.protocol != "https") throw IOException("https")
-            val c = u.openConnection() as HttpURLConnection
-            try {
-                c.connectTimeout = 15_000
-                c.readTimeout = 30_000
-                c.setRequestProperty("Accept", "text/plain, text/csv, application/json")
-                if (c.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${c.responseCode}")
-                c.inputStream.bufferedReader().use { r ->
-                    val sb = StringBuilder()
-                    val buf = CharArray(16 * 1024)
-                    while (true) {
-                        val n = r.read(buf)
-                        if (n < 0) break
-                        sb.append(buf, 0, n)
-                        if (sb.length > MAX_LIST_CHARS) throw IOException("size")
-                    }
-                    sb.toString()
+    suspend fun download(url: String): Int = importText(URL(url).host.removePrefix("www."), url, withContext(Dispatchers.IO) { fetch(url) })
+
+    /** Blocking. @param key sent as a bearer token, only to services the user has an account on. */
+    fun fetch(url: String, key: String? = null): String {
+        val u = URL(url)
+        if (u.protocol != "https") throw IOException("https")
+        val c = u.openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15_000
+            c.readTimeout = 30_000
+            c.setRequestProperty("Accept", "text/plain, text/csv, application/json")
+            if (key != null) c.setRequestProperty("Authorization", "Bearer $key")
+            if (c.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${c.responseCode}")
+            return c.inputStream.bufferedReader().use { r ->
+                val sb = StringBuilder()
+                val buf = CharArray(16 * 1024)
+                while (true) {
+                    val n = r.read(buf)
+                    if (n < 0) break
+                    sb.append(buf, 0, n)
+                    if (sb.length > MAX_LIST_CHARS) throw IOException("size")
                 }
-            } finally {
-                c.disconnect()
+                sb.toString()
             }
+        } finally {
+            c.disconnect()
         }
-        return importText(URL(url).host.removePrefix("www."), url, text)
     }
 
     private companion object {

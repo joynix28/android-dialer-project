@@ -41,7 +41,7 @@ class Setting<T> internal constructor(
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Accent(val argb: Long) {
-    BLUE(0xFF3A66F0), GREEN(0xFF1E9E63), ORANGE(0xFFE2711D), PINK(0xFFD63E7C), VIOLET(0xFF7A52E0), GRAPHITE(0xFF59616E)
+    GREEN(0xFF16A34A), BLUE(0xFF3A66F0), ORANGE(0xFFE2711D), PINK(0xFFD63E7C), VIOLET(0xFF7A52E0), GRAPHITE(0xFF59616E)
 }
 enum class KeypadSize(val scale: Float) { COMPACT(0.86f), NORMAL(1f), LARGE(1.16f) }
 enum class KeypadScript { AUTO, LATIN, GREEK, CYRILLIC, HEBREW, ARABIC }
@@ -51,6 +51,17 @@ enum class AnswerStyle { BUTTONS, SLIDE }
 enum class FloatingMode { OFF, PIP, BUBBLE }
 enum class RecordMode { OFF, MANUAL, ALL, UNKNOWN, CONTACTS, CHOSEN }
 enum class CallerIdMode { NETWORK, HIDE, SHOW }
+
+/** @param blur radius in dp of what shows through; @param veil opacity of the tint above it. */
+enum class GlassLevel(val blur: Float, val veil: Float) { OFF(0f, 1f), LIGHT(2.5f, 0.16f), MEDIUM(6f, 0.4f), STRONG(18f, 0.7f) }
+/** How numbers are written on screen. The number dialled never changes. */
+enum class NumberStyle { NATIONAL, INTERNATIONAL, AS_WRITTEN }
+/** What a locked phone shows about the caller. */
+enum class LockInfo { ALL, NAME, NOTHING }
+enum class RingVibration { PHONE, OFF, SHORT, LONG, HEARTBEAT, QUICK }
+enum class AiProvider { NONE, GEMINI, GROQ, CLOUDFLARE }
+/** Calls the assistant takes without being asked. */
+enum class AssistantAuto { NEVER, SUSPICIOUS, UNKNOWN }
 
 /**
  * All user settings. Backed by SharedPreferences because the incoming-call path
@@ -77,9 +88,12 @@ class Settings(context: Context) {
     // --- Look
     val theme = enum("theme", ThemeMode.SYSTEM)
     val dynamicColor = bool("dynamic_color", false)
-    val accent = enum("accent", Accent.BLUE)
+    val accent = enum("accent", Accent.GREEN)
     val pureBlack = bool("pure_black", false)
-    val glass = bool("glass", true)
+    val glass = enum("glass_level", GlassLevel.MEDIUM)
+    val strongContrast = bool("strong_contrast", false)
+    val numberStyle = enum("number_style", NumberStyle.NATIONAL)
+    val swipeActions = bool("swipe_actions", true)
     val textScale = float("text_scale", 1f)
     val startTab = enum("start_tab", StartTab.PHONE)
     val language = text("language", "")
@@ -90,6 +104,7 @@ class Settings(context: Context) {
     val keypadTones = bool("keypad_tones", true)
     val keypadHaptics = bool("keypad_haptics", true)
     val keypadOpen = bool("keypad_open", true)
+    val keypadFull = bool("keypad_full", false)
 
     // --- Calls
     val incomingStyle = enum("incoming_style", IncomingStyle.FULL_SCREEN)
@@ -108,6 +123,28 @@ class Settings(context: Context) {
     val afterCallCard = bool("after_call_card", true)
     val groupCalls = bool("group_calls", true)
     val quickReplies = lines("quick_replies", emptyList())
+    /** False: the SMS app opens with the text, to be read again before sending. */
+    val replyAtOnce = bool("reply_at_once", true)
+    /** Minutes offered by "Remind me". */
+    val remindMinutes = lines("remind_minutes", listOf("10", "30", "60", "180"))
+    val remindTell = bool("remind_tell", false)
+    val callPhoto = bool("call_photo", true)
+    val lockInfo = enum("lock_info", LockInfo.ALL)
+    val warnPremium = bool("warn_premium", true)
+
+    // --- Ringtones. Empty: the phone's own. "silent": none. Otherwise a sound address.
+    val ringContacts = text("ring_contacts", "")
+    val ringFavourites = text("ring_favourites", "")
+    val ringUnknown = text("ring_unknown", "")
+    val ringSuspicious = text("ring_suspicious", "")
+    val ringSim1 = text("ring_sim1", "")
+    val ringSim2 = text("ring_sim2", "")
+    val ringRise = bool("ring_rise", false)
+    val ringVibration = enum("ring_vibration", RingVibration.PHONE)
+
+    // --- Contacts
+    /** "type|name" of the account that receives new contacts; empty: the first Google account. */
+    val saveAccount = text("save_account", "")
 
     // --- Protection
     val spamEnabled = bool("spam_enabled", true)
@@ -124,6 +161,12 @@ class Settings(context: Context) {
     val quietEnd = int("quiet_end", 7 * 60)
     val busyMode = bool("busy_mode", false)
     val listUrl = text("list_url", "")
+    /** Official ranges of automated calls, refreshed every day. */
+    val arcepUpdates = bool("arcep_updates", true)
+    val arcepPrefixes = lines("arcep_prefixes", emptyList())
+    val arcepUpdatedAt = text("arcep_updated_at", "")
+    val phoneBlock = bool("phone_block", false)
+    val usList = bool("us_list", false)
     private val packs = SpamPacks.all.associate { it.id to enum("pack_${it.id}", it.defaultAction) }
     fun pack(id: String): Setting<SpamAction> = packs.getValue(id)
 
@@ -138,9 +181,27 @@ class Settings(context: Context) {
     val recordChosen = lines("record_chosen", emptyList())
     val recordKeepDays = int("record_keep_days", 0)
     val recordNotify = bool("record_notify", true)
+    /** Folder picked by the user (document tree); empty: inside the app. */
+    val recordFolder = text("record_folder", "")
+    val shizukuReminder = bool("shizuku_reminder", true)
+
+    // --- Artificial intelligence. Keys live in [io.github.joynix28.dialer.ai.Keys], never here.
+    val aiProvider = enum("ai_provider", AiProvider.NONE)
+    val aiAutoSummary = bool("ai_auto_summary", false)
+    val assistant = bool("assistant", false)
+    val assistantAuto = enum("assistant_auto", AssistantAuto.NEVER)
+    val assistantName = text("assistant_name", "")
+    val assistantQuestion = text("assistant_question", "")
+    val assistantMinutes = int("assistant_minutes", 3)
 
     // --- State that is not worth a backup
     val onboardingDone = bool("onboarding_done", false)
+    val aiConsentSeen = bool("ai_consent_seen", false)
+    /** Shizuku worked once on this phone: from then on, its absence is worth a reminder. */
+    val shizukuUsed = bool("shizuku_used", false)
+    /** System version (Build.FINGERPRINT) on which the assistant spoke in a call, or could not. An update asks the question again. */
+    val assistantProven = text("assistant_proven", "")
+    val assistantRefused = text("assistant_refused", "")
 
     fun spamConfig(homeIso: String): SpamConfig = SpamConfig(
         enabled = spamEnabled.value,
@@ -165,6 +226,10 @@ class Settings(context: Context) {
 
     private companion object {
         /** Consent and first-run flags must be given again on a new phone. */
-        val notExported = setOf("onboarding_done", "record_consent_seen", "busy_mode")
+        val notExported = setOf(
+            "onboarding_done", "record_consent_seen", "busy_mode", "ai_consent_seen", "shizuku_used", "assistant_proven", "assistant_refused", "arcep_prefixes", "arcep_updated_at",
+            // Addresses that only mean something on this phone.
+            "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2", "save_account",
+        )
     }
 }

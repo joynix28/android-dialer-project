@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import io.github.joynix28.dialer.recording.RecordingFiles
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
@@ -86,7 +89,7 @@ fun RecorderPage(nav: Navigator) {
                 RecordMode.entries.forEach { m -> RadioRow(stringResource(modeTitle(m)), mode == m, stringResource(modeText(m))) { choose(m) } }
             }
             Group(stringResource(R.string.record_how)) {
-                ShizukuRow { version++ }
+                ShizukuTest { version++ }
                 NavRow(stringResource(R.string.adb_title), stringResource(R.string.adb_text), R.drawable.ic_wifi_call, enabled = Graph.recorder.privilegedSupported) { nav.open(Dest.SET_ADB) }
                 val access by produceState(false, resumed) { value = withContext(Dispatchers.IO) { MicAccessService.isEnabled(ctx) } }
                 NavRow(stringResource(R.string.mic_access), stringResource(if (access) R.string.mic_access_on else R.string.mic_access_text), R.drawable.ic_accessibility) {
@@ -94,6 +97,7 @@ fun RecorderPage(nav: Navigator) {
                 }
             }
             Group(stringResource(R.string.record_file)) {
+                FolderRow()
                 ChoiceRow(stringResource(R.string.format), s.recordWav, listOf(false to stringResource(R.string.format_aac), true to stringResource(R.string.format_wav)))
                 ChoiceRow(
                     stringResource(R.string.keep_for), s.recordKeepDays,
@@ -156,18 +160,23 @@ private fun ReadyCard(r: Recorder.Readiness?) {
     }
 }
 
+/** Where finished recordings go: inside the app, or any folder of the phone or the memory card. */
 @Composable
-private fun ShizukuRow(onChanged: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var result by rememberSaveable { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    InfoRow(stringResource(R.string.shizuku), result ?: stringResource(if (Graph.recorder.privilegedSupported) R.string.shizuku_text else R.string.needs_android12), R.drawable.ic_bug_report) {
-        if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
-        else FilledTonalButton(
-            enabled = Graph.recorder.privilegedSupported,
-            onClick = { busy = true; scope.launch { result = runCatching { Graph.recorder.shizuku.testAndRepair() }.getOrElse { it.message }; busy = false; onChanged() } },
-        ) { Text(stringResource(R.string.test)) }
+private fun FolderRow() {
+    val ctx = LocalContext.current
+    val s = Graph.settings
+    val tree by s.recordFolder.flow.collectAsStateWithLifecycle()
+    val name by produceState<String?>(null, tree) { value = if (tree.isEmpty()) null else withContext(Dispatchers.IO) { RecordingFiles.folderName(ctx, tree) } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u ->
+        if (u != null) {
+            runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            s.recordFolder.value = u.toString()
+        }
     }
+    NavRow(
+        stringResource(R.string.rec_folder), if (tree.isEmpty()) stringResource(R.string.rec_folder_app) else name ?: stringResource(R.string.rec_folder_lost), R.drawable.ic_folder, danger = tree.isNotEmpty() && name == null,
+    ) { runCatching { pick.launch(null) } }
+    if (tree.isNotEmpty()) NavRow(stringResource(R.string.rec_folder_back), stringResource(R.string.rec_folder_back_text), R.drawable.ic_restart, chevron = false) { s.recordFolder.value = "" }
 }
 
 /** Shown before the first recording ever, here or during a call. */

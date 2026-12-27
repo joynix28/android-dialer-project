@@ -31,7 +31,14 @@ data class FilteredCall(
     val detail: String,
 )
 
-data class BlockList(val id: Long, val name: String, val url: String, val count: Int, val updatedAt: Long)
+data class BlockList(val id: Long, val name: String, val url: String, val count: Int, val updatedAt: Long, val enabled: Boolean = true)
+
+/** What the artificial intelligence made of a call. [json] holds a [io.github.joynix28.dialer.ai.CallSummary]. */
+data class SummaryRow(
+    val id: Long, val callId: String, val number: String, val name: String?, val startedAt: Long, val durationMs: Long, val title: String, val text: String, val json: String,
+    /** The assistant answered this call in the user's place. */
+    val assistant: Boolean,
+)
 
 data class Recording(
     val id: Long,
@@ -50,7 +57,7 @@ data class Recording(
 /** App-owned data. Contacts and the call log stay in the system providers. */
 class Db(context: Context) : SQLiteOpenHelper(context, "joynix-phone.db", null, VERSION) {
 
-    enum class Table { RULES, LISTS, FILTERED, NOTES, RECORDINGS, SPEED_DIAL, SIM_CHOICE }
+    enum class Table { RULES, LISTS, FILTERED, NOTES, RECORDINGS, SPEED_DIAL, SIM_CHOICE, SUMMARIES }
 
     private val io: CoroutineDispatcher = Dispatchers.IO
     private val changes = MutableSharedFlow<Table>(extraBufferCapacity = 64)
@@ -71,10 +78,18 @@ class Db(context: Context) : SQLiteOpenHelper(context, "joynix-phone.db", null, 
         db.execSQL("CREATE INDEX recordings_started ON recordings(started)")
         db.execSQL("CREATE TABLE speed_dial(slot INTEGER PRIMARY KEY, number TEXT NOT NULL, name TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE sim_choice(num TEXT PRIMARY KEY, account TEXT NOT NULL)")
+        toVersion2(db)
+    }
+
+    private fun toVersion2(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE lists ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("CREATE TABLE summaries(id INTEGER PRIMARY KEY, call_id TEXT NOT NULL UNIQUE, number TEXT NOT NULL, name TEXT, started INTEGER NOT NULL, duration INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, text TEXT NOT NULL, json TEXT NOT NULL, assistant INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE INDEX summaries_started ON summaries(started)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the first public schema. Add stepwise migrations here, never drop user data.
+        // One step per version, never dropping user data.
+        if (oldVersion < 2) toVersion2(db)
     }
 
     fun observe(vararg tables: Table): Flow<Unit> =
@@ -139,16 +154,25 @@ class Db(context: Context) : SQLiteOpenHelper(context, "joynix-phone.db", null, 
 
     val lists: Flow<List<BlockList>> = watch(Table.LISTS) { listsNow() }
 
-    fun listsNow(): List<BlockList> = select("SELECT id, name, url, count, updated FROM lists ORDER BY name") { c ->
-        BlockList(c.getLong(0), c.getString(1), c.getString(2), c.getInt(3), c.getLong(4))
+    fun listsNow(): List<BlockList> = select("SELECT id, name, url, count, updated, enabled FROM lists ORDER BY name") { c ->
+        BlockList(c.getLong(0), c.getString(1), c.getString(2), c.getInt(3), c.getLong(4), c.getInt(5) != 0)
     }
+
+    /** Switched off, a list keeps its numbers but no longer judges calls. */
+    suspend fun enableList(id: Long, on: Boolean) {
+        write(Table.LISTS) { update("lists", ContentValues().apply { put("enabled", if (on) 1 else 0) }, "id=?", arrayOf(id.toString())) }
+    }
+
+    suspend fun enableList(url: String, on: Boolean) { listsNow().filter { it.url == url }.forEach { enableList(it.id, on) } }
 
     /** Replaces the content of the list with the same [url] (or [name] when it comes from a file). */
     suspend fun replaceList(name: String, url: String, entries: List<ListParser.Entry>, normalise: (ListParser.Entry) -> String?): Int =
         write(Table.LISTS) {
+            // A refresh must not switch a list back on.
+            val was = if (url.isEmpty()) 1 else rawQuery("SELECT enabled FROM lists WHERE url=?", arrayOf(url)).use { if (it.moveToFirst()) it.getInt(0) else 1 }
             if (url.isNotEmpty()) delete("lists", "url=?", arrayOf(url)) else delete("lists", "url='' AND name=?", arrayOf(name))
             val id = insertOrThrow("lists", null, ContentValues().apply {
-                put("name", name); put("url", url); put("count", 0); put("updated", System.currentTimeMillis())
+                put("name", name); put("url", url); put("count", 0); put("updated", System.currentTimeMillis()); put("enabled", was)
             })
             var n = 0
             compileStatement("INSERT OR IGNORE INTO listed(num, prefix, list) VALUES(?,?,?)").use { st ->
@@ -175,7 +199,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, "joynix-phone.db", null, 
         val prefixes = (2..national.length).map { national.take(it) }
         val marks = prefixes.joinToString(",") { "?" }
         return select(
-            "SELECT l.name FROM listed x JOIN lists l ON l.id=x.list WHERE (x.prefix=0 AND x.num=?) OR (x.prefix=1 AND x.num IN ($marks)) LIMIT 1",
+            "SELECT l.name FROM listed x JOIN lists l ON l.id=x.list AND l.enabled=1 WHERE (x.prefix=0 AND x.num=?) OR (x.prefix=1 AND x.num IN ($marks)) LIMIT 1",
             national, *prefixes.toTypedArray(),
         ) { it.getString(0) }.firstOrNull()
     }
@@ -285,13 +309,41 @@ class Db(context: Context) : SQLiteOpenHelper(context, "joynix-phone.db", null, 
         write(Table.RECORDINGS) { ids.forEach { delete("recordings", "id=?", arrayOf(it.toString())) } }
     }
 
+    suspend fun moveRecording(id: Long, path: String) {
+        write(Table.RECORDINGS) { update("recordings", ContentValues().apply { put("path", path) }, "id=?", arrayOf(id.toString())) }
+    }
+
+    // --- Summaries
+
+    val summaries: Flow<List<SummaryRow>> = watch(Table.SUMMARIES) { summariesNow() }
+
+    fun summariesNow(): List<SummaryRow> = readSummaries("ORDER BY started DESC LIMIT 1000")
+    fun summary(callId: String): Flow<SummaryRow?> = watch(Table.SUMMARIES) { summaryNow(callId) }
+    fun summaryNow(callId: String): SummaryRow? = readSummaries("WHERE call_id=?", callId).firstOrNull()
+
+    private fun readSummaries(where: String, vararg args: String) =
+        select("SELECT id, call_id, number, name, started, duration, title, text, json, assistant FROM summaries $where", *args) { c ->
+            SummaryRow(c.getLong(0), c.getString(1), c.getString(2), c.text(3), c.getLong(4), c.getLong(5), c.getString(6), c.getString(7), c.getString(8), c.getInt(9) != 0)
+        }
+
+    suspend fun saveSummary(s: SummaryRow) {
+        write(Table.SUMMARIES) {
+            insertWithOnConflict("summaries", null, ContentValues().apply {
+                put("call_id", s.callId); put("number", s.number); put("name", s.name); put("started", s.startedAt); put("duration", s.durationMs)
+                put("title", s.title); put("text", s.text); put("json", s.json); put("assistant", if (s.assistant) 1 else 0)
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    suspend fun deleteSummary(callId: String) { write(Table.SUMMARIES) { delete("summaries", "call_id=?", arrayOf(callId)) } }
+
     private fun Cursor.text(i: Int): String? = if (isNull(i)) null else getString(i)
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: fallback
 
     private companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val FILTERED_KEEP_MS = 365L * 24 * 3600 * 1000
     }
 }

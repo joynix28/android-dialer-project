@@ -211,9 +211,8 @@ fun rememberPhoto(photoUri: String?, size: Dp): ImageBitmap? {
 fun Avatar(name: String, photoUri: String?, size: Dp, modifier: Modifier = Modifier, inverse: Boolean = false) {
     val photo = rememberPhoto(photoUri, size)
     val tone = rememberTone(name)
-    val fill = if (inverse) Color.White else tone.base
     val ink = if (inverse) tone.deep else Color.White
-    Box(modifier.size(size).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(CircleShape).then(if (inverse) Modifier.background(Color.White) else Modifier.background(tone.fill)), contentAlignment = Alignment.Center) {
         if (photo != null) {
             Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {

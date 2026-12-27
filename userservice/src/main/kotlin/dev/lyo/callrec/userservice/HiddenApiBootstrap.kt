@@ -28,6 +28,7 @@ internal object HiddenApiBootstrap {
                 "Landroid/content/",
                 "Landroid/os/",
                 "Landroid/permission/",
+                "Lcom/android/internal/telephony/",
             )
         }
         enabled = true

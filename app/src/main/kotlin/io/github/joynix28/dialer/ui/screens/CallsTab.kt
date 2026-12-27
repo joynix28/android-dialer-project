@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import io.github.joynix28.dialer.ui.components.RemindSheet
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -11,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -72,13 +73,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.FrenchNumbers
+import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.KeypadSearch
 import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.core.Palette
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.data.CallKind
 import io.github.joynix28.dialer.data.CallRow
 import io.github.joynix28.dialer.data.Contact
+import io.github.joynix28.dialer.data.Sim
 import io.github.joynix28.dialer.spam.SpamPacks
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.telecom.Placer
@@ -87,6 +92,7 @@ import io.github.joynix28.dialer.ui.LocalCaller
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
+import io.github.joynix28.dialer.ui.components.CardItem
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.HSpace
@@ -94,7 +100,9 @@ import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.KeypadState
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.LocalShell
+import io.github.joynix28.dialer.ui.components.RoundAction
 import io.github.joynix28.dialer.ui.components.SearchField
+import io.github.joynix28.dialer.ui.components.SwipeRow
 import io.github.joynix28.dialer.ui.components.TabHeader
 import io.github.joynix28.dialer.ui.components.Tag
 import io.github.joynix28.dialer.ui.components.clickableRow
@@ -103,6 +111,8 @@ import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.tabListPadding
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.sendMessage
+import io.github.joynix28.dialer.ui.theme.glassSource
+import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -140,15 +150,22 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
     val scope = rememberCoroutineScope()
     val rows by Graph.recents.rows.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(CallFilter.ALL) }
+    var simFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var expanded by rememberSaveable { mutableStateOf(-1L) }
+    var saving by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var panelHeight by remember { mutableIntStateOf(0) }
+    var area by remember { mutableIntStateOf(0) }
+    val hits = rememberHits(keypad.text, rows.orEmpty())
     var askDelete by remember { mutableStateOf(false) }
     var askClear by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val short by rememberUpdatedState(shell.short)
     val showKeypad = keypad.open && !searching && selected.isEmpty()
+    val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
+    val sheet = rememberGlassState(if (shell.short) GlassLevel.OFF else level)
 
     val resumed = rememberResumeCount()
     LaunchedEffect(resumed) { Graph.callLogs.markSeen(); Notices.cancelMissed(ctx) }
@@ -170,6 +187,10 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
             searching -> { searching = false; query = "" }
             else -> keypad.clear()
         }
+    }
+    BackHandler(enabled = showKeypad && keypad.full) { scope.launch { keypad.raise(false) } }
+    LaunchedEffect(showKeypad) {
+        if (!showKeypad) keypad.rise.snapTo(0f) else if (Graph.settings.keypadFull.value && !shell.short) keypad.raise(true)
     }
 
     fun longKey(c: Char): Boolean = when {
@@ -201,14 +222,14 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
 
     val panel: @Composable (Modifier) -> Unit = { m ->
         KeypadPanel(
-            keypad, side = shell.short, ownCallButton = shell.rail || shell.short, onCall = onCall, onLong = ::longKey,
-            onHide = { keypad.open = false }, onAddContact = { nav.open(Dest.EDIT_CONTACT, "new:" + keypad.text) }, modifier = m,
+            keypad, side = shell.short, ownCallButton = shell.rail || shell.short, area = with(LocalDensity.current) { area.toDp() }, glass = sheet, hit = hits.firstOrNull(),
+            onCall = onCall, onLong = ::longKey, onHide = { keypad.open = false }, onAddContact = { saving = keypad.text }, modifier = m,
         )
     }
 
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { area = it.height }) {
+            Column(Modifier.fillMaxSize().glassSource(sheet).background(MaterialTheme.colorScheme.background)) {
                 AnimatedContent(
                     when { selected.isNotEmpty() -> 1; searching -> 2; else -> 0 }, label = "header",
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) },
@@ -238,20 +259,24 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
                 }
                 when {
                     searching -> SearchResults(query, rows.orEmpty(), nav, ::openRow)
-                    !keypad.empty -> DialResults(keypad, showKeypad, panelHeight, rows.orEmpty(), nav, list)
+                    !keypad.empty -> DialResults(keypad, showKeypad, panelHeight, hits, nav, list) { saving = it }
                     else -> {
-                        Filters(filter) { filter = it; scope.launch { list.scrollToItem(0) } }
+                        val sims = rememberManySims()
+                        Filters(filter, sims.values.toList(), simFilter, { simFilter = it }) { filter = it; scope.launch { list.scrollToItem(0) } }
                         RecentList(
-                            rows, filter, selected, list, bottom = if (showKeypad && !shell.short) panelHeight else 0,
+                            rows, filter, simFilter, sims, selected, expanded, list, bottom = if (showKeypad && !shell.short) panelHeight else 0,
                             onOpen = { r ->
                                 when {
                                     selected.isNotEmpty() -> selected = selected.toggled(r.key)
                                     Graph.settings.tapToCall.value && !r.entry.hidden -> caller.call(r.entry.number)
-                                    else -> openRow(r)
+                                    // Side by side, the page opens next to the list: nothing to unfold.
+                                    shell.panes || r.entry.hidden -> openRow(r)
+                                    else -> expanded = if (expanded == r.key) -1 else r.key
                                 }
                             },
                             onLong = { selected = selected.toggled(it.key) },
                             onCall = { caller.call(it.entry.number) },
+                            actions = { r -> CallActions(r, nav, { openRow(r) }) { saving = r.entry.number } },
                         )
                     }
                 }
@@ -261,12 +286,13 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
                 androidx.compose.animation.AnimatedVisibility(
                     showKeypad, Modifier.align(Alignment.BottomCenter),
                     enter = slideInVertically(tween(260)) { it }, exit = slideOutVertically(tween(220)) { it },
-                ) { panel(Modifier.fillMaxWidth().onSizeChanged { panelHeight = it.height }) }
+                ) { panel(Modifier.fillMaxWidth().onSizeChanged { if (keypad.rise.value == 0f) panelHeight = it.height }) }
             }
         }
         if (shell.short && showKeypad) panel(Modifier.width(330.dp).fillMaxHeight())
     }
 
+    saving?.let { n -> QuickSaveSheet(n, { saving = null }, { nav.open(Dest.EDIT_CONTACT, "new:$n") }) { id -> keypad.clear(); nav.show(Dest.CONTACT, id) } }
     if (askDelete) {
         val ids = remember(selected) { rows.orEmpty().filter { it.key in selected }.flatMap { r -> r.group.entries.map { it.id } } }
         ConfirmDialog(
@@ -316,40 +342,44 @@ private fun CallsMenu(nav: Navigator, canClear: Boolean, onClear: () -> Unit) {
 }
 
 @Composable
-private fun Filters(value: CallFilter, onPick: (CallFilter) -> Unit) {
+private fun Filters(value: CallFilter, sims: List<Sim>, sim: String?, onSim: (String?) -> Unit, onPick: (CallFilter) -> Unit) {
     LazyRow(
-        Modifier.fillMaxWidth().padding(bottom = 2.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+        Modifier.fillMaxWidth().padding(bottom = 2.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(CallFilter.entries, key = { it.name }) { f -> Chip(stringResource(f.label), f == value) { onPick(f) } }
+        items(sims, key = { "sim" + it.id }) { l -> Chip(l.label, l.id == sim, { SimBadge(l) }) { onSim(if (l.id == sim) null else l.id) } }
     }
 }
 
 /** 36 dp to the eye, 48 dp to the finger. */
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, icon: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
         Modifier.heightIn(min = 48.dp).clip(CircleShape).selectable(selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text, style = MaterialTheme.typography.labelLarge, color = if (selected) c.background else c.onSurface, maxLines = 1,
-            modifier = Modifier.clip(CircleShape).background(if (selected) c.onSurface else c.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 8.dp),
-        )
+        Row(
+            Modifier.clip(CircleShape).background(if (selected) c.primary else c.surfaceContainer).padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            icon?.invoke()
+            Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) c.onPrimary else c.onSurface, maxLines = 1)
+        }
     }
 }
 
 @Composable
 fun DayTitle(text: String) = Text(
     text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp).semantics { heading() },
+    modifier = Modifier.padding(start = 28.dp, end = 20.dp, top = 18.dp, bottom = 8.dp).semantics { heading() },
 )
 
 @Composable
 private fun RecentList(
-    rows: List<CallRow>?, filter: CallFilter, selected: List<Long>, state: androidx.compose.foundation.lazy.LazyListState, bottom: Int,
-    onOpen: (CallRow) -> Unit, onLong: (CallRow) -> Unit, onCall: (CallRow) -> Unit,
+    rows: List<CallRow>?, filter: CallFilter, sim: String?, sims: Map<String, Sim>, selected: List<Long>, expanded: Long, state: androidx.compose.foundation.lazy.LazyListState, bottom: Int,
+    onOpen: (CallRow) -> Unit, onLong: (CallRow) -> Unit, onCall: (CallRow) -> Unit, actions: @Composable (CallRow) -> Unit,
 ) {
     val ctx = LocalContext.current
     val ask = rememberPermissionRequest()
@@ -358,19 +388,18 @@ private fun RecentList(
         Box(Modifier.fillMaxWidth().padding(top = 80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val lines = remember(rows, filter) {
+    val lines = remember(rows, filter, sim) {
         val zone = ZoneId.systemDefault()
         val out = ArrayList<Line>(rows.size + 30)
         var day = Long.MIN_VALUE
         for (r in rows) {
-            if (!filter.keeps(r)) continue
+            if (!filter.keeps(r) || (sim != null && r.entry.accountId != sim)) continue
             val d = Instant.ofEpochMilli(r.entry.dateMillis).atZone(zone).toLocalDate().toEpochDay()
             if (d != day) { day = d; out += Line.Day(d, r.entry.dateMillis) }
             out += Line.Call(r)
         }
         out
     }
-    val manySims = rememberManySims()
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = padding) {
         item(key = "setup", contentType = "setup") { SetupBanner() }
         if (lines.isEmpty()) item(key = "empty") {
@@ -383,32 +412,33 @@ private fun RecentList(
                 else -> EmptyState(R.drawable.ic_history, stringResource(filter.empty), stringResource(R.string.calls_empty_text))
             }
         }
-        items(
-            lines, key = { if (it is Line.Call) it.row.key else "d" + (it as Line.Day).epoch }, contentType = { it is Line.Call },
-        ) { l ->
+        itemsIndexed(
+            lines, key = { _, it -> if (it is Line.Call) it.row.key else "d" + (it as Line.Day).epoch }, contentType = { _, it -> it is Line.Call },
+        ) { i, l ->
             when (l) {
                 is Line.Day -> DayTitle(Labels.day(ctx, l.millis))
-                is Line.Call -> CallItem(
-                    l.row, l.row.key in selected, selected.isNotEmpty(), manySims,
-                    { onOpen(l.row) }, { onLong(l.row) }, { onCall(l.row) }, Modifier.animateItem(),
-                )
+                is Line.Call -> CardItem(lines.getOrNull(i - 1) !is Line.Call, lines.getOrNull(i + 1) !is Line.Call, Modifier.animateItem()) {
+                    CallItem(l.row, l.row.key in selected, selected.isNotEmpty(), sims, { onOpen(l.row) }, { onLong(l.row) }, { onCall(l.row) })
+                    androidx.compose.animation.AnimatedVisibility(expanded == l.row.key && selected.isEmpty()) { actions(l.row) }
+                }
             }
         }
     }
 }
 
+/** Lines of the phone by account id; empty when there is only one, since naming it would say nothing. */
 @Composable
-fun rememberManySims(): Map<String, Int> {
+fun rememberManySims(): Map<String, Sim> {
     val resumed = rememberResumeCount()
-    val m by produceState(emptyMap<String, Int>(), resumed) {
-        value = withContext(Dispatchers.IO) { Graph.sims.list() }.let { l -> if (l.size > 1) l.associate { it.id to it.position } else emptyMap() }
+    val m by produceState(emptyMap<String, Sim>(), resumed) {
+        value = withContext(Dispatchers.IO) { Graph.sims.list() }.let { l -> if (l.size > 1) l.associateBy { it.id } else emptyMap() }
     }
     return m
 }
 
 @Composable
 fun CallItem(
-    r: CallRow, selected: Boolean, selecting: Boolean, sims: Map<String, Int>,
+    r: CallRow, selected: Boolean, selecting: Boolean, sims: Map<String, Sim>,
     onOpen: () -> Unit, onLong: () -> Unit, onCall: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val ctx = LocalContext.current
@@ -416,58 +446,80 @@ fun CallItem(
     val e = r.entry
     val missed = e.kind == CallKind.MISSED
     val title = r.name ?: if (e.hidden) stringResource(R.string.hidden_number) else remember(e.number) { Labels.number(e.number) }
-    Row(
-        modifier.fillMaxWidth().background(if (selected) c.primaryContainer else Color.Transparent)
-            .clickableRow(onLongClick = onLong, onLongClickLabel = stringResource(R.string.select), onClick = onOpen)
-            .heightIn(min = 64.dp).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box {
-            Avatar(r.name.orEmpty(), r.photoUri, 44.dp)
-            if (selected) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-                    AppIcon(R.drawable.ic_check, stringResource(R.string.selected), tint = c.onPrimary)
+    SwipeRow(!e.hidden && !selecting, onCall, { ctx.sendMessage(e.number) }, modifier) {
+        Row(
+            Modifier.fillMaxWidth().background(if (selected) c.primaryContainer else Color.Transparent)
+                .clickableRow(onLongClick = onLong, onLongClickLabel = stringResource(R.string.select), onClick = onOpen)
+                .heightIn(min = 68.dp).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                Avatar(r.name.orEmpty(), r.photoUri, 46.dp)
+                if (selected) {
+                    Box(Modifier.size(46.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+                        AppIcon(R.drawable.ic_check, stringResource(R.string.selected_item), tint = c.onPrimary)
+                    }
                 }
             }
-        }
-        HSpace(14.dp)
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (missed) c.error else c.onSurface, modifier = Modifier.weight(1f, fill = false),
-                )
-                if (r.group.count > 1) Text("  (${r.group.count})", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(kindIcon(e.kind), stringResource(Labels.kind(e.kind)), Modifier.size(16.dp), if (missed) c.error else c.onSurfaceVariant)
-                HSpace(5.dp)
-                val line = listOf(r.label.ifBlank { e.location.orEmpty() }, Labels.time(ctx, e.dateMillis)).filter { it.isNotBlank() }.joinToString(", ")
-                Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                sims[e.accountId]?.let { n ->
-                    HSpace(6.dp)
-                    SimBadge(n)
+            HSpace(14.dp)
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (missed) c.error else c.onSurface, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (r.group.count > 1) Text("  ${r.group.count}", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                 }
-                r.packId?.takeIf { it != SpamPacks.FR_GENERAL_INTEREST }?.let {
-                    HSpace(6.dp)
-                    Tag(stringResource(Labels.packTag(it)), color = c.errorContainer, onColor = c.onErrorContainer)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    AppIcon(kindIcon(e.kind), stringResource(Labels.kind(e.kind)), Modifier.size(16.dp), if (missed) c.error else c.onSurfaceVariant)
+                    HSpace(5.dp)
+                    val country = if (r.name == null && !e.hidden) remember(e.number) { Labels.country(ctx, e.number) } else null
+                    val line = listOf(r.label.ifBlank { country ?: e.location.orEmpty() }, Labels.time(ctx, e.dateMillis)).filter { it.isNotBlank() }.joinToString(", ")
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    sims[e.accountId]?.let { HSpace(6.dp); SimBadge(it) }
+                    r.packId?.takeIf { it != SpamPacks.FR_GENERAL_INTEREST }?.let {
+                        HSpace(6.dp)
+                        Tag(stringResource(Labels.packTag(it)), color = c.errorContainer, onColor = c.onErrorContainer)
+                    }
                 }
             }
-        }
-        if (!e.hidden && !selecting) {
-            val label = stringResource(R.string.call_someone, title)
-            androidx.compose.material3.IconButton(onClick = onCall) { AppIcon(R.drawable.ic_call, label, tint = c.primary) }
+            if (!e.hidden && !selecting) {
+                val label = stringResource(R.string.call_someone, title)
+                androidx.compose.material3.IconButton(onClick = onCall) { AppIcon(R.drawable.ic_call, label, tint = c.primary) }
+            }
         }
     }
 }
 
+/** What people do after looking at a call, without leaving the list. */
 @Composable
-fun SimBadge(n: Int) {
-    val c = MaterialTheme.colorScheme
-    Text(
-        n.toString(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
-        modifier = Modifier.border(1.dp, c.outline, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
-    )
+private fun CallActions(r: CallRow, nav: Navigator, onDetails: () -> Unit, onSave: () -> Unit) {
+    val ctx = LocalContext.current
+    val number = r.entry.number
+    val known = r.contactId != null
+    var remind by remember { mutableStateOf(false) }
+    val (blocked, setBlocked) = rememberBlocked(number)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        val m = Modifier.weight(1f)
+        RoundAction(R.drawable.ic_message, stringResource(R.string.message), m) { ctx.sendMessage(number) }
+        if (known) RoundAction(R.drawable.ic_person, stringResource(R.string.contact_card), m, onClick = onDetails)
+        else RoundAction(R.drawable.ic_person_add, stringResource(R.string.add), m, onClick = onSave)
+        RoundAction(R.drawable.ic_history, stringResource(R.string.history), m) { nav.open(Dest.HISTORY, if (known) "c:${r.contactId}" else "n:$number") }
+        RoundAction(R.drawable.ic_schedule, stringResource(R.string.remind_me), m) { remind = true }
+        if (!known) RoundAction(
+            if (blocked) R.drawable.ic_check else R.drawable.ic_block, stringResource(if (blocked) R.string.unblock else R.string.block), m, tint = MaterialTheme.colorScheme.error,
+        ) { setBlocked(!blocked) }
+    }
+    if (remind) RemindSheet(number, r.name, { remind = false })
+}
+
+/** Number of the SIM in the colour chosen for it in Android. */
+@Composable
+fun SimBadge(s: Sim) {
+    val fill = remember(s.color) { Color(Palette.readable(s.color or (0xFF shl 24), 0xFFFFFFFF.toInt(), 0xFF000000.toInt())) }
+    Box(Modifier.size(width = 16.dp, height = 18.dp).clip(RoundedCornerShape(4.dp)).background(fill), contentAlignment = Alignment.Center) {
+        Text(s.position.toString(), style = MaterialTheme.typography.labelSmall, color = Color.White)
+    }
 }
 
 fun kindIcon(k: CallKind): Int = when (k) {
@@ -481,51 +533,72 @@ fun kindIcon(k: CallKind): Int = when (k) {
 // --- While dialling
 
 @Composable
+private fun rememberHits(text: String, rows: List<CallRow>): List<KeypadSearch.Hit> {
+    val contacts by Graph.contacts.all.collectAsStateWithLifecycle()
+    val hits by produceState(emptyList<KeypadSearch.Hit>(), text, contacts, rows) {
+        value = if (text.isEmpty()) emptyList() else withContext(Dispatchers.Default) {
+            val unknown = rows.asSequence().filter { it.name == null && !it.entry.hidden }.map { it.entry.number }.distinct().toList()
+            KeypadSearch.run(text, contacts.orEmpty(), unknown, Graph.sims.countryIso)
+        }
+    }
+    return hits
+}
+
+@Composable
 private fun DialResults(
-    keypad: KeypadState, keypadShown: Boolean, panelHeight: Int, rows: List<CallRow>, nav: Navigator, state: androidx.compose.foundation.lazy.LazyListState,
+    keypad: KeypadState, keypadShown: Boolean, panelHeight: Int, hits: List<KeypadSearch.Hit>, nav: Navigator, state: androidx.compose.foundation.lazy.LazyListState,
+    onSave: (String) -> Unit,
 ) {
     val ctx = LocalContext.current
     val caller = LocalCaller.current
     val shell = LocalShell.current
-    val contacts by Graph.contacts.all.collectAsStateWithLifecycle()
     val iso = remember { Graph.sims.countryIso }
     val text = keypad.text
-    val hits by produceState(emptyList<KeypadSearch.Hit>(), text, contacts, rows) {
-        value = withContext(Dispatchers.Default) {
-            val unknown = rows.asSequence().filter { it.name == null && !it.entry.hidden }.map { it.entry.number }.distinct().toList()
-            KeypadSearch.run(text, contacts.orEmpty(), unknown, iso)
-        }
-    }
     LaunchedEffect(text) { state.scrollToItem(0) }
     val known = hits.any { it.contactId != null && PhoneNumbers.same(it.number, text, iso) }
+    val about = remember(text) { if (text.length < 2) null else Labels.special(ctx, text) ?: Labels.country(ctx, text) }
     val bottom = if (keypadShown && !shell.short) with(LocalDensity.current) { panelHeight.toDp() } else 0.dp
     if (!keypadShown) {
         // The number still filters the list although the keypad is hidden: say so, and let it go.
-        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Chip(PhoneNumbers.typed(text, iso), true) { keypad.open = true }
             IconAction(R.drawable.ic_close, R.string.clear) { keypad.clear() }
         }
     }
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = tabListPadding(bottom)) {
-        items(hits, key = { "${it.contactId}|${it.number}" }) { h ->
-            val shown = remember(h.number) { Labels.number(h.number) }
-            val number = highlighted(shown, listOfNotNull(KeypadSearch.digitRange(shown, text).takeIf { h.nameRanges.isEmpty() }))
-            PersonRow(
-                name = h.name.orEmpty(), photoUri = h.photoUri,
-                title = if (h.name != null) highlighted(h.name, h.nameRanges) else number,
-                text = if (h.name != null) buildAnnotatedString { if (h.label.isNotBlank()) append(h.label + ", "); append(number) } else null,
-                onClick = { caller.call(h.number, keypad.line) }, clickLabel = stringResource(R.string.call),
-                modifier = Modifier.animateItem(),
+        if (about != null) item(key = "about") {
+            val costly = remember(text) { FrenchNumbers.price(PhoneNumbers.national(text, iso))?.expensive == true && iso == "FR" }
+            val c = MaterialTheme.colorScheme
+            Row(
+                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().clip(MaterialTheme.shapes.large).background(if (costly) c.errorContainer else c.primaryContainer)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                IconAction(R.drawable.ic_info, R.string.details) {
-                    if (h.contactId != null) nav.show(Dest.CONTACT, h.contactId) else nav.show(Dest.NUMBER, h.number)
+                val ink = if (costly) c.onErrorContainer else c.onPrimaryContainer
+                AppIcon(if (costly) R.drawable.ic_euro else R.drawable.ic_info, tint = ink)
+                Text(about, style = MaterialTheme.typography.bodyMedium, color = ink)
+            }
+        }
+        itemsIndexed(hits, key = { _, h -> "${h.contactId}|${h.number}" }) { i, h ->
+            val shown = remember(h.number) { Labels.number(h.number) }
+            val number = highlighted(shown, listOfNotNull(KeypadSearch.digitRange(shown, text).takeIf { h.nameRanges.isEmpty() && h.company.isEmpty() }))
+            CardItem(i == 0, i == hits.lastIndex, Modifier.animateItem()) {
+                PersonRow(
+                    name = h.name.orEmpty(), photoUri = h.photoUri,
+                    title = if (h.name != null) highlighted(h.name, h.nameRanges) else number,
+                    text = if (h.name != null) buildAnnotatedString { (h.company.ifBlank { h.label }).takeIf { it.isNotBlank() }?.let { append("$it, ") }; append(number) } else null,
+                    onClick = { caller.call(h.number, keypad.line) }, clickLabel = stringResource(R.string.call),
+                ) {
+                    IconAction(R.drawable.ic_info, R.string.details) {
+                        if (h.contactId != null) nav.show(Dest.CONTACT, h.contactId) else nav.show(Dest.NUMBER, h.number)
+                    }
                 }
             }
         }
         if (!known && !PhoneNumbers.isServiceCode(text) && text.length >= 3) {
             item(key = "actions") {
                 Column(Modifier.padding(top = 4.dp)) {
-                    ActionLine(R.drawable.ic_person_add, stringResource(R.string.new_contact)) { nav.open(Dest.EDIT_CONTACT, "new:$text") }
+                    ActionLine(R.drawable.ic_person_add, stringResource(R.string.new_contact)) { onSave(text) }
                     ActionLine(R.drawable.ic_person, stringResource(R.string.add_to_contact)) { nav.open(Dest.PICK_CONTACT, text) }
                     ActionLine(R.drawable.ic_message, stringResource(R.string.send_message)) { ctx.sendMessage(text) }
                 }
@@ -537,7 +610,7 @@ private fun DialResults(
 @Composable
 fun ActionLine(icon: Int, text: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 26.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) { AppIcon(icon, tint = MaterialTheme.colorScheme.primary) }
@@ -565,10 +638,10 @@ fun PersonRow(
 ) {
     Row(
         modifier.fillMaxWidth().clickableRow(onClickLabel = clickLabel, onLongClick = onLongClick, onClick = onClick)
-            .heightIn(min = 64.dp).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            .heightIn(min = 66.dp).padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(name, photoUri, 44.dp)
+        Avatar(name, photoUri, 46.dp)
         HSpace(14.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -605,17 +678,21 @@ private fun SearchResults(query: String, rows: List<CallRow>, nav: Navigator, on
         }
         if (found.first.isNotEmpty()) {
             item { DayTitle(stringResource(R.string.tab_contacts)) }
-            items(found.first, key = { it.id }) { c -> ContactRow(c, { nav.show(Dest.CONTACT, c.id) }, { c.mainNumber?.let { caller.call(it) } }) }
+            itemsIndexed(found.first, key = { _, it -> it.id }) { i, c ->
+                CardItem(i == 0, i == found.first.lastIndex) { ContactRow(c, { nav.show(Dest.CONTACT, c.id) }, { c.mainNumber?.let { caller.call(it) } }) }
+            }
         }
         if (found.second.isNotEmpty()) {
             item { DayTitle(stringResource(R.string.tab_calls)) }
-            items(found.second, key = { "c" + it.key }) { r -> CallItem(r, false, false, sims, { onRow(r) }, {}, { caller.call(r.entry.number) }) }
+            itemsIndexed(found.second, key = { _, it -> "c" + it.key }) { i, r ->
+                CardItem(i == 0, i == found.second.lastIndex) { CallItem(r, false, false, sims, { onRow(r) }, {}, { caller.call(r.entry.number) }) }
+            }
         }
     }
 }
 
 fun matches(c: Contact, query: String): Boolean {
-    if (TextSearch.matches(c.name, query)) return true
+    if (TextSearch.matches(if (c.company.isBlank()) c.name else c.name + " " + c.company, query)) return true
     val d = PhoneNumbers.digits(query)
     return d.length >= 2 && c.phones.any { d in PhoneNumbers.digits(it.number) || d in PhoneNumbers.national(it.number, Graph.sims.countryIso) }
 }

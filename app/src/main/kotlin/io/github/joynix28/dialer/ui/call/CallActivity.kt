@@ -87,9 +87,15 @@ class CallActivity : ComponentActivity() {
         i.action = null
     }
 
-    override fun onStart() { super.onStart(); shown.value = true }
+    override fun onStart() { super.onStart(); shown.value = true; here = java.lang.ref.WeakReference(this) }
     override fun onStop() { shown.value = false; super.onStop() }
-    override fun onDestroy() { created = false; super.onDestroy() }
+    override fun onDestroy() { created = false; if (here?.get() === this) here = null; super.onDestroy() }
+
+    /** While it rings, the volume keys silence the phone and nothing else. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) && CallManager.ui.value.ringing != null) { CallManager.silence(); return true }
+        return super.onKeyDown(keyCode, event)
+    }
 
     // --- Floating window
 
@@ -139,6 +145,10 @@ class CallActivity : ComponentActivity() {
     companion object {
         const val ACTION_ANSWER = "io.github.joynix28.dialer.ANSWER"
         private val shown = MutableStateFlow(false)
+        private var here: java.lang.ref.WeakReference<CallActivity>? = null
+
+        /** Closes the floating window, not the call. */
+        fun putAway() { here?.get()?.takeIf { it.isInPictureInPictureMode }?.moveTaskToBack(true) }
 
         /** On screen, full size or floating. */
         val visible: StateFlow<Boolean> = shown

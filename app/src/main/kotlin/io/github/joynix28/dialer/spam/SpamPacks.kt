@@ -21,6 +21,11 @@ object SpamPacks {
     const val FR_GENERAL_INTEREST = "fr_general_interest"
     const val FR_PREMIUM = "fr_premium"
 
+    /** Newer list of [FR_AUTOMATED] downloaded by [Sources]; empty: the one below. */
+    @Volatile var fresh: List<String> = emptyList()
+
+    fun prefixes(p: SpamPack): List<String> = if (p.id == FR_AUTOMATED && fresh.isNotEmpty()) fresh else p.prefixes
+
     private val france = setOf("FR", "GP", "MQ", "GF", "RE", "YT", "BL", "MF")
 
     val all: List<SpamPack> = listOf(
@@ -55,6 +60,6 @@ object SpamPacks {
         if (packs.isEmpty()) return null
         val n = PhoneNumbers.national(number, iso)
         if (n.length < 10) return null
-        return packs.firstOrNull { p -> p.prefixes.any { n.startsWith(it) } }
+        return packs.firstOrNull { p -> prefixes(p).any { n.startsWith(it) } }
     }
 }

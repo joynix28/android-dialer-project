@@ -70,7 +70,11 @@ import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
+import io.github.joynix28.dialer.ui.components.PhotoSheet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -96,8 +100,8 @@ fun EditContactPage(arg: String, nav: Navigator) {
     val mobile = CommonDataKinds.Phone.TYPE_MOBILE
 
     LaunchedEffect(arg) {
-        accounts = Graph.contacts.accounts()
-        val base = if (id != null) Graph.contacts.draft(id) else ContactDraft(account = accounts.firstOrNull())
+        accounts = Graph.accounts.places().mapNotNull { it.account }
+        val base = if (id != null) Graph.contacts.draft(id) else ContactDraft(account = Graph.accounts.chosen())
         if (base == null) { nav.back(); return@LaunchedEffect }
         original = base
         draft = if (number.isBlank()) base else {
@@ -123,7 +127,14 @@ fun EditContactPage(arg: String, nav: Navigator) {
         }
     }
     val ask = rememberPermissionRequest { ok -> if (ok) save() }
-    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u: Uri? -> if (u != null) draft = d.copy(photo = u, removePhoto = false) }
+    var askPhoto by remember { mutableStateOf(false) }
+    if (askPhoto) PhotoSheet(d.photo != null, { askPhoto = false }) { jpeg ->
+        if (jpeg == null) draft = d.copy(photo = null, removePhoto = true)
+        else scope.launch {
+            val f = withContext(Dispatchers.IO) { File(ctx.cacheDir, "camera").apply { mkdirs() }.resolve("edit-${System.currentTimeMillis()}.jpg").also { it.writeBytes(jpeg) } }
+            draft = draft?.copy(photo = Uri.fromFile(f), removePhoto = false)
+        }
+    }
 
     Page(
         stringResource(if (id != null) R.string.edit_contact else R.string.new_contact), Modifier.imePadding(), onBack = ::leave, large = false,
@@ -141,7 +152,7 @@ fun EditContactPage(arg: String, nav: Navigator) {
             ) {
                 val name = listOf(d.firstName, d.lastName).filter { it.isNotBlank() }.joinToString(" ")
                 Box(contentAlignment = Alignment.BottomEnd) {
-                    Box(Modifier.clip(CircleShape).clickableRow(onClickLabel = stringResource(R.string.choose_photo)) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Box(Modifier.clip(CircleShape).clickableRow(onClickLabel = stringResource(R.string.choose_photo)) { askPhoto = true }) {
                         Avatar(name, if (d.removePhoto) null else d.photo?.toString() ?: rememberContactPhoto(id), 104.dp)
                     }
                     Box(

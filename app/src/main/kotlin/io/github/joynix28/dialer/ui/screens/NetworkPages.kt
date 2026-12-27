@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import androidx.compose.runtime.rememberCoroutineScope
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
@@ -39,6 +40,9 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.data.Sims
+import io.github.joynix28.dialer.system.Device
+import io.github.joynix28.dialer.system.Ims
+import io.github.joynix28.dialer.telecom.Placer
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.LocalCaller
 import io.github.joynix28.dialer.ui.Navigator
@@ -49,13 +53,15 @@ import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.copy
-import io.github.joynix28.dialer.ui.open
+import io.github.joynix28.dialer.ui.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Each SIM as the modem sees it, and the system pages that go with calls. */
@@ -75,13 +81,20 @@ fun NetworkPage(nav: Navigator) {
                 onAction = { ask(listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS)) },
             )
             list.orEmpty().forEach { r -> SimCard(r) }
+            val sub = list?.firstOrNull()?.sim?.subId ?: -1
+            // Opens the maker's own page; when only a general one exists, says what to look for there.
+            fun go(name: Int, pages: List<Intent>) { if (!Device.openFirst(ctx, pages)) ctx.toast(ctx.getString(R.string.look_for, ctx.getString(name))) }
             Group(stringResource(R.string.operator_services)) {
+                NavRow(stringResource(R.string.voicemail), stringResource(R.string.voicemail_call), R.drawable.ic_voicemail) { if (Placer.voicemail(ctx) != Placer.Result.Done) ctx.toast(R.string.voicemail_none) }
+                NavRow(stringResource(R.string.voicemail_settings), null, R.drawable.ic_settings) { go(R.string.voicemail, Device.voicemailPages(sub)) }
+                NavRow(stringResource(R.string.call_forwarding), null, R.drawable.ic_call_split) { go(R.string.call_forwarding, Device.forwardingPages(sub)) }
+                NavRow(stringResource(R.string.call_waiting), stringResource(R.string.call_settings_text), R.drawable.ic_call) { go(R.string.call_waiting, Device.callPages(sub)) }
                 NavRow(stringResource(R.string.codes), stringResource(R.string.codes_text), R.drawable.ic_code) { nav.open(Dest.CODES) }
-                NavRow(stringResource(R.string.voicemail_settings), null, R.drawable.ic_voicemail) { ctx.open(Intent(TelephonyManager.ACTION_CONFIGURE_VOICEMAIL)) }
-                NavRow(stringResource(R.string.call_settings), stringResource(R.string.call_settings_text), R.drawable.ic_settings) { ctx.open(Intent(TelecomManager.ACTION_SHOW_CALL_SETTINGS)) }
-                NavRow(stringResource(R.string.calling_accounts), stringResource(R.string.calling_accounts_text), R.drawable.ic_sim_card) { ctx.open(Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)) }
-                NavRow(stringResource(R.string.mobile_network), null, R.drawable.ic_signal) { ctx.open(Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS)) }
-                NavRow(stringResource(R.string.wifi_calling), null, R.drawable.ic_wifi_call) { ctx.open(Intent("android.settings.WIFI_CALLING_SETTINGS")) }
+            }
+            Group(stringResource(R.string.phone_pages, Device.skin)) {
+                NavRow(stringResource(R.string.mobile_network), null, R.drawable.ic_signal) { go(R.string.mobile_network, Device.simPages(sub)) }
+                NavRow(stringResource(R.string.wifi_calling), stringResource(R.string.wifi_calling_text), R.drawable.ic_wifi_call) { go(R.string.wifi_calling, Device.wifiCallingPages(sub)) }
+                NavRow(stringResource(R.string.calling_accounts), stringResource(R.string.calling_accounts_text), R.drawable.ic_sim_card) { go(R.string.calling_accounts, Device.accountPages()) }
             }
         }
     }
@@ -105,8 +118,20 @@ private fun SimCard(r: Sims.Radio) {
             val n = Labels.number(r.sim.number)
             NavRow(n, stringResource(R.string.tap_to_copy), R.drawable.ic_person, chevron = false) { ctx.copy(n) }
         }
+        ImsSwitches(r.sim.subId)
         if (r.voicemail.isNotBlank()) InfoRow(stringResource(R.string.voicemail), Labels.number(r.voicemail), R.drawable.ic_voicemail)
     }
+}
+
+/** Wi-Fi and 4G calling, switched here when Shizuku can reach the modem's settings. */
+@Composable
+private fun ImsSwitches(subId: Int) {
+    val scope = rememberCoroutineScope()
+    var version by remember { mutableIntStateOf(0) }
+    val state by produceState<Ims.State?>(null, subId, version) { value = Ims.read(subId) }
+    val s = state ?: return
+    if (s.wifi != null) SwitchRow(stringResource(R.string.wifi_calling), s.wifi, stringResource(R.string.wifi_calling_shizuku), R.drawable.ic_wifi_call) { on -> scope.launch { Ims.setWifi(subId, on); version++ } }
+    if (s.volte != null) SwitchRow(stringResource(R.string.volte), s.volte, stringResource(R.string.volte_text), R.drawable.ic_cell_tower) { on -> scope.launch { Ims.setVolte(subId, on); version++ } }
 }
 
 @Composable

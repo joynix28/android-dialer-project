@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.ui.Dest
@@ -77,9 +79,13 @@ import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.open
+import io.github.joynix28.dialer.ui.theme.glass
+import io.github.joynix28.dialer.ui.theme.glassSource
+import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import io.github.joynix28.dialer.ui.theme.rings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -92,8 +98,10 @@ private fun textOf(i: Health.Item) = when (i) {
     Health.Item.FULL_SCREEN -> ItemText(R.drawable.ic_notifications, R.string.h_full_screen, R.string.h_full_screen_text, R.string.open)
     Health.Item.POPUPS -> ItemText(R.drawable.ic_layers, R.string.h_popups, R.string.h_popups_text, R.string.open)
     Health.Item.BATTERY -> ItemText(R.drawable.ic_battery, R.string.h_battery, R.string.h_battery_text, R.string.allow)
-    Health.Item.AUTOSTART -> ItemText(R.drawable.ic_autostart, R.string.h_autostart, R.string.h_autostart_text, R.string.open)
+    Health.Item.AUTOSTART -> ItemText(R.drawable.ic_autostart, R.string.h_autostart, Device.autostartHint, R.string.open)
     Health.Item.OVERLAY -> ItemText(R.drawable.ic_bubble, R.string.h_overlay, R.string.h_overlay_text, R.string.open)
+    Health.Item.ACCESSIBILITY -> ItemText(R.drawable.ic_accessibility, R.string.h_accessibility, R.string.h_accessibility_text, R.string.open)
+    Health.Item.SHIZUKU -> ItemText(R.drawable.ic_bolt, R.string.shizuku, R.string.h_shizuku_text, R.string.test)
     Health.Item.RECORDING -> ItemText(R.drawable.ic_record, R.string.h_recording, R.string.h_recording_text, R.string.open)
 }
 
@@ -125,6 +133,8 @@ private fun rememberFix(nav: Navigator?, onChange: () -> Unit): (Health.Item) ->
             Health.Item.BATTERY -> ctx.open(Device.batteryIntent(ctx))
             Health.Item.AUTOSTART -> ctx.open(Device.autostartIntent(ctx) ?: Device.appInfo(ctx))
             Health.Item.OVERLAY -> ctx.open(Health.overlayIntent(ctx))
+            Health.Item.ACCESSIBILITY -> ctx.open(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            Health.Item.SHIZUKU -> Unit // has its own row, see ShizukuTest
             Health.Item.RECORDING -> { nav?.open(Dest.SET_RECORDING); Unit }
         }
     }
@@ -147,7 +157,15 @@ fun HealthPage(nav: Navigator) {
     val fix = rememberFix(nav) { version++ }
     Page(stringResource(R.string.health), onBack = nav::back) { p ->
         GroupColumn(p) {
-            Group { checks.forEach { CheckRow(it) { fix(it.item) } } }
+            val (needed, more) = checks.partition { it.item !in extras }
+            Group(stringResource(R.string.h_calls)) { needed.forEach { CheckRow(it) { fix(it.item) } } }
+            Group(stringResource(R.string.h_more)) {
+                more.filter { it.item != Health.Item.SHIZUKU }.forEach { CheckRow(it) { fix(it.item) } }
+                if (more.any { it.item == Health.Item.SHIZUKU }) {
+                    ShizukuTest { version++ }
+                    SwitchRow(stringResource(R.string.shizuku_reminder), Graph.settings.shizukuReminder, stringResource(R.string.shizuku_reminder_help), R.drawable.ic_notifications)
+                }
+            }
             Group(stringResource(R.string.trouble)) {
                 NavRow(stringResource(R.string.restricted), stringResource(R.string.restricted_text), R.drawable.ic_lock) { ctx.open(Device.appInfo(ctx)) }
                 NavRow(stringResource(R.string.notif_settings), stringResource(R.string.notif_settings_text), R.drawable.ic_notifications) {
@@ -157,6 +175,8 @@ fun HealthPage(nav: Navigator) {
         }
     }
 }
+
+private val extras = setOf(Health.Item.ACCESSIBILITY, Health.Item.SHIZUKU, Health.Item.RECORDING)
 
 @Composable
 private fun CheckRow(c: Health.Check, onFix: () -> Unit) {
@@ -179,9 +199,9 @@ private fun CheckRow(c: Health.Check, onFix: () -> Unit) {
 
 // --- First launch
 
-private enum class Step { WELCOME, DEFAULT, PERMISSIONS, SYSTEM, DONE }
+private enum class Step { WELCOME, DEFAULT, PERMISSIONS, SYSTEM, BACKGROUND, EXTRAS, DONE }
 
-/** Four short steps, each skippable: nothing here is needed to look around. */
+/** Short steps, each skippable: nothing here is needed to look around. */
 @Composable
 fun Onboarding(onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
@@ -218,13 +238,20 @@ fun Onboarding(onDone: () -> Unit) {
                             Step.DEFAULT -> R.string.ob_default to R.string.h_default_text
                             Step.PERMISSIONS -> R.string.ob_permissions to R.string.ob_permissions_text
                             Step.SYSTEM -> R.string.ob_system to R.string.ob_system_text
+                            Step.BACKGROUND -> R.string.ob_background to R.string.ob_background_text
+                            Step.EXTRAS -> R.string.ob_extras to R.string.ob_extras_text
                             Step.DONE -> R.string.ob_done to R.string.ob_done_text
                         }
                         Text(stringResource(title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
                         Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
-                        if (s == Step.SYSTEM) {
-                            val items = listOf(Health.Item.FULL_SCREEN, Health.Item.POPUPS, Health.Item.AUTOSTART, Health.Item.BATTERY)
-                            Group { checks.filter { it.item in items }.forEach { k -> CheckRow(k) { fix(k.item) } } }
+                        val items = when (s) {
+                            Step.SYSTEM -> listOf(Health.Item.FULL_SCREEN, Health.Item.POPUPS)
+                            Step.BACKGROUND -> listOf(Health.Item.BATTERY, Health.Item.AUTOSTART)
+                            Step.EXTRAS -> listOf(Health.Item.ACCESSIBILITY, Health.Item.SHIZUKU)
+                            else -> emptyList()
+                        }
+                        if (items.isNotEmpty()) Group {
+                            checks.filter { it.item in items }.forEach { k -> if (k.item == Health.Item.SHIZUKU) ShizukuTest { version++ } else CheckRow(k) { fix(k.item) } }
                         }
                     }
                 }
@@ -243,7 +270,7 @@ fun Onboarding(onDone: () -> Unit) {
             hero(Modifier.weight(0.8f).fillMaxHeight())
             body(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding())
         } else Column(Modifier.fillMaxSize()) {
-            hero(Modifier.fillMaxWidth().weight(if (step == Step.SYSTEM) 0.34f else 0.8f))
+            hero(Modifier.fillMaxWidth().weight(if (step == Step.SYSTEM || step == Step.BACKGROUND || step == Step.EXTRAS) 0.42f else 0.8f))
             // The coloured part already covers the status bar.
             body(Modifier.weight(1f).widthIn(max = 640.dp).align(Alignment.CenterHorizontally).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
             LightStatusBarIcons()
@@ -258,15 +285,21 @@ private fun Hero(step: Step, modifier: Modifier) {
         Step.WELCOME -> R.drawable.ic_call
         Step.DEFAULT -> R.drawable.ic_touch_app
         Step.PERMISSIONS -> R.drawable.ic_shield
-        Step.SYSTEM -> R.drawable.ic_settings
+        Step.SYSTEM -> R.drawable.ic_notifications
+        Step.BACKGROUND -> R.drawable.ic_battery
+        Step.EXTRAS -> R.drawable.ic_tune
         Step.DONE -> R.drawable.ic_check
     }
     val wave = rememberInfiniteTransition(label = "wave")
     val phase by wave.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "phase")
-    val c = io.github.joynix28.dialer.ui.theme.CallColors.answer
-    Box(modifier.clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)).background(Color(0xFF10573A)), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(104.dp).rings(4, 54.dp, 0.17f) { phase }.clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-            AnimatedContent(icon, label = "icon") { AppIcon(it, tint = c, modifier = Modifier.size(48.dp)) }
+    val glass = rememberGlassState(GlassLevel.LIGHT)
+    Box(modifier.clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.matchParentSize().glassSource(glass).background(Brush.linearGradient(listOf(Color(0xFF0B3B2A), Color(0xFF15803D), Color(0xFF0E7490)))),
+            contentAlignment = Alignment.Center,
+        ) { Box(Modifier.size(64.dp).rings(6, 30.dp, 0.42f) { phase }) }
+        Box(Modifier.size(132.dp).glass(glass, 66.dp, Color.White, Color.White.copy(alpha = 0.5f), solid = Color(0xFF1D8F57), veil = 0.1f), contentAlignment = Alignment.Center) {
+            AnimatedContent(icon, label = "icon") { AppIcon(it, tint = Color.White, modifier = Modifier.size(56.dp)) }
         }
     }
 }

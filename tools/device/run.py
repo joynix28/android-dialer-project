@@ -102,7 +102,10 @@ def gsm(cmd):
     print("  gsm", cmd, adb("emu", "gsm", *cmd.split()).strip())
 
 
-def contact(name, number, starred=0):
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def contact(name, number, starred=0, photo=None):
     first, _, last = name.partition(" ")
     out = sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_name:n: --bind account_type:n:")
     rid = re.findall(r"_id=(\d+)", sh("content query --uri content://com.android.contacts/raw_contacts --projection _id"))
@@ -115,6 +118,9 @@ def contact(name, number, starred=0):
     sh(f"{d}phone_v2 --bind data1:s:'{number}' --bind data2:i:2")
     if starred:
         sh(f"content update --uri content://com.android.contacts/raw_contacts/{r} --bind starred:i:1")
+    if photo:
+        with open(f"{HERE}/photos/{photo}.jpg", "rb") as f:
+            subprocess.run(["adb", "shell", f"content write --uri content://com.android.contacts/raw_contacts/{r}/display_photo"], stdin=f, timeout=60)
 
 
 def call_log(number, kind, minutes_ago, seconds):
@@ -131,7 +137,9 @@ def prepare():
     sh("settings put system screen_off_timeout 1800000; svc power stayon true; wm dismiss-keyguard")
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR")
     sh(f"appops set {PKG} USE_FULL_SCREEN_INTENT allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow")
-    people = [("Inès Marchand", "+33639981240", 1), ("Papa", "0199004518", 1), ("Camille Berthelot", "+33639982761", 1), ("Yanis", "0639984402", 1),
+    # A French SIM, so that prices, ranges and formats are those of France.
+    sh("setprop gsm.sim.operator.iso-country fr; setprop gsm.operator.iso-country fr")
+    people = [("Inès Marchand", "+33639981240", 1, "ines"), ("Papa", "0199004518", 1, "papa"), ("Camille Berthelot", "+33639982761", 1, "camille"), ("Yanis", "0639984402", 1),
               ("Garage du Port", "0199001177", 0), ("Lina Costa", "0639985510", 0), ("Mamie", "0199003322", 0), ("Théo Rivière", "0639986677", 0),
               ("Élodie Nowak", "0639987788", 0), ("Zoé", "0639989900", 0), ("Karim Haddad", "0639981111", 0), ("Bureau", "0199008800", 0)]
     for p in people:
@@ -142,6 +150,27 @@ def prepare():
     adb("logcat", "-c")
 
 
+def box(label):
+    """Bounds of the control with exactly this description."""
+    for n in tree():
+        if n.get("content-desc", "").lower() == label.lower() or n.get("text", "").lower() == label.lower():
+            return tuple(map(int, re.findall(r"\d+", n.get("bounds"))))
+    return None
+
+
+def slide(must=True):
+    b = box("Répondre")
+    if not b:
+        if must:
+            problems.append(f"slider not found (after picture {step_no})")
+        return False
+    x1, y1, x2, y2 = b
+    y, r = (y1 + y2) // 2, (y2 - y1) // 2
+    sh(f"input swipe {x1 + r} {y} {x2 - 6} {y} 420")
+    time.sleep(3)
+    return True
+
+
 def onboarding():
     launch()
     shot("welcome")
@@ -150,6 +179,8 @@ def onboarding():
     print("dialer:", sh("cmd role get-role-holders --user 0 android.app.role.DIALER").strip())
     tap("Plus tard", must=False); shot("permissions")
     tap("Suivant", must=False); shot("system")
+    tap("Suivant", must=False); shot("background")
+    tap("Suivant", must=False); shot("extras")
     tap("Suivant", must=False); shot("done")
     tap("Démarrer")
 
@@ -159,37 +190,63 @@ def screens():
     for k in "4637":
         tap(k + ", ", wait=0.4)
     time.sleep(1); shot("t9-ines"); see("Inès Marchand")
-    tap("Effacer", wait=0.5, must=False); back()
-    tap("Masquer le clavier"); shot("calls-list")
+    tap("Clavier en plein écran", wait=1.5); shot("keypad-full")
+    tap("Effacer", wait=0.3, must=False)
+    for k in "899123456":
+        tap(k if k == "1" else k + ", ", wait=0.15, must=False)
+    shot("keypad-full-number")
+    tap("Ajouter un contact", wait=2, must=False); shot("quick-save"); back(2)
+    tap("Réduire le clavier", wait=1.5, must=False); back(); time.sleep(1)
+    tap("Masquer le clavier", must=False); shot("calls-list")
+    tap("Garage du Port", wait=1.5, must=False); shot("calls-actions")
     tap("Contacts", exact=True); shot("contacts"); see("Camille Berthelot")
+    sh("input swipe 500 1500 500 900 250"); time.sleep(1); shot("contacts-scrolled"); sh("input swipe 500 900 500 1700 250"); time.sleep(1)
     tap("Camille Berthelot"); shot("contact"); sh("input swipe 500 1700 500 500 250"); time.sleep(1); shot("contact-scrolled"); back()
     tap("Favoris", exact=True); shot("favourites")
     tap("Plus", exact=True); shot("more")
-    for page, name in (("Protection", "protection"), ("Enregistrements", "recordings"), ("Numérotation rapide", "speed-dial"), ("Réseau et cartes SIM", "network"),
-                       ("Apparence", "look"), ("Clavier", "keypad-settings"), ("Appels", "call-settings"), ("Enregistrement des appels", "recorder")):
-        if name == "look":
-            sh("input swipe 500 1700 500 700 250"); time.sleep(0.8)
-        if tap(page, exact=True, must=name != "call-settings"):
-            shot(name); back()
-    tap("Appels", exact=True)
+    sh("input swipe 500 1800 500 500 250"); time.sleep(1); shot("more-bottom"); sh("input swipe 500 500 500 1900 200"); time.sleep(1)
+    for page, name in (("Protection", "protection"), ("Enregistrements", "recordings"), ("Assistant", "assistant"), ("Contacts et Google", "accounts")):
+        if tap(page, exact=True):
+            shot(name)
+            if name == "protection":
+                sh("input swipe 500 1700 500 500 250"); time.sleep(1)
+                if tap("Listes et sources", must=False): shot("sources"); back()
+            if name == "assistant":
+                if tap("Voir un exemple", must=False): time.sleep(9); shot("assistant-demo"); tap("Raccrocher", must=False)
+            back()
+    for query, page, name in (("vibration", "Vibration", "ringtones"), ("propos", "Délais proposés", "replies"), ("liquide", "Verre liquide", "look"), ("service", "Service", "ai"),
+                              ("touches", "Taille des touches", "keypad-settings"), ("poche", "Mode poche", "call-settings"), ("dossier", "Dossier", "recorder"),
+                              ("wi-fi", "Appels Wi-Fi", "network"), ("micro", "Micro", "tests"), ("batterie", "Pas de restriction de batterie", "health")):
+        if not tap("Rechercher un réglage", wait=0.6, must=False, tries=1):
+            tap("Effacer", exact=True, wait=0.4, must=False, tries=1)
+            tap("Rechercher un réglage", wait=0.6, must=False, tries=1)
+        sh(f"input text '{query}'"); time.sleep(1)
+        if name == "ringtones": shot("settings-search")
+        if tap(page, exact=True, must=False, tries=1): shot(name); back()
+        else: print("  page not found:", page); shot("search-" + name)
+    tap("Effacer", exact=True, must=False, tries=1); back(); launch(); tap("Appels", exact=True, must=False)
 
 
 def incoming():
     sh("input keyevent 3"); time.sleep(1)
-    gsm("call 0639981240"); time.sleep(5); shot("ringing-in-use"); see("Inès Marchand")
-    w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
-    p = find("Répondre / Refuser") or (w // 2, int(h * 0.9))
-    sh(f"input swipe {p[0]} {p[1]} {int(w * 0.93)} {p[1]} 350"); time.sleep(3); shot("talking"); see("Raccrocher")
+    gsm("call 0639981240"); time.sleep(5); shot("ringing-photo"); see("Inès Marchand")
+    tap("Message", exact=True, wait=1.5, must=False); shot("reply-sheet"); back()
+    tap("Me rappeler", wait=1.5, must=False); shot("remind-sheet"); back()
+    slide(); shot("talking"); see("Raccrocher")
     tap("Haut-parleur", wait=1, must=False); shot("speaker")
     tap("Clavier", exact=True, wait=1); shot("call-keypad"); tap("Masquer le clavier", wait=1, must=False)
     tap("Attente", exact=True); shot("on-hold"); tap("Attente", exact=True)
     sh("input keyevent 3"); time.sleep(3); shot("floating-window")
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("call-notification"); sh("cmd statusbar collapse"); time.sleep(1)
+    launch(); time.sleep(1); shot("return-bar")
+    tap("Revenir", exact=True, must=False); time.sleep(1); shot("returned")
     gsm("call 0199004518"); time.sleep(5); shot("second-call")
     gsm("cancel 0199004518"); time.sleep(3)
     launch(f"am start -W -n {PKG}/io.github.joynix28.dialer.ui.call.CallActivity"); shot("back-in-call")
-    tap("Raccrocher", wait=1, must=False); shot("ended"); time.sleep(3)
+    tap("Raccrocher", wait=1, must=False); shot("after-call-known"); time.sleep(6)
 
+    gsm("call 0639985510"); time.sleep(5); shot("ringing-initials"); slide(); shot("talking-initials"); gsm("cancel 0639985510"); time.sleep(7)
+    gsm("call 0899123456"); time.sleep(5); shot("ringing-warned"); gsm("cancel 0899123456"); time.sleep(4)
     gsm("call 0948217603"); time.sleep(5); shot("spam-silenced"); gsm("cancel 0948217603"); time.sleep(3)
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("notifications"); sh("cmd statusbar collapse")
 
@@ -204,7 +261,9 @@ def outgoing():
     launch()
     sh("am start -a android.intent.action.DIAL -d tel:0199001177"); time.sleep(2); shot("dial-link")
     tap("Appeler", exact=True, wait=3); shot("dialling"); gsm("accept 0199001177"); time.sleep(3); shot("outgoing-active")
-    gsm("cancel 0199001177"); time.sleep(4)
+    # The emulator only ends calls it received: outgoing ones are ended as a person would.
+    tap("Raccrocher", wait=2, must=False); time.sleep(6)
+    sh("am start -a android.intent.action.DIAL -d tel:0899123456"); time.sleep(2); tap("Appeler", exact=True, wait=2); shot("premium-question"); tap("Annuler", must=False); back()
 
 
 def variants():
@@ -212,7 +271,7 @@ def variants():
         launch(); time.sleep(1); shot(tag + "-calls")
         tap("Contacts", exact=True, must=False); tap("Papa", must=False); shot(tag + "-contact"); back()
         tap("Appels", exact=True, must=False)
-    sh("cmd uimode night yes"); time.sleep(2); tour("dark")
+    sh("cmd uimode night yes"); time.sleep(2); tour("dark"); tap("Clavier en plein écran", wait=1.5, must=False); shot("dark-keypad-full"); back()
     gsm("call 0639981240"); time.sleep(5); shot("dark-ringing"); gsm("cancel 0639981240"); time.sleep(3)
     sh("cmd uimode night no; settings put system font_scale 2.0"); time.sleep(3); tour("font200")
     gsm("call 0639981240"); time.sleep(5); shot("font200-ringing"); gsm("accept 0639981240"); time.sleep(3); shot("font200-talking"); gsm("cancel 0639981240"); time.sleep(3)
@@ -225,7 +284,7 @@ def variants():
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR")
     sh("wm size 1600x2400; wm density 280"); time.sleep(4); launch(); time.sleep(1); tap("Contacts", exact=True, must=False); tap("Camille", must=False); shot("tablet"); back()
     sh("wm size 720x1280; wm density 320"); time.sleep(4); launch(); tap("Appels", exact=True, must=False); shot("small-calls")
-    gsm("call 0639981240"); time.sleep(5); shot("small-ringing"); gsm("accept 0639981240"); time.sleep(3); shot("small-talking"); gsm("cancel 0639981240"); time.sleep(3)
+    gsm("call 0639981240"); time.sleep(5); shot("small-ringing"); slide(must=False); shot("small-talking"); gsm("cancel 0639981240"); time.sleep(3)
     sh("wm size reset; wm density reset")
 
 

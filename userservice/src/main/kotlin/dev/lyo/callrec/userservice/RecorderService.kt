@@ -167,6 +167,29 @@ class RecorderService : IRecorderService.Stub() {
         downlinkJob = null
     }
 
+    // --- Joynix Phone: assistant and calling over Wi-Fi
+
+    private val bridge by lazy { CallBridge(captureContext) }
+
+    override fun bridgeProbe(): Int { verifyCaller(); return bridge.probe() }
+
+    override fun startBridge(sampleRate: Int, heard: ParcelFileDescriptor, spoken: ParcelFileDescriptor): Int {
+        try {
+            verifyCaller()
+            return bridge.start(sampleRate, heard, spoken)
+        } catch (t: Throwable) {
+            runCatching { heard.close() }
+            runCatching { spoken.close() }
+            throw t
+        }
+    }
+
+    override fun flushBridge() { verifyCaller(); bridge.flush() }
+    override fun stopBridge() { verifyCaller(); bridge.stop() }
+    override fun bridgeInfo(): String? { verifyCaller(); return bridge.info }
+    override fun getImsSetting(subId: Int, what: Int): Int { verifyCaller(); return ImsSettings.get(subId, what) }
+    override fun setImsSetting(subId: Int, what: Int, on: Boolean): Boolean { verifyCaller(); return ImsSettings.set(subId, what, on) }
+
     override fun getState(): Int = state.get()
 
     override fun getLastError(): String? = lastError.get()
@@ -223,6 +246,7 @@ class RecorderService : IRecorderService.Stub() {
     @Suppress("unused")
     fun onDestroy() {
         runCatching { stop() }
+        runCatching { bridge.stop() }
     }
 
     companion object {

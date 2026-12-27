@@ -73,6 +73,15 @@ class AdbRecorderService(
         )
     }
 
+    // The assistant needs Shizuku: this transport only carries recordings.
+    override fun bridgeProbe(): Int = 0
+    override fun startBridge(sampleRate: Int, heard: ParcelFileDescriptor, spoken: ParcelFileDescriptor): Int { runCatching { heard.close() }; runCatching { spoken.close() }; return 0 }
+    override fun flushBridge() = Unit
+    override fun stopBridge() = Unit
+    override fun bridgeInfo(): String? = null
+    override fun getImsSetting(subId: Int, what: Int): Int = -1
+    override fun setImsSetting(subId: Int, what: Int, on: Boolean): Boolean = false
+
     override fun startSingleRecord(
         source: Int,
         sampleRate: Int,

@@ -2,6 +2,8 @@
 package io.github.joynix28.dialer.ui.components
 
 import android.telephony.PhoneNumberUtils
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -29,6 +31,12 @@ class KeypadState(open: Boolean, text: String = "") {
     var line by mutableStateOf<Sim?>(null)
     /** Number of the SIM the call will use, shown on the call button when there are several. */
     var lineBadge by mutableStateOf<String?>(null)
+
+    /** 0: docked under the list. 1: the whole screen. Follows the finger in between. */
+    val rise = Animatable(0f)
+    val full: Boolean get() = rise.targetValue > 0.5f
+
+    suspend fun raise(up: Boolean) { rise.animateTo(if (up) 1f else 0f, spring(dampingRatio = 0.86f, stiffness = 420f)) }
 
     val text: String get() = value.text
     val empty: Boolean get() = value.text.isEmpty()
