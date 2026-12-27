@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.runtime.derivedStateOf
 import kotlin.math.floor
 import io.github.joynix28.dialer.ui.components.Glide
@@ -12,7 +14,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.runtime.State
 import io.github.joynix28.dialer.ui.components.NavRow
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.LinearEasing
 import io.github.joynix28.dialer.ui.toast
@@ -35,11 +36,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -239,11 +238,44 @@ private fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
         val travel = with(LocalDensity.current) { (maxWidth - TRACK).toPx() }
         // Read while drawing or placing only: the slider is not rebuilt at each move of the finger.
         val x = remember { Glide() }
-        var armed by remember { mutableStateOf(false) }
-        val drag = rememberDraggableState { d ->
-            x.set((x.value + if (rtl) -d else d).coerceIn(0f, travel))
-            val now = x.value / travel > TRIGGER
-            if (now != armed) { armed = now; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        val done by rememberUpdatedState(onAnswer)
+        // Read by hand, not with `draggable`: on a busy phone a quick swipe can come down to its two
+        // ends, and what lies between them must not be needed. Answering waits for no animation.
+        val slide = Modifier.pointerInput(travel, rtl) {
+            val way = if (rtl) -1 else 1
+            val back = spring<Float>(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                down.consume()
+                val from = x.value
+                val speed = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
+                var moved = 0f
+                var armed = false
+                var lifted = false
+                while (true) {
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    // A gesture taken away by the system comes back already consumed.
+                    if (!c.pressed && c.isConsumed) break
+                    speed.addPosition(c.uptimeMillis, c.position)
+                    moved = (c.position.x - down.position.x) * way
+                    x.set((from + moved).coerceIn(0f, travel))
+                    val now = x.value / travel > TRIGGER
+                    if (now != armed) { armed = now; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                    c.consume()
+                    if (!c.pressed) { lifted = true; break }
+                }
+                val far = x.value / travel
+                when {
+                    lifted && (far > TRIGGER || far > 0.4f && speed.calculateVelocity().x * way > 1800f) -> {
+                        done()
+                        // Still here after a while: the call was not taken, the slider is ready again.
+                        scope.launch { x.to(travel, tween(110)); delay(4_000); x.to(0f, back) }
+                    }
+                    // A tap shows the way instead of answering.
+                    lifted && moved.absoluteValue < viewConfiguration.touchSlop -> scope.launch { if (x.to(travel * 0.16f, tween(140))) x.to(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+                    else -> scope.launch { x.to(0f, back) }
+                }
+            }
         }
         val shine = rememberInfiniteTransition(label = "shine")
         val sweep = shine.animateFloat(-0.5f, 1.5f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sweep")
@@ -265,18 +297,10 @@ private fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
             modifier = Modifier.align(Alignment.Center).padding(start = TRACK - 4.dp, end = 22.dp).graphicsLayer { alpha = (1f - x.value / travel * 2.2f).coerceIn(0f, 1f) },
         )
         Box(
-            Modifier.align(Alignment.CenterStart).offset { IntOffset(x.value.roundToInt(), 0) }.padding(5.dp).size(TRACK - 10.dp).clip(CircleShape).background(Color.White)
-                .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
-                    val along = if (rtl) -v else v
-                    val far = x.value / travel
-                    armed = false
-                    if (far > TRIGGER || (far > 0.4f && along > 1800f)) { if (x.to(travel, tween(110))) onAnswer() }
-                    else x.to(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
-                })
-                // A tap shows the way instead of answering.
-                .pointerInput(travel) { detectTapGestures { scope.launch { if (x.to(travel * 0.16f, tween(140))) x.to(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) } } },
+            Modifier.align(Alignment.CenterStart).offset { IntOffset(x.value.roundToInt(), 0) }.padding(5.dp).size(TRACK - 10.dp).clip(CircleShape).background(Color.White),
             contentAlignment = Alignment.Center,
         ) { AppIcon(R.drawable.ic_call, tint = CallColors.answer, modifier = Modifier.size(34.dp)) }
+        Box(Modifier.matchParentSize().then(slide))
     } }
 }
 

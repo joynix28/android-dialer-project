@@ -329,6 +329,7 @@
     <string name="glass_light">Clear</string>
     <string name="glass_medium">Medium</string>
     <string name="glass_off">Off</string>
+    <string name="glass_saver">Turned off while the battery saver is on.</string>
     <string name="glass_strong">Frosted</string>
     <string name="glass_text">The bar, the keypad and the call buttons bend and colour what is behind them. Android 13 or later; Android 12 shows a simple blur.</string>
     <string name="google_connect">Choose a Google account</string>

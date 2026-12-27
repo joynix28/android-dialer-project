@@ -329,6 +329,7 @@
     <string name="glass_light">Claro</string>
     <string name="glass_medium">Médio</string>
     <string name="glass_off">Desligado</string>
+    <string name="glass_saver">Desligado enquanto a poupança de bateria estiver ativa.</string>
     <string name="glass_strong">Fosco</string>
     <string name="glass_text">A barra, o teclado e os botões de chamada curvam e colorem o que está por trás. Android 13 ou mais; no Android 12 há só um desfoque.</string>
     <string name="google_connect">Escolher uma conta Google</string>

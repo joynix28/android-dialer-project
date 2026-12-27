@@ -329,6 +329,7 @@
     <string name="glass_light">Chiaro</string>
     <string name="glass_medium">Medio</string>
     <string name="glass_off">Spento</string>
+    <string name="glass_saver">Disattivato finché il risparmio energetico è attivo.</string>
     <string name="glass_strong">Satinato</string>
     <string name="glass_text">La barra, il tastierino e i pulsanti di chiamata curvano e colorano ciò che sta dietro. Da Android 13; Android 12 mostra solo una sfocatura.</string>
     <string name="google_connect">Scegli un account Google</string>

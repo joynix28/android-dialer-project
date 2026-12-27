@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.core
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.joynix28.dialer.spam.QuietHours
@@ -90,7 +91,8 @@ class Settings(context: Context) {
     val dynamicColor = bool("dynamic_color", false)
     val accent = enum("accent", Accent.GREEN)
     val pureBlack = bool("pure_black", false)
-    val glass = enum("glass_level", GlassLevel.MEDIUM)
+    /** Phones with little memory start without it. */
+    val glass = enum("glass_level", if (context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true) GlassLevel.OFF else GlassLevel.MEDIUM)
     val strongContrast = bool("strong_contrast", false)
     val numberStyle = enum("number_style", NumberStyle.NATIONAL)
     val swipeActions = bool("swipe_actions", true)

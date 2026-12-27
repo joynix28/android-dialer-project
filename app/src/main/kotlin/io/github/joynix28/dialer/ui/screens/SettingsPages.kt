@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import io.github.joynix28.dialer.ui.theme.rememberPowerSaving
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -165,7 +166,10 @@ private fun GlassChoice() {
             ) { Text(stringResource(glassName(l)), style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
-    Text(stringResource(R.string.glass_text), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    Text(
+        listOfNotNull(stringResource(R.string.glass_text), if (rememberPowerSaving()) stringResource(R.string.glass_saver) else null).joinToString("\n"),
+        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 private fun glassName(l: GlassLevel) = when (l) {

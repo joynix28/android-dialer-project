@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.theme
 
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
+import android.os.PowerManager
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.Context
+import android.content.BroadcastReceiver
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.composed
 import android.graphics.Path
@@ -57,8 +65,22 @@ class GlassState(internal val layer: GraphicsLayer, val level: GlassLevel) {
 @Composable
 fun rememberGlassState(level: GlassLevel): GlassState {
     val layer = rememberGraphicsLayer()
-    val real = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) level else GlassLevel.OFF
+    val real = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !rememberPowerSaving()) level else GlassLevel.OFF
     return remember(layer, real) { GlassState(layer, real) }
+}
+
+/** Battery saver is on. Android drops its own blurs then, and so does the app. */
+@Composable
+fun rememberPowerSaving(): Boolean {
+    val ctx = LocalContext.current
+    val pm = remember(ctx) { ctx.getSystemService(PowerManager::class.java) }
+    var on by remember { mutableStateOf(pm?.isPowerSaveMode == true) }
+    DisposableEffect(ctx) {
+        val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { on = pm?.isPowerSaveMode == true } }
+        ContextCompat.registerReceiver(ctx, r, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { ctx.unregisterReceiver(r) }
+    }
+    return on
 }
 
 /** Marks what can be seen through the glass. Must not contain the glass itself. */

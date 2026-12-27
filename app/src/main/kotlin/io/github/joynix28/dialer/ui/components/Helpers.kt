@@ -99,6 +99,9 @@ fun rememberResumeCount(): Int {
     return n
 }
 
+/** How many parts of each window want white icons: a page that closes must not take them from the bar above it. */
+private val whiteIcons = java.util.WeakHashMap<android.view.Window, Int>()
+
 /** White status bar icons while a page draws a deep colour under them. */
 @Composable
 fun LightStatusBarIcons(enabled: Boolean = true) {
@@ -108,7 +111,12 @@ fun LightStatusBarIcons(enabled: Boolean = true) {
     DisposableEffect(view, dark) {
         val w = view.context.activity()?.window
         val c = w?.let { WindowCompat.getInsetsController(it, view) }
+        if (w != null) whiteIcons[w] = (whiteIcons[w] ?: 0) + 1
         c?.isAppearanceLightStatusBars = false
-        onDispose { c?.isAppearanceLightStatusBars = !dark }
+        onDispose {
+            val left = (whiteIcons[w] ?: 1) - 1
+            if (w != null) whiteIcons[w] = left
+            if (left <= 0) c?.isAppearanceLightStatusBars = !dark
+        }
     }
 }

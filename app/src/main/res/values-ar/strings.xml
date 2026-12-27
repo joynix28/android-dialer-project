@@ -329,6 +329,7 @@
     <string name="glass_light">شفاف</string>
     <string name="glass_medium">متوسط</string>
     <string name="glass_off">متوقف</string>
+    <string name="glass_saver">متوقف ما دام موفّر البطارية مفعّلًا.</string>
     <string name="glass_strong">مصنفر</string>
     <string name="glass_text">يثني الشريط ولوحة الأرقام وأزرار المكالمة ما وراءها ويلوّنه. أندرويد 13 أو أحدث؛ ويكتفي أندرويد 12 بضبابية بسيطة.</string>
     <string name="google_connect">اختيار حساب Google</string>

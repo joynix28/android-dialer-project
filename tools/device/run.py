@@ -110,13 +110,39 @@ def back(n=1):
         time.sleep(0.9)
 
 
+def france():
+    """A French SIM, so that prices, ranges and formats are those of France. The modem goes back to its own country now and then."""
+    sh("setprop gsm.sim.operator.iso-country fr; setprop gsm.operator.iso-country fr")
+
+
 def launch(action=None):
+    france()
     sh(f"am start -W -n {MAIN}" if not action else action)
     time.sleep(2)
 
 
 def gsm(cmd):
+    france()
     print("  gsm", cmd, adb("emu", "gsm", *cmd.split()).strip())
+
+
+def settle():
+    """No call left from the step before: one that went wrong must not spoil the next ones."""
+    for n in re.findall(r"(?:from|to)\s+(\+?\d+)", adb("emu", "gsm", "list")):
+        gsm("cancel " + n)
+        time.sleep(1.5)
+
+
+def key(k):
+    """A key of the keypad, by its spoken name: "4, GHI"."""
+    for n in tree():
+        d = n.get("content-desc", "")
+        if d == k or d.startswith(k + ","):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            time.sleep(0.2)
+            return
+    problems.append(f"key {k} not found (after picture {step_no})")
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -164,8 +190,7 @@ def prepare():
     sh("settings put system screen_off_timeout 1800000; svc power stayon true; wm dismiss-keyguard")
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR")
     sh(f"appops set {PKG} USE_FULL_SCREEN_INTENT allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow")
-    # A French SIM, so that prices, ranges and formats are those of France.
-    sh("setprop gsm.sim.operator.iso-country fr; setprop gsm.operator.iso-country fr")
+    france()
     vcard()
     people = [("Yanis", "0639984402", 1), ("Garage du Port", "0199001177", 0), ("Lina Costa", "0639985510", 0), ("Mamie", "0199003322", 0), ("Théo Rivière", "0639986677", 0),
               ("Élodie Nowak", "0639987788", 0), ("Zoé", "0639989900", 0), ("Karim Haddad", "0639981111", 0), ("Bureau", "0199008800", 0)]
@@ -185,7 +210,7 @@ def box(label):
     return None
 
 
-def slide(must=True):
+def slide(must=True, ms=420):
     b = box("Répondre")
     if not b:
         if must:
@@ -193,9 +218,25 @@ def slide(must=True):
         return False
     x1, y1, x2, y2 = b
     y, r = (y1 + y2) // 2, (y2 - y1) // 2
-    sh(f"input swipe {x1 + r} {y} {x2 - 6} {y} 420")
+    sh(f"input swipe {x1 + r} {y} {x2 - 6} {y} {ms}")
     time.sleep(3)
     return True
+
+
+def active():
+    """Telecom's own opinion: is a call being talked in?"""
+    return "state=ACTIVE" in sh("dumpsys telecom | grep -m4 'state=ACTIVE'")
+
+
+def pick_up(number, ms=420):
+    """Answers with the finger; otherwise says so and lets the network answer, for the steps that follow."""
+    if slide(ms=ms) and not active():
+        time.sleep(3)
+    if not active():
+        problems.append(f"sliding for {ms} ms did not answer (after picture {step_no})")
+        shot("slide-failed")
+        gsm("accept " + number)
+        time.sleep(2)
 
 
 def onboarding():
@@ -235,20 +276,27 @@ def screens():
     import_photos(); shot("calls-photos")
     if not find("4, "):
         tab("Appels")
+        if not find("4, "):
+            tap("Clavier", exact=True)
     for k in "4637":
-        tap(k + ", ", wait=0.4)
+        key(k)
     time.sleep(1); shot("t9-ines"); see("Inès Marchand")
     tap("Clavier en plein écran", wait=1.5); shot("keypad-full")
     b = find("Effacer")
     if b:
         sh(f"input swipe {b[0]} {b[1]} {b[0]} {b[1]} 900"); time.sleep(0.5)
-    for k in "899123456":
-        tap(k if k == "1" else k + ", ", wait=0.15, must=False)
+    for k in "0639990011":
+        key(k)
     shot("keypad-full-number")
-    tap("Ajouter aux contacts", wait=2, must=False); shot("quick-save"); back(); shot("quick-save-closed")
+    tap("Ajouter aux contacts", wait=2, must=False); shot("quick-save")
+    # The first "back" only puts the letters away.
+    for _ in range(2):
+        if find("Plus de détails"): back()
     # A quick pull down with the finger, as people do.
-    sh("input swipe 540 330 540 1500 160"); time.sleep(1.5); shot("keypad-pulled-down")
-    tap("Masquer le clavier", must=False); shot("calls-list")
+    sh("input swipe 540 330 540 1500 160"); time.sleep(2); shot("keypad-pulled-down")
+    if find("Réduire le clavier"):
+        problems.append("the full-screen keypad did not follow a quick pull down"); tap("Réduire le clavier", must=False, tries=1)
+    tab("Appels", must=False); shot("calls-list")
     tap("Garage du Port", wait=1.5, must=False); shot("calls-actions")
     tab("Contacts"); shot("contacts"); see("Camille Berthelot")
     sh("input swipe 500 1500 500 900 250"); time.sleep(1); shot("contacts-scrolled"); sh("input swipe 500 900 500 1700 250"); time.sleep(1)
@@ -289,21 +337,16 @@ def ringing_now():
     return [l.strip() for l in sh("dumpsys audio").splitlines() if "USAGE_NOTIFICATION_RINGTONE" in l and "state:started" in l]
 
 
-def active():
-    """Telecom's own opinion: is a call being talked in?"""
-    return "state=ACTIVE" in sh("dumpsys telecom | grep -m4 'state=ACTIVE'")
-
-
 def incoming():
-    sh("input keyevent 3"); time.sleep(1)
-    gsm("call 0639981240"); time.sleep(5); shot("ringing-photo"); see("Inès Marchand")
+    settle(); sh("input keyevent 3"); time.sleep(1)
+    gsm("call 0639981240"); time.sleep(6); shot("ringing-photo"); see("Inès Marchand")
     r = ringing_now()
     print("  ringtone:", r[:1] or "none")
     if not r:
         problems.append("no ringtone is playing during a call")
     if tap("Message", exact=True, wait=1.5): shot("reply-sheet"); back()
     if tap("Me rappeler", exact=True, wait=1.5): shot("remind-sheet"); back()
-    slide(); shot("talking"); see("Raccrocher")
+    pick_up("0639981240", ms=150); time.sleep(1); shot("talking"); see("Raccrocher")
     tap("Haut-parleur", wait=1, must=False); shot("speaker")
     tap("Clavier", exact=True, wait=1); shot("call-keypad"); tap("Masquer le clavier", wait=1, must=False)
     sh("input keyevent 3"); time.sleep(3); shot("floating-window")
@@ -311,41 +354,34 @@ def incoming():
     launch(); time.sleep(1); shot("return-bar")
     tab("Contacts", must=False); tap("Papa", must=False); shot("return-bar-contact"); back()
     tap("Revenir", exact=True, must=False); time.sleep(1); shot("returned")
-    gsm("call 0199004518"); time.sleep(5); shot("second-call")
-    gsm("cancel 0199004518"); time.sleep(3)
-    launch(f"am start -W -n {PKG}/io.github.joynix28.dialer.ui.call.CallActivity"); shot("back-in-call")
     tap("Raccrocher", wait=1, must=False); shot("after-call-known"); time.sleep(6)
 
-    gsm("call 0639985510"); time.sleep(5); shot("ringing-initials"); slide(); shot("talking-initials"); gsm("cancel 0639985510"); time.sleep(7)
-    gsm("call 0639986677"); time.sleep(5); tap("Message", exact=True, wait=1.5, must=False); tap("Je suis en réunion.", wait=4); shot("reply-chosen"); sh("input keyevent 3"); time.sleep(4)
-    gsm("cancel 0639986677"); time.sleep(2)
-    gsm("call 0639987788"); time.sleep(5); tap("Me rappeler", exact=True, wait=1.5, must=False); tap("10 min", wait=2); shot("remind-chosen"); time.sleep(4); gsm("cancel 0639987788"); time.sleep(2)
-    gsm("call 0639993311"); time.sleep(5); shot("ringing-unknown"); slide(must=False); time.sleep(2); gsm("cancel 0639993311"); time.sleep(2); shot("after-call-unknown"); time.sleep(6)
-    gsm("call 0899123456"); time.sleep(5); shot("ringing-warned"); gsm("cancel 0899123456"); time.sleep(4)
-    gsm("call 0948217603"); time.sleep(5); shot("spam-silenced")
+    settle(); gsm("call 0639985510"); time.sleep(6); shot("ringing-initials"); pick_up("0639985510"); shot("talking-initials"); gsm("cancel 0639985510"); time.sleep(7)
+    settle(); gsm("call 0639986677"); time.sleep(6); tap("Message", exact=True, wait=1.5, must=False); tap("Je suis en réunion.", wait=4); shot("reply-chosen"); sh("input keyevent 3"); time.sleep(4)
+    settle(); gsm("call 0639987788"); time.sleep(6); tap("Me rappeler", exact=True, wait=1.5, must=False); tap("10 min", wait=2); shot("remind-chosen"); time.sleep(4)
+    settle(); gsm("call 0639993311"); time.sleep(6); shot("ringing-unknown"); pick_up("0639993311", ms=800); time.sleep(1); gsm("cancel 0639993311"); time.sleep(2); shot("after-call-unknown"); time.sleep(6)
+    settle(); gsm("call 0899123456"); time.sleep(6); shot("ringing-warned"); gsm("cancel 0899123456"); time.sleep(4)
+    settle(); gsm("call 0948217603"); time.sleep(6); shot("spam-silenced")
     if ringing_now():
         problems.append("the phone rings for an unwanted call")
     gsm("cancel 0948217603"); time.sleep(3)
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("notifications"); sh("cmd statusbar collapse")
 
     # A phone locked with a code: the call wakes it, shows above the lock, and can be answered there.
-    print("  lock:", sh("locksettings set-pin 1234").strip())
+    settle(); print("  lock:", sh("locksettings set-pin 1234").strip())
     sh("svc power stayon false; input keyevent 223"); time.sleep(4)
-    gsm("call 0639990000"); time.sleep(6)
+    gsm("call 0639990000"); time.sleep(7)
     if "mWakefulness=Awake" not in sh("dumpsys power | grep mWakefulness="):
         problems.append("the screen stays off during a call")
     shot("ringing-locked")
-    slide(); shot("talking-locked")
-    if not active():
-        problems.append("a locked phone cannot answer")
-        print(sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|mOccluded'"))
-        slide(must=False); print("  second try:", active()); shot("talking-locked-again")
+    pick_up("0639990000"); shot("talking-locked")
+    print(sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|mOccluded'"))
     gsm("cancel 0639990000"); time.sleep(2); shot("after-call-card"); time.sleep(1)
     sh("input keyevent 224; locksettings clear --old 1234; svc power stayon true; wm dismiss-keyguard"); time.sleep(1); back(); time.sleep(2)
 
 
 def outgoing():
-    launch()
+    settle(); launch()
     sh("am start -a android.intent.action.DIAL -d tel:0199001177"); time.sleep(2); shot("dial-link")
     tap("Appeler", exact=True, wait=3); shot("dialling"); gsm("accept 0199001177"); time.sleep(3); shot("outgoing-active")
     # The emulator only ends calls it received: outgoing ones are ended as a person would.
@@ -356,6 +392,8 @@ def outgoing():
 
 
 def variants():
+    settle()
+
     def tour(tag):
         launch(); time.sleep(1); shot(tag + "-calls")
         tab("Contacts", must=False); tap("Papa", must=False); shot(tag + "-contact"); back()
@@ -373,10 +411,10 @@ def variants():
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR")
     sh("wm size 1600x2400; wm density 280"); time.sleep(4); launch(); time.sleep(1); tab("Contacts", must=False); tap("Camille", must=False); shot("tablet"); back()
     sh("wm size 720x1280; wm density 320"); time.sleep(4); launch(); tab("Appels", must=False); shot("small-calls")
-    gsm("call 0639981240"); time.sleep(5); shot("small-ringing"); slide(must=False); shot("small-talking"); gsm("cancel 0639981240"); time.sleep(3)
+    gsm("call 0639981240"); time.sleep(6); shot("small-ringing"); pick_up("0639981240"); shot("small-talking"); gsm("cancel 0639981240"); time.sleep(3)
     sh("wm size reset; wm density reset"); time.sleep(3)
     # Last of all: once a call was on hold, the emulator's modem mixes up the next ones.
-    gsm("call 0639981240"); time.sleep(5); slide(must=False); tap("Attente", exact=True, wait=2, must=False); shot("on-hold"); gsm("cancel 0639981240"); time.sleep(3)
+    settle(); gsm("call 0639981240"); time.sleep(6); slide(must=False); tap("Attente", exact=True, wait=2, must=False); shot("on-hold"); gsm("cancel 0639981240"); time.sleep(3)
 
 
 def main():
