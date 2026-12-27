@@ -103,18 +103,28 @@ interface IRecorderService {
      * Connects the current call to the app instead of the microphone and the earpiece.
      *
      * @param sampleRate 8_000 or 16_000, mono, 16-bit little endian, both ways
+     * @param way        how the voice reaches the modem, see CallBridge
      * @param heard      write-end of a pipe: what the other person says
      * @param spoken     read-end of a pipe: what the other person must hear
-     * @return bitmask: 1 capture started, 2 injection started, 4 and 8 the same once confirmed on the modem's own route
+     * @return bitmask: 1 capture started, 2 injection started, 4 and 8 the same once confirmed on the modem's own route,
+     *         16 earpiece and microphone taken off the line, 32 earpiece silent by that or by its volume
      */
-    int startBridge(int sampleRate, in ParcelFileDescriptor heard, in ParcelFileDescriptor spoken) = 41;
+    int startBridge(int sampleRate, int way, in ParcelFileDescriptor heard, in ParcelFileDescriptor spoken) = 45;
 
     /** Forgets speech not played yet: the other person started talking. */
     void flushBridge() = 42;
 
     void stopBridge() = 43;
 
-    /** What went wrong, or which routes are used. For the test page. */
+    // = 41 was startBridge without a way, until version 13
+
+    /**
+     * Listens for a second to what leaves this phone, while the assistant speaks. For the test page only.
+     * @return loudest sample, or -1 when the phone does not let this side be heard.
+     */
+    int bridgeUplink() = 46;
+
+    /** What went wrong, or which routes are used and how much sound went through. For the test page. */
     @nullable
     String bridgeInfo() = 44;
 
@@ -122,4 +132,13 @@ interface IRecorderService {
     int getImsSetting(int subId, int what) = 50;
 
     boolean setImsSetting(int subId, int what, boolean on) = 51;
+
+    /**
+     * Grants this app one item of its setup page, after the user pressed the button there.
+     * @param what one of the names in SetUp @return "" when done, else what the system answered
+     */
+    String setUp(String what) = 60;
+
+    /** Android 13 and later: may this app, installed by hand, use the restricted settings? "allow", "deny", "" when unknown. */
+    String restrictedSettings() = 61;
 }

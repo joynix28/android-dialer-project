@@ -4,6 +4,7 @@ package io.github.joynix28.dialer.assistant
 import android.util.Base64
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.Prompts
+import io.github.joynix28.dialer.core.Journal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
@@ -35,37 +36,46 @@ internal class LiveEngine(private val key: String, private val prompt: String) {
         if (arg != null) t.put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject().put(arg, JSONObject().put("type", "STRING"))).put("required", JSONArray().put(arg)))
     }
 
-    /** Returns when the call is over; throws when the service cannot be used, before anything was said. */
-    suspend fun run(frames: ReceiveChannel<ShortArray>, stage: Stage) = withContext(Dispatchers.IO) {
+    /** @return true when the call is over, false when the connection was lost on the way. Throws when the service cannot be used, before anything was said. */
+    suspend fun run(frames: ReceiveChannel<ShortArray>, stage: Stage): Boolean = withContext(Dispatchers.IO) {
         var ws: WebSocket? = null
         var why: Throwable? = null
         for (m in MODELS) {
             try {
                 val w = WebSocket.connect("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent", mapOf("x-goog-api-key" to key))
                 w.send(setup(m).toString())
-                val first = w.read()
-                if (first != null && JSONObject(first).has("setupComplete")) { ws = w; break }
+                w.patience(8_000)
+                val first = try { w.read() } catch (e: IOException) { w.close(); throw e }
+                if (first != null && JSONObject(first).has("setupComplete")) { w.patience(0); ws = w; break }
                 w.close()
                 why = IOException(first?.take(200))
             } catch (e: IOException) { why = e }
+            Journal.add("assistant", "$m: ${why.message}")
         }
         val w = ws ?: throw why ?: IOException("live")
+        var lost = false
         try {
             coroutineScope {
                 val reader = launch { runInterruptible { while (true) { val t = w.read() ?: break; message(JSONObject(t), w, stage) } } }
-                // 100 ms at a time: a good balance between delay and overhead.
-                val pack = ArrayList<ShortArray>(5)
-                for (f in frames) {
-                    pack += f
-                    if (pack.size < 5) continue
-                    val all = ShortArray(pack.sumOf { it.size }).also { o -> var i = 0; pack.forEach { p -> p.copyInto(o, i); i += p.size } }
-                    pack.clear()
-                    if (w.closed) break
-                    w.send(JSONObject().put("realtimeInput", JSONObject().put("audio", JSONObject().put("mimeType", "audio/pcm;rate=${Bridge.RATE}").put("data", Base64.encodeToString(Pcm.bytes(all), Base64.NO_WRAP)))).toString())
+                try {
+                    // 100 ms at a time: a good balance between delay and overhead.
+                    val pack = ArrayList<ShortArray>(5)
+                    for (f in frames) {
+                        pack += f
+                        if (pack.size < 5) continue
+                        val all = ShortArray(pack.sumOf { it.size }).also { o -> var i = 0; pack.forEach { p -> p.copyInto(o, i); i += p.size } }
+                        pack.clear()
+                        if (w.closed) { lost = true; break }
+                        w.send(JSONObject().put("realtimeInput", JSONObject().put("audio", JSONObject().put("mimeType", "audio/pcm;rate=${Bridge.RATE}").put("data", Base64.encodeToString(Pcm.bytes(all), Base64.NO_WRAP)))).toString())
+                    }
+                } finally {
+                    // Also frees the reader, which no cancellation can take out of a socket.
+                    w.close()
                 }
                 reader.cancel()
             }
-        } finally { w.close() }
+        } catch (e: IOException) { lost = true; Journal.add("assistant", "live connection lost: ${e.message}") } finally { w.close() }
+        !lost
     }
 
     private fun message(m: JSONObject, w: WebSocket, stage: Stage) {
@@ -96,12 +106,12 @@ internal class LiveEngine(private val key: String, private val prompt: String) {
         }
     }
 
-    private companion object { val MODELS = listOf("gemini-3.8-live", "gemini-3.6-live", "gemini-live-latest") }
+    private companion object { val MODELS = listOf("gemini-3.8-live", "gemini-3.1-flash-live-preview") }
 }
 
 /** Sentence by sentence, with any service: speech to text, a short answer, then the phone's own voice. */
-internal class StepEngine(private val client: AiClient, prompt: String, hello: String, private val language: String) {
-    private val history = arrayListOf("system" to prompt + "\n" + Prompts.STEP_SHAPE, "assistant" to hello)
+internal class StepEngine(private val client: AiClient, prompt: String, past: List<Pair<String, String>>, private val language: String) {
+    private val history = ArrayList(listOf("system" to prompt + "\n" + Prompts.STEP_SHAPE) + past)
     private var failures = 0
 
     suspend fun run(frames: ReceiveChannel<ShortArray>, stage: Stage) {

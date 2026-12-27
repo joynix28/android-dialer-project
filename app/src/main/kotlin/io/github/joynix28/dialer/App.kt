@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.os.LocaleList
 import android.app.Application
 import android.content.Context
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.recording.RecordingCleanup
 import io.github.joynix28.dialer.spam.ListUpdateJob
@@ -35,10 +36,12 @@ class App : Application() {
         super.onCreate()
         spoken = resources.configuration.locales
         Graph.init(this)
+        Journal.open(filesDir)
         Notices.createChannels(this)
         // Telecom may have started this process for an incoming call: everything else can wait.
         Graph.scope.launch(Dispatchers.IO) {
             delay(5_000)
+            Graph.assistant.recover()
             ListUpdateJob.schedule(this@App)
             Shortcuts.publish(this@App)
             runCatching { RecordingCleanup.run(this@App) }

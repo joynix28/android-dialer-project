@@ -144,10 +144,6 @@ class Settings(context: Context) {
     val ringRise = bool("ring_rise", false)
     val ringVibration = enum("ring_vibration", RingVibration.PHONE)
 
-    // --- Contacts
-    /** "type|name" of the account that receives new contacts; empty: the first Google account. */
-    val saveAccount = text("save_account", "")
-
     // --- Protection
     val spamEnabled = bool("spam_enabled", true)
     val spamListed = enum("spam_listed", SpamAction.BLOCK)
@@ -188,8 +184,11 @@ class Settings(context: Context) {
     val shizukuReminder = bool("shizuku_reminder", true)
 
     // --- Artificial intelligence. Keys live in [io.github.joynix28.dialer.ai.Keys], never here.
-    val aiProvider = enum("ai_provider", AiProvider.NONE)
-    val aiAutoSummary = bool("ai_auto_summary", false)
+    // On from the start: the key is the switch. Without one nothing is sent.
+    val aiProvider = enum("ai_provider", AiProvider.GEMINI)
+    val aiAutoSummary = bool("ai_auto_summary", true)
+    /** Model that answered the last check of the key; empty after a change. */
+    val aiVerified = text("ai_verified", "")
     val assistant = bool("assistant", false)
     val assistantAuto = enum("assistant_auto", AssistantAuto.NEVER)
     val assistantName = text("assistant_name", "")
@@ -204,6 +203,12 @@ class Settings(context: Context) {
     /** System version (Build.FINGERPRINT) on which the assistant spoke in a call, or could not. An update asks the question again. */
     val assistantProven = text("assistant_proven", "")
     val assistantRefused = text("assistant_refused", "")
+    /** How its voice reaches the caller on this phone, see CallBridge: the first way that was heard. */
+    val assistantWay = int("assistant_way", 0)
+    /** Call volume to give back if the app was stopped while the assistant held it down; -1: nothing to give back. */
+    val heldVolume = int("held_volume", -1)
+    /** System version on which the user said the restricted settings are allowed: Android does not tell the app. */
+    val restrictedDone = text("restricted_done", "")
 
     fun spamConfig(homeIso: String): SpamConfig = SpamConfig(
         enabled = spamEnabled.value,
@@ -229,9 +234,9 @@ class Settings(context: Context) {
     private companion object {
         /** Consent and first-run flags must be given again on a new phone. */
         val notExported = setOf(
-            "onboarding_done", "record_consent_seen", "busy_mode", "ai_consent_seen", "shizuku_used", "assistant_proven", "assistant_refused", "arcep_prefixes", "arcep_updated_at",
+            "onboarding_done", "record_consent_seen", "busy_mode", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_proven", "assistant_refused", "assistant_way", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Addresses that only mean something on this phone.
-            "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2", "save_account",
+            "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )
     }
 }

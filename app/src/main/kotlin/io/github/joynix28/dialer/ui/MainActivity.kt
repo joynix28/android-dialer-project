@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
         return u?.takeIf { it.scheme == "content" && i.type?.contains("vcard") == true }
     }
 
-    private fun read(i: Intent?): ShellRequest? = if (i != null && cards(i) != null) ShellRequest.Open(Tab.MORE, Dest.ACCOUNTS, cards(i).toString()) else when (i?.action) {
+    private fun read(i: Intent?): ShellRequest? = if (i != null && cards(i) != null) ShellRequest.Open(Tab.MORE, Dest.TRANSFER, cards(i).toString()) else when (i?.action) {
         Intent.ACTION_DIAL, Intent.ACTION_VIEW -> {
             val number = i.data?.takeIf { it.scheme == "tel" }?.schemeSpecificPart
             // DIAL without a number asks for the keypad; VIEW without one is "show the call log".

@@ -5,6 +5,9 @@ import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import io.github.joynix28.dialer.ai.AiClient
+import io.github.joynix28.dialer.core.Journal
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -14,7 +17,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
 
-/** The phone's own speech engine, written to memory instead of the loudspeaker. Works without a network. */
+/**
+ * Turns a sentence into sound, in memory. The phone's own speech engine first: free, immediate, no
+ * network. Phones without one, or without this language, borrow the voice of the AI service.
+ */
 internal class Voice(private val ctx: Context) {
     private val lock = Mutex()
     private var tts: TextToSpeech? = null
@@ -36,17 +42,32 @@ internal class Voice(private val ctx: Context) {
         return t
     }
 
-    /** @return samples and their rate, null when the phone has no voice for this. The last sentence is kept: the greeting is ready before the call is answered. */
-    suspend fun say(text: String, locale: Locale): Pair<ShortArray, Int>? = lock.withLock {
+    /** @param keep a sentence said again in other calls: its borrowed voice stays on the phone. @return samples and their rate, null when nobody can say it. */
+    suspend fun say(text: String, locale: Locale, keep: Boolean = false): Pair<ShortArray, Int>? = lock.withLock {
         last?.takeIf { it.first == text && it.second == locale.toLanguageTag() }?.let { return it.third }
-        val t = engine() ?: return null
-        if (t.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) t.language = locale
-        val f = File(ctx.cacheDir, "voice.wav")
-        val done = CompletableDeferred<Boolean>().also { waiting = it }
-        if (t.synthesizeToFile(text, Bundle(), f, "say") != TextToSpeech.SUCCESS) return null
-        if (withTimeoutOrNull(12_000) { done.await() } != true) return null
-        val r = withContext(Dispatchers.IO) { runCatching { Pcm.parseWav(f.readBytes()) }.getOrNull().also { f.delete() } } ?: return null
+        val kept = File(ctx.cacheDir, "voice-" + Integer.toHexString((locale.toLanguageTag() + text).hashCode()) + ".wav")
+        val r = own(text, locale) ?: read(kept) ?: borrowed(text)?.also { if (keep) runCatching { kept.writeBytes(Pcm.wav(it.first, it.second)) } } ?: return null
         last = Triple(text, locale.toLanguageTag(), r)
         r
     }
+
+    private fun read(f: File): Pair<ShortArray, Int>? = if (f.exists()) runCatching { Pcm.parseWav(f.readBytes()) }.getOrNull() else null
+
+    private suspend fun own(text: String, locale: Locale): Pair<ShortArray, Int>? {
+        val t = engine() ?: run { Journal.add("voice", "no speech engine on this phone"); return null }
+        // Another language's voice reading these words would not be understood.
+        val fit = t.isLanguageAvailable(locale)
+        if (fit < TextToSpeech.LANG_AVAILABLE) { Journal.add("voice", "no ${locale.language} voice ($fit)"); return null }
+        t.language = locale
+        val f = File(ctx.cacheDir, "voice.wav")
+        val done = CompletableDeferred<Boolean>().also { waiting = it }
+        if (t.synthesizeToFile(text, Bundle(), f, "say") != TextToSpeech.SUCCESS || withTimeoutOrNull(8_000) { done.await() } != true) { Journal.add("voice", "the speech engine failed"); return null }
+        return withContext(Dispatchers.IO) { read(f).also { f.delete() } }?.takeIf { it.first.size > it.second / 10 }
+    }
+
+    private suspend fun borrowed(text: String): Pair<ShortArray, Int>? = try {
+        val r = withTimeoutOrNull(12_000) { AiClient.current()?.speak(text) }
+        Journal.add("voice", if (r == null) "the service has no voice" else "borrowed from the service")
+        r?.let { (b, rate) -> Pcm.parseWav(b) ?: (Pcm.shorts(b, b.size / 2 * 2) to rate) }
+    } catch (e: CancellationException) { throw e } catch (t: Throwable) { Journal.add("voice", "the service refused: ${t.message}"); null }
 }

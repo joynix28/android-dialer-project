@@ -2,7 +2,6 @@
 package io.github.joynix28.dialer.ui.screens
 
 import android.Manifest
-import android.accounts.Account
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds
 import androidx.compose.foundation.background
@@ -76,9 +75,7 @@ fun QuickSaveSheet(number: String, onDismiss: () -> Unit, onMore: () -> Unit, on
     var name by rememberSaveable { mutableStateOf("") }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
     var pickPhoto by remember { mutableStateOf(false) }
-    var account by remember { mutableStateOf<Account?>(null) }
     var saving by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { account = Graph.accounts.chosen() }
 
     fun save() {
         if (saving || name.isBlank()) return
@@ -87,12 +84,12 @@ fun QuickSaveSheet(number: String, onDismiss: () -> Unit, onMore: () -> Unit, on
             val words = name.trim()
             val id = Graph.contacts.save(
                 ContactDraft(
-                    firstName = words.substringBefore(' '), lastName = words.substringAfter(' ', "").trim(), account = account, photo = photo?.let { Uri.parse(it) },
+                    firstName = words.substringBefore(' '), lastName = words.substringAfter(' ', "").trim(), photo = photo?.let { Uri.parse(it) },
                     phones = listOf(ContactDraft.Field(null, number, CommonDataKinds.Phone.TYPE_MOBILE)),
                 ),
             )
             saving = false
-            if (id == null) messages.show(ctx.getString(R.string.save_failed)) else { onDismiss(); onSaved(id) }
+            if (id == null) messages.show(ctx.getString(R.string.contact_refused, Graph.contacts.refusal)) else { onDismiss(); onSaved(id) }
         }
     }
     val ask = rememberPermissionRequest { ok -> if (ok) save() }
@@ -119,9 +116,6 @@ fun QuickSaveSheet(number: String, onDismiss: () -> Unit, onMore: () -> Unit, on
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { trySave() }),
                 )
             }
-            Text(
-                stringResource(R.string.saved_in, account?.name ?: stringResource(R.string.this_phone)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { onDismiss(); onMore() }) { Text(stringResource(R.string.more_fields)) }
                 Button(enabled = name.isNotBlank() && !saving, onClick = ::trySave, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text(stringResource(R.string.save)) }

@@ -38,6 +38,7 @@ object Notices {
     private const val CH_VOICEMAIL = "voicemail"
     private const val CH_SERVICE = "service"
     private const val CH_ASSISTANT = "assistant"
+    private const val CH_SUMMARIES = "summaries"
 
     const val ID_CALL = 1
     private const val ID_MISSED = 2
@@ -46,6 +47,7 @@ object Notices {
     private const val ID_SHIZUKU = 5
     private const val ID_VOICEMAIL = 6
     private const val ID_ASSISTANT = 7
+    const val ID_WORKING = 8
     private const val ID_SUMMARY = 0x20000
     private const val ID_REMINDER = 0x10000
 
@@ -65,6 +67,8 @@ object Notices {
                 ch(CH_MISSED, R.string.channel_missed, NotificationManager.IMPORTANCE_DEFAULT) { setShowBadge(true) },
                 ch(CH_FILTERED, R.string.channel_filtered, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
                 ch(CH_RECORDINGS, R.string.channel_recordings, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
+                // Shown on top of the screen without a sound: the answer to something just asked.
+                ch(CH_SUMMARIES, R.string.channel_summaries, NotificationManager.IMPORTANCE_HIGH) { setSound(null, null); enableVibration(false); setShowBadge(true) },
                 ch(CH_VOICEMAIL, R.string.voicemail, NotificationManager.IMPORTANCE_DEFAULT) { setShowBadge(true) },
                 ch(CH_ASSISTANT, R.string.channel_assistant, NotificationManager.IMPORTANCE_HIGH) { enableVibration(true); vibrationPattern = longArrayOf(0, 400, 150, 400, 150, 400) },
                 ch(CH_SERVICE, R.string.channel_service, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
@@ -209,10 +213,10 @@ object Notices {
     fun summary(ctx: Context, callId: String, name: String?, number: String, s: CallSummary, assistant: Boolean = false) {
         val who = name ?: Labels.number(number).ifBlank { ctx.getString(R.string.hidden_number) }
         val title = ctx.getString(if (assistant) R.string.notif_assistant_done else R.string.notif_summary, who)
-        val b = NotificationCompat.Builder(ctx, if (s.importance >= 2) CH_ASSISTANT else CH_RECORDINGS).setSmallIcon(if (assistant) R.drawable.ic_assistant else R.drawable.ic_ai)
+        val b = NotificationCompat.Builder(ctx, if (s.importance >= 2) CH_ASSISTANT else CH_SUMMARIES).setSmallIcon(if (assistant) R.drawable.ic_assistant else R.drawable.ic_ai)
             .setContentTitle(title).setContentText(s.title).setStyle(NotificationCompat.BigTextStyle().bigText(listOf(s.title, s.summary).filter { it.isNotBlank() }.joinToString("\n")))
             .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_ai).setContentTitle(ctx.getString(R.string.notif_summary_ready)).build())
+            .setPublicVersion(NotificationCompat.Builder(ctx, CH_SUMMARIES).setSmallIcon(R.drawable.ic_ai).setContentTitle(ctx.getString(R.string.notif_summary_ready)).build())
             .setContentIntent(PendingIntent.getActivity(ctx, callId.hashCode(), MainActivity.summary(ctx, callId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         if (number.isNotBlank()) b.addAction(
             R.drawable.ic_call, ctx.getString(R.string.call_back),
@@ -221,10 +225,16 @@ object Notices {
         show(ctx, ID_SUMMARY + (callId.hashCode() and 0xFFFF), b)
     }
 
+    /** For the minute a summary takes. Without a name: it may be read on a locked phone. */
+    fun summaryWorking(ctx: Context, name: String?): Notification = NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_ai)
+        .setContentTitle(if (name.isNullOrBlank()) ctx.getString(R.string.summary_working) else ctx.getString(R.string.notif_summary, name)).setContentText(ctx.getString(R.string.summary_wait))
+        .setProgress(0, 0, true).setOngoing(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .setContentIntent(open(ctx, 42, MainActivity.TARGET_RECORDINGS)).build()
+
     fun summaryFailed(ctx: Context, callId: String, why: String) = show(
         ctx, ID_SUMMARY + (callId.hashCode() and 0xFFFF),
-        NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_ai).setContentTitle(ctx.getString(R.string.notif_summary_failed)).setContentText(why).setAutoCancel(true)
-            .setContentIntent(open(ctx, 41, MainActivity.TARGET_RECORDINGS)),
+        NotificationCompat.Builder(ctx, CH_SUMMARIES).setSmallIcon(R.drawable.ic_ai).setContentTitle(ctx.getString(R.string.notif_summary_failed)).setContentText(why)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(why)).setAutoCancel(true).setContentIntent(open(ctx, 41, MainActivity.TARGET_RECORDINGS)),
     )
 
     /** The caller says it cannot wait: this one makes noise. */

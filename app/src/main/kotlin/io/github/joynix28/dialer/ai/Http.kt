@@ -1,23 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ai
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.Journal
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /** What went wrong, in words the user can act on. [detail] is the service's own sentence. */
 class AiException(val kind: Kind, val detail: String = "") : IOException(kind.name + " " + detail) {
     enum class Kind(@StringRes val text: Int) {
-        KEY(R.string.ai_err_key), QUOTA(R.string.ai_err_quota), SIZE(R.string.ai_err_size), NETWORK(R.string.ai_err_network), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer)
+        /** Nothing was entered. */
+        NONE(R.string.ai_err_none),
+        KEY(R.string.ai_err_key), QUOTA(R.string.ai_err_quota), SIZE(R.string.ai_err_size), NETWORK(R.string.ai_err_network), SLOW(R.string.ai_err_slow),
+        REGION(R.string.ai_err_region), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer), SILENCE(R.string.ai_err_silence), FILE(R.string.ai_err_file),
     }
 
     companion object {
-        fun of(t: Throwable): AiException = t as? AiException ?: if (t is IOException) AiException(Kind.NETWORK, t.message.orEmpty()) else AiException(Kind.ANSWER, t.message.orEmpty())
+        fun of(t: Throwable): AiException = t as? AiException ?: when (t) {
+            is SocketTimeoutException -> AiException(Kind.SLOW)
+            is IOException -> AiException(Kind.NETWORK, t.message.orEmpty())
+            else -> AiException(Kind.ANSWER, t.message.orEmpty())
+        }
+    }
+}
+
+/** The moment by which an answer must be there, carried along by the coroutine that waits for it. */
+internal class Deadline(private val at: Long) : AbstractCoroutineContextElement(Deadline) {
+    fun left(): Int = (at - SystemClock.elapsedRealtime()).coerceIn(0, 600_000).toInt()
+
+    companion object Key : CoroutineContext.Key<Deadline> {
+        fun after(ms: Long) = Deadline(SystemClock.elapsedRealtime() + ms)
     }
 }
 
@@ -26,11 +47,14 @@ internal object Http {
     class Reply(val body: String, private val c: HttpURLConnection) { fun header(name: String): String? = c.getHeaderField(name) }
 
     fun send(method: String, url: String, headers: Map<String, String>, type: String? = null, length: Long = -1, body: ((java.io.OutputStream) -> Unit)? = null, timeoutMs: Int = 90_000): Reply {
+        val t0 = SystemClock.elapsedRealtime()
+        // Host and last word only: some addresses hold an account.
+        val what = method + " " + url.substringAfter("//").substringBefore('/') + " …" + url.substringBefore('?').takeLastWhile { it != '/' }
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
-            c.connectTimeout = 15_000
-            c.readTimeout = timeoutMs
+            c.connectTimeout = 12_000
+            c.readTimeout = timeoutMs.coerceAtLeast(1_000)
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             if (body != null) {
                 c.doOutput = true
@@ -40,31 +64,44 @@ internal object Http {
             }
             val code = c.responseCode
             val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.text() }.orEmpty()
-            if (code >= 400) throw AiException(
-                when (code) { 401, 403 -> AiException.Kind.KEY; 429 -> AiException.Kind.QUOTA; 413 -> AiException.Kind.SIZE; else -> AiException.Kind.SERVICE },
-                "$code " + reason(text),
-            )
+            Journal.add("http", "$what $code, ${SystemClock.elapsedRealtime() - t0} ms, sent ${length.coerceAtLeast(0) / 1024} KB" + if (code >= 400) ", " + reason(text) else "")
+            if (code >= 400) throw failure(code, reason(text))
             return Reply(text, c)
+        } catch (e: IOException) {
+            if (e !is AiException) Journal.add("http", "$what failed after ${SystemClock.elapsedRealtime() - t0} ms: ${e.javaClass.simpleName} ${e.message.orEmpty()}")
+            throw e
         } finally {
             c.disconnect()
         }
     }
 
-    fun json(url: String, headers: Map<String, String>, body: JSONObject): JSONObject {
+    /** Google answers 400, not 401, to a wrong key and to a country it does not serve. */
+    private fun failure(code: Int, why: String) = AiException(
+        when {
+            "location is not supported" in why -> AiException.Kind.REGION
+            code == 401 || code == 403 || "API key" in why -> AiException.Kind.KEY
+            code == 429 -> AiException.Kind.QUOTA
+            code == 413 -> AiException.Kind.SIZE
+            else -> AiException.Kind.SERVICE
+        },
+        "$code $why".trim(),
+    )
+
+    fun json(url: String, headers: Map<String, String>, body: JSONObject, timeoutMs: Int = 90_000): JSONObject {
         val b = body.toString().toByteArray()
-        return parse(send("POST", url, headers, "application/json", b.size.toLong(), { it.write(b) }).body)
+        return parse(send("POST", url, headers, "application/json", b.size.toLong(), { it.write(b) }, timeoutMs).body)
     }
 
     fun parse(s: String): JSONObject = runCatching { JSONObject(s) }.getOrElse { throw AiException(AiException.Kind.ANSWER, s.take(120)) }
 
     /** One file and a few fields, as browsers send forms. */
-    fun form(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray): JSONObject {
+    fun form(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray, timeoutMs: Int = 90_000): JSONObject {
         val edge = "----joynix" + java.lang.Long.toHexString(System.nanoTime())
         val head = ByteArrayOutputStream()
         fields.forEach { (k, v) -> head.write("--$edge\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n".toByteArray()) }
         head.write("--$edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\nContent-Type: $mime\r\n\r\n".toByteArray())
         val tail = "\r\n--$edge--\r\n".toByteArray()
-        return parse(send("POST", url, headers, "multipart/form-data; boundary=$edge", head.size().toLong() + bytes.size + tail.size, { o -> head.writeTo(o); o.write(bytes); o.write(tail) }).body)
+        return parse(send("POST", url, headers, "multipart/form-data; boundary=$edge", head.size().toLong() + bytes.size + tail.size, { o -> head.writeTo(o); o.write(bytes); o.write(tail) }, timeoutMs).body)
     }
 
     private fun InputStream.text(): String = bufferedReader().readText()

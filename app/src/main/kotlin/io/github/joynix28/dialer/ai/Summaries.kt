@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ai
 
+import android.app.Service
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.IBinder
 import android.os.PersistableBundle
+import android.os.PowerManager
+import android.os.SystemClock
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recording
@@ -19,64 +26,104 @@ import io.github.joynix28.dialer.system.Notices
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 
-/** Sends a recording to the service the user chose, and keeps the answer on the phone. */
+/**
+ * Sends a recording to the service the user chose, and keeps the answer on the phone.
+ *
+ * The work starts at the end of the call and has [LIMIT_MS] to finish. Some phones hold back what an
+ * app does in the background: a visible service keeps this one awake for that minute. A job only
+ * comes in when there is no network, to try again once it is back.
+ */
 class Summaries(private val ctx: Context, private val settings: Settings, private val db: Db) {
     sealed interface State {
-        data object Working : State
-        data class Failed(val why: AiException) : State
+        /** @param since on the elapsed-time clock. */
+        data class Working(val since: Long) : State
+        /** @param again the app tries again by itself when the network is back. */
+        data class Failed(val why: AiException, val again: Boolean = false) : State
     }
 
     private val _states = MutableStateFlow<Map<String, State>>(emptyMap())
     /** By call id; absent when nothing is going on. */
     val states: StateFlow<Map<String, State>> = _states
 
-    private fun set(id: String, s: State?) { _states.value = if (s == null) _states.value - id else _states.value + (id to s) }
+    private val _latest = MutableStateFlow<String?>(null)
+    /** The last call sent, for the screen shown when it ends. */
+    val latest: StateFlow<String?> = _latest
 
-    /** The work belongs to a job: it survives the end of the call, and waits for a network. */
+    private val running = ConcurrentHashMap.newKeySet<String>()
+
+    private fun set(id: String, s: State?) = _states.update { if (s == null) it - id else it + (id to s) }
+
+    fun ready(): Boolean = AiClient.ready(settings.aiProvider.value, Graph.keys.known.value)
+
+    /** A new call begins: the end of the previous one is no longer the news. */
+    fun forgetLatest() { _latest.value = null }
+
+    /** Starts at once. Safe from any thread. */
     fun request(r: Recording) {
-        set(r.callId, State.Working)
-        val b = JobInfo.Builder(BASE + (r.callId.hashCode() and 0xFFFF), ComponentName(ctx, SummaryJob::class.java))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setExtras(PersistableBundle().apply { putString(SummaryJob.CALL, r.callId) })
-            .setBackoffCriteria(30_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setExpedited(true)
-        val js = ctx.getSystemService(JobScheduler::class.java)
-        // Refused when the daily allowance of expedited work is used up: an ordinary job then.
-        if (js?.schedule(b.build()) != JobScheduler.RESULT_SUCCESS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) js?.schedule(b.setExpedited(false).build())
+        _latest.value = r.callId
+        if (!ready()) { fail(r.callId, AiException(AiException.Kind.NONE)); return }
+        set(r.callId, State.Working(SystemClock.elapsedRealtime()))
+        Journal.add("summary", "asked, ${r.durationMs / 1000} s of call, ${settings.aiProvider.value}")
+        SummaryService.start(ctx, r.callId, r.name)
     }
 
-    /** @return true when it is worth trying again later. */
-    suspend fun run(callId: String, last: Boolean): Boolean {
-        val r = withContext(Dispatchers.IO) { db.recordingsNow() }.firstOrNull { it.callId == callId } ?: run { set(callId, null); return false }
-        set(callId, State.Working)
+    private fun fail(id: String, why: AiException, again: Boolean = false) {
+        Journal.add("summary", "failed: ${why.kind} ${why.detail}" + if (again) ", tried again with a network" else "")
+        set(id, State.Failed(why, again))
+        Notices.summaryFailed(ctx, id, ctx.getString(why.kind.text) + if (why.detail.isBlank() || again) "" else " (${why.detail})")
+    }
+
+    /** @param last nothing will try again after this. */
+    suspend fun run(callId: String, last: Boolean = false) {
+        if (!running.add(callId)) return
         try {
-            val client = AiClient.current() ?: throw AiException(AiException.Kind.KEY)
-            val at = Instant.ofEpochMilli(r.startedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
-            val locale = ctx.resources.configuration.locales[0]
-            val s = withContext(Dispatchers.IO) {
-                val copy = if (r.path.startsWith("content:")) File(ctx.cacheDir, "ai-$callId").also { f -> RecordingFiles.open(ctx, r.path)?.use { i -> f.outputStream().use { i.copyTo(it) } } } else null
-                try { client.summarise(copy ?: File(r.path), RecordingFiles.mime(r.path), Prompts.summary(locale, r.name, r.incoming, at)) } finally { copy?.delete() }
+            val t0 = SystemClock.elapsedRealtime()
+            set(callId, State.Working(t0))
+            var why = AiException(AiException.Kind.NETWORK)
+            while (true) {
+                try {
+                    once(callId, LIMIT_MS - (SystemClock.elapsedRealtime() - t0))
+                    Journal.add("summary", "ready in ${(SystemClock.elapsedRealtime() - t0) / 1000} s")
+                    return
+                } catch (e: CancellationException) { throw e } catch (t: Throwable) { why = AiException.of(t) }
+                // The network often changes as a call ends: a few seconds are enough to find the next one.
+                if (why.kind != AiException.Kind.NETWORK || SystemClock.elapsedRealtime() - t0 > LIMIT_MS / 2) break
+                delay(4_000)
             }
-            db.saveSummary(SummaryRow(0, callId, r.number, r.name, r.startedAt, r.durationMs, s.title, s.summary, s.toJson().toString(), false))
-            set(callId, null)
-            Notices.summary(ctx, callId, r.name, r.number, s)
-            return false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            val why = AiException.of(t)
-            val again = !last && (why.kind == AiException.Kind.NETWORK || why.kind == AiException.Kind.QUOTA)
-            if (!again) { set(callId, State.Failed(why)); Notices.summaryFailed(ctx, callId, ctx.getString(why.kind.text)) }
-            return again
+            val again = !last && why.kind == AiException.Kind.NETWORK
+            fail(callId, why, again)
+            if (again) SummaryJob.later(ctx, callId)
+        } finally { running.remove(callId) }
+    }
+
+    private suspend fun once(callId: String, left: Long) {
+        val r = withContext(Dispatchers.IO) { db.recordingsNow() }.firstOrNull { it.callId == callId } ?: throw AiException(AiException.Kind.FILE)
+        val client = AiClient.current() ?: throw AiException(AiException.Kind.NONE)
+        val at = Instant.ofEpochMilli(r.startedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        val prompt = Prompts.summary(ctx.resources.configuration.locales[0], r.name, r.incoming, at, words = r.durationMs < WORDS_MS)
+        val s = withContext(Dispatchers.IO + Deadline.after(left)) {
+            val copy = if (r.path.startsWith("content:")) File(ctx.cacheDir, "ai-$callId").also { f -> RecordingFiles.open(ctx, r.path)?.use { i -> f.outputStream().use { i.copyTo(it) } } } else null
+            val f = copy ?: File(r.path)
+            try {
+                if (!f.exists() || f.length() < 1_000) throw AiException(AiException.Kind.FILE)
+                client.summarise(f, RecordingFiles.mime(r.path), prompt)
+            } finally { copy?.delete() }
         }
+        db.saveSummary(SummaryRow(0, callId, r.number, r.name, r.startedAt, r.durationMs, s.title, s.summary, s.toJson().toString(), false))
+        set(callId, null)
+        Notices.summary(ctx, callId, r.name, r.number, s)
     }
 
     /** The assistant's own transcript: only text is sent. */
@@ -84,7 +131,7 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
         val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(startedAt), ZoneId.systemDefault())
         val text = turns.joinToString("\n") { (if (it.who == CallSummary.Who.ASSISTANT) "Assistant: " else "Caller: ") + it.text }
         val made = runCatching {
-            CallSummary.parse(AiClient.current()!!.chat(listOf("system" to Prompts.assistantSummary(ctx.resources.configuration.locales[0], name, at), "user" to text), true))
+            withContext(Deadline.after(LIMIT_MS)) { CallSummary.parse(AiClient.current()!!.chat(listOf("system" to Prompts.assistantSummary(ctx.resources.configuration.locales[0], name, at), "user" to text), true)) }
         }.getOrNull()
         val said = turns.filter { it.who == CallSummary.Who.OTHER }
         // Without the service, the caller's own words are the summary.
@@ -93,19 +140,71 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
         return s
     }
 
-    private companion object { const val BASE = 0x5000_0000 }
+    companion object {
+        /** From the end of the call to the answer. */
+        const val LIMIT_MS = 85_000L
+        private const val WORDS_MS = 12 * 60_000L
+    }
 }
 
+/** Keeps the app running, in plain sight, for the minute a summary takes. */
+class SummaryService : Service() {
+    private var left = 0
+    private var lock: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val id = intent?.getStringExtra(CALL)
+        // Android ends an app that promised a visible service and shows nothing.
+        val shown = runCatching {
+            val n = Notices.summaryWorking(this, intent?.getStringExtra(NAME))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(Notices.ID_WORKING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(Notices.ID_WORKING, n)
+        }.onFailure { Journal.add("summary", "service hidden: ${it.javaClass.simpleName}") }.isSuccess
+        if (id == null) { if (left == 0) stopSelf(); return START_NOT_STICKY }
+        left++
+        if (lock == null) lock = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "telephone:summary")?.apply { setReferenceCounted(false) }
+        lock?.acquire(Summaries.LIMIT_MS + 15_000)
+        Graph.scope.launch {
+            try { Graph.summaries.run(id) } finally {
+                withContext(Dispatchers.Main) { if (--left == 0) { lock?.release(); if (shown) stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    /** Three minutes are Android's limit for this kind of service; the work has half of that. */
+    override fun onTimeout(startId: Int) { stopSelf() }
+
+    override fun onDestroy() { runCatching { lock?.release() }; super.onDestroy() }
+
+    companion object {
+        private const val CALL = "call"
+        private const val NAME = "name"
+
+        fun start(ctx: Context, callId: String, name: String?) {
+            val i = Intent(ctx, SummaryService::class.java).putExtra(CALL, callId).putExtra(NAME, name)
+            runCatching { ctx.startForegroundService(i) }.onFailure {
+                Journal.add("summary", "service refused: ${it.javaClass.simpleName}")
+                // Right now anyway, and once more by a job in case Android stops the app halfway.
+                SummaryJob.soon(ctx, callId)
+                Graph.scope.launch { Graph.summaries.run(callId) }
+            }
+        }
+    }
+}
+
+/** For later: no network, or an app Android would not leave awake. */
 class SummaryJob : JobService() {
     private var job: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         val id = params.extras.getString(CALL) ?: return false
+        val tries = params.extras.getInt(TRIES)
         job = Graph.scope.launch {
-            val tries = attempts.merge(id, 1, Int::plus) ?: 1
-            val again = Graph.summaries.run(id, last = tries >= 4)
-            if (!again) attempts.remove(id)
-            jobFinished(params, again)
+            // The first try may have succeeded in the meantime.
+            if (withContext(Dispatchers.IO) { Graph.db.summaryNow(id) } == null) Graph.summaries.run(id, last = tries >= 3)
+            jobFinished(params, false)
         }
         return true
     }
@@ -113,7 +212,23 @@ class SummaryJob : JobService() {
     override fun onStopJob(params: JobParameters): Boolean { job?.cancel(); return true }
 
     companion object {
-        const val CALL = "call"
-        private val attempts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        private const val CALL = "call"
+        private const val TRIES = "tries"
+        private const val BASE = 0x5000_0000
+        private val tries = ConcurrentHashMap<String, Int>()
+
+        private fun job(ctx: Context, id: String) = JobInfo.Builder(BASE + (id.hashCode() and 0xFFFF), ComponentName(ctx, SummaryJob::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setExtras(PersistableBundle().apply { putString(CALL, id); putInt(TRIES, tries.merge(id, 1, Int::plus) ?: 1) })
+
+        fun later(ctx: Context, id: String) { ctx.getSystemService(JobScheduler::class.java)?.schedule(job(ctx, id).setMinimumLatency(20_000).build()) }
+
+        fun soon(ctx: Context, id: String) {
+            val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+            val b = job(ctx, id)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setExpedited(true)
+            // Refused when the daily allowance of expedited work is used up: an ordinary job then.
+            if (js.schedule(b.build()) != JobScheduler.RESULT_SUCCESS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) js.schedule(b.setExpedited(false).build())
+        }
     }
 }

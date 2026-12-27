@@ -182,6 +182,54 @@ jobs:
           zip -qr device-test.zip device-test
           gh release upload joynix-phone-latest device-test.zip --clobber --repo "$GITHUB_REPOSITORY"
 
+  # The same phone with what most people have: a Google account, Shizuku, and an AI service that
+  # answers from this machine. Contacts, summaries and the assistant are tried from end to end.
+  deep:
+    needs: apk
+    if: github.event_name != 'pull_request' && github.ref_name == 'joynix-phone'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    continue-on-error: true
+    permissions:
+      contents: write # adds the pictures to the "latest build" release
+    steps:
+      - name: Get the code
+        env:
+          TOKEN: ${{ github.token }}
+        run: eval "$GET_CODE"
+      - uses: actions/download-artifact@v4
+        with:
+          name: joynix-phone
+          path: dist
+      - name: Get Shizuku
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk && ls -l shizuku.apk
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: python3 tools/device/deep.py dist/telephone.apk deep-test shizuku.apk
+      - name: Keep the pictures and the log
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d deep-test ] || exit 0
+          zip -qr deep-test.zip deep-test
+          gh release upload joynix-phone-latest deep-test.zip --clobber --repo "$GITHUB_REPOSITORY"
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 40

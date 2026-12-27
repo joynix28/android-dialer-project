@@ -45,4 +45,30 @@ class VCardsTest {
         assertTrue(VCards.parse("hello\nBEGIN:VCARD\nTEL".toByteArray()).isEmpty())
         assertNotNull(VCards.parse(ByteArray(0)))
     }
+
+    @Test fun whatIsWrittenIsReadBack() {
+        val photo = ByteArray(5_000) { (it * 7).toByte() }
+        val v = VCard(
+            "Élodie Bérénice 🎻, l'aînée; fille", "Élodie", "Bérénice", listOf("+33 6 12 34 56 78" to VCard.Kind.MOBILE, "0145678901" to VCard.Kind.WORK, "0298765432" to VCard.Kind.HOME),
+            listOf("elodie@example.org" to VCard.Kind.WORK), "Atelier; Nord", "Première ligne, longue de plus de soixante-quinze octets pour être coupée 🎻🎻🎻\nDeuxième \\ ligne", "12 rue des Lilas\n29200 Brest", "1990-05-12", photo,
+        )
+        val text = VCards.write(v)
+        assertEquals(true, text.lines().all { it.toByteArray().size <= 75 })
+        val c = one(text)
+        assertEquals(v.name, c.name)
+        assertEquals(v.given, c.given)
+        assertEquals(v.family, c.family)
+        assertEquals(v.phones, c.phones)
+        assertEquals(v.emails, c.emails)
+        assertEquals(v.company, c.company)
+        assertEquals(v.note, c.note)
+        assertEquals(v.address, c.address)
+        assertEquals(v.birthday, c.birthday)
+        assertEquals(photo.toList(), c.photo?.toList())
+    }
+
+    @Test fun someoneWithOnlyANumber() {
+        val c = one(VCards.write(VCard("", null, null, listOf("112" to VCard.Kind.MOBILE), emptyList(), "", "", "", "", null)))
+        assertEquals("112", c.phones.single().first)
+    }
 }

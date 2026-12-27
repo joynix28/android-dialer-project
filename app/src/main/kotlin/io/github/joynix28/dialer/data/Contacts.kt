@@ -4,6 +4,7 @@ package io.github.joynix28.dialer.data
 import kotlinx.coroutines.flow.combine
 import android.Manifest
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.content.ContentProviderOperation
 import android.content.ContentUris
 import android.content.Context
@@ -13,11 +14,13 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds
 import android.util.LruCache
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.TextSearch
 import kotlinx.coroutines.CoroutineScope
@@ -56,7 +59,6 @@ data class ContactDetail(
     val apps: List<AppAction>,
     /** Raw contact that receives edits; null when every source is read-only. */
     val rawContactId: Long?,
-    val accountName: String?,
 ) {
     val phones: List<DetailItem> get() = items.filter { it.kind == DetailItem.Kind.PHONE }
     val uri: Uri get() = ContactsContract.Contacts.getLookupUri(id, lookupKey)
@@ -76,7 +78,6 @@ data class ContactDraft(
     val birthday: Field? = null,
     val photo: Uri? = null,
     val removePhoto: Boolean = false,
-    val account: Account? = null,
 ) {
     data class Field(val dataId: Long?, val value: String, val type: Int)
 }
@@ -287,10 +288,19 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         ) { c ->
             head = ContactDetail(
                 c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getString(3), c.getInt(4) != 0, c.getString(5),
-                emptyList(), emptyList(), null, null,
+                emptyList(), emptyList(), null,
             )
         }
         val base = head ?: return@withContext null
+        val types = HashMap<Long, String?>()
+        var raw: Long? = null
+        query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE),
+            "${ContactsContract.RawContacts.CONTACT_ID}=? AND ${ContactsContract.RawContacts.DELETED}=0", arrayOf(id.toString()),
+        ) { c ->
+            types[c.getLong(0)] = c.getString(1)
+            if (raw == null && isWritable(c.getString(1))) raw = c.getLong(0)
+        }
         val items = ArrayList<DetailItem>()
         val apps = ArrayList<AppAction>()
         val iso = sims.countryIso
@@ -298,7 +308,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             ContactsContract.Data.CONTENT_URI,
             arrayOf(
                 ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1, ContactsContract.Data.DATA2,
-                ContactsContract.Data.DATA3, ContactsContract.Data.DATA4, ContactsContract.RawContacts.ACCOUNT_TYPE,
+                ContactsContract.Data.DATA3, ContactsContract.Data.DATA4, ContactsContract.Data.RAW_CONTACT_ID,
             ),
             "${ContactsContract.Data.CONTACT_ID}=?", arrayOf(id.toString()),
         ) { c ->
@@ -330,20 +340,11 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 else -> if (!mime.startsWith("vnd.android.cursor.item/") || mime.startsWith("vnd.android.cursor.item/vnd.")) {
                     // Rows written by messaging apps: DATA3 is the text they want shown.
                     val label = custom?.takeIf { it.isNotBlank() } ?: return@query
-                    if (apps.none { it.label == label && it.mimeType == mime }) apps += AppAction(dataId, mime, label, c.getString(6).orEmpty())
+                    if (apps.none { it.label == label && it.mimeType == mime }) apps += AppAction(dataId, mime, label, types[c.getLong(6)].orEmpty())
                 }
             }
         }
-        var raw: Long? = null
-        var account: String? = null
-        query(
-            ContactsContract.RawContacts.CONTENT_URI,
-            arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
-            "${ContactsContract.RawContacts.CONTACT_ID}=? AND ${ContactsContract.RawContacts.DELETED}=0", arrayOf(id.toString()),
-        ) { c ->
-            if (raw == null && isWritable(c.getString(1))) { raw = c.getLong(0); account = c.getString(2) }
-        }
-        base.copy(items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw, accountName = account)
+        base.copy(items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw)
     }
 
     /** Messaging apps own read-only raw contacts. */
@@ -378,16 +379,98 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         )
     }
 
-    /** @return the contact id, or null when the provider refused the change. */
+    /** What the address book answered to the last refused change, in its own words. Never a name or a number. */
+    @Volatile var refusal: String = ""
+        private set
+
+    /**
+     * Writes a new contact. The first operation, the contact itself, is added here: [ops] refer to it as number 0.
+     *
+     * It goes where the phone keeps new contacts. Since Android 16 a phone whose place for new contacts is an
+     * online account refuses those meant for its own memory, so the app names no place. Other places are only
+     * tried when that fails.
+     * @return its row, or null when every place refused.
+     */
+    fun insert(ops: List<ContentProviderOperation>): Uri? {
+        val here: ContentProviderOperation.Builder.() -> Unit = { }
+        val online = accounts().map<Account, ContentProviderOperation.Builder.() -> Unit> { a -> { withValue(ContactsContract.RawContacts.ACCOUNT_NAME, a.name); withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, a.type) } }
+        val phone: ContentProviderOperation.Builder.() -> Unit = { withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null); withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null) }
+        // A phone that never chose would keep the contact for itself: the account that holds the others is what people expect.
+        val places = if (placeChosen()) listOf(here) + online + phone else online + here + phone
+        places.forEachIndexed { i, place ->
+            val first = ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                // Some address books of Xiaomi crash on a row without any value.
+                .withValue(ContactsContract.RawContacts.AGGREGATION_MODE, ContactsContract.RawContacts.AGGREGATION_MODE_DEFAULT).apply(place).build()
+            val r = runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ArrayList<ContentProviderOperation>(ops.size + 1).apply { add(first); addAll(ops) }) }
+            val row = r.getOrNull()?.firstOrNull()?.uri
+            if (row != null) { if (i > 0) Journal.add("contacts", "saved in place $i of ${places.size}"); return row }
+            refused(r.exceptionOrNull(), "place $i of ${places.size}")
+        }
+        return null
+    }
+
+    private fun refused(t: Throwable?, where: String) {
+        refusal = Journal.clean(t?.let { it.javaClass.simpleName + ": " + it.message }.orEmpty().ifBlank { "no answer" })
+        Journal.add("contacts", "refused, $where: $refusal")
+    }
+
+    /** Android 16 and later: the user, or the maker of the phone, said where new contacts go. */
+    private fun placeChosen(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && runCatching {
+        ContactsContract.RawContacts.DefaultAccount.getDefaultAccountForNewContacts(resolver).state != ContactsContract.RawContacts.DefaultAccount.DefaultAccountAndState.DEFAULT_ACCOUNT_STATE_NOT_SET
+    }.getOrDefault(false)
+
+    /** Online accounts, Google first, then those that hold the most contacts. */
+    private fun accounts(): List<Account> {
+        val out = HashMap<Account, Int>()
+        runCatching { AccountManager.get(ctx).getAccountsByType(GOOGLE) }.getOrNull()?.forEach { out[it] = 0 }
+        query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts.ACCOUNT_NAME, ContactsContract.RawContacts.ACCOUNT_TYPE),
+            "${ContactsContract.RawContacts.DELETED}=0",
+        ) { c ->
+            val name = c.getString(0)
+            val type = c.getString(1)
+            // Makers name the phone's own memory in many ways; Google and Exchange are what is left.
+            if (!name.isNullOrBlank() && type != null && (type == GOOGLE || "exchange" in type)) out.merge(Account(name, type), 1, Int::plus)
+        }
+        return out.entries.sortedWith(compareByDescending<Map.Entry<Account, Int>> { it.key.type == GOOGLE }.thenByDescending { it.value }).map { it.key }
+    }
+
+    /** One person as written in a .vcf file. Blocking. */
+    fun card(id: Long): VCard? {
+        var name = ""
+        var given: String? = null
+        var family: String? = null
+        var company = ""
+        var note = ""
+        var address = ""
+        var birthday = ""
+        val phones = ArrayList<Pair<String, VCard.Kind>>()
+        val emails = ArrayList<Pair<String, VCard.Kind>>()
+        query(ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id), arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)) { name = it.getString(0).orEmpty() }
+        query(
+            ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1, ContactsContract.Data.DATA2, ContactsContract.Data.DATA3),
+            "${ContactsContract.Data.CONTACT_ID}=?", arrayOf(id.toString()),
+        ) { c ->
+            val v = c.getString(1).orEmpty()
+            val type = c.getInt(2)
+            when (c.getString(0)) {
+                CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE -> { given = given ?: c.getString(2); family = family ?: c.getString(3) }
+                CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> phones += v to when (type) { CommonDataKinds.Phone.TYPE_HOME -> VCard.Kind.HOME; CommonDataKinds.Phone.TYPE_WORK -> VCard.Kind.WORK; else -> VCard.Kind.MOBILE }
+                CommonDataKinds.Email.CONTENT_ITEM_TYPE -> emails += v to if (type == CommonDataKinds.Email.TYPE_WORK) VCard.Kind.WORK else VCard.Kind.HOME
+                CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> company = company.ifBlank { v }
+                CommonDataKinds.Note.CONTENT_ITEM_TYPE -> note = note.ifBlank { v }
+                CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE -> address = address.ifBlank { v }
+                CommonDataKinds.Event.CONTENT_ITEM_TYPE -> if (type == CommonDataKinds.Event.TYPE_BIRTHDAY) birthday = birthday.ifBlank { v }
+            }
+        }
+        val photo = runCatching { ContactsContract.Contacts.openContactPhotoInputStream(resolver, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id), true)?.use { it.readBytes() } }.getOrNull()
+        return VCard(name, given, family, phones.filter { it.first.isNotBlank() }.distinctBy { it.first }, emails.filter { it.first.isNotBlank() }.distinctBy { it.first }, company, note, address, birthday, photo)
+    }
+
+    /** @return the contact id, or null when the address book refused the change, see [refusal]. */
     suspend fun save(d: ContactDraft): Long? = withContext(Dispatchers.IO) {
         val ops = ArrayList<ContentProviderOperation>()
         val raw = d.rawContactId
-        if (raw == null) {
-            ops += ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, d.account?.type)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, d.account?.name)
-                .build()
-        }
         fun insert(mime: String, vararg values: Pair<String, Any?>) {
             val b = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
             if (raw == null) b.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0) else b.withValue(ContactsContract.Data.RAW_CONTACT_ID, raw)
@@ -441,9 +524,11 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         if (photo != null || d.removePhoto) {
             single(CommonDataKinds.Photo.CONTENT_ITEM_TYPE, photo == null, CommonDataKinds.Photo.PHOTO to photo, ContactsContract.Data.IS_SUPER_PRIMARY to 1)
         }
-        val res = runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ops) }.getOrNull() ?: return@withContext null
+        val rawId = if (raw == null) ContentUris.parseId(this@Contacts.insert(ops) ?: return@withContext null) else {
+            if (ops.isNotEmpty()) runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ops) }.onFailure { refused(it, "change"); return@withContext null }
+            raw
+        }
         cache.evictAll()
-        val rawId = raw ?: res.firstOrNull()?.uri?.let { ContentUris.parseId(it) } ?: return@withContext d.contactId
         var contactId: Long? = d.contactId
         query(
             ContentUris.withAppendedId(ContactsContract.RawContacts.CONTENT_URI, rawId), arrayOf(ContactsContract.RawContacts.CONTACT_ID),
@@ -497,23 +582,9 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, arrayListOf(op)) }.isSuccess.also { cache.evictAll() }
     }
 
-    /** Accounts already holding contacts, for the "save to" choice. */
-    suspend fun accounts(): List<Account> = withContext(Dispatchers.IO) {
-        val out = LinkedHashSet<Account>()
-        query(
-            ContactsContract.RawContacts.CONTENT_URI,
-            arrayOf(ContactsContract.RawContacts.ACCOUNT_NAME, ContactsContract.RawContacts.ACCOUNT_TYPE),
-            "${ContactsContract.RawContacts.DELETED}=0",
-        ) { c ->
-            val name = c.getString(0)
-            val type = c.getString(1)
-            if (!name.isNullOrBlank() && !type.isNullOrBlank() && isWritable(type)) out += Account(name, type)
-        }
-        out.toList()
-    }
-
-    private companion object {
-        const val PHOTO_PX = 720
-        const val CACHE_MS = 60_000L
+    companion object {
+        const val GOOGLE = "com.google"
+        private const val PHOTO_PX = 720
+        private const val CACHE_MS = 60_000L
     }
 }

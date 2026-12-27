@@ -94,7 +94,7 @@ fun ContactsTab(nav: Navigator) {
     val chosen = groups.firstOrNull { it.id == group }
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_contacts)) {
-            IconAction(R.drawable.ic_sync, R.string.accounts) { nav.open(Dest.ACCOUNTS) }
+            IconAction(R.drawable.ic_swap_calls, R.string.contacts_io) { nav.open(Dest.TRANSFER) }
             IconAction(R.drawable.ic_person_add, R.string.new_contact) { nav.open(Dest.EDIT_CONTACT, "new:") }
         }
         SearchField(query, { query = it }, stringResource(R.string.search_contacts), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp))

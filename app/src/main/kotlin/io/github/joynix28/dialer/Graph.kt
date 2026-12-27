@@ -7,12 +7,12 @@ import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.assistant.Assistant
-import io.github.joynix28.dialer.data.Accounts
 import io.github.joynix28.dialer.data.CallLogs
 import io.github.joynix28.dialer.data.Contacts
 import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recents
 import io.github.joynix28.dialer.data.Sims
+import io.github.joynix28.dialer.data.Transfer
 import io.github.joynix28.dialer.recording.Recorder
 import io.github.joynix28.dialer.spam.SpamGuard
 import io.github.joynix28.dialer.spam.SpamPacks
@@ -32,7 +32,7 @@ object Graph {
     val db: Db by lazy { Db(app) }
     val sims: Sims by lazy { Sims(app) }
     val contacts: Contacts by lazy { Contacts(app, scope, sims) }
-    val accounts: Accounts by lazy { Accounts(app, settings, contacts) }
+    val transfer: Transfer by lazy { Transfer(app, contacts) }
     val callLogs: CallLogs by lazy { CallLogs(app, scope, settings, sims) }
     val recents: Recents by lazy { Recents(scope, callLogs, contacts, sims) }
     val keys: Keys by lazy { Keys(app) }

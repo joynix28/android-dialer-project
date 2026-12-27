@@ -173,10 +173,10 @@ class RecorderService : IRecorderService.Stub() {
 
     override fun bridgeProbe(): Int { verifyCaller(); return bridge.probe() }
 
-    override fun startBridge(sampleRate: Int, heard: ParcelFileDescriptor, spoken: ParcelFileDescriptor): Int {
+    override fun startBridge(sampleRate: Int, way: Int, heard: ParcelFileDescriptor, spoken: ParcelFileDescriptor): Int {
         try {
             verifyCaller()
-            return bridge.start(sampleRate, heard, spoken)
+            return bridge.start(sampleRate, way, heard, spoken)
         } catch (t: Throwable) {
             runCatching { heard.close() }
             runCatching { spoken.close() }
@@ -187,6 +187,9 @@ class RecorderService : IRecorderService.Stub() {
     override fun flushBridge() { verifyCaller(); bridge.flush() }
     override fun stopBridge() { verifyCaller(); bridge.stop() }
     override fun bridgeInfo(): String? { verifyCaller(); return bridge.info }
+    override fun bridgeUplink(): Int { verifyCaller(); return bridge.uplink() }
+    override fun setUp(what: String): String { verifyCaller(); return SetUp.grant(what) }
+    override fun restrictedSettings(): String { verifyCaller(); return SetUp.restricted() }
     override fun getImsSetting(subId: Int, what: Int): Int { verifyCaller(); return ImsSettings.get(subId, what) }
     override fun setImsSetting(subId: Int, what: Int, on: Boolean): Boolean { verifyCaller(); return ImsSettings.set(subId, what, on) }
 

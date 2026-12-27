@@ -16,11 +16,11 @@ object Prompts {
 importance: 0 ordinary, 1 worth reading today, 2 urgent (health, safety, a deadline today).
 Only write what was said. Never guess a name, a date, an amount or an intention: leave the list empty instead. Use the plainest words."""
 
-    /** @param them name or number of the other person. */
-    fun summary(l: Locale, them: String?, incoming: Boolean, at: LocalDateTime): String =
+    /** @param them name or number of the other person. @param words the whole conversation too; left out of long calls, whose answer would take minutes to write. */
+    fun summary(l: Locale, them: String?, incoming: Boolean, at: LocalDateTime, words: Boolean = true): String =
         "This is the recording of a phone call. " + (if (incoming) "\"other\" called \"me\"." else "\"me\" called \"other\".") + (if (them != null) " \"other\" is $them." else "") +
             " \"me\" is the owner of the phone. The call took place on ${now(at)}: resolve words like \"tomorrow\" from that date.\n" +
-            "Write title, summary, points and actions in ${language(l)}. Keep the transcript in the language spoken, one entry per turn, complete but without hesitations.\n" + SHAPE
+            "Write title, summary, points and actions in ${language(l)}. " + (if (words) "Keep the transcript in the language spoken, one entry per turn, complete but without hesitations." else "Leave \"transcript\" empty.") + "\n" + SHAPE
 
     /** After a call the assistant took: the transcript already exists. */
     fun assistantSummary(l: Locale, them: String?, at: LocalDateTime): String =

@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.data
+
+import android.accounts.Account
+import android.accounts.AccountManager
+import android.content.ContentProviderOperation
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds
+import android.provider.Settings
+import io.github.joynix28.dialer.core.Journal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+/**
+ * Contacts in and out: what Google keeps for the accounts of this phone, and one .vcf file with
+ * everybody. No account to choose: a new contact goes where the phone keeps them, see [Contacts.insert].
+ */
+class Transfer(private val ctx: Context, private val contacts: Contacts) {
+    private val resolver = ctx.contentResolver
+
+    /** Android shows these to an app allowed to read the contacts; those already holding some are found either way. */
+    fun google(): List<Account> {
+        val out = LinkedHashSet<Account>()
+        runCatching { AccountManager.get(ctx).getAccountsByType(Contacts.GOOGLE) }.getOrNull()?.forEach { out += it }
+        if (contacts.canRead) runCatching {
+            resolver.query(
+                ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts.ACCOUNT_NAME),
+                "${ContactsContract.RawContacts.ACCOUNT_TYPE}=? AND ${ContactsContract.RawContacts.DELETED}=0", arrayOf(Contacts.GOOGLE), null,
+            )?.use { c -> while (c.moveToNext()) c.getString(0)?.takeIf { it.isNotBlank() }?.let { out += Account(it, Contacts.GOOGLE) } }
+        }
+        return out.toList()
+    }
+
+    /** Asks Android to bring the contacts of these accounts, now and from now on. */
+    fun bring(accounts: List<Account>) = accounts.forEachIndexed { i, a ->
+        runCatching {
+            ContentResolver.setSyncAutomatically(a, ContactsContract.AUTHORITY, true)
+            ContentResolver.requestSync(a, ContactsContract.AUTHORITY, Bundle().apply { putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true); putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true) })
+        }.onFailure { Journal.add("contacts", "Google account ${i + 1} of ${accounts.size}: ${it.javaClass.simpleName} ${it.message}") }
+    }
+
+    fun busy(accounts: List<Account>): Boolean = accounts.any { a ->
+        runCatching { ContentResolver.isSyncActive(a, ContactsContract.AUTHORITY) || ContentResolver.isSyncPending(a, ContactsContract.AUTHORITY) }.getOrDefault(false)
+    }
+
+    /** Blocking. */
+    fun count(): Int = runCatching { resolver.query(ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts._ID), null, null, null)?.use { it.count } }.getOrNull() ?: 0
+
+    /** Android's own page to add an account: the app never sees a password. */
+    fun addAccount(): Intent = Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf(Contacts.GOOGLE))
+
+    // --- Files
+
+    /** Everybody in one .vcf. @return number of people really in the file. */
+    suspend fun export(target: Uri): Int = withContext(Dispatchers.IO) {
+        val people = ArrayList<Pair<Long, String>>()
+        resolver.query(ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY), null, null, null)
+            ?.use { c -> while (c.moveToNext()) people += c.getLong(0) to c.getString(1).orEmpty() }
+        var n = 0
+        var own = 0
+        resolver.openOutputStream(target, "wt")?.use { out ->
+            // Some address books hold thousands of people: small batches keep each request short.
+            for (part in people.chunked(50)) {
+                val all = written(part)
+                if (all != null && cards(all) == part.size) { out.write(all); n += part.size; continue }
+                // One person Android cannot write must not cost the forty-nine others.
+                for (p in part) {
+                    val one = written(listOf(p))?.takeIf { cards(it) == 1 } ?: contacts.card(p.first)?.takeIf { !it.empty }?.let { own++; VCards.write(it).toByteArray() } ?: continue
+                    out.write(one); n++
+                }
+            }
+        } ?: error("no stream")
+        Journal.add("contacts", "exported $n of ${people.size}, $own written by the app")
+        n
+    }
+
+    /** Android's own exporter, null when it gives up. */
+    private fun written(people: List<Pair<Long, String>>): ByteArray? = runCatching {
+        val u = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_MULTI_VCARD_URI, Uri.encode(people.joinToString(":") { it.second }))
+        resolver.openAssetFileDescriptor(u, "r")?.use { d -> d.createInputStream().use { it.readBytes() } }
+    }.getOrNull()
+
+    private fun cards(b: ByteArray): Int = Regex("(?m)^BEGIN:VCARD", RegexOption.IGNORE_CASE).findAll(String(b, Charsets.UTF_8)).count()
+
+    data class Imported(val added: Int, val total: Int)
+
+    suspend fun import(source: Uri): Imported = withContext(Dispatchers.IO) {
+        val text = resolver.openInputStream(source)?.use { it.readBytes() } ?: error("empty")
+        val cards = VCards.parse(text).filter { !it.empty }
+        var n = 0
+        for (v in cards) if (runCatching { add(v) }.getOrDefault(false)) n++
+        contacts.forgetCallers()
+        Journal.add("contacts", "imported $n of ${cards.size}")
+        Imported(n, cards.size)
+    }
+
+    private fun add(v: VCard): Boolean {
+        val ops = ArrayList<ContentProviderOperation>()
+        fun row(mime: String, vararg values: Pair<String, Any?>) {
+            val b = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0).withValue(ContactsContract.Data.MIMETYPE, mime)
+            for ((k, x) in values) if (x != null) b.withValue(k, x)
+            ops += b.build()
+        }
+        row(
+            CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, CommonDataKinds.StructuredName.DISPLAY_NAME to v.name,
+            CommonDataKinds.StructuredName.GIVEN_NAME to v.given, CommonDataKinds.StructuredName.FAMILY_NAME to v.family,
+        )
+        v.phones.forEach { (n, t) ->
+            row(
+                CommonDataKinds.Phone.CONTENT_ITEM_TYPE, CommonDataKinds.Phone.NUMBER to n,
+                CommonDataKinds.Phone.TYPE to when (t) { VCard.Kind.HOME -> CommonDataKinds.Phone.TYPE_HOME; VCard.Kind.WORK -> CommonDataKinds.Phone.TYPE_WORK; else -> CommonDataKinds.Phone.TYPE_MOBILE },
+            )
+        }
+        v.emails.forEach { (n, t) ->
+            row(CommonDataKinds.Email.CONTENT_ITEM_TYPE, CommonDataKinds.Email.ADDRESS to n, CommonDataKinds.Email.TYPE to if (t == VCard.Kind.WORK) CommonDataKinds.Email.TYPE_WORK else CommonDataKinds.Email.TYPE_HOME)
+        }
+        if (v.company.isNotBlank()) row(CommonDataKinds.Organization.CONTENT_ITEM_TYPE, CommonDataKinds.Organization.COMPANY to v.company)
+        if (v.note.isNotBlank()) row(CommonDataKinds.Note.CONTENT_ITEM_TYPE, CommonDataKinds.Note.NOTE to v.note)
+        if (v.address.isNotBlank()) row(CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE, CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS to v.address)
+        if (v.birthday.isNotBlank()) row(CommonDataKinds.Event.CONTENT_ITEM_TYPE, CommonDataKinds.Event.START_DATE to v.birthday, CommonDataKinds.Event.TYPE to CommonDataKinds.Event.TYPE_BIRTHDAY)
+        v.photo?.let { fit(it) }?.let { row(CommonDataKinds.Photo.CONTENT_ITEM_TYPE, CommonDataKinds.Photo.PHOTO to it) }
+        return contacts.insert(ops) != null
+    }
+
+    /** Android passes a whole contact in one message of a megabyte at most. */
+    private fun fit(photo: ByteArray): ByteArray? {
+        if (photo.size < 400_000) return photo
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(photo, 0, photo.size, o)
+        var s = 1
+        while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= 720) s *= 2
+        val b = BitmapFactory.decodeByteArray(photo, 0, photo.size, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+        return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray().takeIf { it.size < 700_000 }
+    }
+}

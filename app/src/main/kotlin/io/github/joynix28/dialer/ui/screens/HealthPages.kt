@@ -42,8 +42,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,9 +72,11 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
+import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.HSpace
@@ -88,6 +93,7 @@ import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import io.github.joynix28.dialer.ui.theme.rings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class ItemText(val icon: Int, val title: Int, val text: Int, val action: Int)
@@ -95,6 +101,7 @@ private data class ItemText(val icon: Int, val title: Int, val text: Int, val ac
 private fun textOf(i: Health.Item) = when (i) {
     Health.Item.DEFAULT_APP -> ItemText(R.drawable.ic_call, R.string.h_default, R.string.h_default_text, R.string.choose)
     Health.Item.PERMISSIONS -> ItemText(R.drawable.ic_verified, R.string.h_permissions, R.string.h_permissions_text, R.string.allow)
+    Health.Item.RESTRICTED -> ItemText(R.drawable.ic_lock, R.string.restricted_title, Device.restrictedHint, R.string.open)
     Health.Item.FULL_SCREEN -> ItemText(R.drawable.ic_notifications, R.string.h_full_screen, R.string.h_full_screen_text, R.string.open)
     Health.Item.POPUPS -> ItemText(R.drawable.ic_layers, R.string.h_popups, R.string.h_popups_text, R.string.open)
     Health.Item.BATTERY -> ItemText(R.drawable.ic_battery, R.string.h_battery, R.string.h_battery_text, R.string.allow)
@@ -124,9 +131,14 @@ private fun rememberFix(nav: Navigator?, onChange: () -> Unit): (Health.Item) ->
     val ctx = LocalContext.current
     val default = rememberDefaultAppRequest(onChange)
     val ask = rememberPermissionRequest { onChange() }
+    var askRestricted by rememberSaveable { mutableStateOf(false) }
+    if (askRestricted) ConfirmDialog(
+        stringResource(R.string.restricted_title), stringResource(R.string.restricted_check), stringResource(R.string.restricted_yes), onDismiss = { askRestricted = false },
+    ) { askRestricted = false; Graph.settings.restrictedDone.value = android.os.Build.FINGERPRINT; onChange() }
     return { i ->
         when (i) {
             Health.Item.DEFAULT_APP -> default()
+            Health.Item.RESTRICTED -> { askRestricted = true; ctx.open(Device.appInfo(ctx)) }
             Health.Item.PERMISSIONS -> ask(Health.missingPermissions(ctx).ifEmpty { Health.permissions })
             Health.Item.FULL_SCREEN -> ctx.open(Health.fullScreenIntent(ctx))
             Health.Item.POPUPS -> ctx.open(Device.xiaomiPermissions(ctx))
@@ -157,6 +169,11 @@ fun HealthPage(nav: Navigator) {
     val fix = rememberFix(nav) { version++ }
     Page(stringResource(R.string.health), onBack = nav::back) { p ->
         GroupColumn(p) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text(Device.model, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.device_line, Device.skin, android.os.Build.VERSION.RELEASE), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            QuickSetUp(checks) { version++ }
             val (needed, more) = checks.partition { it.item !in extras }
             Group(stringResource(R.string.h_calls)) { needed.forEach { CheckRow(it) { fix(it.item) } } }
             Group(stringResource(R.string.h_more)) {
@@ -167,11 +184,45 @@ fun HealthPage(nav: Navigator) {
                 }
             }
             Group(stringResource(R.string.trouble)) {
-                NavRow(stringResource(R.string.restricted), stringResource(R.string.restricted_text), R.drawable.ic_lock) { ctx.open(Device.appInfo(ctx)) }
+                if (checks.none { it.item == Health.Item.RESTRICTED }) NavRow(stringResource(R.string.restricted), stringResource(R.string.restricted_text), R.drawable.ic_lock) { ctx.open(Device.appInfo(ctx)) }
                 NavRow(stringResource(R.string.notif_settings), stringResource(R.string.notif_settings_text), R.drawable.ic_notifications) {
                     ctx.open(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                 }
             }
+        }
+    }
+}
+
+/** With Shizuku, one press instead of a walk through the system pages. Shown only when there is something left to grant. */
+@Composable
+private fun QuickSetUp(checks: List<Health.Check>, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val messages = LocalMessages.current
+    val resumed = rememberResumeCount()
+    val ready by produceState(false, resumed, checks) { value = ShizukuWatch.state(ctx, 800) == ShizukuWatch.State.READY }
+    var busy by remember { mutableStateOf(false) }
+    val left = Health.quick(checks)
+    if (!ready || left.isEmpty()) return
+    val c = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = c.primaryContainer, contentColor = c.onPrimaryContainer) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                AppIcon(R.drawable.ic_bolt, modifier = Modifier.size(28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.quick_title), style = MaterialTheme.typography.titleMedium)
+                    Text(left.map { stringResource(textOf(it).title) }.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), onClick = {
+                busy = true
+                scope.launch {
+                    val refused = Health.grant(ctx, left)
+                    busy = false
+                    messages.show(if (refused.isEmpty()) ctx.getString(R.string.quick_done) else ctx.getString(R.string.quick_left, refused.joinToString(", ") { ctx.getString(textOf(it).title) }))
+                    onDone()
+                }
+            }) { if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = c.onPrimary) else Text(stringResource(R.string.quick_go)) }
         }
     }
 }
@@ -245,11 +296,12 @@ fun Onboarding(onDone: () -> Unit) {
                         Text(stringResource(title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
                         Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                         val items = when (s) {
-                            Step.SYSTEM -> listOf(Health.Item.FULL_SCREEN, Health.Item.POPUPS)
+                            Step.SYSTEM -> listOf(Health.Item.RESTRICTED, Health.Item.FULL_SCREEN, Health.Item.POPUPS)
                             Step.BACKGROUND -> listOf(Health.Item.BATTERY, Health.Item.AUTOSTART)
                             Step.EXTRAS -> listOf(Health.Item.ACCESSIBILITY, Health.Item.SHIZUKU)
                             else -> emptyList()
                         }
+                        if (s == Step.SYSTEM || s == Step.BACKGROUND) QuickSetUp(checks) { version++ }
                         if (items.isNotEmpty()) Group {
                             checks.filter { it.item in items }.forEach { k -> if (k.item == Health.Item.SHIZUKU) ShizukuTest { version++ } else CheckRow(k) { fix(k.item) } }
                         }

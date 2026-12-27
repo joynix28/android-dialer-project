@@ -59,6 +59,7 @@ import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
+import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
@@ -79,7 +80,7 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
             Text(
                 stringResource(
                     when (ui.phase) {
-                        AssistantUi.Phase.IDLE, AssistantUi.Phase.CONNECTING -> R.string.assistant_connecting
+                        AssistantUi.Phase.IDLE, AssistantUi.Phase.PREPARING, AssistantUi.Phase.CONNECTING -> R.string.assistant_connecting
                         AssistantUi.Phase.SPEAKING -> R.string.assistant_speaking
                         AssistantUi.Phase.HEARING -> R.string.assistant_hearing
                         AssistantUi.Phase.THINKING -> R.string.assistant_thinking
@@ -97,6 +98,17 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
             AppIcon(R.drawable.ic_warning, tint = Color.White)
             Text(note, style = MaterialTheme.typography.bodyMedium)
         }
+        // The first calls on a phone: only the person on the line can tell whether the voice arrives.
+        if (ui.asking && ui.phase != AssistantUi.Phase.CONNECTING && ui.phase != AssistantUi.Phase.FAILED) Column(
+            Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.16f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.assistant_heard), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.assistant_heard_text), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Answer(R.string.yes, true, Modifier.weight(1f))
+                Answer(R.string.assistant_heard_no, false, Modifier.weight(1.6f))
+            }
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(ui.lines) { _, l ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (l.assistant) Alignment.CenterEnd else Alignment.CenterStart) {
@@ -110,6 +122,11 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
         }
     }
 }
+
+@Composable
+private fun Answer(label: Int, yes: Boolean, modifier: Modifier) = Box(
+    modifier.clip(CircleShape).background(if (yes) CallColors.answer else Color.White.copy(alpha = 0.22f)).clickableRow { Graph.assistant.heard(yes) }.heightIn(min = 46.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center,
+) { Text(stringResource(label), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 
 /** A made-up call, to see how it goes before setting anything up. Nothing is dialled, nothing is sent. */
 @Composable

@@ -5,7 +5,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import dev.lyo.callrec.aidl.IRecorderService
 import dev.lyo.callrec.core.L
 import dev.lyo.callrec.core.tr
@@ -55,6 +57,8 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
                 L.w("Shizuku", "Daemon stale — unbinding with remove=true")
                 runCatching { Shizuku.unbindUserService(args, this, /* remove = */ true) }
                 _health.value = DaemonHealth.Stale
+                // The first call after an update must find the new service, not the memory of the old one.
+                Handler(Looper.getMainLooper()).postDelayed({ if (_health.value is DaemonHealth.Stale) recompute() }, 500)
                 return
             }
             _health.value = DaemonHealth.Bound(svc)
@@ -235,6 +239,6 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
 
     companion object {
         private const val REQUEST_CODE = 0xCA11
-        private const val USER_SERVICE_VERSION = 13
+        private const val USER_SERVICE_VERSION = dev.lyo.callrec.userservice.BuildConfig.VERSION_CODE_USERSERVICE
     }
 }

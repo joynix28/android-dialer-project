@@ -15,7 +15,6 @@ import io.github.joynix28.dialer.ui.screens.HistoryPage
 import io.github.joynix28.dialer.ui.screens.KeypadSettingsPage
 import io.github.joynix28.dialer.ui.screens.ListsPage
 import io.github.joynix28.dialer.ui.screens.LookPage
-import io.github.joynix28.dialer.ui.screens.AccountsPage
 import io.github.joynix28.dialer.ui.screens.AiPage
 import io.github.joynix28.dialer.ui.screens.AssistantPage
 import io.github.joynix28.dialer.ui.screens.NetworkPage
@@ -23,6 +22,7 @@ import io.github.joynix28.dialer.ui.screens.RepliesPage
 import io.github.joynix28.dialer.ui.screens.RingPage
 import io.github.joynix28.dialer.ui.screens.SummaryPage
 import io.github.joynix28.dialer.ui.screens.TestsPage
+import io.github.joynix28.dialer.ui.screens.TransferPage
 import io.github.joynix28.dialer.ui.screens.NumberPage
 import io.github.joynix28.dialer.ui.screens.PickContactPage
 import io.github.joynix28.dialer.ui.screens.ProtectionPage
@@ -54,7 +54,7 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.SET_ADB -> AdbPage(nav)
     Dest.SET_BACKUP -> BackupPage(nav)
     Dest.ABOUT -> AboutPage(nav)
-    Dest.ACCOUNTS -> AccountsPage(route.arg, nav)
+    Dest.TRANSFER -> TransferPage(route.arg, nav)
     Dest.SET_RING -> RingPage(nav)
     Dest.SET_REPLIES -> RepliesPage(nav)
     Dest.SET_AI -> AiPage(nav)

@@ -21,7 +21,7 @@ import dev.lyo.callrec.settings.TransportMode
 import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
-import io.github.joynix28.dialer.ai.AiClient
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.Settings
@@ -139,6 +139,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     fun start(c: RecordedCall) {
         if (starting?.isActive == true || _ui.value.busy) return
         _ui.value = RecorderUi(RecorderUi.Phase.STARTING, SystemClock.elapsedRealtime())
+        Graph.summaries.forgetLatest()
         starting = scope.launch {
             lock.withLock {
                 call = c
@@ -214,9 +215,11 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 val folder = settings.recordFolder.value
                 if (folder.isNotEmpty()) withContext(Dispatchers.IO) { RecordingFiles.moveToFolder(ctx, rec, folder) }?.let { rec = rec.copy(path = it) }
                 db.saveRecording(rec)
-                val wanted = summary || (settings.aiAutoSummary.value && settings.aiConsentSeen.value && duration > AUTO_SUMMARY_MS)
-                if (wanted && AiClient.ready(settings.aiProvider.value, Graph.keys.known.value)) Graph.summaries.request(rec)
-                if (settings.recordNotify.value) Notices.recorded(ctx, rec, micOnly)
+                val sent = summary || settings.aiAutoSummary.value && settings.aiConsentSeen.value && Graph.summaries.ready() && duration >= AUTO_SUMMARY_MS
+                if (sent) Graph.summaries.request(rec)
+                else Journal.add("summary", "not asked: on=${settings.aiAutoSummary.value} agreed=${settings.aiConsentSeen.value} key=${Graph.summaries.ready()} ${duration / 1000} s of call")
+                // The summary brings its own notification.
+                if (settings.recordNotify.value && !sent) Notices.recorded(ctx, rec, micOnly)
             }
         }
     }
@@ -250,7 +253,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     private companion object {
         const val MIN_BYTES = 1_024L
         const val MIN_MS = 1_500L
-        /** Below that, an automatic summary would say nothing. */
-        const val AUTO_SUMMARY_MS = 20_000L
+        /** Below that nobody said anything. */
+        const val AUTO_SUMMARY_MS = 5_000L
     }
 }

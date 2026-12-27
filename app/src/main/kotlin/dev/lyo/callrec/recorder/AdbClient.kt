@@ -331,6 +331,6 @@ class AdbClient(
     private class NoConnection(message: String) : IllegalStateException(message)
 
     companion object {
-        private const val EXPECTED_VERSION = 12
+        private const val EXPECTED_VERSION = dev.lyo.callrec.userservice.BuildConfig.VERSION_CODE_USERSERVICE
     }
 }

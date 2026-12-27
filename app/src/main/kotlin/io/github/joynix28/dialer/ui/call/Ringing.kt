@@ -73,6 +73,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,8 +94,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -108,6 +111,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.assistant.AssistantUi
 import io.github.joynix28.dialer.core.AnswerStyle
 import io.github.joynix28.dialer.system.Reminders
 import io.github.joynix28.dialer.telecom.CallManager
@@ -118,6 +122,7 @@ import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.screens.defaultReplies
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -139,6 +144,10 @@ fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modif
     val ctx = LocalContext.current
     val style by Graph.settings.answerStyle.flow.collectAsStateWithLifecycle()
     val assistant by Graph.assistant.offered.collectAsStateWithLifecycle()
+    val helper by Graph.assistant.ui.collectAsStateWithLifecycle()
+    val preparing = helper.callId == call.id && helper.phase == AssistantUi.Phase.PREPARING
+    val refused = helper.takeIf { it.callId == call.id && !it.active && it.phase == AssistantUi.Phase.FAILED }?.problem
+    if (refused != null) LaunchedEffect(refused) { delay(7_000); Graph.assistant.dismiss() }
     // A slider is unusable with a screen reader: plain buttons then, whatever the setting.
     val explore = remember { ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
     val slide = style == AnswerStyle.SLIDE && !explore
@@ -153,11 +162,19 @@ fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modif
             CallManager.hangUp(other.id)
             CallManager.answer(call.id)
         }
+        // The call still rings: the user answers, or lets it ring.
+        if (refused != null) Row(
+            Modifier.widthIn(max = 420.dp).callGlass(20.dp, Color(0xFF7F1212), 0.62f).padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Assertive },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppIcon(R.drawable.ic_warning, tint = Color.White)
+            Text(stringResource(R.string.assistant_failed) + " : " + stringResource(refused.text), style = MaterialTheme.typography.bodyMedium)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (slide) RoundGlass(R.drawable.ic_call_end, stringResource(R.string.decline), Modifier.weight(1f), CallColors.hangUp, 0.82f, onClick = ::decline)
             if (!call.hidden) RoundGlass(R.drawable.ic_message, stringResource(R.string.message), Modifier.weight(1f)) { replies = true }
             if (!call.hidden) RoundGlass(R.drawable.ic_schedule, stringResource(R.string.remind_me), Modifier.weight(1f)) { remind = true }
-            if (assistant) RoundGlass(R.drawable.ic_assistant, stringResource(R.string.assistant), Modifier.weight(1f)) { view.felt(true); Graph.assistant.take(call.id) }
+            if (assistant) RoundGlass(R.drawable.ic_assistant, stringResource(if (preparing) R.string.assistant_preparing else R.string.assistant), Modifier.weight(1f), veil = if (preparing) 0.4f else 0.13f) { view.felt(true); Graph.assistant.take(call.id) }
         }
         if (slide) SlideToAnswer(::answer, ::decline) else AnswerButtons(::answer, ::decline)
     }

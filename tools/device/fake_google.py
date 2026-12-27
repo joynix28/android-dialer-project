@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Stands in for the Gemini API while the app is tested: no real key, no real call leaves the machine.
+
+Usage: fake_google.py <certificate> <private key> <log file>
+Keys holding "WRONG" are refused in Google's own words. Every request is written down, without its sound.
+"""
+import base64, http.server, json, math, ssl, struct, sys, time
+
+CERT, KEY, LOG = sys.argv[1:4]
+SUMMARY = {
+    "title": "Rendez-vous chez le dentiste", "summary": "Inès rappelle le rendez-vous de jeudi à 14 h 30. Il faut apporter la carte Vitale.",
+    "points": ["Rendez-vous jeudi à 14 h 30"], "actions": ["Apporter la carte Vitale"], "dates": [{"text": "Rendez-vous jeudi à 14 h 30", "start": "2026-12-31T14:30"}], "importance": 1,
+    "transcript": [{"who": "other", "text": "Bonjour, c'est pour confirmer jeudi."}, {"who": "me", "text": "Parfait, à jeudi."}],
+}
+
+
+def note(**k):
+    with open(LOG, "a") as f:
+        f.write(json.dumps(k, ensure_ascii=False) + "\n")
+
+
+class Google(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def reply(self, code, body):
+        b = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def refused(self):
+        if "WRONG" in self.headers.get("x-goog-api-key", ""):
+            note(path=self.path, refused=True)
+            self.reply(400, {"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}})
+            return True
+        return False
+
+    def do_GET(self):
+        if self.refused():
+            return
+        note(path=self.path)
+        if "/ws/" in self.path:
+            self.reply(404, {"error": {"code": 404, "message": "no live service here"}})
+        else:
+            self.reply(200, {"models": [{"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]}]})
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.refused():
+            return
+        body = json.loads(raw)
+        parts = [p for c in body.get("contents", []) for p in c.get("parts", [])]
+        text = " ".join(p.get("text", "") for p in parts)
+        sound = next((p["inline_data"] for p in parts if "inline_data" in p), None)
+        config = body.get("generationConfig", {})
+        note(path=self.path, kb=len(raw) // 1024, mime=sound and sound["mime_type"], sound=sound and len(base64.b64decode(sound["data"])), config=config, text=text[:160])
+        if "AUDIO" in config.get("responseModalities", []):
+            pcm = b"".join(struct.pack("<h", int(9000 * math.sin(i * 0.1))) for i in range(24000))
+            answer = {"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000", "data": base64.b64encode(pcm).decode()}}
+        elif sound and "recording of a phone call" in text:
+            time.sleep(4)
+            answer = {"text": json.dumps(SUMMARY)}
+        elif "json" in config.get("responseMimeType", ""):
+            answer = {"text": json.dumps({"say": "Très bien, je transmets. Au revoir.", "end": True, "urgent": False, "reason": "confirme un rendez-vous"})}
+        else:
+            answer = {"text": "ok"}
+        self.reply(200, {"candidates": [{"content": {"parts": [answer]}, "finishReason": "STOP"}]})
+
+
+server = http.server.ThreadingHTTPServer(("0.0.0.0", 443), Google)
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.load_cert_chain(CERT, KEY)
+server.socket = tls.wrap_socket(server.socket, server_side=True)
+server.serve_forever()

@@ -12,12 +12,17 @@ import android.os.Build
 import android.provider.Settings
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.FloatingMode
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.recording.Recorder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything the app needs from Android and from the manufacturer, checked live. */
 object Health {
-    enum class Item { DEFAULT_APP, PERMISSIONS, FULL_SCREEN, POPUPS, BATTERY, AUTOSTART, OVERLAY, ACCESSIBILITY, SHIZUKU, RECORDING }
+    enum class Item { DEFAULT_APP, PERMISSIONS, RESTRICTED, FULL_SCREEN, POPUPS, BATTERY, AUTOSTART, OVERLAY, ACCESSIBILITY, SHIZUKU, RECORDING }
     enum class Status { OK, MISSING, OPTIONAL, UNKNOWN }
     data class Check(val item: Item, val status: Status)
 
@@ -60,10 +65,42 @@ object Health {
 
     fun overlayIntent(ctx: Context): Intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", ctx.packageName, null))
 
+    /** Android tells nobody but the shell. Without it, a switch that would be held back and is on proves it. */
+    private fun restricted(ctx: Context): Status {
+        val said = runCatching { Graph.recorder.shizuku.service.value?.restrictedSettings() }.getOrNull().orEmpty()
+        return when {
+            said == "allow" || MicAccessService.isEnabled(ctx) || Graph.settings.restrictedDone.value == Build.FINGERPRINT -> Status.OK
+            said.isNotEmpty() -> Status.MISSING
+            else -> Status.UNKNOWN
+        }
+    }
+
+    /** What Shizuku can grant by itself, and the name of each in the privileged service. */
+    private val grants = mapOf(
+        Item.PERMISSIONS to "permissions", Item.RESTRICTED to "restricted", Item.FULL_SCREEN to "fullscreen", Item.POPUPS to "popups", Item.BATTERY to "battery",
+        Item.AUTOSTART to "autostart", Item.OVERLAY to "overlay",
+    )
+
+    /** Items of [checks] that one press can settle. */
+    fun quick(checks: List<Check>): List<Item> = checks.filter { it.status != Status.OK && it.item in grants && (it.item != Item.AUTOSTART || Device.isXiaomi) }.map { it.item }
+
+    /** Grants [items] one after the other through Shizuku. @return those the system refused. */
+    suspend fun grant(ctx: Context, items: List<Item>): List<Item> = withContext(Dispatchers.IO) {
+        if (ShizukuWatch.state(ctx, 1_500) != ShizukuWatch.State.READY) return@withContext items
+        Graph.recorder.shizuku.recompute()
+        val s = withTimeoutOrNull(6_000) { Graph.recorder.shizuku.service.first { it != null } } ?: return@withContext items
+        items.filter { i ->
+            val said = runCatching { s.setUp(grants.getValue(i)) }.getOrElse { it.javaClass.simpleName + " " + it.message }
+            Journal.add("setup", "$i: " + said.ifEmpty { "granted" })
+            said.isNotEmpty()
+        }
+    }
+
     suspend fun check(ctx: Context): List<Check> = buildList {
         fun put(i: Item, ok: Boolean, otherwise: Status = Status.MISSING) = add(Check(i, if (ok) Status.OK else otherwise))
         put(Item.DEFAULT_APP, isDefaultApp(ctx))
         put(Item.PERMISSIONS, missingPermissions(ctx).isEmpty())
+        if (Device.heldBack(ctx)) add(Check(Item.RESTRICTED, restricted(ctx)))
         put(Item.FULL_SCREEN, canUseFullScreen(ctx))
         if (Device.isXiaomi) {
             val p = Device.xiaomiPopupsAllowed(ctx)

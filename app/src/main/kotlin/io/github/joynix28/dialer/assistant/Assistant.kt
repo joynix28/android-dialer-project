@@ -2,16 +2,23 @@
 package io.github.joynix28.dialer.assistant
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.StringRes
+import dev.lyo.callrec.aidl.IRecorderService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.CallSummary
+import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Prompts
 import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.core.AssistantAuto
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.system.Notices
@@ -33,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -48,9 +56,13 @@ data class AssistantUi(
     val listening: Boolean = false,
     val urgent: String? = null,
     val problem: Problem? = null,
+    /** Nobody has confirmed yet that callers hear the assistant on this phone. */
+    val asking: Boolean = false,
 ) {
-    enum class Phase { IDLE, CONNECTING, SPEAKING, HEARING, THINKING, FAILED }
-    enum class Problem(@StringRes val text: Int) { PHONE(R.string.assistant_no_phone), SHIZUKU(R.string.assistant_no_shizuku), SERVICE(R.string.assistant_no_service) }
+    enum class Phase { IDLE, PREPARING, CONNECTING, SPEAKING, HEARING, THINKING, FAILED }
+    enum class Problem(@StringRes val text: Int) {
+        PHONE(R.string.assistant_no_phone), SHIZUKU(R.string.assistant_no_shizuku), SERVICE(R.string.assistant_no_service), VOICE(R.string.assistant_no_voice)
+    }
     data class Line(val assistant: Boolean, val text: String, val done: Boolean = true)
 }
 
@@ -71,26 +83,36 @@ internal interface Stage {
 
 /**
  * Answers in the user's place: says it is a machine, asks who calls and why, writes everything down
- * as it goes, and hands the line back at any moment.
+ * as it goes, and hands the line back at any moment. The user hears nothing of it unless they ask.
  *
- * It needs Shizuku and a phone that lets the system replace the microphone during a call. Whether
- * this phone does is only certain after a first real call; until then nothing is taken automatically.
+ * It needs Shizuku and a phone that lets the system replace the microphone during a call. Only a
+ * person on the line can say whether the voice arrives: during the first calls the screen asks, and
+ * each "no" tries another way, see CallBridge. When none is left the assistant is withdrawn.
  */
 class Assistant(private val ctx: Context, private val scope: CoroutineScope, private val settings: Settings) {
     private val _ui = MutableStateFlow(AssistantUi())
     val ui: StateFlow<AssistantUi> = _ui
 
-    /** Switched on, with a service to think with. */
-    val offered: StateFlow<Boolean> = combine(settings.assistant.flow, settings.aiProvider.flow, Graph.keys.known) { on, p, k -> on && AiClient.ready(p, k) }
-        .stateIn(scope, SharingStarted.Eagerly, settings.assistant.value && AiClient.ready(settings.aiProvider.value, Graph.keys.known.value))
+    /** Switched on, with a service to think with, on a phone that did not refuse. */
+    val offered: StateFlow<Boolean> = combine(settings.assistant.flow, settings.aiProvider.flow, Graph.keys.known, settings.assistantRefused.flow) { on, p, k, no -> on && AiClient.ready(p, k) && possible(no) }
+        .stateIn(scope, SharingStarted.Eagerly, settings.assistant.value && AiClient.ready(settings.aiProvider.value, Graph.keys.known.value) && possible(settings.assistantRefused.value))
 
     private val voice by lazy { Voice(ctx) }
     private var job: Job? = null
-    private var bridge: Bridge? = null
+    /** The way into the call now in use; replaced while the conversation goes on when it turns out to be deaf. */
+    private val bridge = MutableStateFlow<Bridge?>(null)
+    private val tried = HashSet<Int>()
+    private var way = 0
     private var stage: Line? = null
     private var number = ""
     private var name: String? = null
     private var startedAt = 0L
+
+    /** @param muted the call's usual mute also stays on: safest for the room, but some phones then silence the assistant with it. */
+    private class Way(val code: Int, val muted: Boolean)
+
+    /** From the best to the last resort, see CallBridge. The first three also take the earpiece off the line. */
+    private val ways = listOf(Way(0, true), Way(10, false), Way(11, false), Way(2, true), Way(3, true))
 
     val locale: java.util.Locale get() = ctx.resources.configuration.locales[0]
 
@@ -103,14 +125,17 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
     /** While it rings: everything slow is done before the call is answered. */
     fun prepare() {
-        if (!offered.value || !supported()) return
-        Graph.recorder.shizuku.recompute()
-        scope.launch(Dispatchers.IO) { runCatching { voice.say(greeting(), locale) } }
+        if (!offered.value) return
+        scope.launch(Dispatchers.IO) { runCatching { service() }; runCatching { voice.say(greeting(), locale, keep = true) } }
     }
 
-    /** False once a real call showed that this phone, with this system version, plays the voice elsewhere. */
-    fun supported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && settings.assistantRefused.value != Build.FINGERPRINT
+    /** False once real calls showed that this phone, with this system version, keeps the voice for itself. */
+    private fun possible(refused: String): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refused != Build.FINGERPRINT
+    fun supported(): Boolean = possible(settings.assistantRefused.value)
     fun proven(): Boolean = settings.assistantProven.value == Build.FINGERPRINT
+
+    /** Starts over: another version of the app, or of the phone, may do better. */
+    fun tryAgain() { settings.assistantRefused.value = ""; settings.assistantWay.value = 0 }
 
     fun takesAlone(c: UiCall): Boolean {
         if (!offered.value || !proven() || c.emergency || c.hidden && settings.assistantAuto.value != AssistantAuto.UNKNOWN) return false
@@ -121,56 +146,173 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         }
     }
 
+    /** What is missing on this phone, null when nothing is. Used by the settings page and before every call. */
+    suspend fun missing(): AssistantUi.Problem? = when {
+        !supported() -> AssistantUi.Problem.PHONE
+        AiClient.current() == null -> AssistantUi.Problem.SERVICE
+        service() == null -> AssistantUi.Problem.SHIZUKU
+        voice.say(greeting(), locale, keep = true) == null -> AssistantUi.Problem.VOICE
+        else -> null
+    }
+
+    /** Plays the greeting on this phone, as callers will hear it. @return false when no voice can say it. */
+    suspend fun preview(): Boolean {
+        val (pcm, rate) = voice.say(greeting(), locale, keep = true) ?: return false
+        withContext(Dispatchers.IO) {
+            val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
+            try { t.write(pcm, 0, pcm.size); t.play(); delay(pcm.size * 1000L / rate + 200) } finally { t.release() }
+        }
+        return true
+    }
+
+    private suspend fun service(): IRecorderService? {
+        if (!Graph.recorder.privilegedSupported || ShizukuWatch.state(ctx, 1_500) != ShizukuWatch.State.READY) return null
+        Graph.recorder.shizuku.recompute()
+        return withTimeoutOrNull(5_000) { Graph.recorder.shizuku.service.first { it != null } }
+    }
+
+    /** Main thread. */
     fun take(callId: String) {
         val c = CallManager.ui.value.calls.firstOrNull { it.id == callId } ?: return
-        if (_ui.value.active) return
-        if (!supported()) { byText(c); return }
+        if (_ui.value.active || _ui.value.phase == AssistantUi.Phase.PREPARING) return
         number = c.number
         name = c.name
         startedAt = System.currentTimeMillis()
-        _ui.value = AssistantUi(active = true, callId = callId, phase = AssistantUi.Phase.CONNECTING)
-        CallManager.answer(callId)
+        _ui.value = AssistantUi(callId = callId, phase = AssistantUi.Phase.PREPARING)
         job = scope.launch {
-            try { hold(callId) } catch (e: CancellationException) { throw e } catch (t: Throwable) { fail(AssistantUi.Problem.SERVICE) }
+            try {
+                // Checked while it still rings: nobody should be left in silence with an assistant that cannot speak.
+                val why = missing()
+                if (why != null) {
+                    Journal.add("assistant", "not answered: $why")
+                    _ui.value = AssistantUi(callId = callId, phase = AssistantUi.Phase.FAILED, problem = why)
+                    return@launch
+                }
+                withContext(Dispatchers.Main) {
+                    if (CallManager.ui.value.calls.none { it.id == callId && it.phase == CallPhase.RINGING }) { _ui.value = AssistantUi(); return@withContext }
+                    _ui.update { it.copy(active = true, phase = AssistantUi.Phase.CONNECTING, asking = !proven()) }
+                    CallManager.answer(callId)
+                }
+                if (_ui.value.active) hold(callId)
+            } catch (e: CancellationException) { throw e } catch (t: Throwable) {
+                Journal.add("assistant", "stopped: ${t.javaClass.simpleName} ${t.message}")
+                fail(AssistantUi.Problem.SERVICE)
+            }
         }
-    }
-
-    /** Phones that keep their call audio to themselves: the question goes by message. */
-    private fun byText(c: UiCall) {
-        val text = ctx.getString(R.string.assistant_sms)
-        if (c.canReplyByText) CallManager.decline(c.id, text) else CallManager.decline(c.id)
     }
 
     private suspend fun hold(callId: String) = coroutineScope {
         withTimeoutOrNull(8_000) { CallManager.ui.first { u -> u.calls.any { it.id == callId && it.phase == CallPhase.ACTIVE } } } ?: run { reset(); return@coroutineScope }
-        // Before anything is said: the caller must never hear the room.
-        CallManager.setMuted(true)
-        CallManager.useEarpiece()
-        if (ShizukuWatch.state(ctx, 1_500) != ShizukuWatch.State.READY) { fail(AssistantUi.Problem.SHIZUKU); return@coroutineScope }
-        Graph.recorder.shizuku.recompute()
-        val service = withTimeoutOrNull(5_000) { Graph.recorder.shizuku.service.first { it != null } }
-        if (service == null) { fail(AssistantUi.Problem.SHIZUKU); return@coroutineScope }
-        val b = Bridge(service)
-        bridge = b
-        if (!withContext(Dispatchers.IO) { b.open() }) { settings.assistantRefused.value = Build.FINGERPRINT; fail(AssistantUi.Problem.PHONE); return@coroutineScope }
+        // Before anything else: the caller must never hear the room, nor the user the caller.
+        withContext(Dispatchers.Main) { CallManager.setMuted(true) }
+        hush(true)
+        val service = service() ?: run { fail(AssistantUi.Problem.SHIZUKU); return@coroutineScope }
+        tried.clear()
+        if (!connect(service, settings.assistantWay.value)) { refuse(service); return@coroutineScope }
 
-        val l = Line(b, callId)
+        val l = Line(callId)
         stage = l
         val hello = greeting()
         l.told(hello, true)
-        voice.say(hello, locale)?.let { l.play(it.first, it.second) }
-        settings.assistantProven.value = Build.FINGERPRINT
+        val sound = voice.say(hello, locale, keep = true)
+        sound?.let { l.play(it.first, it.second) }
 
         val frames = Channel<ShortArray>(1_500, BufferOverflow.DROP_OLDEST)
-        launch(Dispatchers.IO) { b.listen { f -> l.level(f); frames.trySend(f) }; frames.close() }
+        launch(Dispatchers.IO) {
+            var b = bridge.value
+            while (b != null) {
+                b.listen { f -> l.level(f); frames.trySend(f) }
+                val old = b
+                // Closed on purpose to try another way in: the next one follows at once.
+                b = withTimeoutOrNull(6_000) { bridge.first { it !== old } }
+            }
+            frames.close()
+        }
         launch { watch(l) }
         val prompt = Prompts.assistant(settings.assistantName.value.trim(), settings.assistantQuestion.value.trim(), hello, locale, name, LocalDateTime.now())
         val client = AiClient.current() ?: throw IllegalStateException("no service")
-        val key = Graph.keys.get(io.github.joynix28.dialer.ai.Keys.Name.GEMINI)
-        // Gemini listens and speaks by itself; if that door is closed, the slower way still works.
-        val live = settings.aiProvider.value == AiProvider.GEMINI && key != null && runCatching { LiveEngine(key!!, prompt).run(frames, l) }.onFailure { if (it is CancellationException) throw it }.isSuccess
-        if (!live) StepEngine(client, prompt, hello, locale.language).run(frames, l)
+        val key = Graph.keys.get(Keys.Name.GEMINI)
+        // Gemini listens and speaks by itself; if that door is closed, or closes on the way, the slower way still works.
+        val done = settings.aiProvider.value == AiProvider.GEMINI && key != null &&
+            runCatching { LiveEngine(key, prompt).run(frames, l) }.onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}") }.getOrDefault(false)
+        if (!done) StepEngine(client, prompt, past(), locale.language).run(frames, l)
     }
+
+    private fun past(): List<Pair<String, String>> = _ui.value.lines.filter { it.text.isNotBlank() }.map { (if (it.assistant) "assistant" else "user") to it.text }
+
+    // --- The way into the call
+
+    /** Tries the remembered way first, then the others. */
+    private suspend fun connect(service: IRecorderService, first: Int): Boolean = withContext(Dispatchers.IO) {
+        for (i in ways.indices) {
+            val w = (first + i) % ways.size
+            if (!tried.add(w)) continue
+            val b = Bridge(ctx, service)
+            if (!b.open(ways[w].code)) continue
+            way = w
+            withContext(Dispatchers.Main) { CallManager.setMuted(ways[w].muted || !b.redirected) }
+            b.aloud = _ui.value.listening
+            val old = bridge.value
+            bridge.value = b
+            old?.forget()
+            return@withContext true
+        }
+        false
+    }
+
+    /** The answer of the person on the line: do they hear the assistant? */
+    fun heard(yes: Boolean) {
+        Journal.add("assistant", "way $way ${if (yes) "heard" else "not heard"}, ${bridge.value?.info().orEmpty()}")
+        if (yes) {
+            settings.assistantWay.value = way
+            settings.assistantProven.value = Build.FINGERPRINT
+            _ui.update { it.copy(asking = false) }
+            return
+        }
+        val l = stage ?: return
+        scope.launch {
+            val hello = voice.say(greeting(), locale, keep = true)
+            // One more second in this way, to write down whether the voice reached the modem at all.
+            l.interrupted()
+            hello?.let { l.play(it.first, it.second) }
+            withContext(Dispatchers.IO) { delay(250); bridge.value?.let { Journal.add("assistant", "way $way leaves the phone at ${it.uplink()}") } }
+            l.interrupted()
+            val service = service()
+            if (service == null) { fail(AssistantUi.Problem.SHIZUKU); return@launch }
+            if (!connect(service, way + 1)) { refuse(service); return@launch }
+            hello?.let { l.play(it.first, it.second) }
+        }
+    }
+
+    private fun refuse(service: IRecorderService) {
+        // A service that died in the middle says nothing about the phone.
+        if (!runCatching { service.asBinder().pingBinder() }.getOrDefault(false)) { fail(AssistantUi.Problem.SHIZUKU); return }
+        settings.assistantRefused.value = Build.FINGERPRINT
+        settings.assistantProven.value = ""
+        fail(AssistantUi.Problem.PHONE)
+    }
+
+    /** The call's own volume at its lowest: whatever the phone still lets through stays inaudible. */
+    private fun hush(on: Boolean) {
+        val am = ctx.getSystemService(AudioManager::class.java) ?: return
+        val held = settings.heldVolume
+        runCatching {
+            if (on) {
+                if (held.value < 0) held.value = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, am.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL), 0)
+            } else if (held.value >= 0) {
+                am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, held.value, 0)
+                held.value = -1
+            }
+        }
+    }
+
+    /** At start: the app was stopped while the assistant held the volume down. */
+    fun recover() { if (settings.heldVolume.value >= 0 && !_ui.value.active) hush(false) }
+
+    // --- Limits
 
     /** Silence and time limits, whatever the engine does. */
     private suspend fun watch(l: Line) {
@@ -180,19 +322,22 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         while (true) {
             delay(500)
             val now = SystemClock.elapsedRealtime()
-            val calm = now - maxOf(l.lastVoice, bridge?.until ?: 0L)
+            val calm = now - maxOf(l.lastVoice, bridge.value?.until ?: 0L)
             if (l.lastVoice > asked) asked = 0L
+            // During the first calls people compare two phones: silence means nothing then.
+            val patient = if (_ui.value.asking) 30_000L else 0L
             when {
                 now - t0 > limit -> { l.sayNow(ctx.getString(R.string.assistant_time_up)); l.end(); return }
-                calm > 14_000 && asked == 0L -> { asked = now; l.sayNow(ctx.getString(R.string.assistant_still_there)) }
+                calm > 14_000 + patient && asked == 0L -> { asked = now; l.sayNow(ctx.getString(R.string.assistant_still_there)) }
                 asked > 0L && now - asked > 12_000 && calm > 9_000 -> { l.sayNow(ctx.getString(R.string.assistant_goodbye)); l.end(); return }
             }
         }
     }
 
     private fun fail(p: AssistantUi.Problem) {
+        Journal.add("assistant", "failed: $p, ${bridge.value?.info().orEmpty()}")
         stopWork()
-        _ui.value = _ui.value.copy(phase = AssistantUi.Phase.FAILED, problem = p)
+        _ui.update { it.copy(phase = AssistantUi.Phase.FAILED, problem = p, asking = false, listening = false) }
         // The caller waits in silence: the user has to know at once.
         Notices.urgent(ctx, name, number, ctx.getString(p.text) + " " + ctx.getString(R.string.assistant_take_it))
     }
@@ -200,10 +345,13 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     private fun stopWork() {
         job?.cancel()
         job = null
-        val b = bridge
-        bridge = null
+        val b = bridge.value
+        bridge.value = null
         stage = null
-        if (b != null) scope.launch(Dispatchers.IO) { b.close() }
+        if (b != null) {
+            Journal.add("assistant", "closed after ${(System.currentTimeMillis() - startedAt) / 1000} s, ${b.info()}")
+            scope.launch(Dispatchers.IO) { b.close(); hush(false) }
+        } else hush(false)
     }
 
     private fun reset() { stopWork(); _ui.value = AssistantUi() }
@@ -212,12 +360,25 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
     fun takeOver() {
         if (!_ui.value.active) return
+        val aloud = _ui.value.listening
         stopWork()
         CallManager.setMuted(false)
-        _ui.value = _ui.value.copy(active = false, phase = AssistantUi.Phase.IDLE)
+        // Somebody who was listening on the loudspeaker goes on so.
+        if (!aloud) CallManager.useEarpiece()
+        _ui.update { it.copy(active = false, phase = AssistantUi.Phase.IDLE, listening = false) }
     }
 
-    fun listen(on: Boolean) { CallManager.setSpeaker(on); _ui.value = _ui.value.copy(listening = on) }
+    /** Both voices on the loudspeaker, or in the headset when there is one. Nothing is heard before this. */
+    fun listen(on: Boolean) {
+        CallManager.setSpeaker(on)
+        // Each output has its own volume. It is given back once and not taken again: the earpiece stays off the line anyway.
+        if (on) hush(false)
+        bridge.value?.aloud = on
+        _ui.update { it.copy(listening = on) }
+    }
+
+    /** The message on the ringing screen has been read. */
+    fun dismiss() { if (!_ui.value.active && _ui.value.phase == AssistantUi.Phase.FAILED) _ui.value = AssistantUi() }
 
     /** Words typed by the user, spoken by the assistant. */
     fun say(text: String) { val l = stage ?: return; scope.launch { l.interrupted(); l.sayNow(text) } }
@@ -242,7 +403,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
     // --- The line, as engines see it
 
-    private inner class Line(private val b: Bridge, private val callId: String) : Stage {
+    private inner class Line(private val callId: String) : Stage {
         @Volatile var lastVoice = SystemClock.elapsedRealtime()
         private var noise = 200f
 
@@ -251,9 +412,9 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
             if (r > maxOf(noise * 3, 300f)) lastVoice = SystemClock.elapsedRealtime() else noise = noise * 0.97f + r * 0.03f
         }
 
-        override val speaking: Boolean get() = b.until > SystemClock.elapsedRealtime()
-        override fun play(pcm: ShortArray, rate: Int) { b.say(Pcm.resample(pcm, rate, Bridge.RATE)); phase(AssistantUi.Phase.SPEAKING) }
-        override fun interrupted() { b.flush() }
+        override val speaking: Boolean get() = (bridge.value?.until ?: 0L) > SystemClock.elapsedRealtime()
+        override fun play(pcm: ShortArray, rate: Int) { bridge.value?.say(Pcm.resample(pcm, rate, Bridge.RATE)); phase(AssistantUi.Phase.SPEAKING) }
+        override fun interrupted() { bridge.value?.flush() }
         override fun heard(text: String, done: Boolean) { line(false, text, done); phase(if (done) AssistantUi.Phase.THINKING else AssistantUi.Phase.HEARING) }
         override fun told(text: String, done: Boolean) = line(true, text, done)
         override fun thinking() = phase(AssistantUi.Phase.THINKING)
@@ -263,7 +424,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
         override fun urgent(reason: String) {
             if (_ui.value.urgent != null) return
-            _ui.value = _ui.value.copy(urgent = reason)
+            _ui.update { it.copy(urgent = reason) }
             Notices.urgent(ctx, name, number, reason)
         }
 
@@ -273,19 +434,19 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
                 while (speaking && left > 0) { delay(100); left -= 100 }
                 delay(500)
                 // Taken over in the meantime: it is the user's call now.
-                if (_ui.value.active && _ui.value.callId == callId) CallManager.hangUp(callId)
+                withContext(Dispatchers.Main) { if (_ui.value.active && _ui.value.callId == callId) CallManager.hangUp(callId) }
             }
         }
 
-        private fun phase(p: AssistantUi.Phase) { if (_ui.value.active) _ui.value = _ui.value.copy(phase = p) }
+        private fun phase(p: AssistantUi.Phase) = _ui.update { if (it.active) it.copy(phase = p) else it }
 
         /** Text arrives in pieces: an unfinished line grows until it is done. */
-        @Synchronized private fun line(assistant: Boolean, text: String, done: Boolean) {
-            val l = _ui.value.lines.toMutableList()
+        private fun line(assistant: Boolean, text: String, done: Boolean) = _ui.update { u ->
+            val l = u.lines.toMutableList()
             val last = l.lastOrNull()
             if (last != null && !last.done && last.assistant == assistant) l[l.lastIndex] = last.copy(text = last.text + text, done = done)
-            else { if (text.isBlank()) return; if (last != null && !last.done) l[l.lastIndex] = last.copy(done = true); l += AssistantUi.Line(assistant, text.trimStart(), done) }
-            _ui.value = _ui.value.copy(lines = l)
+            else { if (text.isBlank()) return@update u; if (last != null && !last.done) l[l.lastIndex] = last.copy(done = true); l += AssistantUi.Line(assistant, text.trimStart(), done) }
+            u.copy(lines = l)
         }
     }
 }

@@ -13,8 +13,36 @@ class VCard(
     val empty: Boolean get() = name.isBlank() && phones.isEmpty() && emails.isEmpty()
 }
 
-/** Reads .vcf files, versions 2.1 to 4.0, as written by phones, Google, iCloud and Outlook. Pure code. */
+/** Reads .vcf files, versions 2.1 to 4.0, as written by phones, Google, iCloud and Outlook, and writes version 3.0. Pure code. */
 object VCards {
+
+    fun write(v: VCard): String = buildString {
+        fun esc(t: String) = t.replace("\\", "\\\\").replace("\r", "").replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;")
+        // Lines of 75 bytes at most, the next one begins with a space. A letter is never cut in two.
+        fun put(l: String) {
+            var used = 0
+            for (c in l.codePoints().toArray()) {
+                val t = String(Character.toChars(c))
+                val size = t.toByteArray().size
+                if (used + size > 74) { append("\r\n "); used = 1 }
+                append(t); used += size
+            }
+            append("\r\n")
+        }
+        fun type(k: VCard.Kind) = when (k) { VCard.Kind.MOBILE -> "CELL"; VCard.Kind.HOME -> "HOME"; VCard.Kind.WORK -> "WORK" }
+        put("BEGIN:VCARD")
+        put("VERSION:3.0")
+        put("N:" + esc(v.family.orEmpty()) + ";" + esc(v.given ?: if (v.family == null) v.name else "") + ";;;")
+        put("FN:" + esc(v.name))
+        v.phones.forEach { (n, k) -> put("TEL;TYPE=" + type(k) + ":" + esc(n)) }
+        v.emails.forEach { (n, k) -> put("EMAIL;TYPE=" + (if (k == VCard.Kind.WORK) "WORK" else "HOME") + ":" + esc(n)) }
+        if (v.company.isNotBlank()) put("ORG:" + esc(v.company))
+        if (v.address.isNotBlank()) put("ADR;TYPE=HOME:;;" + esc(v.address) + ";;;;")
+        if (v.birthday.isNotBlank()) put("BDAY:" + v.birthday)
+        if (v.note.isNotBlank()) put("NOTE:" + esc(v.note))
+        v.photo?.let { put("PHOTO;ENCODING=b;TYPE=JPEG:" + Base64.getEncoder().encodeToString(it)) }
+        put("END:VCARD")
+    }
 
     private class Line(val name: String, val params: Map<String, String>, val value: String)
 

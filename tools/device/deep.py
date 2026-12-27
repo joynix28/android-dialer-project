@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""What the tour of run.py cannot see on a plain emulator: a phone with a Google account that receives
+new contacts, Shizuku, an AI service, a recorded call and its summary, the assistant.
+
+Usage: deep.py <apk> <output folder> <shizuku.apk>
+The Google account is a row in the emulator's own database and the AI service is fake_google.py:
+nothing here talks to anybody.
+"""
+import json, os, re, subprocess, sys, time
+from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, see, settle, sh, shot, slide, tab, tap, tree
+import run
+
+SHIZUKU = sys.argv[3]
+HOST = "generativelanguage.googleapis.com"
+ACCOUNT = "essai.joynix@example.com"
+LOG = "google.log"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def root():
+    adb("root"); time.sleep(3); adb("wait-for-device")
+
+
+def booted():
+    for _ in range(90):
+        if sh("getprop sys.boot_completed").strip() == "1" and "com.android.systemui" in sh("dumpsys window | grep mCurrentFocus") + sh("pidof com.android.systemui") or sh("pidof com.android.systemui").strip():
+            break
+        time.sleep(2)
+    time.sleep(12)
+    sh("settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent 82; wm dismiss-keyguard")
+
+
+def openssl(*a):
+    subprocess.run(["openssl", *a], check=True, capture_output=True)
+
+
+def world():
+    """A Google account in the phone, and the fake service behind Google's name. Both need the system stopped."""
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=Joynix test CA", "-addext", "basicConstraints=critical,CA:TRUE")
+    openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "srv.key", "-out", "srv.csr", "-subj", "/CN=" + HOST)
+    open("san.txt", "w").write("subjectAltName=DNS:" + HOST)
+    openssl("x509", "-req", "-in", "srv.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "30", "-extfile", "san.txt", "-out", "srv.pem")
+    name = subprocess.run(["openssl", "x509", "-in", "ca.pem", "-subject_hash_old", "-noout"], capture_output=True, text=True).stdout.strip() + ".0"
+    subprocess.Popen(["sudo", sys.executable, f"{HERE}/fake_google.py", "srv.pem", "srv.key", LOG])
+    root()
+    open("hosts", "w").write("127.0.0.1 localhost\n::1 ip6-localhost\n10.0.2.2 " + HOST + "\n")
+    adb("push", "hosts", "/data/local/tmp/hosts"); adb("push", "ca.pem", "/data/local/tmp/" + name)
+    sh("stop"); time.sleep(4)
+    print(sh(f"""
+      chmod 644 /data/local/tmp/hosts; chcon u:object_r:system_file:s0 /data/local/tmp/hosts; mount --bind /data/local/tmp/hosts /system/etc/hosts
+      mkdir -p /data/local/tmp/ca; cp /apex/com.android.conscrypt/cacerts/* /data/local/tmp/ca/; cp /data/local/tmp/{name} /data/local/tmp/ca/
+      chown -R root:root /data/local/tmp/ca; chmod 755 /data/local/tmp/ca; chmod 644 /data/local/tmp/ca/*; chcon -R u:object_r:system_security_cacerts_file:s0 /data/local/tmp/ca
+      mount --bind /data/local/tmp/ca /apex/com.android.conscrypt/cacerts; mount --bind /data/local/tmp/ca /system/etc/security/cacerts
+      ls /apex/com.android.conscrypt/cacerts | grep {name}; tail -1 /system/etc/hosts
+      sqlite3 /data/system_ce/0/accounts_ce.db "insert or ignore into accounts(name,type,password) values('{ACCOUNT}','com.google','')"
+      sqlite3 /data/system_de/0/accounts_de.db "insert or ignore into accounts(_id,name,type) select 1,'{ACCOUNT}','com.google'"
+      sqlite3 /data/system_de/0/accounts_de.db "select _id,name,type from accounts"
+    """).strip())
+    sh("start"); booted()
+    print("  account:", sh("dumpsys account | grep -m2 'Account {'").strip())
+    print("  service:", sh(f"ping -c1 -W1 {HOST} | head -1").strip())
+
+
+def contacts():
+    """Android 16 and later refuse contacts meant for the phone itself when an online account is the place for new ones."""
+    print("  default:", sh(f"content call --uri content://com.android.contacts --method setDefaultAccountForNewContacts --extra key_default_account_state:i:3 --extra account_name:s:{ACCOUNT} --extra account_type:s:com.google").strip()[-300:])
+    said = sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_name:n: --bind account_type:n: 2>&1").strip()
+    refused = "Cannot" in said
+    print("  the phone refuses its own memory:", refused, "|", said[:220].replace("\n", " "))
+    if not refused:
+        print("  (this Android does not have the rule: the rest still tests the forms)")
+    launch(); tap("Masquer le clavier", must=False, tries=1)
+    tab("Contacts"); tap("Nouveau contact", must=False) or tap("Ajouter", must=False); time.sleep(1)
+    tap("Prénom"); sh("input text Zelda"); tap("Téléphone", exact=True, must=False); sh("input text 0639980011"); sh("input keyevent 111")
+    shot("new-contact"); tap("Enregistrer", exact=True, wait=3); shot("contact-saved")
+    rows = sh("content query --uri content://com.android.contacts/raw_contacts --projection display_name:account_name:account_type:deleted")
+    line = next((l for l in rows.splitlines() if "Zelda" in l), "")
+    print("  saved:", line)
+    if not line:
+        problems.append("a new contact was not saved on a phone with a Google account")
+    elif refused and ACCOUNT not in line:
+        problems.append("the new contact is not in the account the phone chose: " + line)
+    # Changing it, then the file.
+    back(2); launch(); tab("Contacts"); tap("Zelda", must=False); tap("Modifier", must=False); tap("Société", must=False) ; sh("input text Atelier"); sh("input keyevent 111")
+    tap("Enregistrer", exact=True, wait=3); shot("contact-changed")
+    if "Atelier" not in sh("content query --uri content://com.android.contacts/data --projection data1 --where \"mimetype='vnd.android.cursor.item/organization'\""):
+        problems.append("changing a contact did not work")
+    launch(); tab("Plus"); tap("Importer et exporter", exact=True); time.sleep(1); shot("transfer")
+    tap("Importer un fichier", exact=True, wait=3)
+    if not tap("contacts.vcf", must=False, tries=2, wait=5):
+        tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=5)
+    shot("vcf-imported")
+    rows = sh("content query --uri content://com.android.contacts/raw_contacts --projection display_name:account_type")
+    if "Camille" not in rows:
+        problems.append("importing a .vcf did not work on a phone with a Google account")
+    tap("Importer", exact=True, wait=6, must=False); shot("google-import")
+    sh("rm -f /sdcard/Download/contacts-*.vcf")
+    tap("Enregistrer", exact=True, wait=3); tap("SAVE", must=False, wait=6) or tap("Save", must=False, wait=6); shot("exported")
+    name = sh("ls /sdcard/Download/ | grep '^contacts-' | head -1").strip()
+    cards = sh(f"grep -c BEGIN:VCARD /sdcard/Download/{name}").strip() if name else "0"
+    people = sh("content query --uri content://com.android.contacts/contacts --projection _id").count("_id=")
+    print(f"  exported {cards} of {people}")
+    if cards != str(people):
+        problems.append(f"export: {cards} people in the file instead of {people}")
+
+
+def shizuku():
+    adb("install", "-r", SHIZUKU, timeout=180)
+    lib = re.sub(r"base\.apk$", "", sh("pm path moe.shizuku.privileged.api").strip().split("\n")[0].replace("package:", "")) + "lib/x86_64/libshizuku.so"
+    adb("unroot"); time.sleep(4); adb("wait-for-device")
+    print("  start:", sh(lib, timeout=40).strip()[-160:])
+    time.sleep(3); root()
+    print("  server:", sh("ps -A -o USER,NAME | grep shizuku").strip())
+    for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
+        sh(f"appops set {PKG} {op} deny")
+    sh(f"am force-stop {PKG}"); launch(); tab("Plus"); time.sleep(1)
+    sh("input swipe 540 1800 540 500 300"); time.sleep(1)
+    tap("Vérifier l'installation"); shot("health")
+    sh("input swipe 540 1900 540 600 300"); time.sleep(1); tap("Tester", lowest=True, wait=3, must=False); shot("shizuku-question")
+    tap("Allow all the time", must=False, wait=3) or tap("Autoriser", must=False, wait=3); time.sleep(3); shot("shizuku-allowed")
+    back(); tab("Plus", must=False); tap("Vérifier l'installation", must=False); time.sleep(2); shot("health-quick")
+    if tap("Autoriser en un geste", wait=8):
+        shot("health-granted")
+        for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
+            got = sh(f"appops get {PKG} {op}").strip().replace("\n", " ")
+            print("  ", op, got)
+            if op != "SYSTEM_ALERT_WINDOW" and "allow" not in got:
+                problems.append(f"Shizuku did not grant {op}: {got}")
+        print("   battery:", PKG in sh("cmd deviceidle whitelist"))
+    print("  user service:", sh("ps -A -o USER,NAME | grep recorder").strip())
+
+
+def key(text):
+    """Types into the key field of the AI page."""
+    tap("Collez votre clé", must=False) or tap("Une autre clé")
+    sh(f"input text {text}"); sh("input keyevent 111"); time.sleep(1)
+    tap("Enregistrer et vérifier", wait=2)
+
+
+def ai():
+    launch(); tab("Plus"); time.sleep(1); sh("input swipe 540 1700 540 700 300"); time.sleep(1)
+    tap("Intelligence artificielle", exact=True); shot("ai-empty")
+    key("AIzaWRONG0000000000"); shot("ai-consent"); tap("J'ai compris", must=False, wait=5); time.sleep(4); shot("ai-refused")
+    see("API key not valid")
+    key("AIzaTEST0000000000"); time.sleep(6); shot("ai-ready"); see("gemini-3.8-flash")
+    tap("Enregistrer tous les appels", wait=2); tap("J'ai compris", must=False, wait=2) or tap("Accepter", must=False, wait=2); shot("ai-record-all")
+
+
+def summary():
+    settle(); launch(); back()
+    gsm("call 0639981240"); time.sleep(6); slide(must=False)
+    if not active():
+        gsm("accept 0639981240")
+    time.sleep(4); shot("recording")
+    time.sleep(12); gsm("cancel 0639981240"); time.sleep(2.5); shot("after-call-working"); time.sleep(8); shot("after-call-summary")
+    log = open(LOG).read() if os.path.exists(LOG) else ""
+    sent = [json.loads(l) for l in log.splitlines() if '"sound"' in l and '"mime": "audio' in l]
+    print("  sent:", sent[-1:])
+    if not sent:
+        problems.append("the recording never reached the AI service")
+    sh("cmd statusbar expand-notifications"); time.sleep(2); shot("summary-notification"); see("Rendez-vous chez le dentiste")
+    sh("cmd statusbar collapse"); time.sleep(1)
+    launch(); tab("Plus"); tap("Enregistrements", exact=True, must=False); time.sleep(1); shot("recordings-summary")
+
+
+def assistant():
+    launch(); tab("Plus"); tap("Assistant", exact=True); time.sleep(2); shot("assistant-page")
+    tap("Lire", exact=True, wait=9, must=False); shot("assistant-voice")
+    sh("input swipe 540 700 540 1900 300"); time.sleep(1)
+    tap("Proposer l'assistant quand le téléphone sonne", wait=2); shot("assistant-on")
+    settle(); back(2)
+    gsm("call 0199004518"); time.sleep(6); shot("ringing-assistant")
+    tap("Assistant", exact=True, wait=1.5); shot("assistant-0")
+    for i in range(1, 7):
+        time.sleep(1.5); shot(f"assistant-{i}")
+        print("   mode:", " ".join(re.findall(r"- (?:Requested|Actual) mode = \w+|mMode\w* *[=:] *\w+", sh("dumpsys audio | grep -i mode | head -30")))[:300])
+    print("  in call:", active())
+    gsm("cancel 0199004518"); time.sleep(5)
+    print("   mode after:", " ".join(re.findall(r"- (?:Requested|Actual) mode = \w+", sh("dumpsys audio | grep -i mode | head -30"))))
+    shot("assistant-end")
+
+
+def report():
+    launch(); tab("Plus"); time.sleep(1); sh("input swipe 540 1900 540 500 300"); time.sleep(1); sh("input swipe 540 1900 540 500 300"); time.sleep(1)
+    tap("Tests", must=False); time.sleep(3)
+    text = sh(f"run-as {PKG} cat files/journal.txt 2>/dev/null || cat /data/data/{PKG}/files/journal.txt")
+    print("---- journal ----\n" + text)
+    open(f"{OUT}/journal.txt", "w").write(text)
+
+
+def main():
+    root()
+    adb("push", APK, "/data/local/tmp/app.apk")
+    world()
+    # As if downloaded with a browser: Android then holds the restricted settings back.
+    print(sh("pm install -r -g --package-source 4 /data/local/tmp/app.apk", timeout=240).strip())
+    for k in ("window_animation_scale", "transition_animation_scale"):
+        sh(f"settings put global {k} 0")
+    run.animations(True)
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR; cmd role add-role-holder --user 0 android.app.role.DIALER {PKG}")
+    run.france(); run.vcard(); adb("logcat", "-c")
+    launch()
+    for _ in range(8):
+        if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1)):
+            break
+    tap("Démarrer", must=False)
+    for part in (contacts, shizuku, ai, summary, assistant, report):
+        print("==", part.__name__, flush=True)
+        try:
+            part()
+        except Exception as e:
+            problems.append(f"{part.__name__}: {e!r}")
+            shot("error-" + part.__name__)
+    log = adb("logcat", "-d", "-v", "time", timeout=120)
+    open(f"{OUT}/logcat.txt", "w").write(log)
+    if os.path.exists(LOG):
+        open(f"{OUT}/google.log", "w").write(open(LOG).read())
+    for b in [b for b in log.split("FATAL EXCEPTION")[1:] if PKG in b[:600]][:5]:
+        problems.append("crash" + b[:1800])
+    text = "\n\n".join(problems) or "No problem found."
+    open(f"{OUT}/report.txt", "w").write(text)
+    print("\n==== report ====\n" + text)
+    sys.exit(1 if problems else 0)
+
+
+main()

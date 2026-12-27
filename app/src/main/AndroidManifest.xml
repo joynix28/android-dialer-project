@@ -256,6 +256,10 @@
             android:name=".system.ShizukuTestReceiver"
             android:exported="false" />
         <service
+            android:name=".ai.SummaryService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+        <service
             android:name=".ai.SummaryJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />

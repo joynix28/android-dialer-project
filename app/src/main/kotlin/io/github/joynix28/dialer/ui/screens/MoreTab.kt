@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
-import io.github.joynix28.dialer.core.AiProvider
+import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.ui.Dest
@@ -62,6 +62,7 @@ object Hue {
     val protection = Color(0xFFE0443E)
     val recordings = Color(0xFF8B45D6)
     val ai = Color(0xFF5B5BE6)
+    val assistant = Color(0xFF0C8F9E)
     val contacts = Color(0xFF1D7FE0)
     val look = Color(0xFFD8408C)
     val keypad = Color(0xFF16A34A)
@@ -130,7 +131,7 @@ private fun Menu(nav: Navigator) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Big(R.string.assistant, stringResource(if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.ai, Modifier.weight(1f)) { nav.open(Dest.SET_ASSISTANT) }
-        Big(R.string.accounts, stringResource(R.string.accounts_short), R.drawable.ic_sync, Hue.contacts, Modifier.weight(1f)) { nav.open(Dest.ACCOUNTS) }
+        Big(R.string.contacts_io, stringResource(R.string.contacts_io_short), R.drawable.ic_contacts, Hue.contacts, Modifier.weight(1f)) { nav.open(Dest.TRANSFER) }
     }
     Group(stringResource(R.string.settings)) { settings.forEach { s -> SectionRow(s, nav) } }
     Group(stringResource(R.string.application)) { system.forEach { s -> SectionRow(s, nav) } }
@@ -168,13 +169,13 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.SET_RING to listOf(R.string.ring_contacts, R.string.ring_favourites, R.string.ring_unknown, R.string.ring_suspicious, R.string.ring_rise, R.string.ring_vibration, R.string.flash_ring, R.string.speak_caller),
     Dest.SET_REPLIES to listOf(R.string.quick_replies, R.string.reply_at_once, R.string.remind_delays, R.string.remind_tell),
     Dest.SET_RECORDING to listOf(R.string.record_when, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.adb_title),
-    Dest.SET_AI to listOf(R.string.ai_provider, R.string.ai_auto, R.string.ai_key),
+    Dest.SET_AI to listOf(R.string.ai_auto, R.string.ai_your_key, R.string.ai_other),
     Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto),
     Dest.PROTECTION to listOf(R.string.protection, R.string.quiet_hours, R.string.busy_mode),
     Dest.LISTS to listOf(R.string.sources),
     Dest.RULES to listOf(R.string.my_rules),
     Dest.NETWORK to listOf(R.string.wifi_calling, R.string.voicemail, R.string.call_forwarding, R.string.call_waiting, R.string.codes),
-    Dest.ACCOUNTS to listOf(R.string.accounts, R.string.save_to, R.string.export_vcf, R.string.import_vcf),
+    Dest.TRANSFER to listOf(R.string.contacts_io, R.string.google_all, R.string.vcf_all, R.string.import_vcf),
     Dest.HEALTH to listOf(R.string.health, R.string.h_battery, R.string.h_autostart, R.string.h_accessibility),
     Dest.TESTS to listOf(R.string.test_mic, R.string.test_proximity, R.string.test_ring),
     Dest.SET_BACKUP to listOf(R.string.backup, R.string.restore),
@@ -194,7 +195,7 @@ private fun Found(query: String, nav: Navigator) {
             val (icon, color) = when {
                 s != null -> s.icon to s.color
                 dest == Dest.SET_ASSISTANT -> R.drawable.ic_assistant to Hue.ai
-                dest == Dest.ACCOUNTS -> R.drawable.ic_sync to Hue.contacts
+                dest == Dest.TRANSFER -> R.drawable.ic_contacts to Hue.contacts
                 else -> R.drawable.ic_shield to Hue.protection
             }
             TileRow(title, s?.let { stringResource(it.title) }?.takeIf { it != title }, icon, color) { nav.open(dest) }
@@ -213,11 +214,12 @@ fun rememberMissing(): List<Health.Item> {
     return m
 }
 
-/** Null when no artificial intelligence is set up. */
+/** A service is chosen and its key is there. */
 @Composable
-fun rememberAiProvider(): AiProvider? {
+fun rememberAiReady(): Boolean {
     val p by Graph.settings.aiProvider.flow.collectAsStateWithLifecycle()
-    return p.takeIf { it != AiProvider.NONE }
+    val known by Graph.keys.known.collectAsStateWithLifecycle()
+    return AiClient.ready(p, known)
 }
 
 @Composable

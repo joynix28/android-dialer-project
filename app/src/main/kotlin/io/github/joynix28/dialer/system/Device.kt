@@ -6,6 +6,7 @@ import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -47,6 +48,13 @@ object Device {
             Brand.ASUS -> "ZenUI"
             else -> "Android"
         }
+    }
+
+    /** The name on the box when the maker wrote it down somewhere, else the code of the model. */
+    val model: String by lazy {
+        listOf("ro.product.marketname", "ro.vendor.oplus.market.name", "ro.oppo.market.name", "ro.vivo.market.name", "ro.config.marketing_name", "ro.product.vendor.marketname")
+            .firstNotNullOfOrNull { prop(it).trim().takeIf { n -> n.isNotEmpty() } }
+            ?: (if (Build.MODEL.startsWith(Build.MANUFACTURER, true)) Build.MODEL else Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + Build.MODEL)
     }
 
     @SuppressLint("PrivateApi")
@@ -142,6 +150,21 @@ object Device {
         Brand.HUAWEI, Brand.HONOR -> R.string.hint_huawei
         Brand.OPPO, Brand.VIVO, Brand.TRANSSION -> R.string.hint_oppo
         else -> R.string.h_autostart_text
+    }
+
+    /**
+     * Android 13 and later hold back some switches ("restricted settings") from apps that did not come
+     * from a store: display over other apps, accessibility, notifications, sometimes the phone app itself.
+     */
+    fun heldBack(ctx: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runCatching {
+        ctx.packageManager.getInstallSourceInfo(ctx.packageName).packageSource in listOf(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE, PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+    }.getOrDefault(false)
+
+    /** Where the maker hides the permission for them, on the page [appInfo] opens. */
+    val restrictedHint: Int get() = when (brand) {
+        Brand.XIAOMI -> R.string.restricted_xiaomi
+        Brand.SAMSUNG -> R.string.restricted_samsung
+        else -> R.string.restricted_other
     }
 
     fun appInfo(ctx: Context): Intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))

@@ -6,6 +6,7 @@ import android.util.Base64OutputStream
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.AiProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -20,8 +21,10 @@ interface AiClient {
     suspend fun transcribe(wav: ByteArray, language: String?): String
     /** @param messages pairs of role ("system", "user", "assistant") and text. @param json the answer must be one JSON object. */
     suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String
-    /** Cheapest request that proves the key works. @return model used. */
+    /** A real question, as short as can be: listing models would also work with a key that may not use them. @return model used. */
     suspend fun test(): String
+    /** Speaks one sentence with the service's voice, for phones without one. Null when it has none for this language. */
+    suspend fun speak(text: String): Pair<ByteArray, Int>? = null
 
     companion object {
         /** Null when nothing is chosen or its key is missing. */
@@ -35,6 +38,9 @@ interface AiClient {
             }
         }
 
+        /** Whose key this is: Groq's all begin alike, and Gemini is the service chosen for everybody else. */
+        fun owner(key: String): AiProvider = if (key.trim().startsWith("gsk_")) AiProvider.GROQ else AiProvider.GEMINI
+
         fun ready(p: AiProvider, known: Set<Keys.Name>): Boolean = when (p) {
             AiProvider.NONE -> false
             AiProvider.GEMINI -> Keys.Name.GEMINI in known
@@ -42,6 +48,13 @@ interface AiClient {
             AiProvider.CLOUDFLARE -> Keys.Name.CLOUDFLARE_ACCOUNT in known && Keys.Name.CLOUDFLARE_TOKEN in known
         }
     }
+}
+
+/** What is left of the time given to the whole task, never more than [most] for one request. */
+private suspend fun patience(most: Int): Int {
+    val left = currentCoroutineContext()[Deadline]?.left() ?: return most
+    if (left < 1_500) throw AiException(AiException.Kind.SLOW)
+    return minOf(most, left)
 }
 
 private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { try { block() } catch (t: java.io.IOException) { throw AiException.of(t) } catch (t: org.json.JSONException) { throw AiException.of(t) } }
@@ -52,23 +65,37 @@ private fun File.base64(): String = java.io.ByteArrayOutputStream((length() * 4 
 class Gemini(private val key: String) : AiClient {
     private val headers = mapOf("x-goog-api-key" to key)
 
-    private suspend fun generate(parts: JSONArray, system: String? = null, json: Boolean): String {
-        val config = JSONObject().put("temperature", 0.2)
-        if (json) config.put("responseMimeType", "application/json")
-        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).put("generationConfig", config)
-        if (system != null) body.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+    /** @param silent an empty answer is an answer: nobody spoke. */
+    private suspend fun generate(parts: JSONArray, system: String? = null, json: Boolean, most: Int = 50_000, silent: Boolean = false): String {
         var last: AiException? = null
         for (m in models()) {
-            try {
-                val r = Http.json("$BASE/models/$m:generateContent", headers, body)
-                val c = r.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: throw AiException(AiException.Kind.ANSWER, r.optJSONObject("promptFeedback")?.toString().orEmpty())
-                good = m
-                return (0 until c.length()).joinToString("") { c.optJSONObject(it)?.takeIf { p -> !p.optBoolean("thought") }?.optString("text").orEmpty() }
-            } catch (e: AiException) {
-                last = e
-                // Unknown or crowded model: the next one may answer. Anything else would fail everywhere.
-                if (e.kind != AiException.Kind.SERVICE && e.kind != AiException.Kind.QUOTA) throw e
+            // Little thinking: a call is heard once and told in a few lines, and somebody is waiting.
+            for (think in listOf(true, false)) {
+                val config = JSONObject().put("temperature", 0.2)
+                if (json) config.put("responseMimeType", "application/json")
+                if (think) config.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+                val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).put("generationConfig", config)
+                if (system != null) body.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+                try {
+                    val r = Http.json("$BASE/models/$m:generateContent", headers, body, patience(most))
+                    val first = r.optJSONArray("candidates")?.optJSONObject(0)
+                    val c = first?.optJSONObject("content")?.optJSONArray("parts")
+                    val text = if (c == null) "" else (0 until c.length()).joinToString("") { c.optJSONObject(it)?.takeIf { p -> !p.optBoolean("thought") }?.optString("text").orEmpty() }
+                    if (text.isBlank() && !silent) throw AiException(AiException.Kind.ANSWER, first?.optString("finishReason").orEmpty().ifBlank { r.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty() })
+                    good = m
+                    return text
+                } catch (e: AiException) {
+                    last = e
+                    if (think && e.kind == AiException.Kind.SERVICE && "think" in e.detail.lowercase()) continue
+                    // Unknown, crowded or silent model: the next one may answer. Anything else would fail everywhere.
+                    if (e.kind !in listOf(AiException.Kind.SERVICE, AiException.Kind.QUOTA, AiException.Kind.ANSWER, AiException.Kind.SLOW)) throw e
+                    break
+                } catch (e: java.net.SocketTimeoutException) {
+                    last = AiException(AiException.Kind.SLOW, m)
+                    break
+                }
             }
+            if (good == m) good = null
         }
         throw last ?: AiException(AiException.Kind.SERVICE)
     }
@@ -98,18 +125,19 @@ class Gemini(private val key: String) : AiClient {
         val url = Http.send(
             "POST", "https://generativelanguage.googleapis.com/upload/v1beta/files",
             headers + mapOf("X-Goog-Upload-Protocol" to "resumable", "X-Goog-Upload-Command" to "start", "X-Goog-Upload-Header-Content-Length" to f.length().toString(), "X-Goog-Upload-Header-Content-Type" to type),
-            "application/json", start.size.toLong(), { it.write(start) },
+            "application/json", start.size.toLong(), { it.write(start) }, patience(20_000),
         ).header("X-Goog-Upload-URL") ?: throw AiException(AiException.Kind.SERVICE, "upload")
-        var file = Http.parse(Http.send("POST", url, mapOf("X-Goog-Upload-Offset" to "0", "X-Goog-Upload-Command" to "upload, finalize"), type, f.length(), { o -> f.inputStream().use { it.copyTo(o) } }, 300_000).body).getJSONObject("file")
+        var file = Http.parse(Http.send("POST", url, mapOf("X-Goog-Upload-Offset" to "0", "X-Goog-Upload-Command" to "upload, finalize"), type, f.length(), { o -> f.inputStream().use { it.copyTo(o) } }, patience(300_000)).body).getJSONObject("file")
         var left = 60
-        while (file.optString("state") == "PROCESSING" && left-- > 0) { delay(2_000); file = Http.parse(Http.send("GET", "$BASE/${file.getString("name")}", headers).body) }
+        while (file.optString("state") == "PROCESSING" && left-- > 0) { delay(1_000); file = Http.parse(Http.send("GET", "$BASE/${file.getString("name")}", headers, timeoutMs = patience(20_000)).body) }
         return file.getString("name") to file.getString("uri")
     }
 
     override suspend fun transcribe(wav: ByteArray, language: String?): String = io {
         generate(
             JSONArray().put(JSONObject().put("inline_data", JSONObject().put("mime_type", "audio/wav").put("data", Base64.encodeToString(wav, Base64.NO_WRAP))))
-                .put(JSONObject().put("text", "Write exactly what is said, in the language spoken, without any comment. Empty answer if nobody speaks.")), null, false,
+                .put(JSONObject().put("text", "Write exactly what is said, in the language spoken, without any comment. Empty answer if nobody speaks.")),
+            null, false, 20_000, silent = true,
         ).trim()
     }
 
@@ -120,12 +148,30 @@ class Gemini(private val key: String) : AiClient {
     }
 
     override suspend fun test(): String = io {
-        // Lists the models the key can use: free, and it proves the key.
-        val r = Http.parse(Http.send("GET", "$BASE/models?pageSize=200", headers).body).optJSONArray("models")
-        val names = (0 until (r?.length() ?: 0)).mapNotNull { r?.optJSONObject(it) }
-            .filter { m -> m.optJSONArray("supportedGenerationMethods")?.toString()?.contains("generateContent") == true }.map { it.optString("name").removePrefix("models/") }
-        listed = names.filter { it.contains("flash") && !it.contains("live") && !it.contains("image") && !it.contains("tts") && !it.contains("audio") }.sortedDescending()
-        (KNOWN.firstOrNull { it in names } ?: listed?.firstOrNull() ?: throw AiException(AiException.Kind.SERVICE, "models")).also { good = it }
+        // Which models this key may use: free, and it survives the day the names below are gone.
+        runCatching {
+            val r = Http.parse(Http.send("GET", "$BASE/models?pageSize=200", headers, timeoutMs = patience(15_000)).body).optJSONArray("models")
+            listed = (0 until (r?.length() ?: 0)).mapNotNull { r?.optJSONObject(it) }
+                .filter { m -> m.optJSONArray("supportedGenerationMethods")?.toString()?.contains("generateContent") == true }.map { it.optString("name").removePrefix("models/") }
+                .filter { it.contains("flash") && listOf("live", "image", "tts", "audio", "preview").none { x -> x in it } }.sortedDescending()
+        }.onFailure { if (it is AiException && it.kind != AiException.Kind.SERVICE) throw it }
+        generate(JSONArray().put(JSONObject().put("text", "Answer with the single word: ok")), null, false, 20_000)
+        good.orEmpty()
+    }
+
+    override suspend fun speak(text: String): Pair<ByteArray, Int>? = io {
+        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text))))).put(
+            "generationConfig",
+            JSONObject().put("responseModalities", JSONArray().put("AUDIO"))
+                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Kore")))),
+        )
+        for (m in VOICES) {
+            val r = try { Http.json("$BASE/models/$m:generateContent", headers, body, patience(25_000)) } catch (e: AiException) { if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.REGION) throw e; continue }
+            val d = r.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optJSONObject("inlineData") ?: continue
+            val rate = d.optString("mimeType").substringAfter("rate=", "24000").takeWhile { it.isDigit() }.toIntOrNull() ?: 24_000
+            return@io Base64.decode(d.optString("data"), Base64.DEFAULT) to rate
+        }
+        null
     }
 
     companion object {
@@ -133,6 +179,7 @@ class Gemini(private val key: String) : AiClient {
         private const val INLINE_MAX = 13_000_000L
         private val KNOWN = listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
         private val MORE = listOf("gemini-flash-latest", "gemini-flash-lite-latest")
+        private val VOICES = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")
         @Volatile private var good: String? = null
         @Volatile private var listed: List<String>? = null
     }
@@ -145,17 +192,17 @@ abstract class TwoSteps : AiClient {
     override suspend fun summarise(audio: File, mime: String, prompt: String): CallSummary = io {
         if (audio.length() > 25_000_000) throw AiException(AiException.Kind.SIZE)
         val text = listen(audio.readBytes(), if (mime == "audio/wav") "call.wav" else "call.m4a", if (mime == "audio/mp4") "audio/m4a" else mime, null)
-        if (text.isBlank()) throw AiException(AiException.Kind.ANSWER, "silence")
+        if (text.isBlank()) throw AiException(AiException.Kind.SILENCE)
         CallSummary.parse(chat(listOf("system" to prompt, "user" to "Raw transcript, voices not separated:\n$text"), true))
     }
 
     override suspend fun transcribe(wav: ByteArray, language: String?): String = io { listen(wav, "speech.wav", "audio/wav", language) }
 
-    protected fun completion(url: String, headers: Map<String, String>, model: String, messages: List<Pair<String, String>>, json: Boolean): String {
+    protected suspend fun completion(url: String, headers: Map<String, String>, model: String, messages: List<Pair<String, String>>, json: Boolean): String {
         val body = JSONObject().put("model", model).put("temperature", 0.2)
             .put("messages", JSONArray(messages.map { (r, t) -> JSONObject().put("role", r).put("content", t) }))
         if (json) body.put("response_format", JSONObject().put("type", "json_object"))
-        return Http.json(url, headers, body).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() }
+        return Http.json(url, headers, body, patience(45_000)).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() }
             ?: throw AiException(AiException.Kind.ANSWER)
     }
 }
@@ -165,7 +212,7 @@ class Groq(key: String) : TwoSteps() {
     private val models = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile")
 
     override suspend fun listen(audio: ByteArray, name: String, mime: String, language: String?): String =
-        Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", "whisper-large-v3-turbo"); put("response_format", "json"); if (language != null) put("language", language) }, name, mime, audio).optString("text").trim()
+        Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", "whisper-large-v3-turbo"); put("response_format", "json"); if (language != null) put("language", language) }, name, mime, audio, patience(60_000)).optString("text").trim()
 
     override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
         var last: AiException? = null
@@ -173,7 +220,7 @@ class Groq(key: String) : TwoSteps() {
         throw last ?: AiException(AiException.Kind.SERVICE)
     }
 
-    override suspend fun test(): String = io { Http.send("GET", "$BASE/models", headers); models.first() }
+    override suspend fun test(): String = io { chat(listOf("user" to "Answer with the single word: ok"), false); models.first() }
 
     private companion object { const val BASE = "https://api.groq.com/openai/v1" }
 }
@@ -186,7 +233,7 @@ class Cloudflare(private val account: String, token: String) : TwoSteps() {
     override suspend fun listen(audio: ByteArray, name: String, mime: String, language: String?): String {
         val body = JSONObject().put("audio", Base64.encodeToString(audio, Base64.NO_WRAP))
         if (language != null) body.put("language", language)
-        return Http.json("$base/run/@cf/openai/whisper-large-v3-turbo", headers, body).optJSONObject("result")?.optString("text").orEmpty().trim()
+        return Http.json("$base/run/@cf/openai/whisper-large-v3-turbo", headers, body, patience(60_000)).optJSONObject("result")?.optString("text").orEmpty().trim()
     }
 
     override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {

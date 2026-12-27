@@ -2,7 +2,6 @@
 package io.github.joynix28.dialer.ui.screens
 
 import android.Manifest
-import android.accounts.Account
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds
 import androidx.activity.compose.BackHandler
@@ -60,7 +59,6 @@ import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
-import io.github.joynix28.dialer.ui.components.ChoiceRow
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.HSpace
@@ -90,18 +88,16 @@ fun EditContactPage(arg: String, nav: Navigator) {
     val messages = LocalMessages.current
     val number = arg.substringAfter(':', "")
     val id = arg.substringBefore(':').toLongOrNull()
-    // Kept outside saveable state: a photo and an account do not belong in a bundle.
+    // Kept outside saveable state: a photo does not belong in a bundle.
     var original by remember(arg) { mutableStateOf<ContactDraft?>(null) }
     var draft by remember(arg) { mutableStateOf<ContactDraft?>(null) }
-    var accounts by remember { mutableStateOf(emptyList<Account>()) }
     var saving by remember { mutableStateOf(false) }
     var askLeave by remember { mutableStateOf(false) }
     var birthday by remember { mutableStateOf(false) }
     val mobile = CommonDataKinds.Phone.TYPE_MOBILE
 
     LaunchedEffect(arg) {
-        accounts = Graph.accounts.places().mapNotNull { it.account }
-        val base = if (id != null) Graph.contacts.draft(id) else ContactDraft(account = Graph.accounts.chosen())
+        val base = if (id != null) Graph.contacts.draft(id) else ContactDraft()
         if (base == null) { nav.back(); return@LaunchedEffect }
         original = base
         draft = if (number.isBlank()) base else {
@@ -121,7 +117,7 @@ fun EditContactPage(arg: String, nav: Navigator) {
         scope.launch {
             val saved = Graph.contacts.save(d)
             saving = false
-            if (saved == null) { messages.show(ctx.getString(R.string.save_failed)); return@launch }
+            if (saved == null) { messages.show(ctx.getString(R.string.contact_refused, Graph.contacts.refusal)); return@launch }
             Avatars.forget()
             if (id != null) nav.back() else nav.replace(Dest.CONTACT, saved)
         }
@@ -185,9 +181,6 @@ fun EditContactPage(arg: String, nav: Navigator) {
                         stringResource(R.string.birthday), d.birthday?.value?.takeIf { it.isNotBlank() }?.let { Labels.isoDate(ctx, it) } ?: stringResource(R.string.none),
                         R.drawable.ic_cake, chevron = false,
                     ) { birthday = true }
-                    if (id == null && accounts.isNotEmpty()) ChoiceRow(
-                        stringResource(R.string.save_to), d.account, accounts.map { it to it.name } + (null to stringResource(R.string.this_phone)), icon = R.drawable.ic_account_circle,
-                    ) { draft = d.copy(account = it) }
                 }
             }
         }

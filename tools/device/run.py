@@ -269,9 +269,9 @@ def onboarding():
 
 
 def import_photos():
-    """More > Contacts and Google > Import a file, through the system's file picker."""
+    """More > Import and export > Import a file, through the system's file picker."""
     tap("Masquer le clavier", must=False, tries=1)
-    tab("Plus"); tap("Contacts et Google", exact=True); shot("accounts")
+    tab("Plus"); tap("Importer et exporter", exact=True); shot("import-export")
     tap("Importer un fichier", exact=True, wait=3); shot("file-picker")
     if not tap("contacts.vcf", must=False, tries=2, wait=4):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=4)
@@ -460,4 +460,5 @@ def main():
     sys.exit(1 if problems else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

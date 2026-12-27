@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.call
 
-import androidx.compose.runtime.derivedStateOf
-import kotlin.math.floor
-import android.content.Intent
 import android.Manifest
 import android.app.KeyguardManager
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -46,6 +44,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -55,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -85,10 +85,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
+import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.recording.RecorderUi
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.system.Health
@@ -109,11 +111,11 @@ import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.screens.LegalDialog
 import io.github.joynix28.dialer.ui.screens.MenuEntry
+import io.github.joynix28.dialer.ui.screens.rememberAiReady
 import io.github.joynix28.dialer.ui.screens.report33700
-import io.github.joynix28.dialer.ui.copy
-import io.github.joynix28.dialer.ui.screens.rememberAiProvider
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.PersonTone
@@ -122,6 +124,7 @@ import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import io.github.joynix28.dialer.ui.theme.rememberTone
 import io.github.joynix28.dialer.ui.theme.rings
 import io.github.joynix28.dialer.ui.toast
+import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -486,7 +489,7 @@ private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
 @Composable
 private fun SummaryChip(call: UiCall) {
     val ctx = LocalContext.current
-    if (rememberAiProvider() == null || call.emergency || call.number.isBlank() && !call.hidden) return
+    if (!rememberAiReady() || call.emergency || call.number.isBlank() && !call.hidden) return
     val mode by Graph.settings.recordMode.flow.collectAsStateWithLifecycle()
     if (mode == RecordMode.OFF) return
     val rec by Graph.recorder.ui.collectAsStateWithLifecycle()
@@ -668,11 +671,20 @@ private fun EndedControls(call: UiCall) {
     var remind by remember { mutableStateOf(false) }
     var starred by remember { mutableStateOf(call.caller?.starred == true) }
     if (!useful) { Spacer(Modifier.height(120.dp)); return }
-    LaunchedEffect(call.id, note, remind) {
+    // The summary leaves a second after the call: the screen waits for its answer as long as somebody looks.
+    val sent by Graph.summaries.latest.collectAsStateWithLifecycle()
+    val states by Graph.summaries.states.collectAsStateWithLifecycle()
+    val state = sent?.let { states[it] }
+    val summary by produceState<SummaryRow?>(null, sent) { value = null; sent?.let { id -> Graph.db.summary(id).collect { value = it } } }
+    LaunchedEffect(call.id, note, remind, sent, state, summary) {
         CallManager.keepEnded()
-        if (!note && !remind) { delay(if (unknown) 15_000 else 5_000); CallManager.dismissEnded() }
+        if (note || remind) return@LaunchedEffect
+        delay(when { state is Summaries.State.Working -> 95_000L; summary != null -> 40_000L; state != null || unknown -> 15_000L; else -> 5_000L })
+        CallManager.dismissEnded()
     }
     fun leave(block: () -> Unit) = ctx.unlocked { block(); CallManager.dismissEnded() }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (sent != null && (state != null || summary != null)) SummaryStrip(state, summary) { leave { ctx.startActivity(MainActivity.summary(ctx, sent!!)) } }
     Column(Modifier.fillMaxWidth().callGlass(30.dp, veil = 0.1f).padding(horizontal = 6.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             val m = Modifier.weight(1f)
@@ -695,12 +707,40 @@ private fun EndedControls(call: UiCall) {
             }
         }
     }
+    }
     if (note) NoteDialog(call.number) { note = false }
     if (remind) io.github.joynix28.dialer.ui.components.RemindSheet({ remind = false }) { m ->
         remind = false
         io.github.joynix28.dialer.system.Reminders.schedule(ctx, call.number, call.name, m)
         ctx.toast(ctx.getString(R.string.remind_done, Labels.time(ctx, System.currentTimeMillis() + m * 60_000L)))
         CallManager.dismissEnded()
+    }
+}
+
+/** The summary while it is written, then the summary itself. */
+@Composable
+private fun SummaryStrip(state: Summaries.State?, row: SummaryRow?, onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    Column(
+        Modifier.fillMaxWidth().callGlass(26.dp, veil = 0.16f).clip(RoundedCornerShape(26.dp)).then(if (row != null) Modifier.clickableRow(onClick = onOpen) else Modifier).padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppIcon(if (state is Summaries.State.Failed) R.drawable.ic_warning else R.drawable.ic_ai, tint = Color.White, modifier = Modifier.size(24.dp))
+            Text(
+                if (row != null) row.title.ifBlank { stringResource(R.string.summary) } else stringResource(if (state is Summaries.State.Failed) R.string.notif_summary_failed else R.string.summary_working),
+                style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
+            )
+            if (row != null) AppIcon(R.drawable.ic_chevron_right, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        when {
+            row != null -> Text(row.text, style = MaterialTheme.typography.bodyMedium, maxLines = 7, overflow = TextOverflow.Ellipsis)
+            state is Summaries.State.Failed -> Text(io.github.joynix28.dialer.ui.screens.why(ctx, state.why), style = MaterialTheme.typography.bodyMedium)
+            else -> {
+                Text(stringResource(R.string.summary_wait), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f))
+            }
+        }
     }
 }
 

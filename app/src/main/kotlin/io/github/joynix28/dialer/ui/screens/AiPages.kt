@@ -10,16 +10,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,7 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
@@ -41,21 +48,26 @@ import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.AiException
 import io.github.joynix28.dialer.ai.CallSummary
 import io.github.joynix28.dialer.ai.Keys
+import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.core.AssistantAuto
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
+import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.LocalCaller
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
+import io.github.joynix28.dialer.ui.components.Check
+import io.github.joynix28.dialer.ui.components.CheckLine
 import io.github.joynix28.dialer.ui.components.ChoiceRow
 import io.github.joynix28.dialer.ui.components.EmptyState
+import io.github.joynix28.dialer.ui.components.Expandable
+import io.github.joynix28.dialer.ui.components.FeatureCard
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.IconAction
-import io.github.joynix28.dialer.ui.components.IconTile
 import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
@@ -64,16 +76,16 @@ import io.github.joynix28.dialer.ui.components.RadioRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.Tag
 import io.github.joynix28.dialer.ui.components.TextDialog
+import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.open
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 
 private fun name(p: AiProvider) = when (p) { AiProvider.NONE -> ""; AiProvider.GEMINI -> "Google Gemini"; AiProvider.GROQ -> "Groq"; AiProvider.CLOUDFLARE -> "Cloudflare Workers AI" }
 private fun keyPage(p: AiProvider) = when (p) {
@@ -82,64 +94,128 @@ private fun keyPage(p: AiProvider) = when (p) {
     else -> "https://aistudio.google.com/apikey"
 }
 
-/** Which service thinks, with whose key, and what is sent to it. */
+/**
+ * One thing to enter, a key. Everything else follows from it: whose it is, whether it works, and
+ * summaries that leave by themselves when a call ends.
+ */
 @Composable
 fun AiPage(nav: Navigator) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = Graph.settings
-    val provider by s.aiProvider.flow.collectAsStateWithLifecycle()
+    val chosen by s.aiProvider.flow.collectAsStateWithLifecycle()
+    val provider = if (chosen == AiProvider.NONE) AiProvider.GEMINI else chosen
     val known by Graph.keys.known.collectAsStateWithLifecycle()
-    val seen by s.aiConsentSeen.flow.collectAsStateWithLifecycle()
-    var wanted by rememberSaveable { mutableStateOf<AiProvider?>(null) }
+    val auto by s.aiAutoSummary.flow.collectAsStateWithLifecycle()
+    val verified by s.aiVerified.flow.collectAsStateWithLifecycle()
+    val mode by s.recordMode.flow.collectAsStateWithLifecycle()
+    val recordings by Graph.db.recordings.collectAsStateWithLifecycle(emptyList())
+    val states by Graph.summaries.states.collectAsStateWithLifecycle()
+    val summaries by Graph.db.summaries.collectAsStateWithLifecycle(emptyList())
+    // Never kept in saved state: a key does not belong in a bundle.
+    var typed by remember { mutableStateOf("") }
+    var consent by remember { mutableStateOf(false) }
+    var legal by remember { mutableStateOf(false) }
     var ask by rememberSaveable { mutableStateOf<Keys.Name?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var result by remember(provider) { mutableStateOf<String?>(null) }
+    var error by remember(provider) { mutableStateOf<String?>(null) }
     val ready = AiClient.ready(provider, known)
+
+    fun verify() {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            runCatching { AiClient.current(provider)!!.test() }.onSuccess { s.aiVerified.value = it }.onFailure { t -> s.aiVerified.value = ""; error = why(ctx, AiException.of(t)) }
+            busy = false
+        }
+    }
+    fun save() {
+        val key = typed.trim()
+        if (key.isEmpty()) return
+        if (!s.aiConsentSeen.value) { consent = true; return }
+        val p = AiClient.owner(key)
+        Graph.keys.set(if (p == AiProvider.GROQ) Keys.Name.GROQ else Keys.Name.GEMINI, key)
+        s.aiProvider.value = p
+        s.aiAutoSummary.value = true
+        s.aiVerified.value = ""
+        typed = ""
+        verify()
+    }
+    // A key entered in an older version was never tried: the answer should be there before the question.
+    LaunchedEffect(ready, provider) { if (ready && verified.isEmpty() && !busy && error == null) verify() }
 
     Page(stringResource(R.string.set_ai), onBack = nav::back) { p ->
         GroupColumn(p) {
-            Text(stringResource(R.string.ai_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
-            Group(stringResource(R.string.ai_provider)) {
-                RadioRow(stringResource(R.string.ai_none), provider == AiProvider.NONE, null) { s.aiProvider.value = AiProvider.NONE }
-                listOf(AiProvider.GEMINI to R.string.ai_gemini_text, AiProvider.GROQ to R.string.ai_groq_text, AiProvider.CLOUDFLARE to R.string.ai_cloudflare_text).forEach { (x, t) ->
-                    RadioRow(name(x), provider == x, stringResource(t)) { if (seen) s.aiProvider.value = x else wanted = x }
-                }
-            }
-            if (provider != AiProvider.NONE) Group(stringResource(R.string.ai_key)) {
-                @Composable fun key(n: Keys.Name, label: Int) = NavRow(stringResource(label), stringResource(if (n in known) R.string.ai_key_saved else R.string.ai_key_none), R.drawable.ic_key, chevron = false) { ask = n }
-                when (provider) {
-                    AiProvider.CLOUDFLARE -> { key(Keys.Name.CLOUDFLARE_ACCOUNT, R.string.ai_account); key(Keys.Name.CLOUDFLARE_TOKEN, R.string.ai_token) }
-                    AiProvider.GROQ -> key(Keys.Name.GROQ, R.string.ai_your_key)
-                    else -> key(Keys.Name.GEMINI, R.string.ai_your_key)
+            FeatureCard(
+                R.drawable.ic_ai, Hue.ai, stringResource(R.string.ai_auto),
+                when {
+                    busy -> stringResource(R.string.ai_checking)
+                    !ready -> stringResource(R.string.ai_need_key)
+                    error != null -> error.orEmpty()
+                    !auto -> stringResource(R.string.ai_auto_text)
+                    else -> stringResource(R.string.ai_ready_text)
+                },
+                ready && auto && error == null, { s.aiAutoSummary.value = it }, enabled = ready, busy = busy,
+            )
+            Group(stringResource(R.string.ai_your_key)) {
+                if (ready && provider != AiProvider.CLOUDFLARE) CheckLine(
+                    if (busy) Check.WAIT else if (error != null) Check.NO else Check.YES, name(provider), error ?: if (verified.isNotEmpty()) stringResource(R.string.ai_test_ok, verified) else stringResource(R.string.ai_key_saved),
+                    stringResource(R.string.ai_test), ::verify,
+                )
+                if (provider == AiProvider.CLOUDFLARE) {
+                    @Composable fun key(n: Keys.Name, label: Int) = NavRow(stringResource(label), stringResource(if (n in known) R.string.ai_key_saved else R.string.ai_key_none), R.drawable.ic_key, chevron = false) { ask = n }
+                    key(Keys.Name.CLOUDFLARE_ACCOUNT, R.string.ai_account); key(Keys.Name.CLOUDFLARE_TOKEN, R.string.ai_token)
+                    if (ready) CheckLine(if (busy) Check.WAIT else if (error != null) Check.NO else Check.YES, name(provider), error, stringResource(R.string.ai_test), ::verify)
+                } else Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        typed, { typed = it }, label = { Text(stringResource(if (ready) R.string.ai_key_replace else R.string.ai_key_paste)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        visualTransformation = PasswordVisualTransformation(), supportingText = { Text(stringResource(R.string.ai_key_help)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
+                    )
+                    if (typed.isNotBlank()) Button(onClick = ::save, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ai_key_save)) }
+                    else if (ready) TextButton(onClick = { Graph.keys.set(if (provider == AiProvider.GROQ) Keys.Name.GROQ else Keys.Name.GEMINI, ""); s.aiVerified.value = "" }) { Text(stringResource(R.string.ai_key_remove)) }
                 }
                 NavRow(stringResource(R.string.ai_key_get), keyPage(provider).removePrefix("https://"), R.drawable.ic_link) { ctx.open(Intent(Intent.ACTION_VIEW, Uri.parse(keyPage(provider)))) }
-                InfoRow(stringResource(R.string.ai_test), result ?: stringResource(R.string.ai_test_text), R.drawable.ic_check) {
-                    if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                    else FilledTonalButton(enabled = ready, onClick = {
-                        busy = true
-                        scope.launch {
-                            result = runCatching { ctx.getString(R.string.ai_test_ok, AiClient.current()!!.test()) }.getOrElse { t -> AiException.of(t).let { e -> ctx.getString(e.kind.text) + if (e.detail.isBlank()) "" else " (${e.detail})" } }
-                            busy = false
-                        }
-                    }) { Text(stringResource(R.string.test)) }
-                }
             }
             Group(stringResource(R.string.ai_uses)) {
-                SwitchRow(stringResource(R.string.ai_auto), s.aiAutoSummary, stringResource(R.string.ai_auto_text), R.drawable.ic_ai, enabled = ready)
+                // A summary is made from the recording: without one there is nothing to send.
+                SwitchRow(stringResource(R.string.ai_record_all), mode == RecordMode.ALL, stringResource(R.string.ai_record_all_text), R.drawable.ic_record) { on ->
+                    if (on && !s.recordConsentSeen.value) legal = true else s.recordMode.value = if (on) RecordMode.ALL else RecordMode.MANUAL
+                }
+                val last = recordings.firstOrNull()
+                if (ready && last != null) {
+                    val state = states[last.callId]
+                    val done = summaries.any { it.callId == last.callId }
+                    CheckLine(
+                        if (state is Summaries.State.Working) Check.WAIT else if (state is Summaries.State.Failed) Check.NO else if (done) Check.YES else Check.MAYBE, stringResource(R.string.ai_try),
+                        if (state is Summaries.State.Failed) why(ctx, state.why) else (last.name ?: Labels.number(last.number).ifBlank { stringResource(R.string.hidden_number) }) + ", " + Labels.dayAndTime(ctx, last.startedAt),
+                        if (state is Summaries.State.Working) null else stringResource(if (done) R.string.open else R.string.test),
+                    ) { if (done) nav.open(Dest.SUMMARY, last.callId) else Graph.summaries.request(last) }
+                }
+                NavRow(stringResource(R.string.recordings), stringResource(R.string.ai_all_text), R.drawable.ic_notes) { nav.open(Dest.RECORDINGS) }
                 NavRow(stringResource(R.string.assistant), stringResource(R.string.assistant_text), R.drawable.ic_assistant) { nav.open(Dest.SET_ASSISTANT) }
+            }
+            Expandable(stringResource(R.string.ai_other), name(provider)) {
+                listOf(AiProvider.GEMINI to R.string.ai_gemini_text, AiProvider.GROQ to R.string.ai_groq_text, AiProvider.CLOUDFLARE to R.string.ai_cloudflare_text).forEach { (x, t) ->
+                    RadioRow(name(x), provider == x, stringResource(t)) { s.aiProvider.value = x; s.aiVerified.value = ""; error = null }
+                }
             }
             Group { InfoRow(stringResource(R.string.ai_privacy), stringResource(R.string.ai_privacy_text), R.drawable.ic_lock) }
         }
     }
-    wanted?.let { w -> AiConsent({ wanted = null }) { wanted = null; s.aiConsentSeen.value = true; s.aiProvider.value = w } }
+    if (consent) AiConsent({ consent = false }) { consent = false; s.aiConsentSeen.value = true; save() }
+    if (legal) LegalDialog(first = true, onDismiss = { legal = false }) { legal = false; s.recordConsentSeen.value = true; s.recordMode.value = RecordMode.ALL }
     ask?.let { n ->
         TextDialog(
-            stringResource(if (n == Keys.Name.CLOUDFLARE_ACCOUNT) R.string.ai_account else R.string.ai_your_key), "", stringResource(R.string.ai_key), { ask = null }, stringResource(R.string.ai_key_help),
+            stringResource(if (n == Keys.Name.CLOUDFLARE_ACCOUNT) R.string.ai_account else R.string.ai_token), "", stringResource(R.string.ai_key), { ask = null }, stringResource(R.string.ai_key_help),
             keyboard = KeyboardType.Password, validate = { true },
-        ) { v -> Graph.keys.set(n, v); result = null }
+        ) { v -> Graph.keys.set(n, v); s.aiVerified.value = ""; s.aiConsentSeen.value = true }
     }
 }
+
+/** The reason in our words, then the service's own, which is what a search engine knows. */
+fun why(ctx: android.content.Context, e: AiException): String = ctx.getString(e.kind.text) + if (e.detail.isBlank()) "" else " (${e.detail})"
 
 /** What leaves the phone, to whom, and what the law asks. Before the first use, never again. */
 @Composable
@@ -148,73 +224,75 @@ fun AiConsent(onDismiss: () -> Unit, onAccept: () -> Unit) = AlertDialog(
     confirmButton = { TextButton(onClick = onAccept) { Text(stringResource(R.string.understood)) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
 )
 
-/** The assistant that answers calls. */
+/** The assistant that answers calls: what it needs, checked for real, then what it says and when. */
 @Composable
 fun AssistantPage(nav: Navigator) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val messages = LocalMessages.current
     val s = Graph.settings
     val on by s.assistant.flow.collectAsStateWithLifecycle()
     val provider by s.aiProvider.flow.collectAsStateWithLifecycle()
     val known by Graph.keys.known.collectAsStateWithLifecycle()
-    val proven by s.assistantProven.flow.collectAsStateWithLifecycle()
+    val provenOn by s.assistantProven.flow.collectAsStateWithLifecycle()
+    val refusedOn by s.assistantRefused.flow.collectAsStateWithLifecycle()
     val name by s.assistantName.flow.collectAsStateWithLifecycle()
     val question by s.assistantQuestion.flow.collectAsStateWithLifecycle()
     val summaries by Graph.db.summaries.collectAsStateWithLifecycle(emptyList())
+    val resumed = rememberResumeCount()
+    var version by remember { mutableIntStateOf(0) }
+    val shizuku by produceState<ShizukuWatch.State?>(null, resumed, version) { value = ShizukuWatch.state(ctx, 1_200) }
     var edit by rememberSaveable { mutableStateOf(0) }
     var consent by rememberSaveable { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var voice by remember { mutableStateOf<Boolean?>(null) }
+    var speaking by remember { mutableStateOf(false) }
     val ready = AiClient.ready(provider, known)
-    fun check() {
-        busy = true
-        scope.launch {
-            val probe = withContext(Dispatchers.IO) {
-                if (!Graph.recorder.privilegedSupported || ShizukuWatch.state(ctx, 1_500) != ShizukuWatch.State.READY) return@withContext null
-                Graph.recorder.shizuku.recompute()
-                withTimeoutOrNull(5_000) { Graph.recorder.shizuku.service.first { it != null } }?.let { x -> runCatching { x.bridgeProbe() to x.bridgeInfo() }.getOrNull() }
-            }
-            result = when {
-                probe == null -> ctx.getString(R.string.assistant_no_shizuku)
-                probe.first == 1 -> { s.assistantRefused.value = ""; ctx.getString(R.string.assistant_probe_yes) }
-                else -> ctx.getString(R.string.assistant_probe_no) + probe.second?.let { " ($it)" }.orEmpty()
-            }
-            busy = false
-        }
-    }
+    val proven = provenOn == android.os.Build.FINGERPRINT
+    val refused = refusedOn == android.os.Build.FINGERPRINT
+    val possible = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
 
     Page(stringResource(R.string.assistant), onBack = nav::back) { p ->
         GroupColumn(p) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    IconTile(R.drawable.ic_assistant, Hue.ai, 44.dp)
-                    Text(stringResource(R.string.assistant_intro), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Group {
-                SwitchRow(stringResource(R.string.assistant_on), on, stringResource(if (ready) R.string.assistant_on_text else R.string.assistant_needs_ai), R.drawable.ic_assistant, enabled = ready || on) { v ->
-                    if (v && !s.aiConsentSeen.value) consent = true else s.assistant.value = v
-                }
-                if (!ready) NavRow(stringResource(R.string.set_ai), stringResource(R.string.set_ai_text), R.drawable.ic_ai) { nav.open(Dest.SET_AI) }
-                NavRow(stringResource(R.string.assistant_demo), stringResource(R.string.assistant_demo_text), R.drawable.ic_play_arrow) { nav.open(Dest.DEMO) }
-                InfoRow(stringResource(R.string.assistant_check), result ?: stringResource(if (proven == android.os.Build.FINGERPRINT) R.string.assistant_proven else R.string.assistant_check_text), R.drawable.ic_bolt) {
-                    if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp) else FilledTonalButton(onClick = ::check) { Text(stringResource(R.string.test)) }
-                }
+            FeatureCard(
+                R.drawable.ic_assistant, Hue.assistant, stringResource(R.string.assistant_on),
+                stringResource(
+                    when {
+                        !possible -> R.string.assistant_needs_13
+                        refused -> R.string.assistant_withdrawn
+                        !ready -> R.string.assistant_needs_ai
+                        !on -> R.string.assistant_intro
+                        else -> R.string.assistant_silent
+                    },
+                ),
+                on && ready && !refused, { v -> if (v && !s.aiConsentSeen.value) consent = true else s.assistant.value = v }, enabled = possible && ready && !refused,
+            )
+            Group(stringResource(R.string.assistant_needs)) {
+                CheckLine(if (ready) Check.YES else Check.NO, stringResource(R.string.ai_your_key), stringResource(if (ready) R.string.ai_key_saved else R.string.assistant_needs_ai), if (ready) null else stringResource(R.string.open)) { nav.open(Dest.SET_AI) }
+                CheckLine(
+                    when (shizuku) { null -> Check.WAIT; ShizukuWatch.State.READY -> Check.YES; else -> Check.NO }, stringResource(R.string.shizuku), shizuku?.let { stringResource(it.text) },
+                    if (shizuku == null || shizuku == ShizukuWatch.State.READY) null else stringResource(R.string.open),
+                ) { if (shizuku == ShizukuWatch.State.NOT_ALLOWED) nav.open(Dest.TESTS) else ctx.open(ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent()) }
+                CheckLine(
+                    if (speaking) Check.WAIT else when (voice) { null -> Check.MAYBE; true -> Check.YES; false -> Check.NO }, stringResource(R.string.assistant_voice),
+                    stringResource(if (voice == false) R.string.assistant_no_voice else R.string.assistant_voice_text), if (speaking) null else stringResource(R.string.play),
+                ) { speaking = true; scope.launch { voice = Graph.assistant.preview(); speaking = false } }
+                CheckLine(
+                    if (proven) Check.YES else if (refused) Check.NO else Check.MAYBE, stringResource(R.string.assistant_check),
+                    stringResource(if (proven) R.string.assistant_proven else if (refused) R.string.assistant_no_phone else R.string.assistant_check_text), if (refused) stringResource(R.string.retry) else null,
+                ) { Graph.assistant.tryAgain(); messages.show(ctx.getString(R.string.assistant_again)) }
             }
             Group(stringResource(R.string.assistant_says)) {
-                Text(
-                    "« " + (if (name.isBlank()) stringResource(R.string.assistant_hello) else stringResource(R.string.assistant_hello_name, name)) + " " + question.ifBlank { stringResource(R.string.assistant_question) } + " »",
-                    style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                Text("« " + Graph.assistant.greeting() + " »", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 NavRow(stringResource(R.string.assistant_name), name.ifBlank { stringResource(R.string.none) }, R.drawable.ic_person) { edit = 1 }
                 NavRow(stringResource(R.string.assistant_ask), question.ifBlank { stringResource(R.string.assistant_question) }, R.drawable.ic_message) { edit = 2 }
                 InfoRow(stringResource(R.string.assistant_fixed), stringResource(R.string.assistant_fixed_text), R.drawable.ic_lock)
+                NavRow(stringResource(R.string.assistant_demo), stringResource(R.string.assistant_demo_text), R.drawable.ic_play_arrow) { nav.open(Dest.DEMO) }
             }
             Group(stringResource(R.string.assistant_when)) {
                 ChoiceRow(
                     stringResource(R.string.assistant_auto), s.assistantAuto,
                     listOf(AssistantAuto.NEVER to stringResource(R.string.assistant_auto_never), AssistantAuto.SUSPICIOUS to stringResource(R.string.assistant_auto_suspicious), AssistantAuto.UNKNOWN to stringResource(R.string.assistant_auto_unknown)),
-                    stringResource(if (proven == android.os.Build.FINGERPRINT) R.string.assistant_auto_text else R.string.assistant_auto_locked), R.drawable.ic_autostart, enabled = proven == android.os.Build.FINGERPRINT,
+                    stringResource(if (proven) R.string.assistant_auto_text else R.string.assistant_auto_locked), R.drawable.ic_autostart, enabled = proven,
                 )
                 ChoiceRow(stringResource(R.string.assistant_minutes), s.assistantMinutes, listOf(2, 3, 5, 10).map { it to Labels.delay(ctx, it) }, null, R.drawable.ic_schedule)
             }

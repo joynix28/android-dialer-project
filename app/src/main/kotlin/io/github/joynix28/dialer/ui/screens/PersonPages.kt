@@ -145,14 +145,6 @@ fun ContactPage(id: Long, nav: Navigator) {
         if (numbers.isNotEmpty()) item(key = "calls") { CardSlot { CallOptions(numbers.first(), numbers, d) } }
         val infos = d.items.filter { it.kind != DetailItem.Kind.PHONE && it.kind != DetailItem.Kind.COMPANY }
         if (infos.isNotEmpty()) item(key = "infos") { CardSlot { Group(stringResource(R.string.details)) { infos.forEach { DetailRow(it) } } } }
-        d.accountName?.let { a ->
-            item(key = "account") {
-                Text(
-                        stringResource(R.string.saved_in, a), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 32.dp),
-                    )
-            }
-        }
     }
     if (askDelete) ConfirmDialog(
         stringResource(R.string.delete_contact, d.name), stringResource(R.string.delete_contact_text), stringResource(R.string.delete), danger = true,

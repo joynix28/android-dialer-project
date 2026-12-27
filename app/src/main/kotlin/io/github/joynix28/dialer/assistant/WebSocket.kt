@@ -65,6 +65,9 @@ internal class WebSocket private constructor(private val socket: SSLSocket, priv
     @Volatile var closed = false
         private set
 
+    /** How long [read] waits; 0 for ever. */
+    fun patience(ms: Int) { runCatching { socket.soTimeout = ms } }
+
     fun send(text: String) = frame(Frames.TEXT, text.toByteArray())
 
     @Synchronized private fun frame(op: Int, data: ByteArray) {

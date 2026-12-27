@@ -54,6 +54,7 @@ import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.Haptics
 import io.github.joynix28.dialer.telecom.Ringer
 import io.github.joynix28.dialer.ui.Navigator
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.InfoRow
@@ -210,10 +211,17 @@ private fun Near() {
 /** Nothing personal: no number, no name, no account. */
 private suspend fun report(ctx: android.content.Context): String = buildString {
     appendLine("Téléphone ${BuildConfig.VERSION_NAME}, joynix28")
-    appendLine("${Build.MANUFACTURER} ${Build.MODEL} (${Device.skin}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+    appendLine("${Device.model}, ${Build.MODEL} (${Device.skin}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
     appendLine("SIM: ${Graph.sims.list().size}, ${Graph.sims.countryIso}")
     appendLine("Shizuku: ${ShizukuWatch.state(ctx)}")
     appendLine("Recording: ${runCatching { Graph.recorder.readiness().name }.getOrDefault("?")}")
+    appendLine("AI: ${Graph.settings.aiProvider.value}, key ${if (Graph.summaries.ready()) "yes" else "no"}, checked with ${Graph.settings.aiVerified.value.ifEmpty { "nothing" }}, automatic ${Graph.settings.aiAutoSummary.value}")
+    val a = Graph.settings
+    appendLine("Assistant: on ${a.assistant.value}, way ${a.assistantWay.value}, heard ${a.assistantProven.value == Build.FINGERPRINT}, refused ${a.assistantRefused.value == Build.FINGERPRINT}")
+    // Outside a call this only says what the phone declares: a real call is the only proof.
+    Graph.recorder.shizuku.service.value?.let { s -> appendLine("Call audio: " + runCatching { "${s.bridgeProbe()} ${s.bridgeInfo()}" }.getOrElse { it.message }) }
     Health.check(ctx).forEach { appendLine("${it.item}: ${it.status}") }
+    val journal = Journal.text()
+    if (journal.isNotEmpty()) { appendLine(); appendLine(journal) }
 }.trim()
