@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.theme
 
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.composed
+import android.graphics.Path
+import android.graphics.Paint
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -102,6 +106,25 @@ fun Modifier.glass(
     }.border(0.8.dp, edge, shape)
 }
 
+/** Soft shadow around a floating piece of glass. Nothing is drawn under it: glass would show it. */
+fun Modifier.lift(corner: Dp): Modifier = composed {
+    val dark = LocalDark.current
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val path = remember { Path() }
+    drawBehind {
+        val r = minOf(corner.toPx(), size.minDimension / 2)
+        path.rewind()
+        path.addRoundRect(0f, 0f, size.width, size.height, r, r, Path.Direction.CW)
+        paint.setShadowLayer(18.dp.toPx(), 0f, 5.dp.toPx(), if (dark) 0x66000000 else 0x2A101828)
+        val c = drawContext.canvas.nativeCanvas
+        c.save()
+        c.clipOutPath(path)
+        // A little smaller than the hole, so that its own edge never shows.
+        c.drawRoundRect(1.5f, 1.5f, size.width - 1.5f, size.height - 1.5f, r, r, paint)
+        c.restore()
+    }
+}
+
 /** One shader per surface; its effect is rebuilt only when something it depends on changes. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class Lens private constructor(private val shader: RuntimeShader) {
@@ -177,16 +200,19 @@ private class Lens private constructor(private val shader: RuntimeShader) {
                     content.eval(clamp(at + go, lo, hi)).g,
                     content.eval(clamp(at + go * (1.0 + split), lo, hi)).b);
 
+                // Clear and vivid on the curved rim, calmer in the middle where the words are.
                 float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
-                c = clamp(mix(float3(grey), c, 1.4), float3(0.0), float3(1.0));
-                c = mix(c, tint.rgb, tint.a);
+                c = clamp(mix(float3(grey), c, mix(1.5, mix(1.4, 1.1, tint.a), in1)), float3(0.0), float3(1.0));
+                float veil = mix(tint.a * (0.45 + 0.55 * in1), 1.0, smoothstep(0.82, 1.0, tint.a));
+                c = mix(c, tint.rgb, veil);
 
                 // Light comes from the top left; the far side catches a weaker reflection.
                 float facing = dot(n, normalize(float2(-0.55, -0.83)));
                 float hair = clamp(1.0 - abs(d + 0.9 * px) / (0.9 * px), 0.0, 1.0);
                 float glow = (1.0 - in1) * (1.0 - in1);
-                c *= 1.0 - shade * clamp(1.0 + d / (1.2 * px), 0.0, 1.0);
-                c += light * (hair * (0.8 * pow(max(facing, 0.0), 1.6) + 0.45 * pow(max(-facing, 0.0), 2.4) + 0.10) + glow * 0.14 * max(facing, 0.0));
+                float lit = light * (1.0 - smoothstep(0.92, 1.0, tint.a));
+                c *= 1.0 - shade * clamp(1.0 + d / (1.2 * px), 0.0, 1.0) * (1.0 - smoothstep(0.92, 1.0, tint.a));
+                c += lit * (hair * (0.8 * pow(max(facing, 0.0), 1.6) + 0.45 * pow(max(-facing, 0.0), 2.4) + 0.10) + glow * 0.14 * max(facing, 0.0));
                 c += float3(0.06 * press);
 
                 return half4(half3(clamp(c, float3(0.0), float3(1.0)) * cover), half(cover));

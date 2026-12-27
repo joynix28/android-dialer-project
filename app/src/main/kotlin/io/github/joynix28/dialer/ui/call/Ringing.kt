@@ -337,7 +337,7 @@ fun ReplySheet(onDismiss: () -> Unit, onOpen: (() -> Unit)? = null, onSend: (Str
                 )
                 IconAction(R.drawable.ic_send, R.string.send, enabled = text.isNotBlank()) { onSend(text.trim()) }
             }
-            if (onOpen != null) NavRow(stringResource(R.string.open_messages), null, R.drawable.ic_message, chevron = false, onClick = onOpen)
+            if (onOpen != null) Box(Modifier.padding(horizontal = 8.dp)) { NavRow(stringResource(R.string.open_messages), null, R.drawable.ic_message, chevron = false, onClick = onOpen) }
         }
     }
 }

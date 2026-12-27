@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -147,7 +146,8 @@ private fun GlassChoice() {
             Modifier.matchParentSize().glassSource(state).background(Brush.linearGradient(listOf(Color(0xFF1D7FE0), Color(0xFF7A52E0), Color(0xFFD63E7C), Color(0xFFE2711D)))).padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            repeat(4) { i -> Text(stringResource(R.string.text_size_sample), color = Color.White.copy(alpha = 0.95f), maxLines = 1, softWrap = false, modifier = Modifier.offset(x = (-18 * i).dp)) }
+            val line = stringResource(R.string.glass_text)
+            repeat(4) { i -> Text(line.drop(i * 14), color = Color.White.copy(alpha = 0.95f), maxLines = 1, softWrap = false) }
         }
         Row(
             Modifier.glass(state, 40.dp, c.surfaceContainer, c.outlineVariant).padding(horizontal = 26.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),

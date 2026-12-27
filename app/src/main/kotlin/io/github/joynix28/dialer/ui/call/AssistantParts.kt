@@ -141,7 +141,7 @@ fun AssistantDemo(onClose: () -> Unit) {
             CallBackdrop(tone, null, null, 0.dp, 0f, { 0f }, Modifier.glassSource(glass))
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(who, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 28.dp))
-                Text(stringResource(R.string.assistant_demo), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.assistant_demo_text), style = MaterialTheme.typography.bodyLarge)
                 AssistantTalk(ui, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
                 Row(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(bottom = 26.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
                     RoundGlass(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.weight(1f), CallColors.hangUp, 0.82f, 64.dp, onClose)

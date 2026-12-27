@@ -51,25 +51,29 @@ def tree():
     return []
 
 
-def find(label, exact=False):
+def find(label, exact=False, lowest=False):
+    """Centre of the first control with this text; of the lowest one on screen when asked."""
     want = label.lower()
+    hits = []
     for n in tree():
         for a in ("text", "content-desc"):
             v = re.sub(r"[\u00a0\u202f]", " ", n.get(a, "")).lower()
             if v == want or (not exact and want in v):
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
                 if x2 > x1 and y2 > y1:
-                    return (x1 + x2) // 2, (y1 + y2) // 2
-    return None
+                    hits.append(((x1 + x2) // 2, (y1 + y2) // 2))
+    if not hits:
+        return None
+    return max(hits, key=lambda p: p[1]) if lowest else hits[0]
 
 
 def front():
     return PKG in sh("dumpsys window | grep mCurrentFocus")
 
 
-def tap(label, exact=False, wait=1.2, must=True, tries=3):
+def tap(label, exact=False, wait=1.2, must=True, tries=3, lowest=False):
     for i in range(tries):
-        p = find(label, exact)
+        p = find(label, exact, lowest)
         if p:
             sh(f"input tap {p[0]} {p[1]}")
             time.sleep(wait)
@@ -83,6 +87,11 @@ def tap(label, exact=False, wait=1.2, must=True, tries=3):
         problems.append(f"« {label} » not found on screen (after picture {step_no})")
         shot("missing-" + re.sub(r"\W+", "-", label)[:24])
     return False
+
+
+def tab(label, wait=1.2, must=True):
+    """A tab of the bottom bar. Pages can hold a row with the same name."""
+    return tap(label, exact=True, wait=wait, must=must, lowest=True)
 
 
 def see(label, tries=4):
@@ -206,7 +215,7 @@ def onboarding():
 def import_photos():
     """More > Contacts and Google > Import a file, through the system's file picker."""
     tap("Masquer le clavier", must=False, tries=1)
-    tap("Plus", exact=True); tap("Contacts et Google", exact=True); shot("accounts")
+    tab("Plus"); tap("Contacts et Google", exact=True); shot("accounts")
     tap("Importer un fichier", exact=True, wait=3); shot("file-picker")
     if not tap("contacts.vcf", must=False, tries=2, wait=4):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=4)
@@ -218,14 +227,14 @@ def import_photos():
     for who in ("Inès Marchand", "Papa", "Camille Berthelot"):
         sh(f"content update --uri content://com.android.contacts/contacts --bind starred:i:1 --where \"display_name='{who}'\"")
     launch(); back(); launch()
-    tap("Appels", exact=True, must=False); time.sleep(1)
+    tab("Appels", must=False); time.sleep(1)
 
 
 def screens():
     time.sleep(2); shot("calls-keypad")
     import_photos(); shot("calls-photos")
     if not find("4, "):
-        tap("Appels", exact=True)
+        tab("Appels")
     for k in "4637":
         tap(k + ", ", wait=0.4)
     time.sleep(1); shot("t9-ines"); see("Inès Marchand")
@@ -241,11 +250,11 @@ def screens():
     sh("input swipe 540 330 540 1500 160"); time.sleep(1.5); shot("keypad-pulled-down")
     tap("Masquer le clavier", must=False); shot("calls-list")
     tap("Garage du Port", wait=1.5, must=False); shot("calls-actions")
-    tap("Contacts", exact=True); shot("contacts"); see("Camille Berthelot")
+    tab("Contacts"); shot("contacts"); see("Camille Berthelot")
     sh("input swipe 500 1500 500 900 250"); time.sleep(1); shot("contacts-scrolled"); sh("input swipe 500 900 500 1700 250"); time.sleep(1)
     tap("Camille Berthelot"); shot("contact"); sh("input swipe 500 1700 500 500 250"); time.sleep(1); shot("contact-scrolled"); back()
-    tap("Favoris", exact=True); shot("favourites")
-    tap("Plus", exact=True); shot("more")
+    tab("Favoris"); shot("favourites")
+    tab("Plus"); shot("more")
     sh("input swipe 500 1800 500 500 250"); time.sleep(1); shot("more-bottom"); sh("input swipe 500 500 500 1900 200"); time.sleep(1)
     for page, name in (("Protection", "protection"), ("Enregistrements", "recordings"), ("Assistant", "assistant")):
         if tap(page, exact=True):
@@ -260,24 +269,29 @@ def screens():
                               ("touches", "Taille des touches", "keypad-settings"), ("poche", "Mode poche", "call-settings"), ("dossier", "Dossier", "recorder"),
                               ("wi-fi", "Appels Wi-Fi", "network"), ("micro", "Micro", "tests"), ("batterie", "Pas de restriction de batterie", "health")):
         launch()
-        tap("Plus", exact=True, must=False, tries=1, wait=0.6)
+        tab("Plus", wait=0.6, must=False)
         tap("Effacer", exact=True, wait=0.4, must=False, tries=1)
         tap("Rechercher un réglage", wait=0.6, must=False, tries=1)
         sh(f"input text '{query}'"); time.sleep(1)
         if name == "ringtones": shot("settings-search")
-        if tap(page, exact=True, must=False, tries=1):
+        if tap(page, exact=True, must=False, tries=1, lowest=True):
             shot(name)
             if name in ("health", "network", "look"):
                 sh("input swipe 500 1700 500 500 250"); time.sleep(1); shot(name + "-bottom")
             back()
         else:
             problems.append(f"settings search: « {page} » not found with « {query} »"); shot("search-" + name)
-    launch(); tap("Effacer", exact=True, must=False, tries=1); tap("Appels", exact=True, must=False)
+    launch(); tap("Effacer", exact=True, must=False, tries=1); tab("Appels", must=False)
 
 
 def ringing_now():
     """Android's own list of players tells whether a ringtone is really playing."""
     return [l.strip() for l in sh("dumpsys audio").splitlines() if "USAGE_NOTIFICATION_RINGTONE" in l and "state:started" in l]
+
+
+def active():
+    """Telecom's own opinion: is a call being talked in?"""
+    return "state=ACTIVE" in sh("dumpsys telecom | grep -m4 'state=ACTIVE'")
 
 
 def incoming():
@@ -292,11 +306,10 @@ def incoming():
     slide(); shot("talking"); see("Raccrocher")
     tap("Haut-parleur", wait=1, must=False); shot("speaker")
     tap("Clavier", exact=True, wait=1); shot("call-keypad"); tap("Masquer le clavier", wait=1, must=False)
-    tap("Attente", exact=True); shot("on-hold"); tap("Attente", exact=True)
     sh("input keyevent 3"); time.sleep(3); shot("floating-window")
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("call-notification"); sh("cmd statusbar collapse"); time.sleep(1)
     launch(); time.sleep(1); shot("return-bar")
-    tap("Contacts", exact=True, must=False); tap("Papa", must=False); shot("return-bar-contact"); back()
+    tab("Contacts", must=False); tap("Papa", must=False); shot("return-bar-contact"); back()
     tap("Revenir", exact=True, must=False); time.sleep(1); shot("returned")
     gsm("call 0199004518"); time.sleep(5); shot("second-call")
     gsm("cancel 0199004518"); time.sleep(3)
@@ -315,14 +328,20 @@ def incoming():
     gsm("cancel 0948217603"); time.sleep(3)
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("notifications"); sh("cmd statusbar collapse")
 
+    # A phone locked with a code: the call wakes it, shows above the lock, and can be answered there.
+    print("  lock:", sh("locksettings set-pin 1234").strip())
     sh("svc power stayon false; input keyevent 223"); time.sleep(4)
     gsm("call 0639990000"); time.sleep(6)
     if "mWakefulness=Awake" not in sh("dumpsys power | grep mWakefulness="):
         problems.append("the screen stays off during a call")
     shot("ringing-locked")
-    slide(must=False); shot("talking-locked")
+    slide(); shot("talking-locked")
+    if not active():
+        problems.append("a locked phone cannot answer")
+        print(sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|mOccluded'"))
+        slide(must=False); print("  second try:", active()); shot("talking-locked-again")
     gsm("cancel 0639990000"); time.sleep(2); shot("after-call-card"); time.sleep(1)
-    sh("svc power stayon true; input keyevent 224; wm dismiss-keyguard"); time.sleep(1); back(); time.sleep(2)
+    sh("input keyevent 224; locksettings clear --old 1234; svc power stayon true; wm dismiss-keyguard"); time.sleep(1); back(); time.sleep(2)
 
 
 def outgoing():
@@ -339,8 +358,8 @@ def outgoing():
 def variants():
     def tour(tag):
         launch(); time.sleep(1); shot(tag + "-calls")
-        tap("Contacts", exact=True, must=False); tap("Papa", must=False); shot(tag + "-contact"); back()
-        tap("Appels", exact=True, must=False)
+        tab("Contacts", must=False); tap("Papa", must=False); shot(tag + "-contact"); back()
+        tab("Appels", must=False)
     sh("cmd uimode night yes"); time.sleep(2); tour("dark"); tap("Clavier en plein écran", wait=1.5, must=False); shot("dark-keypad-full"); back()
     gsm("call 0639981240"); time.sleep(5); shot("dark-ringing"); gsm("cancel 0639981240"); time.sleep(3)
     sh("cmd uimode night no; settings put system font_scale 2.0"); time.sleep(3); tour("font200")
@@ -352,10 +371,12 @@ def variants():
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales ar"); time.sleep(2)
     launch(); shot("arabic-calls"); gsm("call 0639981240"); time.sleep(5); shot("arabic-ringing"); gsm("cancel 0639981240"); time.sleep(3)
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR")
-    sh("wm size 1600x2400; wm density 280"); time.sleep(4); launch(); time.sleep(1); tap("Contacts", exact=True, must=False); tap("Camille", must=False); shot("tablet"); back()
-    sh("wm size 720x1280; wm density 320"); time.sleep(4); launch(); tap("Appels", exact=True, must=False); shot("small-calls")
+    sh("wm size 1600x2400; wm density 280"); time.sleep(4); launch(); time.sleep(1); tab("Contacts", must=False); tap("Camille", must=False); shot("tablet"); back()
+    sh("wm size 720x1280; wm density 320"); time.sleep(4); launch(); tab("Appels", must=False); shot("small-calls")
     gsm("call 0639981240"); time.sleep(5); shot("small-ringing"); slide(must=False); shot("small-talking"); gsm("cancel 0639981240"); time.sleep(3)
-    sh("wm size reset; wm density reset")
+    sh("wm size reset; wm density reset"); time.sleep(3)
+    # Last of all: once a call was on hold, the emulator's modem mixes up the next ones.
+    gsm("call 0639981240"); time.sleep(5); slide(must=False); tap("Attente", exact=True, wait=2, must=False); shot("on-hold"); gsm("cancel 0639981240"); time.sleep(3)
 
 
 def main():

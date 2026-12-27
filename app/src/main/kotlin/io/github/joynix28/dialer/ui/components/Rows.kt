@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,7 +67,7 @@ fun RowDivider(inset: Boolean = false) =
     HorizontalDivider(Modifier.padding(start = if (inset) 56.dp else 16.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
-private fun RowBody(title: String, text: String?, @DrawableRes icon: Int?, modifier: Modifier, titleColor: Color, trailing: @Composable () -> Unit) {
+private fun RowBody(title: String, text: String?, @DrawableRes icon: Int?, modifier: Modifier, titleColor: Color, value: String? = null, trailing: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             AppIcon(icon, tint = if (titleColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else titleColor, modifier = Modifier.size(24.dp))
@@ -75,6 +76,7 @@ private fun RowBody(title: String, text: String?, @DrawableRes icon: Int?, modif
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (titleColor == Color.Unspecified) MaterialTheme.colorScheme.onSurface else titleColor)
             if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
         }
         HSpace(12.dp)
         trailing()
@@ -114,7 +116,7 @@ fun IconTile(@DrawableRes icon: Int, color: Color, size: androidx.compose.ui.uni
 /** Plain information. */
 @Composable
 fun InfoRow(title: String, text: String? = null, @DrawableRes icon: Int? = null, trailing: @Composable () -> Unit = {}) =
-    RowBody(title, text, icon, Modifier, Color.Unspecified, trailing)
+    RowBody(title, text, icon, Modifier, Color.Unspecified, trailing = trailing)
 
 @Composable
 fun SwitchRow(title: String, checked: Boolean, text: String? = null, @DrawableRes icon: Int? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
@@ -130,17 +132,17 @@ fun SwitchRow(title: String, setting: Setting<Boolean>, text: String? = null, @D
     SwitchRow(title, v, text, icon, enabled) { setting.value = it }
 }
 
-/** Current value on the right, choices in a menu. */
+/** Current value on the right, or under the title when it is long; choices in a menu. */
 @Composable
 fun <T> ChoiceRow(title: String, value: T, choices: List<Pair<T, String>>, text: String? = null, @DrawableRes icon: Int? = null, enabled: Boolean = true, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val shown = choices.firstOrNull { it.first == value }?.second.orEmpty()
+    // Side by side, two long texts would each get a narrow column.
+    val under = shown.length > 15 && (title.length > 14 || !text.isNullOrBlank()) || LocalDensity.current.fontScale > 1.4f
     Box {
-        RowBody(title, text, icon, Modifier.clickableRow(enabled = enabled) { open = true }, Color.Unspecified) {
+        RowBody(title, text, icon, Modifier.clickableRow(enabled = enabled) { open = true }, Color.Unspecified, shown.takeIf { under }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    choices.firstOrNull { it.first == value }?.second.orEmpty(), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
+                if (!under) Text(shown, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 AppIcon(R.drawable.ic_expand_more, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
             }
         }

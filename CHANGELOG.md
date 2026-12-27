@@ -1,5 +1,45 @@
 # Versions
 
+## 1.1.0
+
+À installer par-dessus la 1.0.1, sans rien perdre / Installs over 1.0.1 and keeps everything.
+
+**Français**
+
+- L'appli s'appelle maintenant **Téléphone**. Le fichier à télécharger est `telephone-1.1.0.apk`.
+- Verre liquide : une vraie lentille aux bords courbés, avec reflets et couleurs séparées (Android 13 et plus récent). Quatre niveaux dans Apparence.
+- Clavier : bouton vert, touches plus grandes, et plein écran en le tirant vers le haut.
+- Appel entrant : glisser pour répondre, petits boutons Refuser, Message et Me rappeler, avec vos propres durées. Photo du contact en plein écran.
+- Contacts : nouvelle liste, photos, ajout rapide, synchronisation Google, import et export `.vcf`.
+- Antispam : listes publiques à activer ou à couper, mises à jour chaque jour, raison affichée pour chaque appel filtré.
+- Sonneries par contact, par catégorie et par SIM, volume progressif, vibrations.
+- Messages rapides à personnaliser. Rappels à l'heure exacte, gardés après un redémarrage, oubliés si vous avez joint la personne.
+- Shizuku : test complet, vérification après chaque redémarrage, rappel avec un bouton Tester.
+- Appels Wi-Fi et menus de la SIM : chemins adaptés à chaque marque, réglage direct avec Shizuku.
+- Dossier d'enregistrement au choix.
+- Résumé des appels enregistrés avec votre clé Gemini, Groq ou Cloudflare.
+- Assistant qui décroche, demande la raison de l'appel et écrit tout en direct (expérimental, avec Shizuku).
+- Tarif des numéros spéciaux français avant l'appel, page de tests, recherche dans les réglages, accueil en sept étapes.
+- Corrigé : un geste rapide pouvait laisser le curseur « Glisser pour répondre » bloqué à mi-chemin.
+
+**English**
+
+- The app is now called **Phone** ("Téléphone" in French). The file to download is `telephone-1.1.0.apk`.
+- Liquid glass: a real lens with curved edges, light and split colours (Android 13 and later). Four levels in Appearance.
+- Keypad: green button, larger keys, full screen by pulling it up.
+- Incoming call: slide to answer, small Decline, Message and Remind me buttons with your own delays. Contact photo on the whole screen.
+- Contacts: new list, photos, quick saving, Google sync, `.vcf` import and export.
+- Spam filter: public lists you switch on or off, updated every day, with the reason for every filtered call.
+- Ringtones by contact, category and SIM, rising volume, vibration patterns.
+- Your own quick messages. Reminders on time, kept after a restart, dropped once you reached the person.
+- Shizuku: full test, check after each restart, reminder with a Test button.
+- Wi-Fi calling and SIM menus: paths for each brand, direct switch with Shizuku.
+- Choice of the recording folder.
+- Summaries of recorded calls with your own Gemini, Groq or Cloudflare key.
+- Assistant that answers, asks why people call and writes it down live (experimental, needs Shizuku).
+- Price of French special numbers before calling, test page, settings search, seven-step welcome.
+- Fixed: a quick swipe could leave "Slide to answer" stuck half-way.
+
 ## 1.0.1
 
 À installer à la place de la 1.0.0 / Replaces 1.0.0.

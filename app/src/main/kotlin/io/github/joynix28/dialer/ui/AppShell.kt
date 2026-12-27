@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui
 
+import io.github.joynix28.dialer.ui.theme.lift
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -301,7 +302,7 @@ private fun BottomBar(
             // Stretched while it runs, round when it arrives.
             val swell by animateFloatAsState(if (moving) 1f else 0f, tween(if (moving) 90 else 260), label = "swell")
             Row(
-                Modifier.matchParentSize().glassSource(under).glass(glass, 34.dp, c.surfaceContainer, c.outlineVariant).padding(horizontal = 4.dp),
+                Modifier.matchParentSize().lift(34.dp).glassSource(under).glass(glass, 34.dp, c.surfaceContainer, c.outlineVariant, veil = (glass.level.veil + 0.26f).coerceAtMost(0.88f)).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.take(2).forEach { BarItem(it, tab == it.tab, onTab) }
