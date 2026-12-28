@@ -23,7 +23,7 @@ android {
         targetSdk = 36
         // The CI passes its run number so that each APK installs over the previous one.
         versionCode = providers.gradleProperty("buildNumber").map { it.toInt() }.getOrElse(1)
-        versionName = "1.1.2"
+        versionName = "1.2.0"
     }
 
     signingConfigs {

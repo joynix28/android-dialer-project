@@ -14,6 +14,8 @@
 - Nouvelles icônes partout.
 - Deux boutons de plus dans les réglages rapides : mode mort et Shizuku.
 - Glisser une ligne pour appeler ou écrire devient un choix, dans Personnaliser → Listes.
+- Toucher de nouveau un onglet remonte en haut de sa liste.
+- Corrigé : écran noir pendant un instant à l'arrivée d'un appel.
 
 **English**
 
@@ -25,6 +27,8 @@
 - New icons everywhere.
 - Two more quick-settings tiles: dead mode and Shizuku.
 - Swiping a row to call or write is now a choice, in Personalise → Lists.
+- Touching a tab again goes back to the top of its list.
+- Fixed: a black screen for an instant when a call arrived.
 
 ## 1.1.2
 

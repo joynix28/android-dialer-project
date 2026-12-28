@@ -19,6 +19,8 @@ Verre liquide, antispam français, enregistrement, résumé par IA et mode mort.
 
 ![L'appli Téléphone](docs/ecrans.jpg)
 
+<p align="center"><sub>Captures prises sur un téléphone simulé. Les noms, les numéros et le résumé sont inventés.</sub></p>
+
 ## Pourquoi tu vas l'adopter
 
 **🛡️ Le démarchage, terminé.** Les préfixes réservés par l'Arcep sont reconnus d'office. Listes publiques et règles à toi en plus. Chaque appel filtré explique pourquoi, et le 33700 est à un geste.

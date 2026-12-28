@@ -19,6 +19,8 @@ Liquid glass, spam filter, recording, AI summaries and dead mode. Free, open sou
 
 ![The Phone app](docs/ecrans.jpg)
 
+<p align="center"><sub>Pictures taken on a simulated phone, in French. Names, numbers and the summary are made up.</sub></p>
+
 ## Why you'll switch
 
 **🛡️ Cold calls, over.** Official French cold-call ranges are recognised out of the box, with public lists and your own rules on top. Every filtered call says why.
