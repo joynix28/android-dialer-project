@@ -329,7 +329,7 @@ def slip():
         if after - before != kept:
             problems.append(f"recording stopped after about {2 + seconds} s: {after - before} file kept instead of {kept}")
     print("  journal:", [l for l in sh(f"cat /data/data/{run.PKG}/files/journal.txt").splitlines() if "taken back" in l][-3:])
-    settings("Enregistrement des appels", must=False); tap("À la demande", must=False, tries=1)
+    settings("Enregistrement des appels", must=False); tap("Quand je touche Enregistrer", exact=True, must=False, tries=2)
 
 
 def bench():
