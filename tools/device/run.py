@@ -56,6 +56,11 @@ def still_tree():
     for _ in range(4):
         sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
         xml = adb("exec-out", "cat", "/sdcard/ui.xml")
+        # The machine itself is late: its question stands before everything until it is answered.
+        late = re.search(r'(text="(?:Process system|System UI|Pixel Launcher)[^"]*isn.t responding")', xml) and re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+        if late:
+            x1, y1, x2, y2 = map(int, late.groups()); print("  the system was not responding", flush=True)
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}"); time.sleep(4); continue
         if "<hierarchy" in xml:
             try:
                 return list(ET.fromstring(xml[xml.index("<"):]).iter("node"))

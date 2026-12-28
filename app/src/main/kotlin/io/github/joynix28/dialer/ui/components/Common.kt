@@ -175,7 +175,7 @@ fun Page(
         topBar = {
             // Some languages need more room than others: a long title gets smaller before it is cut.
             val fit = (25f / title.length.coerceAtLeast(1)).coerceIn(0.7f, 1f)
-            val text: @Composable () -> Unit = { val t = LocalTextStyle.current; Text(title, style = if (fit < 1f) t.copy(fontSize = t.fontSize * fit) else t, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) }
+            val text: @Composable () -> Unit = { val t = LocalTextStyle.current; Text(title, style = if (fit < 1f && t.fontSize.isSp) t.copy(fontSize = t.fontSize * fit) else t, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) }
             if (large) LargeTopAppBar(expandedHeight = 116.dp, title = text, navigationIcon = back, actions = actions, scrollBehavior = behavior, colors = colors)
             else TopAppBar(title = text, navigationIcon = back, actions = actions, scrollBehavior = behavior, colors = colors)
         },
