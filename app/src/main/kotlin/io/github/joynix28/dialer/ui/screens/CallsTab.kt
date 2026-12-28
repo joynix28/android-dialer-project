@@ -406,8 +406,12 @@ private fun RecentList(
         }
         out
     }
-    LazyColumn(Modifier.fillMaxSize(), state, contentPadding = padding) {
-        item(key = "setup", contentType = "setup") { Column { DeadBanner(onDead); SetupBanner() } }
+    Column(Modifier.fillMaxSize()) {
+    // Above the list, not in it: it stays in sight.
+    DeadBanner(onDead)
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state, contentPadding = padding) {
+        // Never quite empty: a list whose first item has no height starts at the second, and stays there when it grows.
+        item(key = "setup", contentType = "setup") { Column(Modifier.heightIn(min = 1.dp)) { SetupBanner() } }
         if (lines.isEmpty()) item(key = "empty") {
             when {
                 !Graph.callLogs.canRead -> EmptyState(
@@ -429,6 +433,7 @@ private fun RecentList(
                 }
             }
         }
+    }
     }
 }
 
