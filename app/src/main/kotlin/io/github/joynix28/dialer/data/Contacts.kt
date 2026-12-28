@@ -20,6 +20,7 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds
 import android.util.LruCache
+import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.NameOrder
 import io.github.joynix28.dialer.core.PhoneNumbers
@@ -44,7 +45,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
 data class DetailItem(val dataId: Long, val kind: Kind, val value: String, val label: String, val type: Int) {
-    enum class Kind { PHONE, EMAIL, ADDRESS, WEBSITE, EVENT, NOTE, COMPANY, NICKNAME, RELATION }
+    enum class Kind { PHONE, EMAIL, ADDRESS, WEBSITE, EVENT, NOTE, COMPANY, NICKNAME, RELATION, /** Anything else that can be read, with its own label. */ OTHER }
 }
 
 /** A call or message offered by another app for this contact ("Appel WhatsApp +33…"). */
@@ -281,6 +282,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts.CONTACT_ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
             "${ContactsContract.RawContacts.DELETED}=0",
         ) { c -> origins.getOrPut(c.getLong(0)) { HashSet(2) } += origin(c.getString(1), c.getString(2)).kind }
+        val pictures = pictures()
         val out = ArrayList<Contact>()
         // "Dupont, Jean": Android knows which part of a name is which.
         val lastShown = io.github.joynix28.dialer.Graph.settings.nameShown.value == NameOrder.LAST
@@ -300,11 +302,29 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             val name = (if (lastShown) c.getString(7) else null) ?: c.getString(2) ?: items.firstOrNull()?.number ?: return@query
             if (lastFirst) keys[id] = c.getString(7) ?: name
             // The small picture is 96 pixels wide: blurred on any screen of today. Its number changes with it, its address does not.
-            val photo = (c.getString(5) ?: c.getString(3))?.let { it + "#" + c.getLong(6) }
+            val photo = (c.getString(5) ?: c.getString(3))?.let { it + "#" + c.getLong(6) } ?: pictures[id]
             out += Contact(id, c.getString(1).orEmpty(), name, photo, c.getInt(4) != 0, items, companies[id].orEmpty(), photo, origins = origins[id].orEmpty())
         }
         // Providers put accented and non-Latin names in odd places: group by our own section letter.
-        return (if (once) Twins.once(out, iso, apart()) else out).map { c -> keys[c.id]?.let { c.copy(sortName = it) } ?: c }.sortedWith(compareBy<Contact> { it.section == "#" }.thenBy { TextSearch.fold(it.sortName) })
+        return (if (once) Merge.lend(Twins.once(out, iso, apart()), iso) else out).map { c -> keys[c.id]?.let { c.copy(sortName = it) } ?: c }.sortedWith(compareBy<Contact> { it.section == "#" }.thenBy { TextSearch.fold(it.sortName) })
+    }
+
+    /**
+     * Pictures by contact, read where they are written. Android chooses one for each contact, and some
+     * address books forget to: a picture put by another phone or another account is then never shown.
+     */
+    private fun pictures(where: String = ""): Map<Long, String> {
+        val out = HashMap<Long, String>()
+        query(
+            ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data.CONTACT_ID, ContactsContract.Data._ID, CommonDataKinds.Photo.PHOTO_FILE_ID),
+            "${ContactsContract.Data.MIMETYPE}='${CommonDataKinds.Photo.CONTENT_ITEM_TYPE}' AND (${CommonDataKinds.Photo.PHOTO_FILE_ID} IS NOT NULL OR ${CommonDataKinds.Photo.PHOTO} IS NOT NULL)$where",
+        ) { c ->
+            val row = c.getLong(1)
+            // The large one wins over a thumbnail.
+            if (!c.isNull(2)) out[c.getLong(0)] = ContentUris.withAppendedId(ContactsContract.DisplayPhoto.CONTENT_URI, c.getLong(2)).toString() + "#" + row
+            else out.putIfAbsent(c.getLong(0), ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row).toString() + "#" + row)
+        }
+        return out
     }
 
     private inline fun query(
@@ -330,17 +350,21 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             arrayOf(
                 ContactsContract.PhoneLookup.CONTACT_ID, ContactsContract.PhoneLookup.DISPLAY_NAME, ContactsContract.PhoneLookup.PHOTO_URI,
                 ContactsContract.PhoneLookup.TYPE, ContactsContract.PhoneLookup.LABEL, ContactsContract.PhoneLookup.STARRED,
-                ContactsContract.PhoneLookup.CUSTOM_RINGTONE,
+                ContactsContract.PhoneLookup.CUSTOM_RINGTONE, ContactsContract.PhoneLookup.PHOTO_ID,
             ),
         ) { c ->
+            val f = found
+            if (f != null && f.photoUri == null && c.getString(2) != null && Merge.fits(f.name, c.getString(1).orEmpty())) found = f.copy(photoUri = c.getString(2) + "#" + c.getLong(7))
             if (found == null) {
                 found = Caller(
-                    contactId = c.getLong(0), name = c.getString(1) ?: number, photoUri = c.getString(2),
+                    contactId = c.getLong(0), name = c.getString(1) ?: number, photoUri = c.getString(2)?.let { it + "#" + c.getLong(7) },
                     label = phoneLabel(c.getInt(3), c.getString(4)), starred = c.getInt(5) != 0, ringtone = c.getString(6),
                 )
             }
         }
         if (found == null) found = looseLookup(number)
+        // The picture may be with another entry of this person, or not chosen by the address book.
+        found?.let { f -> if (f.photoUri == null) (all.value?.firstOrNull { f.contactId in it.ids }?.let { it.largePhotoUri ?: it.photoUri } ?: pictures(" AND ${ContactsContract.Data.CONTACT_ID}=${f.contactId}")[f.contactId])?.let { found = f.copy(photoUri = it) } }
         cache.put(number, CacheEntry(found))
         return found
     }
@@ -400,6 +424,10 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         // Everything kept under other entries for the same person belongs on this page too.
         val ids = (listOf(id) + all.value.orEmpty().firstOrNull { id in it.ids }?.ids.orEmpty()).distinct()
         val inIds = "IN (" + ids.joinToString(",") + ")"
+        val photo = base.photoUri ?: pictures(" AND ${ContactsContract.Data.CONTACT_ID} $inIds").let { m -> ids.firstNotNullOfOrNull { m[it] } } ?: all.value.orEmpty().firstOrNull { id in it.ids }?.largePhotoUri
+        var starred = base.starred
+        var ringtone = base.ringtone
+        if (ids.size > 1) query(ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts.STARRED, ContactsContract.Contacts.CUSTOM_RINGTONE), "${ContactsContract.Contacts._ID} $inIds") { if (it.getInt(0) != 0) starred = true; ringtone = ringtone ?: it.getString(1) }
         val types = HashMap<Long, String?>()
         val origins = ArrayList<Origin>()
         var raw: Long? = null
@@ -421,7 +449,8 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             ContactsContract.Data.CONTENT_URI,
             arrayOf(
                 ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1, ContactsContract.Data.DATA2,
-                ContactsContract.Data.DATA3, ContactsContract.Data.DATA4, ContactsContract.Data.RAW_CONTACT_ID,
+                ContactsContract.Data.DATA3, ContactsContract.Data.DATA4, ContactsContract.Data.RAW_CONTACT_ID, ContactsContract.Data.DATA5, ContactsContract.Data.DATA6,
+                ContactsContract.Data.DATA7, ContactsContract.Data.DATA8, ContactsContract.Data.DATA9, ContactsContract.Data.DATA10,
             ),
             "${ContactsContract.Data.CONTACT_ID} $inIds",
         ) { c ->
@@ -440,7 +469,8 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 CommonDataKinds.Email.CONTENT_ITEM_TYPE ->
                     add(DetailItem.Kind.EMAIL, d1, CommonDataKinds.Email.getTypeLabel(ctx.resources, type, custom.orEmpty()).toString())
                 CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE ->
-                    add(DetailItem.Kind.ADDRESS, d1, CommonDataKinds.StructuredPostal.getTypeLabel(ctx.resources, type, custom.orEmpty()).toString())
+                    // Some sources only write the parts of an address, not the whole.
+                    add(DetailItem.Kind.ADDRESS, d1.ifBlank { listOf(5, 11, 9, 10, 12).mapNotNull { c.getString(it)?.takeIf(String::isNotBlank) }.joinToString(", ") }, CommonDataKinds.StructuredPostal.getTypeLabel(ctx.resources, type, custom.orEmpty()).toString())
                 CommonDataKinds.Website.CONTENT_ITEM_TYPE -> add(DetailItem.Kind.WEBSITE, d1, "")
                 CommonDataKinds.Event.CONTENT_ITEM_TYPE ->
                     add(DetailItem.Kind.EVENT, d1, CommonDataKinds.Event.getTypeLabel(ctx.resources, type, custom.orEmpty()).toString())
@@ -449,7 +479,13 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 CommonDataKinds.Relation.CONTENT_ITEM_TYPE ->
                     add(DetailItem.Kind.RELATION, d1, CommonDataKinds.Relation.getTypeLabel(ctx.resources, type, custom.orEmpty()).toString())
                 CommonDataKinds.Organization.CONTENT_ITEM_TYPE ->
-                    add(DetailItem.Kind.COMPANY, listOf(d1, c.getString(5).orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), "")
+                    // Company, title, department.
+                    add(DetailItem.Kind.COMPANY, listOf(d1, c.getString(5).orEmpty(), c.getString(7).orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), "")
+                CommonDataKinds.Im.CONTENT_ITEM_TYPE -> add(DetailItem.Kind.OTHER, d1, if (c.isNull(7) || c.getInt(7) < 0) c.getString(8).orEmpty() else CommonDataKinds.Im.getProtocolLabel(ctx.resources, c.getInt(7), c.getString(8).orEmpty()).toString())
+                CommonDataKinds.SipAddress.CONTENT_ITEM_TYPE -> add(DetailItem.Kind.OTHER, d1, "SIP")
+                // Fields people name themselves in Google Contacts.
+                "vnd.com.google.cursor.item/contact_user_defined_field" -> add(DetailItem.Kind.OTHER, c.getString(3).orEmpty(), d1)
+                CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE -> add(DetailItem.Kind.OTHER, listOf(c.getString(9), c.getString(10), c.getString(11)).filter { !it.isNullOrBlank() }.joinToString(" "), ctx.getString(R.string.phonetic))
                 else -> if (!mime.startsWith("vnd.android.cursor.item/") || mime.startsWith("vnd.android.cursor.item/vnd.")) {
                     // Rows written by messaging apps: DATA3 is the text they want shown.
                     val label = custom?.takeIf { it.isNotBlank() } ?: return@query
@@ -459,7 +495,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 }
             }
         }
-        base.copy(items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw, ids = ids, origins = origins.sortedBy { it.kind.ordinal }, parts = parts)
+        base.copy(photoUri = photo, starred = starred, ringtone = ringtone, items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw, ids = ids, origins = origins.sortedBy { it.kind.ordinal }, parts = parts)
     }
 
     /** Messaging apps own read-only raw contacts. */

@@ -731,6 +731,7 @@
     <string name="permission_call_title">السماح بالمكالمات</string>
     <string name="phone">الهاتف</string>
     <string name="phone_pages">إعدادات %s</string>
+    <string name="phonetic">النطق</string>
     <string name="photo_camera">التقاط صورة</string>
     <string name="photo_crop">حرّك وكبّر</string>
     <string name="photo_gallery">اختيار من المعرض</string>
@@ -1002,6 +1003,9 @@
     <string name="sim_ask">أي شريحة؟</string>
     <string name="sim_ask_auto">حسب أندرويد</string>
     <string name="sim_card">شريحة SIM</string>
+    <string name="sim_people">جهات اتصال الشريحة</string>
+    <string name="sim_people_go">عرضها هنا</string>
+    <string name="sim_people_show">المس لعرضها مع الآخرين</string>
     <string name="sims_empty_text">أدخل شريحة أو اسمح بالوصول إلى حالة الهاتف.</string>
     <string name="sims_empty_title">لا تظهر أي شريحة</string>
     <string name="size_compact">مضغوط</string>
@@ -1433,6 +1437,14 @@
         <item quantity="few">بقيت %d إعدادات</item>
         <item quantity="many">بقي %d إعدادًا</item>
         <item quantity="other">بقي %d إعداد</item>
+    </plurals>
+    <plurals name="sim_people_n">
+        <item quantity="zero">لا جهات اتصال على الشريحة فقط</item>
+        <item quantity="one">جهة اتصال واحدة على الشريحة فقط</item>
+        <item quantity="two">جهتا اتصال على الشريحة فقط</item>
+        <item quantity="few">%d جهات اتصال على الشريحة فقط</item>
+        <item quantity="many">%d جهة اتصال على الشريحة فقط</item>
+        <item quantity="other">%d جهة اتصال على الشريحة فقط</item>
     </plurals>
     <plurals name="voicemails_n">
         <item quantity="zero">لا رسائل صوتية</item>

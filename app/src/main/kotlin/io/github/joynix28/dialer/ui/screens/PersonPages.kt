@@ -406,6 +406,7 @@ private fun DetailRow(i: DetailItem) {
         DetailItem.Kind.EVENT -> R.drawable.ic_cake to null
         DetailItem.Kind.NOTE -> R.drawable.ic_notes to null
         DetailItem.Kind.NICKNAME -> R.drawable.ic_person to null
+        DetailItem.Kind.OTHER -> R.drawable.ic_info to null
         else -> R.drawable.ic_group to null
     }
     val value = if (i.kind == DetailItem.Kind.EVENT) Labels.isoDate(ctx, i.value) else i.value

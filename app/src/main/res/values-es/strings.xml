@@ -731,6 +731,7 @@
     <string name="permission_call_title">Permitir llamadas</string>
     <string name="phone">Teléfono</string>
     <string name="phone_pages">Ajustes de %s</string>
+    <string name="phonetic">Pronunciación</string>
     <string name="photo_camera">Hacer una foto</string>
     <string name="photo_crop">Mueve y amplía</string>
     <string name="photo_gallery">Elegir de la galería</string>
@@ -1002,6 +1003,9 @@
     <string name="sim_ask">¿Qué SIM?</string>
     <string name="sim_ask_auto">Según Android</string>
     <string name="sim_card">Tarjeta SIM</string>
+    <string name="sim_people">Contactos de la tarjeta SIM</string>
+    <string name="sim_people_go">Mostrarlos aquí</string>
+    <string name="sim_people_show">Toque para mostrarlos con los demás</string>
     <string name="sims_empty_text">Inserta una SIM o permite el acceso al estado del teléfono.</string>
     <string name="sims_empty_title">Ninguna SIM visible</string>
     <string name="size_compact">Compacto</string>
@@ -1370,6 +1374,11 @@
         <item quantity="one">Falta %d ajuste</item>
         <item quantity="many">Faltan %d ajustes</item>
         <item quantity="other">Faltan %d ajustes</item>
+    </plurals>
+    <plurals name="sim_people_n">
+        <item quantity="one">%d contacto está solo en la tarjeta SIM</item>
+        <item quantity="many">%d contactos están solo en la tarjeta SIM</item>
+        <item quantity="other">%d contactos están solo en la tarjeta SIM</item>
     </plurals>
     <plurals name="voicemails_n">
         <item quantity="one">%d mensaje de voz</item>

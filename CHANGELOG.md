@@ -10,6 +10,8 @@
 - IA : si tous les services sont pris en même temps, le résumé est refait tout seul quelques minutes plus tard.
 - Contacts en double : l'appli retrouve aussi les fiches au même numéro ou à la même adresse e-mail. Celles qui sont sûres se fusionnent d'un geste, les autres sont à vérifier une par une. Vous choisissez le nom gardé, « Annuler » revient en arrière, et « Pas la même personne » n'est plus jamais proposé.
 - Fiche d'un contact : « Séparer » défait une fusion.
+- Photos et infos : l'appli les cherche dans toutes les fiches d'une personne, d'où qu'elles viennent (Google, téléphone, SIM, autre compte), même quand Android oublie de les choisir. La fiche montre aussi les messageries, le service, les champs personnalisés de Google et la prononciation.
+- Carte SIM : les contacts qui ne sont que sur la carte sont signalés et s'affichent d'un geste.
 - Retour : une flèche bien visible en haut, et un bouton sous le pouce en bas à gauche, qui s'efface pendant la lecture. Il se coupe dans Personnaliser.
 - Voix de l'autre plus forte : un réglage discret (Appels, « Pendant l'appel »), éteint au départ. Il met le volume au maximum et, avec Shizuku, amplifie un peu la voix reçue. Expérimental.
 - Shizuku est vraiment facultatif : au premier lancement, une page dit ce qu'on manque et se passe d'un geste. Dans les réglages, ce qui en dépend est grisé et expliqué.
@@ -21,6 +23,8 @@
 - AI: when every service is busy at once, the summary is made again by itself a few minutes later.
 - Duplicate contacts: entries with the same number or e-mail address are found too. The sure ones are merged in one touch, the others are for you to check. You choose the name to keep, "Undo" goes back, and "Not the same person" is never proposed again.
 - Contact page: "Separate" undoes a merge.
+- Pictures and details: looked for in every entry of a person, wherever it comes from (Google, phone, SIM, another account), even when Android forgets to choose them. The page also shows messengers, department, custom fields from Google and pronunciation.
+- SIM card: contacts that are only on the card are pointed out and shown in one touch.
 - Back: a clearly visible arrow at the top, and a button within thumb reach at the bottom left that steps aside while you read. It can be turned off in Personalise.
 - Louder voice of the other person: a discreet setting (Calls, "During calls"), off at first. It puts the volume at its highest and, with Shizuku, slightly amplifies the voice received. Experimental.
 - Shizuku is truly optional: at first launch, one page says what is missed without it and can be skipped. In the settings, what depends on it is greyed and explained.

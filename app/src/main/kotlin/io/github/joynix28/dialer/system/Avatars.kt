@@ -108,15 +108,24 @@ object Avatars {
         if (uri.isNullOrBlank()) return null
         val key = "$uri@$px"
         photos.get(key)?.let { return it }
-        return runCatching {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, Uri.parse(uri.substringBefore('#')))) { d, info, _ ->
-                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val side = minOf(info.size.width, info.size.height).coerceAtLeast(1)
-                val k = minOf(1f, px.toFloat() / side)
-                d.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1))
-            }
-        }.getOrNull()?.also { photos.put(key, it) }
+        fun read(s: ImageDecoder.Source) = ImageDecoder.decodeBitmap(s) { d, info, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            // Cut short while it was copied from another phone: what is there is better than nothing.
+            d.setOnPartialImageListener { true }
+            val side = minOf(info.size.width, info.size.height).coerceAtLeast(1)
+            val k = minOf(1f, px.toFloat() / side)
+            d.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1))
+        }
+        val main = uri.substringBefore('#')
+        val b = (if ("/data/" in main) null else runCatching { read(ImageDecoder.createSource(ctx.contentResolver, Uri.parse(main))) }.getOrNull())
+            // The large picture is announced but not there: the small one is kept in the row itself.
+            ?: runCatching { small(ctx, uri.substringAfter('#', "").toLongOrNull())?.let { read(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(it))) } }.getOrNull()
+        return b?.also { photos.put(key, it) }
     }
+
+    private fun small(ctx: Context, row: Long?): ByteArray? = if (row == null || row <= 0) null else ctx.contentResolver.query(
+        android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Data.CONTENT_URI, row), arrayOf(android.provider.ContactsContract.CommonDataKinds.Photo.PHOTO), null, null, null,
+    )?.use { if (it.moveToFirst()) it.getBlob(0) else null }
 
     /**
      * Blocking. The contact's picture at full size, null when it is too small to fill a screen

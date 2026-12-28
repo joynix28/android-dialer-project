@@ -64,6 +64,12 @@ class MergeTest {
         assertEquals(1L, Merge.best(p.people).id)
     }
 
+    /** The picture was put on the Google entry, the SIM entry has none: shown on both, but not on somebody else. */
+    @Test fun picturesAreLent() {
+        val l = Merge.lend(listOf(c(1, "Léa", "0639981240"), c(2, "Léa Martin", "+33639981240", photo = "p"), c(3, "Paul", "0639981240"), c(4, "Zoé", "0639980000")), "FR")
+        assertEquals(listOf("p", "p", null, null), l.map { it.photoUri })
+    }
+
     @Test fun toldApartForGood() {
         val a = c(1, "Jean Dupont", "0639981111"); val b = c(2, "Jean Dupont", "0639981111")
         assertEquals(1, find(a, b).size)

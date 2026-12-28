@@ -135,6 +135,10 @@ fun TransferPage(file: String, nav: Navigator) {
                 R.drawable.ic_phone_device, Hue.keypad, R.string.copy_phone,
                 if (busy == R.string.copy_phone) step else if (only == 0) stringResource(R.string.copy_phone_none) else pluralStringResource(R.plurals.copy_phone_n, only, only), busy == R.string.copy_phone,
             ) { Button(enabled = busy == null && only > 0, onClick = { askCopy = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.copy_phone_go)) } }
+            val card by produceState(0, version, resumed) { value = withContext(Dispatchers.IO) { Graph.transfer.onSim().size } }
+            if (card > 0 || busy == R.string.sim_people) Action(R.drawable.ic_sim_card, Hue.network, R.string.sim_people, pluralStringResource(R.plurals.sim_people_n, card, card), busy == R.string.sim_people) {
+                Button(enabled = busy == null, onClick = { work(R.string.sim_people) { many(R.plurals.imported_n, Graph.transfer.fromSim()) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.sim_people_go)) }
+            }
             if (askCopy) ConfirmDialog(stringResource(R.string.copy_phone), stringResource(R.string.copy_phone_text), stringResource(R.string.copy_phone_go), onDismiss = { askCopy = false }) {
                 askCopy = false
                 work(R.string.copy_phone) {

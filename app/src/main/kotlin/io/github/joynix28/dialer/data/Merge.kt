@@ -92,6 +92,20 @@ object Merge {
         return sure.sortedBy { place[it.people.first().id] } + doubt.values.sortedBy { place[it.people.first().id] }
     }
 
+    /**
+     * A picture given to one entry shows on the others of the same person: same number, names that fit.
+     * For the lists only, nothing is written.
+     */
+    fun lend(all: List<Contact>, iso: String): List<Contact> {
+        if (all.none { it.photoUri == null } || all.none { it.photoUri != null }) return all
+        val from = HashMap<Long, Contact>()
+        byNumber(all, iso).forEach { g ->
+            if (g.size > CROWD) return@forEach
+            g.filter { it.photoUri == null }.forEach { c -> g.firstOrNull { it.photoUri != null && fits(it.name, c.name) }?.let { from.putIfAbsent(c.id, it) } }
+        }
+        return if (from.isEmpty()) all else all.map { c -> from[c.id]?.let { c.copy(photoUri = it.photoUri, largePhotoUri = it.largePhotoUri) } ?: c }
+    }
+
     /** The name to keep: the fullest one, then the one written with care. */
     fun best(people: List<Contact>): Contact = people.maxWith(
         compareBy<Contact> { c -> if (c.name.any(Char::isLetter)) 1 else 0 }.thenBy { words(it.name).count { w -> w.length > 1 } }

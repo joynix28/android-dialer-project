@@ -32,7 +32,7 @@ object Graph {
     val db: Db by lazy { Db(app) }
     val sims: Sims by lazy { Sims(app) }
     val contacts: Contacts by lazy { Contacts(app, scope, sims) }
-    val transfer: Transfer by lazy { Transfer(app, contacts) }
+    val transfer: Transfer by lazy { Transfer(app, contacts, sims) }
     val callLogs: CallLogs by lazy { CallLogs(app, scope, settings, sims) }
     val recents: Recents by lazy { Recents(scope, callLogs, contacts, sims) }
     val keys: Keys by lazy { Keys(app) }

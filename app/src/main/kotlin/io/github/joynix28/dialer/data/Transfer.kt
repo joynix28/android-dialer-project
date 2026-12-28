@@ -16,6 +16,7 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds
 import android.provider.Settings
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.PhoneNumbers
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -25,7 +26,7 @@ import kotlinx.coroutines.withContext
  * Contacts in and out: what Google keeps for the accounts of this phone, and one .vcf file with
  * everybody. No account to choose: a new contact goes where the phone keeps them, see [Contacts.insert].
  */
-class Transfer(private val ctx: Context, private val contacts: Contacts) {
+class Transfer(private val ctx: Context, private val contacts: Contacts, private val sims: Sims) {
     private val resolver = ctx.contentResolver
 
     /** Android shows these to an app allowed to read the contacts; those already holding some are found either way. */
@@ -133,6 +134,45 @@ class Transfer(private val ctx: Context, private val contacts: Contacts) {
         contacts.forgetCallers()
         Journal.add("contacts", "copied $added of ${todo.size} to the phone, $refused refused")
         Copied(added, google.size - todo.size, refused)
+    }
+
+    // --- The SIM card
+
+    /**
+     * People written on the SIM cards that no list shows: many phones only read the card when asked.
+     * Those already known by their number are left out. Blocking.
+     */
+    fun onSim(): List<VCard> {
+        if (!contacts.canRead) return emptyList()
+        val subs = runCatching { sims.list().map { it.subId }.filter { it >= 0 } }.getOrDefault(emptyList())
+        val places = subs.flatMap { listOf("content://icc/adn/subId/$it", "content://com.android.simphonebook/subid/$it/adn") } + "content://icc/adn"
+        val known = contacts.all.value.orEmpty().flatMap { c -> c.phones.map { it.number } }.groupBy { PhoneNumbers.digits(it).takeLast(6) }
+        val out = LinkedHashMap<String, VCard>()
+        for (p in places) runCatching {
+            resolver.query(Uri.parse(p), null, null, null, null)?.use { c ->
+                val name = c.columnNames.indexOfFirst { it.equals("name", true) || it.equals("tag", true) }
+                val number = c.columnNames.indexOfFirst { it.equals("number", true) || it.equals("phone_number", true) }
+                val mail = c.columnNames.indexOfFirst { it.equals("emails", true) }
+                while (number >= 0 && c.moveToNext()) {
+                    val n = c.getString(number).orEmpty().trim()
+                    val d = PhoneNumbers.digits(n)
+                    if (d.length < 3 || known[d.takeLast(6)].orEmpty().any { PhoneNumbers.same(it, n, sims.countryIso) }) continue
+                    val mails = (if (mail >= 0) c.getString(mail) else null).orEmpty().split(',').map { it.trim() }.filter { '@' in it }.map { it to VCard.Kind.HOME }
+                    // The unused ends of a name on a card are filled with odd characters.
+                    val who = (if (name >= 0) c.getString(name) else null).orEmpty().filter { !it.isISOControl() && it != '\uFFFF' && it != '\uFFFD' }.trim()
+                    out.putIfAbsent(d.takeLast(9), VCard(who.ifBlank { n }, null, null, listOf(n to VCard.Kind.MOBILE), mails, "", "", "", "", null))
+                }
+            }
+        }
+        return out.values.toList()
+    }
+
+    /** From the card to where the phone keeps its contacts. The card is left as it is. @return how many. */
+    suspend fun fromSim(): Int = withContext(Dispatchers.IO) {
+        val n = onSim().count { runCatching { add(it) }.getOrDefault(false) }
+        contacts.forgetCallers()
+        Journal.add("contacts", "$n read from the SIM card")
+        n
     }
 
     // --- Files

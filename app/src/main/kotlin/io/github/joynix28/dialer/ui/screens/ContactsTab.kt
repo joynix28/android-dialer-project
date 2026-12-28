@@ -76,6 +76,7 @@ import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.LocalTabShown
+import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.OnToTop
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.SwipeRow
@@ -125,7 +126,7 @@ fun ContactsTab(nav: Navigator) {
             if (places.size > 1) items(places, key = { "p" + it.name }) { k -> Chip(originName(k), k.name == place, { AppIcon(originIcon(k), modifier = Modifier.size(16.dp)) }) { place = if (place == k.name) "" else k.name } }
             items(groups, key = { it.id }) { g -> Chip(g.title, g.id == group) { group = if (group == g.id) -1 else g.id } }
         }
-        ContactList(query, tabListPadding(), Modifier.weight(1f), home = true, only = only, selected = selected, onLong = { c -> selected = if (c.id in selected) selected - c.id else selected + c.id }) { nav.show(Dest.CONTACT, it.id) }
+        ContactList(query, tabListPadding(), Modifier.weight(1f), home = true, onSim = { nav.open(Dest.TRANSFER) }, only = only, selected = selected, onLong = { c -> selected = if (c.id in selected) selected - c.id else selected + c.id }) { nav.show(Dest.CONTACT, it.id) }
     }
 }
 
@@ -136,7 +137,7 @@ fun ContactsTab(nav: Navigator) {
  * @param only limits the list to these contacts.
  */
 @Composable
-fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modifier, home: Boolean = false, only: Set<Long>? = null, selected: List<Long> = emptyList(), onLong: ((Contact) -> Unit)? = null, onPick: (Contact) -> Unit) {
+fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modifier, home: Boolean = false, onSim: () -> Unit = {}, only: Set<Long>? = null, selected: List<Long> = emptyList(), onLong: ((Contact) -> Unit)? = null, onPick: (Contact) -> Unit) {
     val all by Graph.contacts.all.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -159,9 +160,11 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
     val me by produceState(emptyList<Sim>(), home) {
         if (home) value = withContext(Dispatchers.IO) { Graph.sims.list().filter { it.number.isNotBlank() } }
     }
+    // People the SIM card keeps for itself: said once, on top, with the way to see them here.
+    val card by produceState(0, home, all == null) { if (home && all != null) value = withContext(Dispatchers.IO) { Graph.transfer.onSim().size } }
     val stars = remember(all, home, only) { if (home && only == null) all.orEmpty().filter { it.starred } else emptyList() }
     val plain = query.isBlank()
-    val top = (if (plain && me.isNotEmpty() && only == null) 1 else 0) + (if (plain && stars.isNotEmpty()) 1 else 0)
+    val top = (if (plain && me.isNotEmpty() && only == null) 1 else 0) + (if (plain && stars.isNotEmpty()) 1 else 0) + (if (plain && card > 0 && only == null) 1 else 0)
     val index = remember(items, top) { items.mapIndexedNotNull { i, it -> (it as? Item.Letter)?.let { l -> l.text to i + top } } }
 
     if (people == null) {
@@ -172,6 +175,9 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = padding) {
             if (plain && stars.isNotEmpty()) item(key = "stars") { Stars(stars, onPick) }
             if (plain && me.isNotEmpty() && only == null) item(key = "me") { MyNumbers(me, if (index.size in 4..40) 16.dp else 0.dp) }
+            if (plain && card > 0 && only == null) item(key = "sim") {
+                CardItem(true, true, Modifier.padding(top = 12.dp)) { NavRow(pluralStringResource(R.plurals.sim_people_n, card, card), stringResource(R.string.sim_people_show), R.drawable.ic_sim_card) { onSim() } }
+            }
             if (items.isEmpty()) item(key = "empty") {
                 when {
                     !Graph.contacts.canRead -> EmptyState(
