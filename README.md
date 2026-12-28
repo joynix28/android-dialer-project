@@ -36,12 +36,12 @@ Appels, enregistrement, résumé par IA, antispam et verre liquide. Sans compte,
 - 🛡️ **Antispam** : démarchage français reconnu d'office, listes publiques, vos propres règles
 - 🔕 **Mode silencieux** (« Mode hors ligne » dans l'appli) : refuse tous les appels pendant la durée choisie, sauf vos favoris si vous voulez. Les urgences passent toujours
 - 💧 **Verre liquide**, dans l'esprit du Liquid Glass d'Apple : quatre intensités, dont aucune
-- 🎨 **Personnalisation poussée** : styles, couleurs, polices, clavier, écran d'appel, icône
+- 🎨 **Personnalisation poussée** : styles, couleurs, polices, clavier, écran d'appel, icône de l'appli (six logos, dix couleurs ou votre image)
 - 🧩 **15 widgets**, dont un clavier entier sur l'écran d'accueil
 - 🌍 **Multilingue** : français, anglais, espagnol, allemand, italien, portugais, arabe
 - 🔓 **Open source** (GPL-3.0) et **gratuit** : pas de compte, pas de pub, pas de suivi
 
-Tout marche **en Wi-Fi comme en 4G/5G**. La **clé API** se crée chez le service de votre choix (Gemini, Groq, Mistral, Cloudflare) et se colle dans l'appli. **[Shizuku](https://shizuku.rikka.app)** est une appli gratuite, sans root. Les deux sont facultatifs : sans eux, tout le reste marche.
+Tout marche **en Wi-Fi comme en 4G/5G**. La **clé API** se crée chez le service de votre choix (Gemini, Groq, Mistral, Cloudflare) et se colle dans l'appli. **[Shizuku](https://shizuku.rikka.app)** est une appli gratuite, sans root ; sur un téléphone rooté, le root peut la remplacer. Les deux sont facultatifs : sans eux, tout le reste marche.
 
 ## L'installer
 
@@ -62,6 +62,8 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 | Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
 | Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
 | Couleurs du fond d'écran | Android 12 (API 31) | Rien |
+| Icône de l'appli : 6 logos, 10 couleurs, ou votre image | Android 9 (API 28) | Rien. Votre image : un écran d'accueil qui accepte les raccourcis |
+| Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
 | Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
 | Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
 | Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |

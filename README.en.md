@@ -36,12 +36,12 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 - 🛡️ **Spam protection**: French telemarketing known from the start, public lists, your own rules
 - 🔕 **Silent mode** ("Offline mode" in the app): refuses every call for as long as you choose, except your favourites if you like. Emergencies always get through
 - 💧 **Liquid glass**, in the spirit of Apple's Liquid Glass: four strengths, one of them none
-- 🎨 **Deep customisation**: styles, colours, fonts, keypad, call screen, icon
+- 🎨 **Deep customisation**: styles, colours, fonts, keypad, call screen, app icon (six logos, ten colours or your picture)
 - 🧩 **15 widgets**, one of them a whole keypad on the home screen
 - 🌍 **Multilingual**: English, French, Spanish, German, Italian, Portuguese, Arabic
 - 🔓 **Open source** (GPL-3.0) and **free**: no account, no ads, no tracking
 
-Everything works **on Wi-Fi and on 4G/5G**. The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root. Both are optional: everything else works without them.
+Everything works **on Wi-Fi and on 4G/5G**. The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root; on a rooted phone, root can take its place. Both are optional: everything else works without them.
 
 ## Install it
 
@@ -62,6 +62,8 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
 | Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
 | Wallpaper colours | Android 12 (API 31) | Nothing |
+| App icon: 6 logos, 10 colours, or your picture | Android 9 (API 28) | Nothing. Your picture: a home screen that accepts shortcuts |
+| Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
 | Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
 | Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
 | Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |

@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -87,6 +90,7 @@ import io.github.joynix28.dialer.core.KeyShape
 import io.github.joynix28.dialer.core.KeyWeight
 import io.github.joynix28.dialer.core.KeypadSize
 import io.github.joynix28.dialer.core.LauncherIcon
+import io.github.joynix28.dialer.core.LauncherLogo
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.NumberStyle
 import io.github.joynix28.dialer.core.RingButton
@@ -96,6 +100,7 @@ import io.github.joynix28.dialer.core.StartTab
 import io.github.joynix28.dialer.core.ThemeMode
 import io.github.joynix28.dialer.system.CallPicture
 import io.github.joynix28.dialer.system.Launcher
+import io.github.joynix28.dialer.system.OwnIcon
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.call.CallPreview
@@ -110,6 +115,7 @@ import io.github.joynix28.dialer.ui.components.KeypadGrid
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.PhotoSheet
 import io.github.joynix28.dialer.ui.components.Segments
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
@@ -580,27 +586,76 @@ private fun ColumnScope.CallPart(nav: Navigator) {
     Group { NavRow(stringResource(R.string.set_calls), stringResource(R.string.set_calls_text), R.drawable.ic_call) { nav.open(Dest.SET_CALLS) } }
 }
 
+/** A logo and a colour. The sixty made for it become the icon of the app; a free colour or a picture become an icon beside it, see OwnIcon. */
 @Composable
 private fun ColumnScope.IconPart() {
     val ctx = LocalContext.current
     val s = Graph.settings
-    val now by s.launcherIcon.flow.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val messages = LocalMessages.current
+    val nowLogo by s.launcherLogo.flow.collectAsStateWithLifecycle()
+    val nowColour by s.launcherIcon.flow.collectAsStateWithLifecycle()
+    val version by s.iconPicture.flow.collectAsStateWithLifecycle()
+    val free by s.iconColour.flow.collectAsStateWithLifecycle()
+    // Null: the user's own.
+    var logo by remember { mutableStateOf<LauncherLogo?>(nowLogo) }
+    var colour by remember { mutableStateOf<LauncherIcon?>(nowColour) }
+    var name by remember { mutableStateOf(s.iconName.value) }
+    var asking by remember { mutableStateOf(false) }
+    var mixing by remember { mutableStateOf(false) }
+    val picture by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, version) { value = withContext(Dispatchers.IO) { OwnIcon.picture(ctx)?.asImageBitmap() } }
+
+    @Composable
+    fun art(l: LauncherLogo?, c: LauncherIcon?, side: Dp) = Box(Modifier.size(side).clip(PersonShape(AvatarShape.SQUIRCLE)).background(shine(Color(free))), contentAlignment = Alignment.Center) {
+        // An adaptive icon shows the middle two thirds of its art.
+        if (c != null) Image(painterResource(Launcher.back(c)), null, Modifier.fillMaxSize().scaleArt())
+        val p = picture
+        if (l != null) Image(
+            painterResource(Launcher.logo(l, c == LauncherIcon.SNOW)), null, Modifier.fillMaxSize().scaleArt(),
+            colorFilter = if (c == null && OwnIcon.ink(free)) androidx.compose.ui.graphics.ColorFilter.tint(lerp(Color(free), Color.Black, 0.72f)) else null,
+        ) else if (p != null) Image(p, null, Modifier.fillMaxSize()) else AppIcon(R.drawable.ic_picture, tint = Color.White)
+    }
+
+    val own = logo == null || colour == null
     Group(stringResource(R.string.st_icon)) {
-        Pictures(
-            listOf(LauncherIcon.GREEN to R.string.accent_green, LauncherIcon.BLUE to R.string.accent_blue, LauncherIcon.SUNSET to R.string.ps_sunset, LauncherIcon.VIOLET to R.string.accent_violet, LauncherIcon.NIGHT to R.string.ps_night, LauncherIcon.SNOW to R.string.icon_snow),
-            now, { if (Launcher.set(ctx, it)) messages.show(ctx.getString(R.string.icon_changed)) }, 84.dp,
-        ) { k ->
-            val (back, front) = Launcher.art(k)
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(66.dp).clip(PersonShape(AvatarShape.SQUIRCLE))) {
-                    // An adaptive icon shows the middle two thirds of its art.
-                    Image(painterResource(back), null, Modifier.fillMaxSize().scaleArt()); Image(painterResource(front), null, Modifier.fillMaxSize().scaleArt())
-                }
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            art(logo, colour, 84.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = if (own) logo != null || picture != null else logo != nowLogo || colour != nowColour, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    onClick = {
+                        val l = logo; val c = colour
+                        if (l != null && c != null) { if (Launcher.set(ctx, l, c)) messages.show(ctx.getString(R.string.icon_changed)) }
+                        else scope.launch {
+                            s.iconName.value = name.trim()
+                            val done = withContext(Dispatchers.IO) { OwnIcon.place(ctx, l, if (c == null) free else Launcher.tint(c), name.trim()) }
+                            messages.show(ctx.getString(when (done) { OwnIcon.Done.ASKED -> R.string.icon_own_asked; OwnIcon.Done.CHANGED -> R.string.icon_own_changed; OwnIcon.Done.IMPOSSIBLE -> R.string.icon_own_no }))
+                        }
+                    },
+                ) { Text(stringResource(if (own) R.string.icon_own_add else R.string.icon_use), textAlign = TextAlign.Center) }
             }
         }
-        Text(stringResource(R.string.icon_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+        if (own) androidx.compose.material3.OutlinedTextField(
+            name, { name = it.take(24) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, label = { Text(stringResource(R.string.icon_own_name)) }, placeholder = { Text(stringResource(R.string.app_name)) },
+        )
+        Text(stringResource(if (own) R.string.icon_own_text else R.string.icon_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp))
     }
+    Group(stringResource(R.string.icon_logo)) {
+        Pictures<LauncherLogo?>(
+            listOf(null to R.string.scene_picture, LauncherLogo.DISC to R.string.logo_disc, LauncherLogo.HANDSET to R.string.logo_handset, LauncherLogo.WAVES to R.string.logo_waves, LauncherLogo.BUBBLE to R.string.logo_bubble, LauncherLogo.KEYPAD to R.string.keypad, LauncherLogo.DIAL to R.string.logo_dial),
+            logo, { l -> if (l == null && (picture == null || logo == null)) asking = true; if (l != null || picture != null) logo = l }, 84.dp,
+        ) { l -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { art(l, colour, 66.dp) } }
+        if (picture != null) NavRow(stringResource(R.string.icon_picture_change), null, R.drawable.ic_picture, chevron = false) { asking = true }
+    }
+    Group(stringResource(R.string.icon_colour)) {
+        Pictures<LauncherIcon?>(
+            listOf(null to R.string.accent_own, LauncherIcon.GREEN to R.string.accent_green, LauncherIcon.BLUE to R.string.accent_blue, LauncherIcon.TEAL to R.string.ps_ocean, LauncherIcon.VIOLET to R.string.accent_violet, LauncherIcon.PINK to R.string.accent_pink,
+                LauncherIcon.RED to R.string.accent_red, LauncherIcon.SUNSET to R.string.ps_sunset, LauncherIcon.GOLD to R.string.accent_gold, LauncherIcon.NIGHT to R.string.ps_night, LauncherIcon.SNOW to R.string.icon_snow),
+            colour, { c -> if (c == null) mixing = true; colour = c }, 84.dp,
+        ) { c -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { art(logo ?: LauncherLogo.DISC, c, 66.dp) } }
+    }
+    if (mixing) ColourDialog(free, { mixing = false }) { s.iconColour.value = it }
+    if (asking) PhotoSheet(false, { asking = false }, clear = true) { png -> if (png != null) scope.launch { if (withContext(Dispatchers.IO) { OwnIcon.save(ctx, png) }) logo = null else messages.show(ctx.getString(R.string.save_failed)) } }
 }
 
 private fun Modifier.scaleArt() = this.then(Modifier.graphicsScale(1.5f))

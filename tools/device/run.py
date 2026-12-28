@@ -481,6 +481,44 @@ def outgoing():
     sh("am start -a android.intent.action.DIAL -d tel:0899123456"); time.sleep(2); tap("Appeler", exact=True, wait=2); shot("premium-question"); tap("Annuler", must=False); back()
 
 
+def icons():
+    """The icon of the app: another logo in another colour, then one of the user's own beside it."""
+    def page():
+        settings("Personnaliser"); time.sleep(1)
+        for _ in range(4):
+            p = find("Icône", True)
+            if p: break
+            sh("input swipe 900 930 300 930 300"); time.sleep(0.8)
+        if not p:
+            problems.append("personalisation: « Icône » not found"); return False
+        sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.5); return True
+
+    def open_ones():
+        said = sh(f"dumpsys package {PKG}"); on = said[said.find("enabledComponents:"):]
+        return re.findall(r"dialer\.(Icon\w+)", on[:on.find("Permission") if "Permission" in on else 3000])
+
+    if not page(): return
+    shot("icon-page"); tap("Combiné", exact=True); shot("icon-handset")
+    tap("Bleu", exact=True) ; shot("icon-blue"); tap("Utiliser cette icône", exact=True, wait=4); shot("icon-used")
+    print("  entry points touched:", open_ones()); print("  starts:", sh(f"cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}").strip()[-80:])
+    if "IconHandsetBlue" not in sh(f"cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}"):
+        problems.append("the icon chosen is not the one that opens the app")
+    sh("input keyevent 3"); time.sleep(2); sh("input swipe 540 1700 540 400 250"); time.sleep(3); shot("icon-drawer"); sh("input keyevent 3"); time.sleep(1)
+    # A picture of ours, as if it came from the gallery.
+    adb("push", f"{HERE}/photos/ines.jpg", "/sdcard/Pictures/logo.jpg"); sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/logo.jpg"); sh("content call --uri content://media/ --method scan_volume --arg external_primary"); time.sleep(3)
+    if not page(): return
+    tap("Votre couleur", exact=True, wait=2); shot("icon-own-colour"); tap("Enregistrer", exact=True, wait=1.5); shot("icon-own-colour-2")
+    tap("Ajouter à l'écran d'accueil", exact=True, wait=3); shot("icon-question")
+    tap("Add to home screen", must=False, tries=2, wait=3) or tap("Ajouter", must=False, tries=1, wait=3); sh("input keyevent 3"); time.sleep(3); shot("icon-home")
+    print("  pinned:", len(re.findall(r"id=own_icon", sh("dumpsys shortcut"))))
+    if not page(): return
+    tap("Mon image", exact=True, wait=2); shot("icon-sheet"); tap("Galerie", must=False, wait=4) or tap("Choisir", must=False, wait=4); shot("icon-gallery")
+    n = [x for x in tree() if "photo" in (x.get("content-desc", "") + x.get("resource-id", "")).lower() and x.get("clickable") == "true"]
+    if n:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n[0].get("bounds"))); sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}"); time.sleep(4); shot("icon-crop"); tap("Enregistrer", exact=True, must=False, wait=3)
+    shot("icon-picture"); tap("Ajouter à l'écran d'accueil", exact=True, must=False, wait=3); shot("icon-picture-sent"); sh("input keyevent 3"); time.sleep(3); shot("icon-home-2")
+
+
 def looks():
     """Every part of the personalisation page, two whole styles, and the widgets."""
     if not settings("Personnaliser"):

@@ -89,7 +89,9 @@ enum class CallAvatar(val scale: Float) { NONE(0f), SMALL(0.7f), NORMAL(1f), LAR
 enum class Louder { OFF, LITTLE, MORE }
 enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE }
 enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
-enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW }
+/** Names are those of the entry points in the manifest, see tools/icons/launcher.py. */
+enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW, PINK, TEAL, GOLD, RED }
+enum class LauncherLogo { DISC, HANDSET, WAVES, BUBBLE, KEYPAD, DIAL }
 
 enum class AiProvider { NONE, GEMINI, GROQ, MISTRAL, CLOUDFLARE }
 /** Calls the assistant takes without being asked. */
@@ -145,6 +147,11 @@ class Settings(context: Context) {
     /** A second back button where the thumb already is. */
     val backLow = bool("back_low", true)
     val launcherIcon = enum("launcher_icon", LauncherIcon.GREEN)
+    val launcherLogo = enum("launcher_logo", LauncherLogo.DISC)
+    /** The icon made by the user: the version of the picture, 0 for none; the colour; what stands under it. */
+    val iconPicture = int("icon_picture", 0)
+    val iconColour = int("icon_colour", 0xFF6A3AD0.toInt())
+    val iconName = text("icon_name", "")
     val widgetLook = enum("widget_look", WidgetLook.AUTO)
     /** Percent. */
     val widgetVeil = int("widget_veil", 100)

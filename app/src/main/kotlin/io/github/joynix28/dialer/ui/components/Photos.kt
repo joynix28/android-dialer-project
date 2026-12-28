@@ -69,10 +69,11 @@ import kotlin.math.max
 /** Side of the square pictures kept by the address book. */
 private const val PHOTO_PX = 720
 
-/** Camera, gallery or no picture at all; then the part of it to keep. [onPhoto] receives a square JPEG, or null to remove. */
+/** Camera, gallery or no picture at all; then the part of it to keep. [onPhoto] receives a square JPEG, or null to remove.
+ * @param clear for a logo: a PNG that keeps what is transparent, and may be made smaller than the square. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PhotoSheet(hasPhoto: Boolean, onDismiss: () -> Unit, onPhoto: (ByteArray?) -> Unit) {
+fun PhotoSheet(hasPhoto: Boolean, onDismiss: () -> Unit, clear: Boolean = false, onPhoto: (ByteArray?) -> Unit) {
     val ctx = LocalContext.current
     var shot by rememberSaveable { mutableStateOf<String?>(null) }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -80,7 +81,7 @@ fun PhotoSheet(hasPhoto: Boolean, onDismiss: () -> Unit, onPhoto: (ByteArray?) -
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) picked = shot }
     val source = picked
     if (source != null) {
-        CropDialog(Uri.parse(source), { picked = null; onDismiss() }) { picked = null; onDismiss(); onPhoto(it) }
+        CropDialog(Uri.parse(source), clear, { picked = null; onDismiss() }) { picked = null; onDismiss(); onPhoto(it) }
         return
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -101,7 +102,7 @@ fun PhotoSheet(hasPhoto: Boolean, onDismiss: () -> Unit, onPhoto: (ByteArray?) -
 
 /** Two fingers to zoom, one to move; what is inside the circle is kept. */
 @Composable
-private fun CropDialog(uri: Uri, onDismiss: () -> Unit, onSave: (ByteArray) -> Unit) {
+private fun CropDialog(uri: Uri, clear: Boolean, onDismiss: () -> Unit, onSave: (ByteArray) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
@@ -117,11 +118,11 @@ private fun CropDialog(uri: Uri, onDismiss: () -> Unit, onSave: (ByteArray) -> U
                 if (b == null) CircularProgressIndicator(color = Color.White) else Box(
                     Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = false).clipToBounds().onSizeChanged { side = it.width.toFloat() }.pointerInput(b) {
                         detectTransformGestures { _, pan, z, _ ->
-                            zoom = (zoom * z).coerceIn(1f, 6f)
-                            // The picture always covers the square.
+                            zoom = (zoom * z).coerceIn(if (clear) 0.4f else 1f, 6f)
+                            // The picture always covers the square, or stays inside it when it is smaller.
                             val k = max(size.width / b.width.toFloat(), size.width / b.height.toFloat()) * zoom
-                            val mx = ((b.width * k - size.width) / 2).coerceAtLeast(0f)
-                            val my = ((b.height * k - size.width) / 2).coerceAtLeast(0f)
+                            val mx = kotlin.math.abs(b.width * k - size.width) / 2
+                            val my = kotlin.math.abs(b.height * k - size.width) / 2
                             move = Offset((move.x + pan.x).coerceIn(-mx, mx), (move.y + pan.y).coerceIn(-my, my))
                         }
                     },
@@ -142,7 +143,7 @@ private fun CropDialog(uri: Uri, onDismiss: () -> Unit, onSave: (ByteArray) -> U
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = Color.White) }
-                Button(enabled = bitmap != null, onClick = { bitmap?.let { src -> scope.launch { onSave(withContext(Dispatchers.Default) { cut(src, side, zoom, move) }) } } }) { Text(stringResource(R.string.save)) }
+                Button(enabled = bitmap != null, onClick = { bitmap?.let { src -> scope.launch { onSave(withContext(Dispatchers.Default) { cut(src, side, zoom, move, clear) }) } } }) { Text(stringResource(R.string.save)) }
             }
         }
     }
@@ -157,7 +158,7 @@ private fun decode(ctx: Context, uri: Uri): Bitmap? = runCatching {
 }.getOrNull()
 
 /** Same picture as on screen, at the size the address book keeps. */
-private fun cut(src: Bitmap, side: Float, zoom: Float, move: Offset): ByteArray {
+private fun cut(src: Bitmap, side: Float, zoom: Float, move: Offset, clear: Boolean): ByteArray {
     val out = Bitmap.createBitmap(PHOTO_PX, PHOTO_PX, Bitmap.Config.ARGB_8888)
     val k = max(side / src.width, side / src.height) * zoom
     val m = Matrix().apply {
@@ -167,5 +168,5 @@ private fun cut(src: Bitmap, side: Float, zoom: Float, move: Offset): ByteArray 
         postScale(PHOTO_PX / side, PHOTO_PX / side)
     }
     PixelCanvas(out).drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-    return ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
+    return ByteArrayOutputStream().also { out.compress(if (clear) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
 }
