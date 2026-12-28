@@ -7,7 +7,7 @@
     <string name="lab_mine">Ma voix</string>
     <string name="lab_start">Changer ma voix maintenant</string>
     <string name="lab_stop">Reprendre ma voix</string>
-    <string name="lab_off">L\'autre personne entend votre vraie voix.</string>
+    <string name="lab_off">L\'autre personne entend votre vraie voix. Le changement ne dure que le temps de cet appel.</string>
     <string name="lab_opening">Préparation…</string>
     <string name="lab_late">Retard : environ %d ms.</string>
     <string name="lab_no_shizuku">Demande Shizuku : sans lui, Android ferme l\'accès au son des appels.</string>

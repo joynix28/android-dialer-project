@@ -104,6 +104,8 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
     @Volatile var output: Int? = null
         set(v) { if (field != v) { field = v; moved = true } }
     @Volatile private var moved = false
+    /** Changes what the owner of the phone is about to hear. */
+    @Volatile var shape: ((ShortArray) -> Unit)? = null
     private val mine = ArrayDeque<ShortArray>()
     private var speaker: AudioTrack? = null
 
@@ -115,6 +117,7 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
         if (!aloud) { speaker?.let { runCatching { it.pause(); it.release() } }; speaker = null; return }
         val t = speaker ?: track()?.also { speaker = it } ?: return
         val mix = if (said == null) heard else ShortArray(FRAME) { i -> (heard[i] + said[i]).coerceIn(-32768, 32767).toShort() }
+        shape?.invoke(mix)
         t.write(mix, 0, mix.size, AudioTrack.WRITE_NON_BLOCKING)
     }
 

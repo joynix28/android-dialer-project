@@ -1,5 +1,16 @@
 # Versions de la bêta / Beta versions
 
+## 1.6.0-beta2
+
+À installer par-dessus la précédente / Installs over the previous one.
+
+- **Plus d'écho** : la voix de l'autre, captée par votre micro, ne lui est plus renvoyée, et la vôtre ne vous revient plus. À l'oreille ou aux écouteurs, c'est le mieux ; en haut-parleur, parlez chacun votre tour.
+- **Le micro est toujours rendu à la fin de l'appel.** Avant, il pouvait rester coupé après avoir raccroché.
+- La voix modifiée ne dure que l'appel où vous l'activez.
+- **No more echo**: the other person's voice, caught by your microphone, is no longer sent back, nor yours to you. Best at the ear or with earphones; on the loudspeaker, take turns.
+- **The microphone is always given back when the call ends.** It could stay shut after hanging up.
+- The changed voice only lasts for the call in which you switch it on.
+
 ## 1.6.0-beta1
 
 À installer par-dessus la bêta 3 / Installs over beta 3.

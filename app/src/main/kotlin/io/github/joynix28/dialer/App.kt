@@ -64,6 +64,7 @@ class App : Application() {
             Graph.assistant.recover()
             runCatching { Graph.transfer.giveBack() }
             runCatching { LouderVoice.recover(this@App) }
+            runCatching { io.github.joynix28.dialer.voice.Lab.recover(this@App) }
             ListUpdateJob.schedule(this@App)
             Shortcuts.publish(this@App)
             if (Graph.settings.deadMode.value) DeadMode.refresh(this@App)

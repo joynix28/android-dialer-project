@@ -73,7 +73,8 @@ object Lab {
     internal fun voices(ctx: Context): Voices = made ?: synchronized(this) { made ?: Voices(ctx.applicationContext).also { made = it } }
 
     val busy: StateFlow<Boolean> = VoiceCall.busy
-    suspend fun follow(ctx: Context) = VoiceCall.follow()
+    suspend fun follow(ctx: Context) = VoiceCall.follow(ctx)
+    fun recover(ctx: Context) = VoiceCall.recover(ctx)
 
     @Composable
     fun Row(nav: Navigator) = NavRow(stringResource(R.string.lab_title), stringResource(R.string.lab_short), R.drawable.ic_voice) { nav.open(Dest.VOICE_LAB) }

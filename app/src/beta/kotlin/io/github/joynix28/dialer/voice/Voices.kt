@@ -42,6 +42,11 @@ internal class Voices(private val ctx: Context) {
         get() = sp.getString("good", null)?.split(' ')?.takeIf { it.size == 2 }?.let { l -> l[0].toIntOrNull()?.let { it to l[1] } }
         set(v) = sp.edit().putString("good", v?.let { "${it.first} ${it.second}" }).apply()
 
+    /** The line was taken and not given back yet. Written down: it outlives a crash. */
+    var held: Boolean
+        get() = sp.getBoolean("held", false)
+        set(v) { sp.edit().putBoolean("held", v).commit() }
+
     fun pick(v: Voice) { _picked.value = v; sp.edit().putString("voice", v.id).apply() }
     fun shift(n: Int) { _shift.value = n.coerceIn(-6, 6); sp.edit().putInt("shift", _shift.value).apply() }
     fun switch(v: Boolean) { _on.value = v; sp.edit().putBoolean("on", v).apply() }

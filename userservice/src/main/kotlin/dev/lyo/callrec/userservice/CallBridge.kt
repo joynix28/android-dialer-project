@@ -143,6 +143,7 @@ internal class CallBridge(private val ctx: Context) {
         thread("bridge-out") { speak(t, rate) }
         if (redirected) thread("bridge-mode") { keepMode() }
         if (micOff || muted) thread("bridge-mic") { keepMic() }
+        thread("bridge-call") { watchCall() }
         var inOk = false
         for (i in 0 until 10) { inOk = r.routedDevice?.type == AudioDeviceInfo.TYPE_TELEPHONY; if (inOk) break; Thread.sleep(20) }
         opened = "way=$way mode=$before>${audio?.mode} in@${r.sampleRate}=${r.routedDevice?.type}$tried quiet=$quiet"
@@ -202,6 +203,18 @@ internal class CallBridge(private val ctx: Context) {
             note += " rerouted=$done"
             Thread.sleep(120)
         }.onFailure { note += " reroute: " + cause(it) }
+    }
+
+    /** No call any more and nobody said stop: the microphone of the phone would stay shut for every app. */
+    private fun watchCall() {
+        val t = ctx.getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager ?: return
+        var none = 0
+        while (running) {
+            Thread.sleep(500)
+            val on = runCatching { t.isInCall }.getOrElse { note = "call: " + cause(it); return }
+            none = if (on) 0 else none + 1
+            if (none >= 4 && running) { Thread({ stop() }, "bridge-end").start(); return }
+        }
     }
 
     private fun lockMic() {

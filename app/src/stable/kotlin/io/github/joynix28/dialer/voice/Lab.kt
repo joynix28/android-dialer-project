@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 object Lab {
     val busy: StateFlow<Boolean> = MutableStateFlow(false)
     suspend fun follow(ctx: Context) = Unit
+    fun recover(ctx: Context) = Unit
     @Composable fun Row(nav: Navigator) = Unit
     @Composable fun Chip(call: UiCall) = Unit
     @Composable fun Page(nav: Navigator) = Unit

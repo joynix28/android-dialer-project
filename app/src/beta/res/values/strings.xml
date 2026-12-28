@@ -7,7 +7,7 @@
     <string name="lab_mine">My voice</string>
     <string name="lab_start">Change my voice now</string>
     <string name="lab_stop">Back to my voice</string>
-    <string name="lab_off">The other person hears your own voice.</string>
+    <string name="lab_off">The other person hears your own voice. The change only lasts for this call.</string>
     <string name="lab_opening">Getting ready…</string>
     <string name="lab_late">Delay: about %d ms.</string>
     <string name="lab_no_shizuku">Needs Shizuku: without it, Android keeps the sound of calls closed.</string>
