@@ -217,7 +217,7 @@ fun BackupPage(nav: Navigator) {
     }
 }
 
-const val PROJECT_URL = "https://github.com/joynix28/android-dialer-project"
+const val PROJECT_URL = "https://github.com/joynix28/yet-another-dialer"
 
 @Composable
 fun AboutPage(nav: Navigator) {

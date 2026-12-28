@@ -5,16 +5,16 @@
 Verre liquide, antispam français, enregistrement, résumé par IA et mode hors ligne. Libre, gratuite, sans compte ni pub.</p>
 
 <p align="center">
-  <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/android-dialer-project?label=version&color=16A34A"></a>
-  <a href="https://github.com/joynix28/android-dialer-project/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/android-dialer-project/build.yml?branch=main&label=build"></a>
+  <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/yet-another-dialer?label=version&color=16A34A"></a>
+  <a href="https://github.com/joynix28/yet-another-dialer/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/yet-another-dialer/build.yml?branch=main&label=build"></a>
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white">
   <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/GPL--3.0-or--later-3A66F0"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><b>⬇️ Télécharger l'APK</b></a> ·
+  <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>⬇️ Télécharger l'APK</b></a> ·
   <a href="CHANGELOG.md">Nouveautés</a> ·
-  <a href="https://github.com/joynix28/android-dialer-project/issues">Signaler un bug</a> ·
+  <a href="https://github.com/joynix28/yet-another-dialer/issues">Signaler un bug</a> ·
   <a href="README.en.md">🇬🇧 English</a>
 </p>
 
@@ -69,7 +69,7 @@ Et aussi : glisser pour répondre, rappels, messages rapides, sonneries par cont
 
 ## L'installer en deux minutes
 
-1. [Télécharge l'APK](https://github.com/joynix28/android-dialer-project/releases/latest) et ouvre-le.
+1. [Télécharge l'APK](https://github.com/joynix28/yet-another-dialer/releases/latest) et ouvre-le.
 2. Suis l'accueil : appli par défaut, autorisations, réglages adaptés à ta marque.
 3. Avec Shizuku, un bouton accorde tout le reste.
 

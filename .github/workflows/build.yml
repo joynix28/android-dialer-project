@@ -153,7 +153,9 @@ jobs:
           if [ "$good" = false ]; then echo "::warning::Signed with another key: built and tested, not published."; fi
 
       - name: Keep the signing key for this branch
-        if: github.event_name != 'pull_request' && steps.key.outputs.good == 'true' && steps.found.outputs.cache-hit != 'true'
+        if: github.event_name != 'pull_request' && steps.key.outputs.good == 'true'
+        # Already there: said in the log, nothing more. The one read may come from the default branch.
+        continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: .signing

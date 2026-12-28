@@ -5,16 +5,16 @@
 Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open source, no account, no ads.</p>
 
 <p align="center">
-  <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/android-dialer-project?label=version&color=16A34A"></a>
-  <a href="https://github.com/joynix28/android-dialer-project/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/android-dialer-project/build.yml?branch=main&label=build"></a>
+  <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/yet-another-dialer?label=version&color=16A34A"></a>
+  <a href="https://github.com/joynix28/yet-another-dialer/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/yet-another-dialer/build.yml?branch=main&label=build"></a>
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white">
   <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/GPL--3.0-or--later-3A66F0"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><b>⬇️ Download the APK</b></a> ·
+  <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>⬇️ Download the APK</b></a> ·
   <a href="CHANGELOG.md">What's new</a> ·
-  <a href="https://github.com/joynix28/android-dialer-project/issues">Report a bug</a> ·
+  <a href="https://github.com/joynix28/yet-another-dialer/issues">Report a bug</a> ·
   <a href="README.md">🇫🇷 Français</a>
 </p>
 
@@ -69,7 +69,7 @@ Also: slide to answer, reminders, quick messages, ringtones by contact and SIM, 
 
 ## Installed in two minutes
 
-1. [Download the APK](https://github.com/joynix28/android-dialer-project/releases/latest) and open it.
+1. [Download the APK](https://github.com/joynix28/yet-another-dialer/releases/latest) and open it.
 2. Follow the welcome: default app, permissions, steps for your brand of phone.
 3. With Shizuku, one button grants all the rest.
 
