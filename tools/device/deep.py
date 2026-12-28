@@ -269,6 +269,18 @@ def beta():
     print("  mode in the call:", sh("dumpsys audio | grep -m2 -i 'mode = \\|muted'").strip()[:200])
     gsm("cancel 0639981242"); time.sleep(4); shot("beta-over")
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
+    # Before anybody answers: the voice is got ready, listened to, and in place at the first word.
+    settle(); back()
+    print(" ", sh("am start -a android.intent.action.CALL -d tel:0639981243").strip()[-100:]); time.sleep(5); shot("beta-dialing")
+    if tap("Ma voix", exact=True, wait=2, must=False):
+        shot("beta-early"); tap("Préparer ma voix", wait=5); shot("beta-ready"); see("Essayer avec ma voix")
+        print("  mic while it rings:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
+        tap("Essayer avec ma voix", wait=3, must=False); shot("beta-listen"); time.sleep(12)
+        gsm("accept 0639981243"); time.sleep(14); shot("beta-answered")
+    else:
+        problems.append("no voice button while it rings")
+    gsm("cancel 0639981243"); time.sleep(4); shot("beta-over-2")
+    print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
     text = sh(f"cat /data/data/{run.PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if " voice" in l or "way " in l or "boost" in l)[-3500:])
     print("  library:", sh(f"dumpsys package {run.PKG} | grep -i primaryCpuAbi").strip(), "| dead:", run.PKG not in sh("ps -A -o NAME"))
 

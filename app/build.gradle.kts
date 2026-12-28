@@ -13,7 +13,7 @@ val keystore = Properties().apply {
 }
 
 // The CI publishes it as soon as it is new, like versionName below.
-val betaVersion = "1.6.0-beta2"
+val betaVersion = "1.6.0-beta3"
 
 android {
     namespace = "io.github.joynix28.dialer"

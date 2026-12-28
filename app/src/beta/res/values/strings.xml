@@ -43,4 +43,8 @@
     <string name="lab_report_text">What was tried and what answered. No number, no name.</string>
     <string name="lab_old">Not in calls on this phone</string>
     <string name="lab_old_text">Android opens the sound of calls from version 13 on. You can still try the voices here.</string>
+    <string name="lab_ready">Get my voice ready</string>
+    <string name="lab_waiting">Ready: as soon as they answer, they hear the voice you chose. Your microphone stays shut until then.</string>
+    <string name="lab_twice">I hear the other person twice</string>
+    <string name="lab_deaf">I no longer hear the other person</string>
 </resources>

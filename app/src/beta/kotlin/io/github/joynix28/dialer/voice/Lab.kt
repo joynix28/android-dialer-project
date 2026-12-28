@@ -5,7 +5,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
@@ -90,17 +92,27 @@ object Lab {
         val picked by v.picked.collectAsStateWithLifecycle()
         val assistant by Graph.assistant.ui.collectAsStateWithLifecycle()
         var open by remember { mutableStateOf(false) }
-        if (!shown || !ready || call.emergency || call.phase != CallPhase.ACTIVE || assistant.active) return
-        GlassChip(R.drawable.ic_voice, if (now.state == VoiceCall.State.ON) picked.label else stringResource(R.string.lab_mine), on = now.state == VoiceCall.State.ON) { open = true }
+        if (!shown || !ready || call.emergency || (call.phase != CallPhase.ACTIVE && call.phase != CallPhase.DIALING) || assistant.active) return
+        val other = now.state == VoiceCall.State.ON || now.state == VoiceCall.State.WAITING
+        val early = call.phase == CallPhase.DIALING
+        GlassChip(R.drawable.ic_voice, if (other) picked.label else stringResource(R.string.lab_mine), on = other) { open = true }
         if (open) ModalBottomSheet(onDismissRequest = { open = false }) {
             Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(stringResource(R.string.lab_title), style = MaterialTheme.typography.titleLarge)
                 Text(words(now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val on = now.state == VoiceCall.State.ON || now.state == VoiceCall.State.OPENING
+                val on = other || now.state == VoiceCall.State.OPENING
                 val ask = rememberPermissionRequest { ok -> if (ok) VoiceCall.start(ctx) }
                 if (on) FilledTonalButton({ VoiceCall.stop() }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.lab_stop)) }
-                else Button({ if (Health.granted(ctx, Manifest.permission.RECORD_AUDIO)) VoiceCall.start(ctx) else ask(listOf(Manifest.permission.RECORD_AUDIO)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.lab_start)) }
+                else Button({ if (Health.granted(ctx, Manifest.permission.RECORD_AUDIO)) VoiceCall.start(ctx) else ask(listOf(Manifest.permission.RECORD_AUDIO)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(if (early) R.string.lab_ready else R.string.lab_start)) }
                 Picker(v)
+                if (now.state == VoiceCall.State.WAITING) {
+                    val trial by VoiceCall.trial.collectAsStateWithLifecycle()
+                    FilledTonalButton({ VoiceCall.listen() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = trial == 0) { Text(trying(trial)) }
+                }
+                if (now.state == VoiceCall.State.ON) {
+                    val native by v.native.collectAsStateWithLifecycle()
+                    FilledTonalButton({ VoiceCall.other(ctx, twice = !native) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(if (native) R.string.lab_deaf else R.string.lab_twice)) }
+                }
                 if (now.state == VoiceCall.State.ON) {
                     Text(stringResource(R.string.lab_way_text), style = MaterialTheme.typography.titleSmall)
                     FilledTonalButton({ VoiceCall.heard(ctx, VoiceCall.Heard.ALONE); open = false }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_alone)) }
@@ -112,8 +124,12 @@ object Lab {
     }
 
     @Composable
+    private fun trying(step: Int): String = stringResource(when (step) { 1 -> R.string.lab_speak; 2 -> R.string.lab_working; 3 -> R.string.lab_playing; else -> R.string.lab_try })
+
+    @Composable
     private fun words(n: VoiceCall.Now): String = when (n.state) {
         VoiceCall.State.OFF -> stringResource(R.string.lab_off)
+        VoiceCall.State.WAITING -> stringResource(R.string.lab_waiting)
         VoiceCall.State.OPENING -> stringResource(if (n.step == 0) R.string.lab_opening else R.string.lab_other)
         VoiceCall.State.ON -> stringResource(if (n.sure || n.pure) R.string.lab_pure else R.string.lab_on) + if (n.late > 0) " " + stringResource(R.string.lab_late, n.late) else ""
         VoiceCall.State.NO_SHIZUKU -> stringResource(R.string.lab_no_shizuku)
@@ -169,7 +185,7 @@ object Lab {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Picker(v)
                             FilledTonalButton(enabled = trial == 0, onClick = { if (Health.granted(ctx, Manifest.permission.RECORD_AUDIO)) test() else ask(listOf(Manifest.permission.RECORD_AUDIO)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                                Text(stringResource(when (trial) { 1 -> R.string.lab_speak; 2 -> R.string.lab_working; 3 -> R.string.lab_playing; else -> R.string.lab_try }))
+                                Text(trying(trial))
                             }
                         }
                     }
@@ -201,9 +217,23 @@ object Lab {
             Changer(v).use { c -> val out = ArrayList<ShortArray>(); for (i in 0 until x.size / 640) out += c.push(x.copyOfRange(i * 640, (i + 1) * 640)); ShortArray(out.sumOf { it.size }).also { all -> var at = 0; out.forEach { it.copyInto(all, at); at += it.size } } }
         }
         step(3)
+        play(null, y) { true }
+    }
+
+    /** @param ctx during a call: through the loudspeaker or the headset, the phone is not at the ear. */
+    internal suspend fun play(ctx: Context?, y: ShortArray, going: () -> Boolean) {
+        if (y.isEmpty()) return
         val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(16_000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(y.size * 2).build()
-        try { t.write(y, 0, y.size); t.play(); delay(y.size * 1000L / 16_000 + 200) } finally { t.release() }
+        try { t.write(y, 0, y.size); 
+            if (ctx != null) ctx.getSystemService(AudioManager::class.java)?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.let { all ->
+                val own = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET)
+                if (all.none { it.type in own }) all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { t.preferredDevice = it }
+            }
+            t.play()
+            var left = y.size * 1000L / 16_000 + 200
+            while (left > 0 && going()) { delay(minOf(left, 100)); left -= 100 }
+        } finally { t.release() }
     }
 }

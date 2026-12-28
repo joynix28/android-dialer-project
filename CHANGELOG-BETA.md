@@ -1,5 +1,16 @@
 # Versions de la bêta / Beta versions
 
+## 1.6.0-beta3
+
+À installer par-dessus la précédente / Installs over the previous one.
+
+- **Vous n'entendez plus l'autre en double.** Sur les Xiaomi, le téléphone jouait déjà sa voix et l'appli la rejouait un peu plus tard : elle ne le fait plus. Si vous ne l'entendez plus, ou en double, un bouton dans l'appel corrige et retient votre réponse.
+- **Préparer sa voix pendant que ça sonne** : le bouton est là dès la composition. On choisit la voix, on s'écoute, et elle est en place quand on décroche. Votre micro reste coupé d'ici là.
+- Le bouton « Micro » coupe aussi la voix modifiée.
+- **You no longer hear the other person twice.** On Xiaomi phones the phone already played their voice and the app played it again a little later; it no longer does. If you hear nothing, or hear double, a button in the call corrects it and remembers.
+- **Get your voice ready while it rings**: the button is there as soon as you dial. Choose the voice, listen to yourself, and it is in place when they answer. Your microphone stays shut until then.
+- The mute button also silences the changed voice.
+
 ## 1.6.0-beta2
 
 À installer par-dessus la précédente / Installs over the previous one.

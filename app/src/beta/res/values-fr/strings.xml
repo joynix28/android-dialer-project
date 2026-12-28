@@ -43,4 +43,8 @@
     <string name="lab_report_text">Ce qui a été essayé et ce qui a répondu. Aucun numéro, aucun nom.</string>
     <string name="lab_old">Pas dans les appels sur ce téléphone</string>
     <string name="lab_old_text">Android n\'ouvre le son des appels qu\'à partir de la version 13. Vous pouvez quand même essayer les voix ici.</string>
+    <string name="lab_ready">Préparer ma voix</string>
+    <string name="lab_waiting">C\'est prêt : dès que l\'on décroche, on entend la voix choisie. Votre micro reste coupé d\'ici là.</string>
+    <string name="lab_twice">J\'entends l\'autre en double</string>
+    <string name="lab_deaf">Je n\'entends plus l\'autre</string>
 </resources>

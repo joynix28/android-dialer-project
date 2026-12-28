@@ -43,6 +43,8 @@ import kotlin.math.abs
  * A thousand more first gives the call another microphone than the real one, one that hears nothing: what
  * the real one catches is then for the app alone.
  *
+ * Ten thousand more leaves the earpiece alone: the phone goes on playing the other person by itself.
+ *
  * "Redirected" is Android's MODE_CALL_REDIRECT: the earpiece and the microphone are taken off the
  * line, so the owner of the phone hears nothing and is not heard. Some drivers only let the voice
  * through in that mode. The other two ways keep the ordinary mode and turn the earpiece down.
@@ -64,6 +66,7 @@ internal class CallBridge(private val ctx: Context) {
     private val modeLock = Any()
     @Volatile private var redirected = false
     private var turnedDown = false
+    private var earpiece = false
     @Volatile private var micOff = false
     @Volatile private var muted = false
     private var locks = 0
@@ -102,7 +105,8 @@ internal class CallBridge(private val ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) { note = "Android < 13"; closePipes(); return 0 }
         val before = audio?.mode
         running = true
-        if (way >= 1000) reroute()
+        earpiece = way >= 10_000
+        if (way % 10_000 >= 1000) reroute()
         val quiet = if (way % 10 < 2) redirect() else turnDown()
         micOff = way % 100 >= 10
         muted = way % 1000 >= 100
@@ -234,6 +238,7 @@ internal class CallBridge(private val ctx: Context) {
 
     /** Second best: the call's own volume at zero, and the driver's switch where it exists. */
     private fun turnDown(): Boolean {
+        if (earpiece) return false
         val a = audio ?: return false
         turnedDown = true
         runCatching { a.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, AudioManager.ADJUST_MUTE, 0) }.onFailure { note = "volume: " + cause(it) }

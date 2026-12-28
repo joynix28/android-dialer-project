@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.voice
 
 import android.content.Context
+import android.os.Build
 import io.github.joynix28.dialer.core.Journal
 import java.io.File
 import java.io.FilterInputStream
@@ -41,6 +42,19 @@ internal class Voices(private val ctx: Context) {
     var good: Pair<Int, String>?
         get() = sp.getString("good", null)?.split(' ')?.takeIf { it.size == 2 }?.let { l -> l[0].toIntOrNull()?.let { it to l[1] } }
         set(v) = sp.edit().putString("good", v?.let { "${it.first} ${it.second}" }).apply()
+
+    /** The last pair that opened: tried first, it saves the search. */
+    var last: Pair<Int, String>?
+        get() = sp.getString("last", null)?.split(' ')?.takeIf { it.size == 2 }?.let { l -> l[0].toIntOrNull()?.let { it to l[1] } }
+        set(v) = sp.edit().putString("last", v?.let { "${it.first} ${it.second}" }).apply()
+
+    /**
+     * The phone goes on playing the other person by itself while the line is taken: nothing to play then, or
+     * they are heard twice. Xiaomi's do, others fall silent; the user corrects it from the call.
+     */
+    private val _native = MutableStateFlow(sp.getBoolean("native", Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")))
+    val native: StateFlow<Boolean> = _native
+    fun native(v: Boolean) { _native.value = v; sp.edit().putBoolean("native", v).apply() }
 
     /** The line was taken and not given back yet. Written down: it outlives a crash. */
     var held: Boolean

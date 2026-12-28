@@ -245,7 +245,7 @@ object CallManager {
             if (phase == CallPhase.ACTIVE) t.wasActive = true
             if (call.parent == null) list += toUi(call, t)
         }
-        _ui.value = CallsUi(list, audio, canAdd, if (list.isEmpty()) ended else null)
+        _ui.value = CallsUi(list, silent?.let { audio.copy(muted = it) } ?: audio, canAdd, if (list.isEmpty()) ended else null)
         autoRecord(list)
         Graph.assistant.follow(list)
     }
@@ -334,7 +334,11 @@ object CallManager {
 
     fun split(id: String) { find(id)?.splitFromConference() }
 
-    fun setMuted(muted: Boolean) { service?.setMuted(muted) }
+    /** Not null while a changed voice speaks for the user: the real microphone is shut then, and the mute button is about that voice. Main thread. */
+    @Volatile var silent: Boolean? = null
+        set(v) { if (field != v) { field = v; publish() } }
+
+    fun setMuted(muted: Boolean) { if (silent != null) silent = muted else service?.setMuted(muted) }
 
     fun setRoute(route: AudioRoute) {
         val s = service ?: return
