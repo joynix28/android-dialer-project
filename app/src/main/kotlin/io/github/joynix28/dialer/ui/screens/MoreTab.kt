@@ -67,6 +67,7 @@ import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconTile
+import io.github.joynix28.dialer.ui.components.OnToTop
 import io.github.joynix28.dialer.ui.components.RowDivider
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.TabHeader
@@ -137,12 +138,14 @@ private val settings = calling + data + listOf(
 @Composable
 fun MoreTab(nav: Navigator) {
     var query by rememberSaveable { mutableStateOf("") }
+    val scroll = rememberScrollState()
+    OnToTop { scroll.animateScrollTo(0) }
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.settings))
         SearchField(query, { query = it }, stringResource(R.string.search_settings), Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp))
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(tabListPadding()).padding(horizontal = 16.dp, vertical = 6.dp),
+                Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(scroll).padding(tabListPadding()).padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) { if (query.isBlank()) Menu(nav) else Found(query, nav) }
         }

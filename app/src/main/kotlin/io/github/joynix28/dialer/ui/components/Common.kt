@@ -113,6 +113,17 @@ val LocalPageShift = staticCompositionLocalOf<() -> Float> { { 0f } }
 /** False for a tab kept ready beside the one on screen: it must not take the back key, nor count as read. */
 val LocalTabShown = compositionLocalOf { true }
 
+/** Grows when the tab on screen is touched again: its list goes back to the top. */
+val LocalToTop = compositionLocalOf { 0 }
+
+/** Runs [go] at each new touch, not when the page is simply shown again. */
+@Composable
+fun OnToTop(go: suspend () -> Unit) {
+    val n = LocalToTop.current
+    var seen by remember { mutableStateOf(n) }
+    LaunchedEffect(n) { if (n != seen) { seen = n; go() } }
+}
+
 /** Room taken by the floating bar, without the system inset under it. */
 val LocalBarHeight = compositionLocalOf { 0.dp }
 

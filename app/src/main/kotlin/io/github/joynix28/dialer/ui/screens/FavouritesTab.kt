@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -55,6 +56,7 @@ import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.IconAction
+import io.github.joynix28.dialer.ui.components.OnToTop
 import io.github.joynix28.dialer.ui.components.TabHeader
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPhoto
@@ -86,9 +88,11 @@ fun FavouritesTab(nav: Navigator) {
             IconAction(R.drawable.ic_speed_dial, R.string.speed_dial) { nav.open(Dest.SPEED_DIAL) }
             IconAction(R.drawable.ic_add, R.string.add_favourite) { nav.open(Dest.PICK_CONTACT, PICK_STAR) }
         }
+        val grid = rememberLazyGridState()
+        OnToTop { grid.animateScrollToItem(0) }
         val bottom = tabListPadding().calculateBottomPadding()
         LazyVerticalGrid(
-            GridCells.Adaptive(148.dp), Modifier.fillMaxSize(),
+            GridCells.Adaptive(148.dp), Modifier.fillMaxSize(), grid,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottom),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

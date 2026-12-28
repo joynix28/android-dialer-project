@@ -118,7 +118,7 @@ def tab(label, wait=1.2, must=True):
     """A tab of the bottom bar. Pages can hold a row with the same name."""
     # On a busy emulator a swipe can arrive as a touch, and open the page under the finger.
     for _ in range(3):
-        if find("Favoris", True, True) and find("Contacts", True, True):
+        if find("Favoris", True, True) and find("Réglages", True, True):
             break
         back()
         if not front():
@@ -150,8 +150,8 @@ def reach(label, exact=True, wait=1.2, must=True, tries=7):
 def settings(label=None, wait=1.2, must=True):
     """The settings tab from its top, then one of its pages."""
     launch(); tab("Réglages", wait=2)
-    for _ in range(2):
-        sh("input swipe 540 700 540 1900 500"); time.sleep(0.5)
+    # Touched again, the tab goes back to its top.
+    tab("Réglages", wait=2)
     return reach(label, wait=wait, must=must) if label else True
 
 

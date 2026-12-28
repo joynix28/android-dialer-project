@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import androidx.compose.ui.unit.Dp
 import android.Manifest
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +69,7 @@ import io.github.joynix28.dialer.ui.components.Avatar
 import io.github.joynix28.dialer.ui.components.CardItem
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.IconAction
+import io.github.joynix28.dialer.ui.components.OnToTop
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.SwipeRow
 import io.github.joynix28.dialer.ui.components.TabHeader
@@ -122,6 +123,7 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
     val caller = LocalCaller.current
     val ask = rememberPermissionRequest()
     val state = rememberLazyListState()
+    if (home) OnToTop { state.animateScrollToItem(0) }
     val people = remember(all, only) { all?.let { l -> if (only == null) l else l.filter { it.id in only } } }
     val items = remember(people, query) {
         val kept = people.orEmpty().filter { query.isBlank() || matches(it, query) }

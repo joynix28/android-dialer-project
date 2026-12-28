@@ -67,6 +67,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -130,6 +131,7 @@ import io.github.joynix28.dialer.ui.components.LocalInPane
 import io.github.joynix28.dialer.ui.components.LocalPageShift
 import io.github.joynix28.dialer.ui.components.LocalShell
 import io.github.joynix28.dialer.ui.components.LocalTabShown
+import io.github.joynix28.dialer.ui.components.LocalToTop
 import io.github.joynix28.dialer.ui.components.ShellLayout
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberKeypadState
@@ -227,8 +229,10 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
             else -> caller.call(keypad.text, keypad.line)
         }
     }
+    val toTop = remember { mutableStateMapOf<Tab, Int>() }
     fun pick(t: Tab) {
         if (t == tab && t == Tab.PHONE && !pager.isScrollInProgress) keypad.open = !keypad.open
+        else if (t == tab && !pager.isScrollInProgress) toTop[t] = (toTop[t] ?: 0) + 1
         else scope.launch { go(page(t)) }
     }
     // Back goes to the first tab before it leaves the app.
@@ -248,7 +252,7 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
         val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp && maxHeight >= 500.dp, short = maxHeight < 500.dp, barred = live != null)
         CompositionLocalProvider(LocalShell provides layout) {
             val home: @Composable () -> Unit = {
-                Home(tabs, pager, dialling, keypad, nav, layout, missedOnly, { missedOnly = it }, ::pick, ::main)
+                Home(tabs, pager, dialling, keypad, nav, layout, toTop, missedOnly, { missedOnly = it }, ::pick, ::main)
             }
             if (layout.panes) {
                 Row(Modifier.fillMaxSize()) {
@@ -298,7 +302,7 @@ private fun ReturnBar(call: UiCall?) {
 @Composable
 private fun Home(
     tabs: List<TabItem>, pager: PagerState, dialling: Boolean, keypad: KeypadState, nav: Navigator, layout: ShellLayout,
-    missedOnly: Boolean, onMissedOnly: (Boolean) -> Unit, onTab: (Tab) -> Unit, onMain: () -> Unit,
+    toTop: Map<Tab, Int>, missedOnly: Boolean, onMissedOnly: (Boolean) -> Unit, onTab: (Tab) -> Unit, onMain: () -> Unit,
 ) {
     val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
     val glass = rememberGlassState(if (layout.rail) GlassLevel.OFF else level)
@@ -323,7 +327,7 @@ private fun Home(
                         pageNestedScrollConnection = Apart,
                     ) { i ->
                         val shift = remember(pager, i, rtl) { { (i - pager.currentPage - pager.currentPageOffsetFraction) * pager.layoutInfo.pageSize * if (rtl) 1f else -1f } }
-                        CompositionLocalProvider(LocalTabShown provides (pager.settledPage == i && nav.depth == 0), LocalPageShift provides shift) {
+                        CompositionLocalProvider(LocalTabShown provides (pager.settledPage == i && nav.depth == 0), LocalPageShift provides shift, LocalToTop provides (toTop[tabs[i].tab] ?: 0)) {
                             when (tabs[i].tab) {
                                 Tab.PHONE -> CallsTab(nav, keypad, missedOnly, onMissedOnly, onMain)
                                 Tab.CONTACTS -> ContactsTab(nav)
