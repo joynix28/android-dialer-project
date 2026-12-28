@@ -1204,6 +1204,7 @@
     <string name="thanks">Gracias a</string>
     <string name="thanks_androcord">joynix28, motor de grabación, GPL-3.0-or-later</string>
     <string name="thanks_ideas">Proyectos que la inspiraron, sin copiar código</string>
+    <string name="thanks_voicemaude">Voz modificada. Por Joy (joynix28), a partir de Voracle de Foxy (fox3000foxy)</string>
     <string name="theme">Tema</string>
     <string name="theme_dark">Oscuro</string>
     <string name="theme_light">Claro</string>
@@ -1222,7 +1223,7 @@
     <string name="twins_none">Ningún duplicado</string>
     <string name="twins_none_text">Cada persona está guardada una sola vez.</string>
     <string name="twins_short">Encontrarlos y combinarlos</string>
-    <string name="twins_text">Las mismas personas, guardadas en varios sitios. Sus listas ya las muestran una sola vez.</string>
+    <string name="twins_text">Las mismas personas, guardadas en varios sitios. Tus listas ya las muestran una sola vez.</string>
     <string name="type">Tipo</string>
     <string name="unblock">Desbloquear</string>
     <string name="understood">Entendido</string>

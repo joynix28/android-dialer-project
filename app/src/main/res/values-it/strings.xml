@@ -88,7 +88,7 @@
     <string name="ai_gemini_text">Consigliato. Offerta gratuita, distingue le voci, il migliore per l\'assistente</string>
     <string name="ai_groq_text">Molto veloce, offerta gratuita con limite giornaliero</string>
     <string name="ai_key">Chiave</string>
-    <string name="ai_key_full">%1$s ha già %2$d chiavi. Ne rimuova prima una.</string>
+    <string name="ai_key_full">%1$s ha già %2$d chiavi. Rimuovine prima una.</string>
     <string name="ai_key_get">Ottieni una chiave gratuita</string>
     <string name="ai_key_n">Chiave %d</string>
     <string name="ai_key_paste">Incolla la chiave</string>
@@ -178,7 +178,7 @@
     <string name="assistant_no_shizuku">Shizuku non è avviato.</string>
     <string name="assistant_no_voice">Questo telefono non ha una voce nella tua lingua. Installa «Servizi vocali di Google» o usa una chiave Gemini.</string>
     <string name="assistant_on">Proponi l\'assistente quando squilla</string>
-    <string name="assistant_open_mic">Questo telefono tiene aperto il microfono: resti in silenzio mentre parla l\'assistente.</string>
+    <string name="assistant_open_mic">Questo telefono tiene aperto il microfono: resta in silenzio mentre parla l\'assistente.</string>
     <string name="assistant_pace">Ritmo</string>
     <string name="assistant_pace_calm">Naturale</string>
     <string name="assistant_pace_patient">Paziente</string>
@@ -778,7 +778,7 @@
     <string name="perk_wifi">Le chiamate Wi-Fi da qui</string>
     <string name="perk_wifi_without">Senza: nelle impostazioni di Android.</string>
     <string name="perks_off">Cosa manca senza</string>
-    <string name="perks_on">Cosa ha</string>
+    <string name="perks_on">Cosa hai</string>
     <string name="permission_call_text">Android chiede il tuo consenso prima che un\'app possa chiamare.</string>
     <string name="permission_call_title">Consenti le chiamate</string>
     <string name="phone">Telefono</string>
@@ -1043,11 +1043,11 @@
     <string name="shizuku_state_ready">Collegato e autorizzato</string>
     <string name="shizuku_state_refused">Avviato, ma l\'app non è ancora autorizzata</string>
     <string name="shizuku_state_stopped">Installato, ma fermo</string>
-    <string name="shizuku_step_allow">Autorizzi questa app quando Shizuku lo chiede</string>
+    <string name="shizuku_step_allow">Autorizza questa app quando Shizuku lo chiede</string>
     <string name="shizuku_step_back">Torna qui: questa pagina diventa verde da sola</string>
     <string name="shizuku_step_install">Installa Shizuku</string>
     <string name="shizuku_step_open">Apri Shizuku con il pulsante qui sotto</string>
-    <string name="shizuku_step_start">In Shizuku prema Avvia</string>
+    <string name="shizuku_step_start">In Shizuku premi Avvia</string>
     <string name="shizuku_what">Un\'app gratuita che permette a questa di registrare le due voci e di rispondere al posto tuo.</string>
     <string name="shizuku_widget">Pulsante per la schermata Home</string>
     <string name="shizuku_works">Shizuku funziona</string>
@@ -1204,6 +1204,7 @@
     <string name="thanks">Grazie a</string>
     <string name="thanks_androcord">joynix28, motore di registrazione, GPL-3.0-or-later</string>
     <string name="thanks_ideas">Progetti che l\'hanno ispirata, senza codice copiato</string>
+    <string name="thanks_voicemaude">Voce modificata. Di Joy (joynix28), da Voracle di Foxy (fox3000foxy)</string>
     <string name="theme">Tema</string>
     <string name="theme_dark">Scuro</string>
     <string name="theme_light">Chiaro</string>
@@ -1218,7 +1219,7 @@
     <string name="turn_on">Attiva</string>
     <string name="twins">Contatti doppi</string>
     <string name="twins_check">Da verificare</string>
-    <string name="twins_check_text">Forse la stessa persona, forse no. Decide lei.</string>
+    <string name="twins_check_text">Forse la stessa persona, forse no. Decidi tu.</string>
     <string name="twins_none">Nessun doppione</string>
     <string name="twins_none_text">Ogni persona è salvata una volta sola.</string>
     <string name="twins_short">Trovarli e unirli</string>

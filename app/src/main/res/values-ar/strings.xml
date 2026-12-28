@@ -1204,6 +1204,7 @@
     <string name="thanks">شكرًا لـ</string>
     <string name="thanks_androcord">joynix28، محرك التسجيل، GPL-3.0-or-later</string>
     <string name="thanks_ideas">مشاريع ألهمته، دون نسخ أي شيفرة</string>
+    <string name="thanks_voicemaude">الصوت المعدَّل. من إنشاء Joy (joynix28)، استنادًا إلى Voracle من Foxy (fox3000foxy)</string>
     <string name="theme">السمة</string>
     <string name="theme_dark">داكن</string>
     <string name="theme_light">فاتح</string>

@@ -239,6 +239,7 @@ fun AboutPage(nav: Navigator) {
             }
             Group(stringResource(R.string.thanks)) {
                 NavRow("Joynix Androcord", stringResource(R.string.thanks_androcord)) { web("https://github.com/joynix28/joynix-androcord") }
+                NavRow("VoiceMaude", stringResource(R.string.thanks_voicemaude)) { web("https://github.com/joynix28/VoiceMaude") }
                 NavRow("Phosphor Icons", "MIT") { web("https://github.com/phosphor-icons/core") }
                 NavRow("Shizuku", "RikkaApps, Apache-2.0") { web("https://github.com/RikkaApps/Shizuku-API") }
                 NavRow("libadb-android", "Muntashir Al-Islam, GPL-3.0-or-later / Apache-2.0") { web("https://github.com/MuntashirAkon/libadb-android") }

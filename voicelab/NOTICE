@@ -1,6 +1,8 @@
 Voice conversion used by Téléphone when its user asks for a changed voice.
 
-The engine in src/main/cpp/beatrice comes from Voracle 2.4.6, by way of VoiceMaude (joynix28):
+The engine in src/main/cpp/beatrice comes from Voracle 2.4.6, by way of VoiceMaude:
+  VoiceMaude — par Joy (joynix28), d'après Voracle par Foxy (fox3000foxy).
+  https://github.com/joynix28/VoiceMaude
   Voracle, Copyright 2026 Foxy (fox3000foxy) and contributors, Apache License 2.0
   https://github.com/fox3000foxy/Voracle            see LICENSE-Apache-2.0.txt
 It follows the Kotlin port of Beatrice 2 by IchiGirl, Copyright (c) 2025, MIT licence

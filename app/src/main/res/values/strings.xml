@@ -1204,6 +1204,7 @@
     <string name="thanks">Thanks to</string>
     <string name="thanks_androcord">joynix28, call recording engine, GPL-3.0-or-later</string>
     <string name="thanks_ideas">Projects that inspired it, no code copied</string>
+    <string name="thanks_voicemaude">Changed voice. By Joy (joynix28), based on Voracle by Foxy (fox3000foxy)</string>
     <string name="theme">Theme</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>

@@ -1204,6 +1204,7 @@
     <string name="thanks">Obrigado a</string>
     <string name="thanks_androcord">joynix28, motor de gravação, GPL-3.0-or-later</string>
     <string name="thanks_ideas">Projetos que a inspiraram, sem código copiado</string>
+    <string name="thanks_voicemaude">Voz modificada. Por Joy (joynix28), a partir do Voracle de Foxy (fox3000foxy)</string>
     <string name="theme">Tema</string>
     <string name="theme_dark">Escuro</string>
     <string name="theme_light">Claro</string>

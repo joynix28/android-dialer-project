@@ -1,8 +1,8 @@
 <h1 align="center">Yet Another Dialer</h1>
 <p align="center"><b>(YAD, Téléphone)</b></p>
 
-<p align="center"><b>L'appli d'appels Android qui en fait plus, sans rien demander en échange.</b><br>
-Verre liquide, antispam français, enregistrement, résumé par IA et mode hors ligne. Libre, gratuite, sans compte ni pub.</p>
+<p align="center"><b>L'appli d'appels Android tout-en-un, libre et gratuite.</b><br>
+Appels, enregistrement, résumé par IA, antispam et verre liquide. Sans compte, sans pub.</p>
 
 <p align="center">
   <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/yet-another-dialer?label=version&color=16A34A"></a>
@@ -22,60 +22,33 @@ Verre liquide, antispam français, enregistrement, résumé par IA et mode hors 
 
 <p align="center"><sub>Captures prises sur un téléphone simulé. Les noms, les numéros et le résumé sont inventés.</sub></p>
 
-## Pourquoi tu vas l'adopter
+## Ce qu'elle fait
 
-**🛡️ Le démarchage, terminé.** Les préfixes réservés par l'Arcep sont reconnus d'office. Listes publiques et règles à toi en plus. Chaque appel filtré explique pourquoi, et le 33700 est à un geste.
+- 📞 **Appels** : clavier intelligent, double SIM, conférence, rappels, messages rapides, bulle
+- 👥 **Contacts** : Google, téléphone et SIM réunis, doublons fusionnés, import et export `.vcf`
+- 🎙️ **Enregistrement d'appels** : les deux voix *(via Shizuku)*, ou le micro sans lui
+- ✨ **Résumé des conversations par IA** : l'essentiel, les choses à faire, les dates *(votre clé API ; Shizuku pour entendre les deux voix)*
+- 🤖 **Réponse par IA si vous êtes indisponible** : un assistant décroche et note tout, expérimental *(Shizuku + clé API)*
+- 🎭 **Voix modifiée pendant l'appel** : 15 voix *(Shizuku)*
+- 🛡️ **Antispam** : démarchage français reconnu d'office, listes publiques, vos propres règles
+- 🔕 **Mode silencieux** (« Mode hors ligne » dans l'appli) : refuse tous les appels pendant la durée choisie, sauf vos favoris si vous voulez. Les urgences passent toujours
+- 💧 **Verre liquide**, dans l'esprit du Liquid Glass d'Apple : quatre intensités, dont aucune
+- 🎨 **Personnalisation poussée** : styles, couleurs, polices, clavier, écran d'appel, icône
+- 🧩 **15 widgets**, dont un clavier entier sur l'écran d'accueil
+- 🌍 **Multilingue** : français, anglais, espagnol, allemand, italien, portugais, arabe
+- 🔓 **Open source** (GPL-3.0) et **gratuit** : pas de compte, pas de pub, pas de suivi
 
-**📵 Le mode hors ligne.** Un bouton, et plus aucun appel ne passe : une heure, la nuit ou jusqu'à nouvel ordre. L'appli peut prévenir par SMS, laisser passer tes favoris, et les urgences passent toujours.
+La **clé API** se crée chez le service de votre choix (Gemini, Groq, Mistral, Cloudflare) et se colle dans l'appli. **[Shizuku](https://shizuku.rikka.app)** est une appli gratuite, sans root. Les deux sont facultatifs : sans eux, tout le reste marche.
 
-**🎙️ Les deux voix enregistrées, sans root.** Avec [Shizuku](https://shizuku.rikka.app), l'enregistrement capte toi et l'autre. Sans lui, le micro prend le relais.
+## L'installer
 
-**✨ Raccroche, le résumé est prêt.** De quoi vous avez parlé, ce qu'il reste à faire, les dates à retenir. Avec tes propres clés Gemini, Groq, Mistral ou Cloudflare, jusqu'à cinq par service : quand l'un est surchargé, le suivant prend le relais. Rien ne passe par un serveur à nous.
-
-**💧 Du vrai verre liquide.** Une lentille qui courbe la lumière, et une goutte qui suit ton doigt d'un écran à l'autre. Quatre intensités, dont aucune.
-
-**🎨 À ton goût.** Huit styles complets, n'importe quelle couleur, polices, formes, clavier, écran d'appel avec ta photo, icône de l'appli, et quinze widgets dont un clavier entier sur l'écran d'accueil.
-
-**🎭 Ta voix, en version modifiée.** Quinze voix pour t'amuser ou protéger ta vie privée pendant un appel. Désactivé au départ, jamais pour les urgences, et jamais pour tromper quelqu'un.
-
-**🤖 Un assistant qui décroche** *(expérimental)*. Il se présente comme une machine, demande la raison de l'appel et écrit tout en direct. Tu écoutes ou tu prends l'appel quand tu veux.
-
-Et aussi : glisser pour répondre, rappels, messages rapides, sonneries par contact et par SIM, double SIM, conférence, appels Wi-Fi, bulle, notes, import de tous tes comptes Google, export `.vcf`, sauvegarde, tablettes et 7 langues.
-
-## Face aux autres
-
-| | **Téléphone** | Téléphone de Google | Fossify Phone | Rill Phone | One Dialer |
-|---|---|---|---|---|---|
-| Open source | ✅ GPL-3.0 | ❌ | ✅ GPL-3.0 | ✅ GPL-3.0 | ✅ GPL-3.0 |
-| Enregistrement | ✅ deux voix avec Shizuku, micro sinon | ⚠️ selon pays et téléphone, l'autre est prévenu par une annonce | ❌ | ❌ | ⚠️ avec une deuxième appli |
-| Résumé par IA | ✅ avec ta clé, dès Android 9 | ⚠️ Pixel 9 et plus récents, certains pays | ❌ | ❌ | ❌ |
-| Assistant qui répond | 🧪 expérimental, avec Shizuku | ⚠️ Pixel surtout ; manuel en France | ❌ | ❌ | ❌ |
-| Démarchage français reconnu (Arcep) | ✅ | non documenté | ❌ | ❌ | ❌ |
-| Tout refuser avec durée et SMS | ✅ | non documenté | ❌ | ❌ | ❌ |
-| Widgets | ✅ 15 | non comparé | ❌ | 1 | ❌ |
-| Verre liquide | ✅ | ❌ | ❌ | ✅ | ✅ |
-| Fonctionne sans accès à Internet | ⚠️ oui, sauf listes et IA | non documenté | ✅ aucune permission Internet | ⚠️ | ⚠️ |
-| Langues | 7 | des dizaines | environ 80 | environ 18 | 8 |
-| Où la trouver | GitHub | Google Play | F-Droid, Google Play | Google Play, GitHub | Google Play (test ouvert), GitHub |
-
-<sub>Vérifié fin décembre 2026 dans le code et la documentation publics de chaque projet ([aide Google : enregistrement](https://support.google.com/phoneapp/answer/9803950), [filtrage](https://support.google.com/phoneapp/answer/9118387), [Fossify Phone](https://github.com/FossifyOrg/Phone), [Rill Phone](https://github.com/Goodwy/RPhone), [One Dialer](https://github.com/syedarhamraza/one-dialer)). Une erreur ? [Dis-le](../../issues/new), elle sera corrigée.</sub>
-
-**Soyons francs.** Téléphone est jeune. Si tu veux une appli éprouvée depuis des années et qui ne touche jamais à Internet, Fossify Phone est excellente. Si tu veux tout au même endroit, tu es au bon.
-
-## Ce qui reste chez toi
-
-- Aucun compte, aucune pub, aucun suivi, aucun serveur à nous.
-- Contacts, journal, notes et enregistrements restent sur le téléphone.
-- Un appel ne part vers une IA que si tu as mis ta clé et accepté. Tu choisis le service.
-- Le code est là : tout se vérifie.
-
-## L'installer en deux minutes
-
-1. [Télécharge l'APK](https://github.com/joynix28/yet-another-dialer/releases/latest) et ouvre-le.
-2. Suis l'accueil : appli par défaut, autorisations, réglages adaptés à ta marque.
+1. [Téléchargez l'APK](https://github.com/joynix28/yet-another-dialer/releases/latest) et ouvrez-le.
+2. Suivez l'accueil : appli par défaut, autorisations, réglages de votre marque.
 3. Avec Shizuku, un bouton accorde tout le reste.
 
-Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autoriser les paramètres restreints.** Fais ensuite un appel de test dans chaque sens, téléphone verrouillé compris, et garde l'appli d'origine installée.
+Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autoriser les paramètres restreints.** Faites ensuite un appel de test dans chaque sens, et gardez l'appli d'origine installée.
+
+**Deux versions** : [la normale](https://github.com/joynix28/yet-another-dialer/releases/latest) et [la bêta](https://github.com/joynix28/yet-another-dialer/releases), qui reçoit les nouveautés en premier et s'installe à côté.
 
 ## Quel Android pour quoi
 
@@ -98,20 +71,60 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 
 **Vérifié sur** : Android 9 et 16 simulés, et un Xiaomi 15. Les autres téléphones devraient marcher, sans avoir été essayés.
 
-> **Enregistrer un appel** : préviens l'autre personne. En France, enregistrer des paroles privées sans consentement est un délit (article 226-1 du code pénal).
+> **Enregistrer un appel** : prévenez l'autre personne. En France, enregistrer des paroles privées sans consentement est un délit (article 226-1 du code pénal).
+>
+> **Voix modifiée** : pour s'amuser ou protéger sa vie privée, jamais pour tromper. Indisponible pour les urgences.
+
+## Vos données
+
+- Contacts, journal, notes et enregistrements restent sur le téléphone. Aucun serveur à nous.
+- Un appel ne part vers une IA que si vous avez mis votre clé et accepté.
+- La voix est modifiée sur le téléphone, rien n'est envoyé.
+
+<details>
+<summary><b>Comparaison avec d'autres applis</b></summary>
+
+| | **Téléphone** | Téléphone de Google | Fossify Phone | Rill Phone | One Dialer |
+|---|---|---|---|---|---|
+| Open source | ✅ GPL-3.0 | ❌ | ✅ GPL-3.0 | ✅ GPL-3.0 | ✅ GPL-3.0 |
+| Enregistrement | ✅ deux voix avec Shizuku, micro sinon | ⚠️ selon pays et téléphone, l'autre est prévenu par une annonce | ❌ | ❌ | ⚠️ avec une deuxième appli |
+| Résumé par IA | ✅ avec ta clé, dès Android 9 | ⚠️ Pixel 9 et plus récents, certains pays | ❌ | ❌ | ❌ |
+| Assistant qui répond | 🧪 expérimental, avec Shizuku | ⚠️ Pixel surtout ; manuel en France | ❌ | ❌ | ❌ |
+| Démarchage français reconnu (Arcep) | ✅ | non documenté | ❌ | ❌ | ❌ |
+| Tout refuser avec durée et SMS | ✅ | non documenté | ❌ | ❌ | ❌ |
+| Widgets | ✅ 15 | non comparé | ❌ | 1 | ❌ |
+| Verre liquide | ✅ | ❌ | ❌ | ✅ | ✅ |
+| Fonctionne sans accès à Internet | ⚠️ oui, sauf listes et IA | non documenté | ✅ aucune permission Internet | ⚠️ | ⚠️ |
+| Langues | 7 | des dizaines | environ 80 | environ 18 | 8 |
+| Où la trouver | GitHub | Google Play | F-Droid, Google Play | Google Play, GitHub | Google Play (test ouvert), GitHub |
+
+<sub>Vérifié fin décembre 2026 dans le code et la documentation publics de chaque projet ([aide Google : enregistrement](https://support.google.com/phoneapp/answer/9803950), [filtrage](https://support.google.com/phoneapp/answer/9118387), [Fossify Phone](https://github.com/FossifyOrg/Phone), [Rill Phone](https://github.com/Goodwy/RPhone), [One Dialer](https://github.com/syedarhamraza/one-dialer)). Une erreur ? [Dis-le](../../issues/new), elle sera corrigée.</sub>
+
+Téléphone est jeune. Pour une appli éprouvée depuis des années et qui ne touche jamais à Internet, Fossify Phone est excellente.
+
+</details>
 
 ## Participer
 
-Une idée, un bug, une traduction ? [Ouvre un ticket](../../issues/new). Pour compiler ou publier ta version : [docs/COMPILER.md](docs/COMPILER.md).
+Une idée, un bug, une traduction ? [Ouvrez un ticket](../../issues/new). Pour compiler ou publier votre version : [docs/COMPILER.md](docs/COMPILER.md).
 
+<a id="credits"></a>
 ## Crédits
 
-Code et données repris : [Joynix Androcord](https://github.com/joynix28/joynix-androcord) (enregistreur), [Phosphor Icons](https://github.com/phosphor-icons/core), [numeros-fr](https://github.com/pdg-yns/numeros-fr) d'après l'Arcep, [SpamCallerBlocklist](https://github.com/foureight84/SpamCallerBlocklist), [PhoneBlock](https://phoneblock.net). Le verre s'inspire de [Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android), [liquid-glass](https://github.com/nikdelvin/liquid-glass) et [PrismalAGSL](https://github.com/styropyr0/PrismalAGSL).
+**Code repris**
 
-Idées, sans code copié : [One Dialer](https://github.com/syedarhamraza/one-dialer), [NeonDialer](https://github.com/saeedBzdev/NeonDialer), [Dial](https://github.com/Hk-178/dial), [Diller](https://github.com/technicalnihilist-lgtm/diller), [Rill Phone](https://github.com/Goodwy/RPhone), [NovaDial](https://github.com/dhilipmpms/NovaDial), [Fossify Phone](https://github.com/FossifyOrg/Phone), [Saracroche](https://codeberg.org/cbouvat/saracroche-android). Tout est détaillé dans [NOTICE](NOTICE). Projet sans lien avec Google, Xiaomi, Apple ou Orange.
+- **[VoiceMaude](https://github.com/joynix28/VoiceMaude)** — par Joy (joynix28), d'après [Voracle](https://github.com/fox3000foxy/Voracle) par Foxy (fox3000foxy) : la voix modifiée. Le moteur suit [Beatrice 2](https://github.com/ichigirl/beatrice-v2-kotlin-port) (Project Beatrice, IchiGirl).
+- **[Joynix Androcord](https://github.com/joynix28/joynix-androcord)** : le moteur d'enregistrement.
+- **[Phosphor Icons](https://github.com/phosphor-icons/core)** : les icônes.
+
+**Données** : [numeros-fr](https://github.com/pdg-yns/numeros-fr) d'après l'Arcep, [SpamCallerBlocklist](https://github.com/foureight84/SpamCallerBlocklist), [PhoneBlock](https://phoneblock.net).
+
+**Idées, sans code copié** : [Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android), [liquid-glass](https://github.com/nikdelvin/liquid-glass), [PrismalAGSL](https://github.com/styropyr0/PrismalAGSL), [One Dialer](https://github.com/syedarhamraza/one-dialer), [NeonDialer](https://github.com/saeedBzdev/NeonDialer), [Dial](https://github.com/Hk-178/dial), [Diller](https://github.com/technicalnihilist-lgtm/diller), [Rill Phone](https://github.com/Goodwy/RPhone), [NovaDial](https://github.com/dhilipmpms/NovaDial), [Fossify Phone](https://github.com/FossifyOrg/Phone), [Saracroche](https://codeberg.org/cbouvat/saracroche-android).
+
+Tout est détaillé dans [NOTICE](NOTICE). Projet sans lien avec Google, Xiaomi, Apple ou Orange.
 
 ## Licence et utilisation de l'IA
 
-**Licence.** [GPL-3.0 ou ultérieure](LICENSE). Tu peux utiliser, modifier et partager. Toute copie, tout fork et toute version modifiée doit rester open source sous la même licence et **garder la mention de [joynix28](https://github.com/joynix28)** dans [NOTICE](NOTICE), le README et la page À propos (section 7(b) de la GPL). Merci aussi de [me prévenir](../../issues/new) si tu fais un fork : c'est une demande, la GPL ne permet pas de l'imposer.
+**Licence.** [GPL-3.0 ou ultérieure](LICENSE). Vous pouvez utiliser, modifier et partager. Toute copie, tout fork et toute version modifiée doit rester open source sous la même licence et **garder la mention de [joynix28](https://github.com/joynix28)** dans [NOTICE](NOTICE), le README et la page À propos (section 7(b) de la GPL). Merci aussi de [me prévenir](../../issues/new) si vous faites un fork : c'est une demande, la GPL ne permet pas de l'imposer.
 
 **IA.** J'assume : cette appli est écrite avec l'aide d'une IA (Claude, d'Anthropic). Je décide de ce qu'elle fait, je l'essaie sur mon téléphone et je réponds de ce que je publie. À chaque version, le code passe des tests unitaires et une analyse automatique, puis l'APK est installé sur un téléphone simulé qui reçoit des appels simulés. Tout est public : le code, les tests et leurs résultats.

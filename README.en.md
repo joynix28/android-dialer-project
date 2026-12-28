@@ -22,60 +22,33 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 
 <p align="center"><sub>Pictures taken on a simulated phone, in French. Names, numbers and the summary are made up.</sub></p>
 
-## Why you'll switch
+## What it does
 
-**🛡️ Cold calls, over.** Official French cold-call ranges are recognised out of the box, with public lists and your own rules on top. Every filtered call says why.
+- 📞 **Calls**: smart keypad, dual SIM, conference, reminders, quick messages, bubble
+- 👥 **Contacts**: Google, phone and SIM together, duplicates merged, `.vcf` import and export
+- 🎙️ **Call recording**: both voices *(with Shizuku)*, or the microphone without it
+- ✨ **AI summary of conversations**: the essentials, what to do, the dates *(your API key; Shizuku to hear both voices)*
+- 🤖 **AI answers when you are not available**: an assistant picks up and writes everything down, experimental *(Shizuku + API key)*
+- 🎭 **Changed voice during a call**: 15 voices *(Shizuku)*
+- 🛡️ **Spam protection**: French telemarketing known from the start, public lists, your own rules
+- 🔕 **Silent mode** ("Offline mode" in the app): refuses every call for as long as you choose, except your favourites if you like. Emergencies always get through
+- 💧 **Liquid glass**, in the spirit of Apple's Liquid Glass: four strengths, one of them none
+- 🎨 **Deep customisation**: styles, colours, fonts, keypad, call screen, icon
+- 🧩 **15 widgets**, one of them a whole keypad on the home screen
+- 🌍 **Multilingual**: English, French, Spanish, German, Italian, Portuguese, Arabic
+- 🔓 **Open source** (GPL-3.0) and **free**: no account, no ads, no tracking
 
-**📵 Offline mode.** One button and no call gets through: for an hour, for the night, or until you say so. It can answer with a text message and let your favourites in. Emergency services always get through.
+The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root. Both are optional: everything else works without them.
 
-**🎙️ Both voices recorded, without root.** With [Shizuku](https://shizuku.rikka.app), recordings hold you and the other person. Without it, the microphone takes over.
-
-**✨ Hang up, the summary is ready.** What you talked about, what is left to do, the dates to remember. With your own Gemini, Groq, Mistral or Cloudflare keys, up to five per service: when one is overloaded, the next takes over. Nothing goes through a server of ours.
-
-**💧 Real liquid glass.** A lens that bends light, and a drop that follows your finger from screen to screen. Four strengths, including none.
-
-**🎨 Yours.** Eight complete styles, any colour, typefaces, shapes, keypad, call screen with your picture, app icon, and fifteen widgets, one of them a whole keypad on the home screen.
-
-**🎭 Your voice, changed.** Fifteen voices, for fun or for privacy during a call. Off at first, never in emergency calls, and never to deceive anybody.
-
-**🤖 An assistant that answers** *(experimental)*. It says it is a machine, asks why people call and writes everything down live. Listen in or take over whenever you like.
-
-Also: slide to answer, reminders, quick messages, ringtones by contact and SIM, dual SIM, conference, Wi-Fi calling, bubble, notes, import from every Google account, `.vcf` export, backup, tablets and 7 languages.
-
-## Next to the others
-
-| | **Phone** (this app) | Phone by Google | Fossify Phone | Rill Phone | One Dialer |
-|---|---|---|---|---|---|
-| Open source | ✅ GPL-3.0 | ❌ | ✅ GPL-3.0 | ✅ GPL-3.0 | ✅ GPL-3.0 |
-| Recording | ✅ both voices with Shizuku, microphone otherwise | ⚠️ depends on country and phone, an announcement tells the other person | ❌ | ❌ | ⚠️ with a second app |
-| AI summary | ✅ with your key, from Android 9 | ⚠️ Pixel 9 and later, some countries | ❌ | ❌ | ❌ |
-| Assistant that answers | 🧪 experimental, with Shizuku | ⚠️ mostly Pixel, some countries | ❌ | ❌ | ❌ |
-| French cold-call ranges (Arcep) | ✅ | not documented | ❌ | ❌ | ❌ |
-| Refuse everything, with duration and SMS | ✅ | not documented | ❌ | ❌ | ❌ |
-| Widgets | ✅ 15 | not compared | ❌ | 1 | ❌ |
-| Liquid glass | ✅ | ❌ | ❌ | ✅ | ✅ |
-| Works without the Internet | ⚠️ yes, except lists and AI | not documented | ✅ no Internet permission | ⚠️ | ⚠️ |
-| Languages | 7 | dozens | about 80 | about 18 | 8 |
-| Where to get it | GitHub | Google Play | F-Droid, Google Play | Google Play, GitHub | Google Play (open testing), GitHub |
-
-<sub>Checked at the end of December 2026 in the public code and documentation of each project ([Google help: recording](https://support.google.com/phoneapp/answer/9803950), [Call Screen](https://support.google.com/phoneapp/answer/9118387), [Fossify Phone](https://github.com/FossifyOrg/Phone), [Rill Phone](https://github.com/Goodwy/RPhone), [One Dialer](https://github.com/syedarhamraza/one-dialer)). Something wrong? [Tell us](../../issues/new) and it will be fixed.</sub>
-
-**Let's be honest.** This app is young. If you want one proven for years that never touches the Internet, Fossify Phone is excellent. If you want everything in one place, you found it.
-
-## What stays with you
-
-- No account, no ads, no tracking, no server of ours.
-- Contacts, call log, notes and recordings stay on the phone.
-- A call only goes to an AI once you entered your key and agreed. You choose the service.
-- The code is here: check it.
-
-## Installed in two minutes
+## Install it
 
 1. [Download the APK](https://github.com/joynix28/yet-another-dialer/releases/latest) and open it.
 2. Follow the welcome: default app, permissions, steps for your brand of phone.
 3. With Shizuku, one button grants all the rest.
 
-A setting is greyed out? **App info → menu at the top right → Allow restricted settings.** Then make a test call each way, locked phone included, and keep the original phone app installed.
+A setting is greyed out? **App info → menu at the top right → Allow restricted settings.** Then make a test call each way, and keep the original phone app installed.
+
+**Two versions**: [the normal one](https://github.com/joynix28/yet-another-dialer/releases/latest) and [the beta](https://github.com/joynix28/yet-another-dialer/releases), which gets what is new first and installs beside it.
 
 ## Which Android for what
 
@@ -99,14 +72,52 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 **Checked on**: simulated Android 9 and 16, and a Xiaomi 15. Other phones should work, but have not been tried.
 
 > **Recording a call**: tell the other person, and check the law where you live.
+>
+> **Changed voice**: for fun or for privacy, never to deceive. Not available in emergency calls.
+
+## Your data
+
+- Contacts, call log, notes and recordings stay on the phone. No server of ours.
+- A call only goes to an AI once you entered your key and agreed.
+- The voice is changed on the phone, nothing is sent.
+
+<details>
+<summary><b>Compared with other apps</b></summary>
+
+| | **Phone** (this app) | Phone by Google | Fossify Phone | Rill Phone | One Dialer |
+|---|---|---|---|---|---|
+| Open source | ✅ GPL-3.0 | ❌ | ✅ GPL-3.0 | ✅ GPL-3.0 | ✅ GPL-3.0 |
+| Recording | ✅ both voices with Shizuku, microphone otherwise | ⚠️ depends on country and phone, an announcement tells the other person | ❌ | ❌ | ⚠️ with a second app |
+| AI summary | ✅ with your key, from Android 9 | ⚠️ Pixel 9 and later, some countries | ❌ | ❌ | ❌ |
+| Assistant that answers | 🧪 experimental, with Shizuku | ⚠️ mostly Pixel, some countries | ❌ | ❌ | ❌ |
+| French cold-call ranges (Arcep) | ✅ | not documented | ❌ | ❌ | ❌ |
+| Refuse everything, with duration and SMS | ✅ | not documented | ❌ | ❌ | ❌ |
+| Widgets | ✅ 15 | not compared | ❌ | 1 | ❌ |
+| Liquid glass | ✅ | ❌ | ❌ | ✅ | ✅ |
+| Works without the Internet | ⚠️ yes, except lists and AI | not documented | ✅ no Internet permission | ⚠️ | ⚠️ |
+| Languages | 7 | dozens | about 80 | about 18 | 8 |
+| Where to get it | GitHub | Google Play | F-Droid, Google Play | Google Play, GitHub | Google Play (open testing), GitHub |
+
+<sub>Checked at the end of December 2026 in the public code and documentation of each project ([Google help: recording](https://support.google.com/phoneapp/answer/9803950), [Call Screen](https://support.google.com/phoneapp/answer/9118387), [Fossify Phone](https://github.com/FossifyOrg/Phone), [Rill Phone](https://github.com/Goodwy/RPhone), [One Dialer](https://github.com/syedarhamraza/one-dialer)). Something wrong? [Tell us](../../issues/new) and it will be fixed.</sub>
+
+This app is young. For one proven for years that never touches the Internet, Fossify Phone is excellent.
+
+</details>
 
 ## Take part
 
 An idea, a bug, a translation? [Open an issue](../../issues/new). To build it: JDK 21, then `./gradlew :app:assembleRelease`. More in [docs/COMPILER.md](docs/COMPILER.md) (French).
 
+<a id="credits"></a>
 ## Credits
 
-Every project whose code, data or ideas helped is named in [NOTICE](NOTICE). Not affiliated with Google, Xiaomi, Apple or Orange.
+**Code included**
+
+- **[VoiceMaude](https://github.com/joynix28/VoiceMaude)** — by Joy (joynix28), based on [Voracle](https://github.com/fox3000foxy/Voracle) by Foxy (fox3000foxy): the changed voice. The engine follows [Beatrice 2](https://github.com/ichigirl/beatrice-v2-kotlin-port) (Project Beatrice, IchiGirl).
+- **[Joynix Androcord](https://github.com/joynix28/joynix-androcord)**: the recording engine.
+- **[Phosphor Icons](https://github.com/phosphor-icons/core)**: the icons.
+
+Data, ideas and every other project that helped are named in [NOTICE](NOTICE). Not affiliated with Google, Xiaomi, Apple or Orange.
 
 ## Licence and use of AI
 
