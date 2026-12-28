@@ -138,6 +138,10 @@ internal class StepEngine(private val client: AiClient, prompt: String, past: Li
     /** Said by the caller and not answered yet. */
     private var open = ShortArray(0)
     @Volatile private var over = false
+    private companion object {
+        /** Whoever talks for so long gets an answer, even if they go on. */
+        const val LONG = 20 * Bridge.RATE
+    }
 
     suspend fun run(frames: ReceiveChannel<ShortArray>, stage: Stage) = coroutineScope {
         val cutter = SpeechCutter(Bridge.RATE, pace)
@@ -149,11 +153,11 @@ internal class StepEngine(private val client: AiClient, prompt: String, past: Li
             if (cutter.speaking) {
                 if (!before) stage.hearing()
                 // A third of a second of voice: they really mean to speak.
-                if (cutter.voiceMs >= 320 && work?.isActive == true && !over) { work.cancel(); work = null }
+                if (cutter.voiceMs >= 320 && work?.isActive == true && !over && open.size < LONG) { work.cancel(); work = null }
                 if (cutter.voiceMs >= 320 && stage.speaking && !over) stage.interrupted()
                 continue
             }
-            if (said != null) synchronized(this@StepEngine) { open += said }
+            if (said != null) synchronized(this@StepEngine) { open = if (open.size + said.size > 2 * LONG) said else open + said }
             // A cough stopped the thinking: start again with what is still open.
             if (before && work?.isActive != true) {
                 val sound = synchronized(this@StepEngine) { open }

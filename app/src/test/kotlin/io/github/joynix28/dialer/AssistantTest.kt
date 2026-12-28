@@ -6,6 +6,7 @@ import io.github.joynix28.dialer.assistant.Pcm
 import io.github.joynix28.dialer.assistant.SpeechCutter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,7 +43,19 @@ class AssistantTest {
 
     @Test fun neverHoldsForever() {
         val c = SpeechCutter(rate, maxMs = 2_000)
-        assertNotNull((0 until 200).firstNotNullOfOrNull { c.add(tone(6000)) })
+        assertNotNull((0 until 300).firstNotNullOfOrNull { i -> c.add(tone(if (i % 6 == 0) 100 else 6000)) })
+    }
+
+    /** A street, a fan, music on hold: never taken for a caller who does not stop. */
+    @Test fun steadyNoiseIsNotAVoice() {
+        val c = SpeechCutter(rate, 750)
+        repeat(400) { c.add(tone(9000)) }
+        assertFalse(c.speaking)
+        // And a voice over a noisy line is still found, and its end too.
+        val d = SpeechCutter(rate, 750)
+        repeat(150) { assertNull(d.add(tone(900))) }
+        val out = (0 until 60).mapNotNull { i -> d.add(tone(if (i % 5 == 0) 900 else 9000)) } + (0 until 80).mapNotNull { d.add(tone(900)) }
+        assertEquals(1, out.size)
     }
 
     @Test fun wavGoesAndComesBack() {

@@ -11,6 +11,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -114,6 +115,7 @@ import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.springy
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.screens.LegalDialog
 import io.github.joynix28.dialer.ui.screens.MenuEntry
@@ -622,15 +624,16 @@ private fun Grid(ui: CallsUi, call: UiCall, tall: Boolean, onKeypad: () -> Unit)
 @Composable
 private fun Control(icon: Int, label: String, size: Dp, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val corner by animateDpAsState(if (on) size * 0.32f else size / 2, tween(200), label = "corner")
-    val fill by animateColorAsState(if (on) Color.White else Color.White.copy(alpha = 0.15f), tween(180), label = "fill")
+    // Ink and paper turn together: one of them alone leaves a white picture on white.
+    val lit by animateFloatAsState(if (on) 1f else 0f, tween(160), label = "lit")
     val density = LocalDensity.current
     val alpha = if (enabled) 1f else 0.4f
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
         Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Box(
-                Modifier.size(size).clip(RoundedCornerShape(corner)).background(fill).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = { onClick() }),
+                Modifier.size(size).springy(0.08f, enabled).clip(RoundedCornerShape(corner)).background(Color.White.copy(alpha = 0.15f + 0.85f * lit)).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = { onClick() }),
                 contentAlignment = Alignment.Center,
-            ) { AppIcon(icon, label, Modifier.size(28.dp), if (on) Color(0xFF14161B) else Color.White.copy(alpha = alpha)) }
+            ) { AppIcon(icon, label, Modifier.size(28.dp), if (lit > 0.45f) Color(0xFF14161B) else Color.White.copy(alpha = alpha)) }
             Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

@@ -80,7 +80,13 @@ class MainActivity : ComponentActivity() {
     /** Keys no text field wanted. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val k = when (keyCode) {
-            KeyEvent.KEYCODE_ESCAPE -> { onBackPressedDispatcher.onBackPressed(); return true }
+            KeyEvent.KEYCODE_ESCAPE -> {
+                // One thing at a time: the keyboard on screen first, then the selection, the search or the page.
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
+                if (androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(ime) == true) bars.hide(ime) else onBackPressedDispatcher.onBackPressed()
+                return true
+            }
             KeyEvent.KEYCODE_DEL -> '\b'
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_CALL -> '\n'
             else -> event.unicodeChar.toChar().takeIf { it in "0123456789*#+" }

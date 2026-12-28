@@ -220,7 +220,7 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
             when (k) {
                 '\b' -> if (!keypad.empty) keypad.erase()
                 '\n' -> if (!keypad.empty && keypad.open) caller.call(keypad.text, keypad.line)
-                else -> { if (tabs[pager.currentPage].tab != Tab.PHONE) go(page(Tab.PHONE)); keypad.open = true; keypad.type(k) }
+                else -> { keypad.open = true; keypad.type(k); if (tabs[pager.currentPage].tab != Tab.PHONE) scope.launch { pager.scrollToPage(page(Tab.PHONE)) } }
             }
         }
     }

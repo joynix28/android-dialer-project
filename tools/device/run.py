@@ -513,26 +513,34 @@ def ease():
         a, b, r = names["Appels"][0], names["Contacts"][0], names["Réglages"][0]
         # Held, not lifted: whatever is on these pictures happened under the finger.
         sh(f"input motionevent DOWN {b} {y}"); time.sleep(1.5); shot("bar-held")
+        time.sleep(2)
         if not find("Nouveau contact"):
             problems.append("a finger held on a tab does not bring its page before it leaves")
         sh(f"input motionevent MOVE {(a + b) // 2} {y}"); time.sleep(1.5); shot("bar-between")
         sh(f"input motionevent MOVE {r} {y}"); time.sleep(2); shot("bar-far")
         sh(f"input motionevent UP {r} {y}"); time.sleep(2); see("Rechercher un réglage"); shot("bar-left")
         # Touching the tab one is already on still opens and closes the keypad.
-        tab("Appels", must=False, wait=2); up = bool(find("Masquer le clavier")); tab("Appels", must=False, wait=2)
-        if bool(find("Masquer le clavier")) == up:
+        tab("Appels", must=False, wait=5); up = bool(find("Nom ou numéro")); tab("Appels", must=False, wait=4)
+        if bool(find("Nom ou numéro")) == up:
             problems.append("touching Appels again no longer moves the keypad")
     # The same person in two places: one row, both sources.
-    contact("Léa Martin", "0639984477"); contact("LEA MARTIN", "+33639984477"); time.sleep(2)
-    tab("Contacts", must=False); time.sleep(1); shot("twins-list")
-    n = len(every("Léa Martin")) + len(every("LEA MARTIN"))
-    print("  Léa is shown", n, "time(s)")
-    tap("Camille Berthelot", must=False); reach("Enregistré dans", must=False); shot("origins"); back()
-    p = find("Camille Berthelot")
+    contact("Ada Martin", "0639984477"); contact("ADA MARTIN", "+33639984477")
+    # Android joins them by itself: told not to, as it happens between two accounts.
+    ids = re.findall(r"_id=(\d+)", sh("content query --uri content://com.android.contacts/raw_contacts --projection _id"))[-2:]
+    print("  apart:", sh(f"content insert --uri content://com.android.contacts/aggregation_exceptions --bind type:i:2 --bind raw_contact_id1:i:{ids[0]} --bind raw_contact_id2:i:{ids[1]} 2>&1; content update --uri content://com.android.contacts/aggregation_exceptions --bind type:i:2 --bind raw_contact_id1:i:{ids[0]} --bind raw_contact_id2:i:{ids[1]} 2>&1").strip()[:200])
+    time.sleep(3); tab("Contacts", must=False, wait=4); shot("twins-list")
+    n = len(every("Ada Martin")) + len(every("ADA MARTIN"))
+    print("  Ada is shown", n, "time(s)")
+    if n != 1:
+        problems.append(f"the same person kept twice is shown {n} time(s)")
+    tap("Ada Martin", must=False) or tap("ADA MARTIN", must=False); reach("Enregistré dans", must=False); shot("origins"); see("Téléphone"); back()
+    p = find("Élodie Nowak")
     if p:
-        sh(f"input swipe {p[0]} {p[1]} {p[0]} {p[1]} 900"); time.sleep(1.5); shot("selected"); see("1 sélectionné")
-        tap("Plus d'options", exact=True, must=False, lowest=False); shot("selected-menu"); see("Modifier"); back()
-        tap("Papa", must=False); see("2 sélectionnés"); tap("Plus d'options", exact=True, must=False); see("Fusionner"); shot("selected-two"); back(2)
+        sh(f"input swipe {p[0]} {p[1]} {p[0]} {p[1]} 900"); time.sleep(2); shot("selected"); see("1 sélectionné")
+        tap("Plus d'options", exact=True, must=False); shot("selected-menu"); see("Modifier"); back(); time.sleep(1)
+        tap("Bureau", exact=True, must=False); see("2 sélectionnés"); tap("Plus d'options", exact=True, must=False); see("Fusionner"); shot("selected-two"); back(2)
+    else:
+        problems.append("Élodie Nowak is not in the list")
     settings("Contacts en double"); time.sleep(2); shot("twins-page")
     if tap("Fusionner", exact=False, must=False, wait=4):
         shot("twins-joined")

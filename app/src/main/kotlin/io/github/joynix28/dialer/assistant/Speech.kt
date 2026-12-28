@@ -60,12 +60,27 @@ internal object Pcm {
 
 /**
  * Finds sentences in a stream of 20 ms frames: loud enough above the background noise to start, silent
- * long enough to end. The noise level is learned while nobody speaks. Pure code.
+ * long enough to end. The noise is the quietest level of the last seconds: between two words a voice falls
+ * back to it, while a street, a fan or music on hold never do, and are not taken for somebody who will
+ * not stop talking. Pure code.
  */
 internal class SpeechCutter(private val rate: Int, private val endMs: Int = 720, private val maxMs: Int = 25_000) {
     private val before = ArrayDeque<ShortArray>()
     private val now = ArrayList<ShortArray>()
-    private var noise = 120f
+    private val levels = FloatArray(125)
+    private var seen = 0
+    private val sorted = FloatArray(125)
+
+    /** One frame in ten was quieter than this. */
+    private fun noise(level: Float): Float {
+        levels[seen++ % levels.size] = level
+        val n = minOf(seen, levels.size)
+        // Nothing to compare with yet; what is heard meanwhile is kept in [before].
+        if (n < 12) return 1e6f
+        levels.copyInto(sorted, 0, 0, n)
+        sorted.sort(0, n)
+        return sorted[n / 10]
+    }
     private var loud = 0
     private var quiet = 0
 
@@ -77,10 +92,9 @@ internal class SpeechCutter(private val rate: Int, private val endMs: Int = 720,
     /** @return a whole utterance when one just ended. */
     fun add(frame: ShortArray): ShortArray? {
         val level = Pcm.rms(frame)
-        val voice = level > maxOf(noise * 3f, 260f)
+        val voice = level > maxOf(noise(level) * 2.6f, 260f)
         val ms = frame.size * 1000 / rate
         if (!speaking) {
-            if (!voice) noise = noise * 0.95f + level * 0.05f
             loud = if (voice) loud + 1 else 0
             before += frame
             while (before.size > 300 / ms.coerceAtLeast(1)) before.removeFirst()
