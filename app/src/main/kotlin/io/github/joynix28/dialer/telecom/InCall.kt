@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.telecom
 
-import io.github.joynix28.dialer.system.Reminders
 import android.app.KeyguardManager
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -16,6 +16,7 @@ import io.github.joynix28.dialer.core.IncomingStyle
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamReason
 import io.github.joynix28.dialer.system.DeadMode
+import io.github.joynix28.dialer.system.Reminders
 import io.github.joynix28.dialer.ui.call.CallActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,9 @@ class InCall : InCallService() {
             return
         }
         // Filtered calls stay in the shade: no screen, no sound.
-        if (ringing.verdict?.action == SpamAction.SILENCE) { notifier.quiet = true; notifier.refresh(); return }
+        if (ringing.verdict?.action == SpamAction.SILENCE) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) CallManager.silence()
+            notifier.quiet = true; notifier.refresh(); return }
         ring.start(ringing)
         Graph.assistant.prepare()
         if (Graph.assistant.takesAlone(ringing)) {

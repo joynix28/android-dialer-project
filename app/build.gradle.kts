@@ -22,10 +22,10 @@ android {
     defaultConfig {
         // Must match appPackageId in :userservice, which refuses any other caller.
         applicationId = "io.github.joynix28.phone"
-        minSdk = 29
+        minSdk = 28
         targetSdk = 36
-        // The CI passes its run number so that each APK installs over the previous one.
-        versionCode = providers.gradleProperty("buildNumber").map { it.toInt() }.getOrElse(1)
+        // 1.5.0 is 10500: written here, not given by the CI, so that anybody building this version gets the same.
+        versionCode = 10500
         versionName = "1.4.2"
     }
 

@@ -19,7 +19,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ScreeningService : CallScreeningService() {
 
     override fun onScreenCall(details: Call.Details) {
-        if (details.callDirection != Call.Details.DIRECTION_INCOMING) {
+        // Android 9 only asks about calls that come in.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && details.callDirection != Call.Details.DIRECTION_INCOMING) {
             respondToCall(details, CallResponse.Builder().build())
             return
         }
@@ -37,11 +38,11 @@ class ScreeningService : CallScreeningService() {
             val r = CallResponse.Builder()
             when (verdict.action) {
                 // Let in without a sound: [InCall] refuses it at once, with the message.
-                SpamAction.BLOCK -> if (verdict.reason == SpamReason.DEAD_MODE && Graph.settings.deadReply.value && !hidden && Health.isDefaultApp(applicationContext)) r.setSilenceCall(true)
+                SpamAction.BLOCK -> if (verdict.reason == SpamReason.DEAD_MODE && Graph.settings.deadReply.value && !hidden && Health.isDefaultApp(applicationContext)) r.silent()
                 else r.setDisallowCall(true).setRejectCall(true).setSkipCallLog(false).setSkipNotification(true)
-                SpamAction.SILENCE -> r.setSilenceCall(true)
+                SpamAction.SILENCE -> r.silent()
                 // A sound chosen in the app: Android stays silent and the app rings, see Ringer.
-                SpamAction.WARN, SpamAction.ALLOW -> if (Ringer.takesOver(applicationContext, if (hidden) "" else number, if (hidden) null else Graph.contacts.callerNow(number), verdict)) r.setSilenceCall(true)
+                SpamAction.WARN, SpamAction.ALLOW -> if (Ringer.takesOver(applicationContext, if (hidden) "" else number, if (hidden) null else Graph.contacts.callerNow(number), verdict)) r.silent()
             }
             runCatching { respondToCall(details, r.build()) }
             if (verdict.action == SpamAction.BLOCK || verdict.action == SpamAction.SILENCE) {
@@ -50,6 +51,9 @@ class ScreeningService : CallScreeningService() {
             }
         }
     }
+
+    /** Before Android 10 a call cannot come in silent: [InCall] hushes it as soon as it is there. */
+    private fun CallResponse.Builder.silent() { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setSilenceCall(true) }
 
     private companion object { const val ANSWER_WITHIN_MS = 3_500L }
 }

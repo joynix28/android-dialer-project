@@ -59,7 +59,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        minSdk = 29
+        minSdk = 28
 
 
         buildConfigField("String", "APP_PACKAGE_ID", "\"$appPackageId\"")

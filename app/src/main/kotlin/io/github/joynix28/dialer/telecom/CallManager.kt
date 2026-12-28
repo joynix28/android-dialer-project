@@ -199,7 +199,8 @@ object CallManager {
         val phase = phaseOf(call)
         val conf = d.hasProperty(Call.Details.PROPERTY_CONFERENCE)
         val cause: DisconnectCause? = d.disconnectCause
-        val incoming = d.callDirection == Call.Details.DIRECTION_INCOMING || (d.callDirection == Call.Details.DIRECTION_UNKNOWN && t.everRang)
+        // Android 9 does not say which way a call goes: one that rang came in.
+        val incoming = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) t.everRang else d.callDirection == Call.Details.DIRECTION_INCOMING || (d.callDirection == Call.Details.DIRECTION_UNKNOWN && t.everRang)
         return UiCall(
             id = t.id,
             phase = phase,

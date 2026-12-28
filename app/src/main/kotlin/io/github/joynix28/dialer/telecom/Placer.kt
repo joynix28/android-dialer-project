@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS
 import android.telecom.PhoneAccountHandle
@@ -34,7 +35,9 @@ object Placer {
     fun isEmergency(number: String): Boolean {
         if (number.isBlank()) return false
         val tm = Graph.app.getSystemService(TelephonyManager::class.java)
-        return runCatching { tm?.isEmergencyNumber(number) }.getOrNull() ?: (number in setOf("112", "911", "15", "17", "18", "114"))
+        @Suppress("DEPRECATION")
+        val said = runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tm?.isEmergencyNumber(number) else android.telephony.PhoneNumberUtils.isEmergencyNumber(number).takeIf { it } }.getOrNull()
+        return said ?: (number in setOf("112", "911", "15", "17", "18", "114"))
     }
 
     /** @param sim forces a line; null follows the per-number choice, then the system default. */

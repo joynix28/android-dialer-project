@@ -7,7 +7,7 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 <p align="center">
   <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/android-dialer-project?label=version&color=16A34A"></a>
   <a href="https://github.com/joynix28/android-dialer-project/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/android-dialer-project/build.yml?branch=main&label=build"></a>
-  <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white">
   <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/GPL--3.0-or--later-3A66F0"></a>
 </p>
 
@@ -46,7 +46,7 @@ Also: slide to answer, reminders, quick messages, ringtones by contact and SIM, 
 |---|---|---|---|---|---|
 | Open source | ✅ GPL-3.0 | ❌ | ✅ GPL-3.0 | ✅ GPL-3.0 | ✅ GPL-3.0 |
 | Recording | ✅ both voices with Shizuku, microphone otherwise | ⚠️ depends on country and phone, an announcement tells the other person | ❌ | ❌ | ⚠️ with a second app |
-| AI summary | ✅ with your key, from Android 10 | ⚠️ Pixel 9 and later, some countries | ❌ | ❌ | ❌ |
+| AI summary | ✅ with your key, from Android 9 | ⚠️ Pixel 9 and later, some countries | ❌ | ❌ | ❌ |
 | Assistant that answers | 🧪 experimental, with Shizuku | ⚠️ mostly Pixel, some countries | ❌ | ❌ | ❌ |
 | French cold-call ranges (Arcep) | ✅ | not documented | ❌ | ❌ | ❌ |
 | Refuse everything, with duration and SMS | ✅ | not documented | ❌ | ❌ | ❌ |

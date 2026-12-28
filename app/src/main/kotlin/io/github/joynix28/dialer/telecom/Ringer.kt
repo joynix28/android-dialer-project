@@ -148,6 +148,8 @@ class Ringer(private val ctx: Context) {
          */
         @SuppressLint("MissingPermission")
         fun takesOver(ctx: Context, number: String?, caller: Caller?, verdict: SpamVerdict): Boolean {
+            // Android 9 cannot be asked to stay silent: both would ring.
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return false
             val s = Graph.settings
             val category = category(s, caller, verdict).isNotEmpty() && caller?.ringtone.isNullOrBlank()
             val line = s.ringSim1.value.isNotEmpty() || s.ringSim2.value.isNotEmpty()

@@ -81,12 +81,9 @@ jobs:
           } > keystore.properties
 
       - name: Test and build
-        env:
-          # Grows with every run, so the newest APK always installs over the older one.
-          BUILD: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease -PbuildNumber="$BUILD" --stacktrace
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
 
       # The beta has its own identity and its own releases. Built only when its version is new, and
       # never in the way of the other one.
@@ -95,14 +92,13 @@ jobs:
         if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'joynix-phone')
         continue-on-error: true
         env:
-          BUILD: ${{ github.run_number }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="$(sed -n 's/^val betaVersion = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
           if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "already published: $version"; exit 0; fi
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
-          ./gradlew :app:assembleBeta -PbuildNumber="$BUILD" --stacktrace
+          ./gradlew :app:assembleBeta --stacktrace
           mkdir -p beta
           cp app/build/outputs/apk/beta/app-beta.apk "beta/telephone-$version.apk"
           (cd beta && sha256sum *.apk | tee sha256-beta.txt)
@@ -238,6 +234,50 @@ jobs:
           [ -d device-test ] || exit 0
           zip -qr device-test.zip device-test
           gh release upload joynix-phone-latest device-test.zip --clobber --repo "$GITHUB_REPOSITORY"
+
+
+  # Android 9, the oldest one.
+  old:
+    needs: apk
+    if: github.event_name != 'pull_request' && github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    continue-on-error: true
+    permissions:
+      contents: write # adds the pictures to the "latest build" release
+    steps:
+      - name: Get the code
+        env:
+          TOKEN: ${{ github.token }}
+        run: eval "$GET_CODE"
+      - uses: actions/download-artifact@v4
+        with:
+          name: joynix-phone
+          path: dist
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
+          disable-animations: true
+          script: python3 tools/device/old.py dist/telephone.apk old-test
+      - name: Keep the pictures and the log
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d old-test ] || exit 0
+          zip -qr old-test.zip old-test
+          gh release upload joynix-phone-latest old-test.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   # The same tour for what changes the look of the app, the widgets, and the mode that refuses every call.
   looks:

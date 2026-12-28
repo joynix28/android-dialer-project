@@ -7,7 +7,7 @@ Verre liquide, antispam français, enregistrement, résumé par IA et mode hors 
 <p align="center">
   <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/android-dialer-project?label=version&color=16A34A"></a>
   <a href="https://github.com/joynix28/android-dialer-project/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/android-dialer-project/build.yml?branch=main&label=build"></a>
-  <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white">
   <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/GPL--3.0-or--later-3A66F0"></a>
 </p>
 
@@ -46,7 +46,7 @@ Et aussi : glisser pour répondre, rappels, messages rapides, sonneries par cont
 |---|---|---|---|---|---|
 | Open source | ✅ GPL-3.0 | ❌ | ✅ GPL-3.0 | ✅ GPL-3.0 | ✅ GPL-3.0 |
 | Enregistrement | ✅ deux voix avec Shizuku, micro sinon | ⚠️ selon pays et téléphone, l'autre est prévenu par une annonce | ❌ | ❌ | ⚠️ avec une deuxième appli |
-| Résumé par IA | ✅ avec ta clé, dès Android 10 | ⚠️ Pixel 9 et plus récents, certains pays | ❌ | ❌ | ❌ |
+| Résumé par IA | ✅ avec ta clé, dès Android 9 | ⚠️ Pixel 9 et plus récents, certains pays | ❌ | ❌ | ❌ |
 | Assistant qui répond | 🧪 expérimental, avec Shizuku | ⚠️ Pixel surtout ; manuel en France | ❌ | ❌ | ❌ |
 | Démarchage français reconnu (Arcep) | ✅ | non documenté | ❌ | ❌ | ❌ |
 | Tout refuser avec durée et SMS | ✅ | non documenté | ❌ | ❌ | ❌ |

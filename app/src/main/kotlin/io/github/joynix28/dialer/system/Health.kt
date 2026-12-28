@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.telecom.TelecomManager
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.FloatingMode
 import io.github.joynix28.dialer.core.Journal
@@ -45,10 +46,14 @@ object Health {
     fun missingPermissions(ctx: Context): List<String> = permissions.filterNot { granted(ctx, it) }
 
     fun isDefaultApp(ctx: Context): Boolean =
-        ctx.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ctx.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+        else ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == ctx.packageName
 
     /** Null on devices without telephony. */
     fun defaultAppIntent(ctx: Context): Intent? {
+        // Roles came with Android 10; before, the question was put to Telecom.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return if (!ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) null
+        else Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, ctx.packageName)
         val rm = ctx.getSystemService(RoleManager::class.java) ?: return null
         return if (rm.isRoleAvailable(RoleManager.ROLE_DIALER)) rm.createRequestRoleIntent(RoleManager.ROLE_DIALER) else null
     }

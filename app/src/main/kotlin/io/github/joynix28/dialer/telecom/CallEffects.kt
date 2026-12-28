@@ -32,7 +32,7 @@ object Haptics {
         else ctx.getSystemService(Vibrator::class.java)
 
     /** One firm knock, stronger than a keyboard's. */
-    fun heavy(ctx: Context) { runCatching { vibrator(ctx)?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)) } }
+    fun heavy(ctx: Context) { runCatching { vibrator(ctx)?.vibrate(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK) else VibrationEffect.createOneShot(30, 255)) } }
 
     fun tick(ctx: Context, times: Int = 1) {
         val pattern = LongArray(times * 2) { if (it % 2 == 0) 90L else 60L }
