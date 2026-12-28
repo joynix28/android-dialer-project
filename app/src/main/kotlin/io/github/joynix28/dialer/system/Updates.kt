@@ -70,7 +70,7 @@ object Updates {
 
     /** Blocking. */
     private fun fetchList(): Release? {
-        val a = JSONArray(Http.send("GET", URL_RELEASES, mapOf("Accept" to "application/vnd.github+json"), timeoutMs = 20_000).body)
+        val a = JSONArray(Http.send("GET", URL_RELEASES, mapOf("Accept" to "application/vnd.github+json"), timeoutMs = 20_000, keep = false).body)
         val all = (0 until a.length()).mapNotNull { i ->
             val r = a.getJSONObject(i)
             val files = r.getJSONArray("assets")

@@ -45,10 +45,11 @@ object Net {
         return { synchronized(live) { live -= cut } }
     }
 
-    fun open(url: String, through: Network? = null): HttpURLConnection {
+    /** @param keep the line stays open for the next request, a matter of seconds saved when several follow. It then says goodbye later, even after [close]. */
+    fun open(url: String, through: Network? = null, keep: Boolean = false): HttpURLConnection {
         check()
         val u = URL(url)
-        return (if (through == null) u.openConnection() else through.openConnection(u)) as HttpURLConnection
+        return ((if (through == null) u.openConnection() else through.openConnection(u)) as HttpURLConnection).also { if (!keep) it.setRequestProperty("Connection", "close") }
     }
 
     /** A connection for the time of [block]. */

@@ -38,9 +38,9 @@ fun rememberOffline(): Boolean { val v by Graph.settings.noInternet.flow.collect
 fun NoInternetRow() {
     val off = rememberOffline()
     var ask by rememberSaveable { mutableStateOf(false) }
-    SwitchRow(stringResource(R.string.net_off), off, stringResource(if (off) R.string.net_off_on else R.string.net_off_text), R.drawable.ic_offline) { if (it) ask = true else Net.reopen() }
+    SwitchRow(stringResource(R.string.net_off), off, stringResource(if (off) R.string.net_off_on else R.string.net_off_text), R.drawable.ic_no_internet) { if (it) ask = true else Net.reopen() }
     if (ask) AlertDialog(
-        onDismissRequest = { ask = false }, icon = { AppIcon(R.drawable.ic_offline) }, title = { Text(stringResource(R.string.net_ask)) },
+        onDismissRequest = { ask = false }, icon = { AppIcon(R.drawable.ic_no_internet) }, title = { Text(stringResource(R.string.net_ask)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.net_lost))
@@ -62,7 +62,7 @@ fun OfflineCard() {
     Surface(shape = MaterialTheme.shapes.extraLarge, color = c.secondaryContainer, contentColor = c.onSecondaryContainer) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                AppIcon(R.drawable.ic_offline, modifier = Modifier.size(26.dp))
+                AppIcon(R.drawable.ic_no_internet, modifier = Modifier.size(26.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.net_stopped), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.net_stopped_text), style = MaterialTheme.typography.bodyMedium)
@@ -78,7 +78,7 @@ fun OfflineCard() {
 fun OfflineDialog() {
     val asked by Net.asked.collectAsStateWithLifecycle()
     if (asked) AlertDialog(
-        onDismissRequest = { Net.answered() }, icon = { AppIcon(R.drawable.ic_offline) }, title = { Text(stringResource(R.string.net_impossible)) }, text = { Text(stringResource(R.string.net_impossible_text)) },
+        onDismissRequest = { Net.answered() }, icon = { AppIcon(R.drawable.ic_no_internet) }, title = { Text(stringResource(R.string.net_impossible)) }, text = { Text(stringResource(R.string.net_impossible_text)) },
         confirmButton = { TextButton({ Net.reopen(); Net.answered() }) { Text(stringResource(R.string.net_again)) } },
         dismissButton = { TextButton({ Net.answered() }) { Text(stringResource(R.string.net_stay)) } },
     )

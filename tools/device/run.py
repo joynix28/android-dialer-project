@@ -558,7 +558,7 @@ def offline():
         sh(f"{t} -w -I OUTPUT 1 ! -o lo -m owner --uid-owner {uid}")
 
     def packets():
-        return sum(int(l.split()[0]) for t in ("iptables", "ip6tables") for l in sh(f"{t} -w -L OUTPUT -v -n -x").splitlines()[2:3] if l.split() and l.split()[0].isdigit())
+        return sum(int(l.split()[0]) for t in ("iptables", "ip6tables") for l in sh(f"{t} -w -L OUTPUT -v -n -x").splitlines()[2:] if l.split() and l.split()[2:3] != ["LOG"] and uid in l and l.split()[0].isdigit())
 
     def told(name):
         ok = see("Impossible sans Internet"); shot(name); tap("Rester sans Internet", exact=True, wait=1.5, must=False); return ok
@@ -568,14 +568,17 @@ def offline():
     if b <= a: problems.append("the counter does not see the app talk")
     settings("Ne pas utiliser Internet", wait=2); shot("net-ask"); see("les résumés d'appels par IA"); tap("Me passer d'Internet", exact=True, wait=4); shot("net-off")
     see("Rien n'est envoyé, rien n'est reçu"); time.sleep(3); start = packets()
+    # Whatever still leaves is written down with its kind.
+    for t in ("iptables", "ip6tables"): sh(f"{t} -w -I OUTPUT 1 ! -o lo -m owner --uid-owner {uid} -j LOG --log-prefix NETLEFT --log-tcp-options")
     settings("Mises à jour", wait=4); shot("net-updates"); see("Réutiliser Internet"); reach("Chaque jour", wait=1.5); tap("Chercher et me prévenir", exact=True, wait=1.5); told("net-updates-told")
     launch(); settings(); shot("net-menu"); reach("Activer : Résumé par IA", exact=False, wait=2, must=False); shot("net-ai-tile"); tap("Rester sans Internet", exact=True, must=False, tries=1)
     settings(); reach("Résumé par IA", wait=3, must=False) or reach("IA", wait=3, must=False); shot("net-ai"); launch()
-    settings(); tap("Protection", must=False, wait=2); shot("net-protection"); reach("Sources", exact=False, wait=2, must=False); shot("net-lists"); tap("Actualiser", must=False, tries=1, wait=2); shot("net-lists-told"); tap("Rester sans Internet", exact=True, must=False, tries=1)
+    settings(); tap("Protection", exact=True, wait=2); shot("net-protection"); reach("Listes et sources", wait=2); shot("net-lists"); see("Réutiliser Internet"); tap("Mettre à jour", exact=True, wait=1.5); told("net-lists-told")
     print("  daily job:", sh(f"cmd jobscheduler run -f {PKG} 7301").strip()); time.sleep(12)
     # Started again from nothing: what runs by itself at the start stays quiet too.
     sh(f"am force-stop {PKG}"); time.sleep(2); launch(); time.sleep(14); launch(); time.sleep(6)
     end = packets(); print("  packets without:", start, ">", end)
+    print("  what they were:", sh("dmesg | grep NETLEFT | tail -5").strip())
     if end != start: problems.append(f"{end - start} packets left the app without the internet")
     settings("Mises à jour", wait=3); tap("Réutiliser Internet", exact=True, wait=9); shot("net-back"); see("dernière version"); print("  packets again:", end, ">", packets())
     if packets() <= end: problems.append("the internet did not come back")

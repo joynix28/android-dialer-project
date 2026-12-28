@@ -50,11 +50,11 @@ internal class Deadline(private val at: Long) : AbstractCoroutineContextElement(
 internal object Http {
     class Reply(val body: String, private val c: HttpURLConnection) { fun header(name: String): String? = c.getHeaderField(name) }
 
-    fun send(method: String, url: String, headers: Map<String, String>, type: String? = null, length: Long = -1, body: ((java.io.OutputStream) -> Unit)? = null, timeoutMs: Int = 90_000): Reply {
+    fun send(method: String, url: String, headers: Map<String, String>, type: String? = null, length: Long = -1, body: ((java.io.OutputStream) -> Unit)? = null, timeoutMs: Int = 90_000, keep: Boolean = true): Reply {
         val t0 = SystemClock.elapsedRealtime()
         // Host and last word only: some addresses hold an account.
         val what = method + " " + url.substringAfter("//").substringBefore('/') + " …" + url.substringBefore('?').takeLastWhile { it != '/' }
-        val c = Net.open(url)
+        val c = Net.open(url, keep = keep)
         val done = Net.watch { c.disconnect() }
         try {
             c.requestMethod = method

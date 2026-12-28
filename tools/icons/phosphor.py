@@ -12,6 +12,7 @@ accessibility person-arms-spread regular
 account_circle user-circle regular
 add plus bold
 offline phone-slash fill
+no_internet wifi-slash fill
 phone_device device-mobile regular
 work briefcase regular
 ai sparkle fill
