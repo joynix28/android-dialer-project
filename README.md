@@ -1,5 +1,5 @@
-<h1 align="center">Téléphone</h1>
-<p align="center"><sub>Projet <b>Yet Another Dialer</b></sub></p>
+<h1 align="center">Yet Another Dialer</h1>
+<p align="center"><b>(YAD, Téléphone)</b></p>
 
 <p align="center"><b>L'appli d'appels Android qui en fait plus, sans rien demander en échange.</b><br>
 Verre liquide, antispam français, enregistrement, résumé par IA et mode hors ligne. Libre, gratuite, sans compte ni pub.</p>
