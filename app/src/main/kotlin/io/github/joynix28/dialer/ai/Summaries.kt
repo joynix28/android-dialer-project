@@ -16,6 +16,7 @@ import android.os.PersistableBundle
 import android.os.PowerManager
 import android.os.SystemClock
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.Db
@@ -23,6 +24,11 @@ import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.recording.RecordingFiles
 import io.github.joynix28.dialer.system.Notices
+import java.io.File
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,11 +38,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Sends a recording to the service the user chose, and keeps the answer on the phone.
@@ -65,7 +66,7 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
 
     private fun set(id: String, s: State?) = _states.update { if (s == null) it - id else it + (id to s) }
 
-    fun ready(): Boolean = AiClient.ready(settings.aiProvider.value, Graph.keys.known.value)
+    fun ready(): Boolean = AiClient.ready(Graph.keys.counts.value)
 
     /** A new call begins: the end of the previous one is no longer the news. */
     fun forgetLatest() { _latest.value = null }
@@ -80,9 +81,9 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
     }
 
     private fun fail(id: String, why: AiException, again: Boolean = false) {
-        Journal.add("summary", "failed: ${why.kind} ${why.detail}" + if (again) ", tried again with a network" else "")
+        Journal.add("summary", "failed: ${why.kind} ${why.detail}" + if (again) ", tried again later" else "")
         set(id, State.Failed(why, again))
-        Notices.summaryFailed(ctx, id, ctx.getString(why.kind.text) + if (why.detail.isBlank() || again) "" else " (${why.detail})")
+        Notices.summaryFailed(ctx, id, ctx.getString(why.kind.text) + if (again) " " + ctx.getString(R.string.ai_again) else if (why.detail.isBlank()) "" else " (${why.detail})")
     }
 
     /** @param last nothing will try again after this. */
@@ -102,9 +103,10 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
                 if (why.kind != AiException.Kind.NETWORK || SystemClock.elapsedRealtime() - t0 > LIMIT_MS / 2) break
                 delay(4_000)
             }
-            val again = !last && why.kind == AiException.Kind.NETWORK
+            val again = !last && why.passing
             fail(callId, why, again)
-            if (again) SummaryJob.later(ctx, callId)
+            // A crowd takes longer to go away than a network takes to come back.
+            if (again) SummaryJob.later(ctx, callId, if (why.kind == AiException.Kind.NETWORK) 20_000 else 4 * 60_000L)
         } finally { running.remove(callId) }
     }
 
@@ -221,7 +223,7 @@ class SummaryJob : JobService() {
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setExtras(PersistableBundle().apply { putString(CALL, id); putInt(TRIES, tries.merge(id, 1, Int::plus) ?: 1) })
 
-        fun later(ctx: Context, id: String) { ctx.getSystemService(JobScheduler::class.java)?.schedule(job(ctx, id).setMinimumLatency(20_000).build()) }
+        fun later(ctx: Context, id: String, wait: Long) { ctx.getSystemService(JobScheduler::class.java)?.schedule(job(ctx, id).setMinimumLatency(wait).build()) }
 
         fun soon(ctx: Context, id: String) {
             val js = ctx.getSystemService(JobScheduler::class.java) ?: return

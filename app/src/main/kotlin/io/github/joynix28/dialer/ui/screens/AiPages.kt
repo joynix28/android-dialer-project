@@ -47,6 +47,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.AiException
 import io.github.joynix28.dialer.ai.CallSummary
+import io.github.joynix28.dialer.ai.Doors
 import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.AiProvider
@@ -90,8 +91,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun name(p: AiProvider) = when (p) { AiProvider.NONE -> ""; AiProvider.GEMINI -> "Google Gemini"; AiProvider.GROQ -> "Groq"; AiProvider.CLOUDFLARE -> "Cloudflare Workers AI" }
-private fun keyPage(p: AiProvider) = when (p) {
+internal fun name(p: AiProvider) = when (p) { AiProvider.NONE -> ""; AiProvider.MISTRAL -> "Mistral"; AiProvider.GEMINI -> "Google Gemini"; AiProvider.GROQ -> "Groq"; AiProvider.CLOUDFLARE -> "Cloudflare Workers AI" }
+internal fun keyPage(p: AiProvider) = when (p) {
+    AiProvider.MISTRAL -> "https://console.mistral.ai/api-keys"
     AiProvider.GROQ -> "https://console.groq.com/keys"
     AiProvider.CLOUDFLARE -> "https://dash.cloudflare.com/profile/api-tokens"
     else -> "https://aistudio.google.com/apikey"
@@ -106,83 +108,32 @@ fun AiPage(nav: Navigator) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = Graph.settings
-    val chosen by s.aiProvider.flow.collectAsStateWithLifecycle()
-    val provider = if (chosen == AiProvider.NONE) AiProvider.GEMINI else chosen
-    val known by Graph.keys.known.collectAsStateWithLifecycle()
+    val counts by Graph.keys.counts.collectAsStateWithLifecycle()
     val auto by s.aiAutoSummary.flow.collectAsStateWithLifecycle()
-    val verified by s.aiVerified.flow.collectAsStateWithLifecycle()
     val mode by s.recordMode.flow.collectAsStateWithLifecycle()
     val recordings by Graph.db.recordings.collectAsStateWithLifecycle(emptyList())
     val states by Graph.summaries.states.collectAsStateWithLifecycle()
     val summaries by Graph.db.summaries.collectAsStateWithLifecycle(emptyList())
-    // Never kept in saved state: a key does not belong in a bundle.
-    var typed by remember { mutableStateOf("") }
-    var consent by remember { mutableStateOf(false) }
+    val said by Doors.said.collectAsStateWithLifecycle()
     var legal by remember { mutableStateOf(false) }
-    var ask by rememberSaveable { mutableStateOf<Keys.Name?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember(provider) { mutableStateOf<String?>(null) }
-    val ready = AiClient.ready(provider, known)
-
-    fun verify() {
-        if (busy) return
-        busy = true
-        error = null
-        scope.launch {
-            runCatching { AiClient.current(provider)!!.test() }.onSuccess { s.aiVerified.value = it }.onFailure { t -> s.aiVerified.value = ""; error = why(ctx, AiException.of(t)) }
-            busy = false
-        }
-    }
-    fun save() {
-        val key = typed.trim()
-        if (key.isEmpty()) return
-        if (!s.aiConsentSeen.value) { consent = true; return }
-        val p = AiClient.owner(key)
-        Graph.keys.set(if (p == AiProvider.GROQ) Keys.Name.GROQ else Keys.Name.GEMINI, key)
-        s.aiProvider.value = p
-        s.aiAutoSummary.value = true
-        s.aiVerified.value = ""
-        typed = ""
-        verify()
-    }
-    // A key entered in an older version was never tried: the answer should be there before the question.
-    LaunchedEffect(ready, provider) { if (ready && verified.isEmpty() && !busy && error == null) verify() }
+    val ready = AiClient.ready(counts)
+    // One service that answers is enough for everything to work.
+    val doors = remember(counts) { Doors.all() }
+    val down = ready && doors.all { said[it]?.why != null }
 
     Page(stringResource(R.string.set_ai), onBack = nav::back) { p ->
         GroupColumn(p) {
             FeatureCard(
                 R.drawable.ic_ai, Hue.ai, stringResource(R.string.ai_auto),
                 when {
-                    busy -> stringResource(R.string.ai_checking)
                     !ready -> stringResource(R.string.ai_need_key)
-                    error != null -> error.orEmpty()
+                    down -> said[doors.first()]?.why?.let { why(ctx, it) }.orEmpty()
                     !auto -> stringResource(R.string.ai_auto_text)
                     else -> stringResource(R.string.ai_ready_text)
                 },
-                ready && auto && error == null, { s.aiAutoSummary.value = it }, enabled = ready, busy = busy,
+                ready && auto && !down, { s.aiAutoSummary.value = it }, enabled = ready,
             )
-            Group(stringResource(R.string.ai_your_key)) {
-                if (ready && provider != AiProvider.CLOUDFLARE) CheckLine(
-                    if (busy) Check.WAIT else if (error != null) Check.NO else Check.YES, name(provider), error ?: if (verified.isNotEmpty()) stringResource(R.string.ai_test_ok, verified) else stringResource(R.string.ai_key_saved),
-                    stringResource(R.string.ai_test), ::verify,
-                )
-                if (provider == AiProvider.CLOUDFLARE) {
-                    @Composable fun key(n: Keys.Name, label: Int) = NavRow(stringResource(label), stringResource(if (n in known) R.string.ai_key_saved else R.string.ai_key_none), R.drawable.ic_key, chevron = false) { ask = n }
-                    key(Keys.Name.CLOUDFLARE_ACCOUNT, R.string.ai_account); key(Keys.Name.CLOUDFLARE_TOKEN, R.string.ai_token)
-                    if (ready) CheckLine(if (busy) Check.WAIT else if (error != null) Check.NO else Check.YES, name(provider), error, stringResource(R.string.ai_test), ::verify)
-                } else Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        typed, { typed = it }, label = { Text(stringResource(if (ready) R.string.ai_key_replace else R.string.ai_key_paste)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                        // The keyboard covers the button below: this one stays in sight.
-                        trailingIcon = if (typed.isBlank()) null else ({ IconAction(R.drawable.ic_check, R.string.ai_key_save) { save() } }),
-                        visualTransformation = PasswordVisualTransformation(), supportingText = { Text(stringResource(R.string.ai_key_help)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
-                    )
-                    if (typed.isNotBlank()) Button(onClick = ::save, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ai_key_save)) }
-                    else if (ready) TextButton(onClick = { Graph.keys.set(if (provider == AiProvider.GROQ) Keys.Name.GROQ else Keys.Name.GEMINI, ""); s.aiVerified.value = "" }) { Text(stringResource(R.string.ai_key_remove)) }
-                }
-                NavRow(stringResource(R.string.ai_key_get), keyPage(provider).removePrefix("https://"), R.drawable.ic_link) { ctx.open(Intent(Intent.ACTION_VIEW, Uri.parse(keyPage(provider)))) }
-            }
+            AiServices()
             Group(stringResource(R.string.ai_uses)) {
                 // A summary is made from the recording: without one there is nothing to send.
                 SwitchRow(stringResource(R.string.ai_record_all), mode == RecordMode.ALL, stringResource(R.string.ai_record_all_text), R.drawable.ic_record) { on ->
@@ -201,22 +152,10 @@ fun AiPage(nav: Navigator) {
                 NavRow(stringResource(R.string.recordings), stringResource(R.string.ai_all_text), R.drawable.ic_notes) { nav.open(Dest.RECORDINGS) }
                 NavRow(stringResource(R.string.assistant), stringResource(R.string.assistant_text), R.drawable.ic_assistant) { nav.open(Dest.SET_ASSISTANT) }
             }
-            Expandable(stringResource(R.string.ai_other), name(provider)) {
-                listOf(AiProvider.GEMINI to R.string.ai_gemini_text, AiProvider.GROQ to R.string.ai_groq_text, AiProvider.CLOUDFLARE to R.string.ai_cloudflare_text).forEach { (x, t) ->
-                    RadioRow(name(x), provider == x, stringResource(t)) { s.aiProvider.value = x; s.aiVerified.value = ""; error = null }
-                }
-            }
             Group { InfoRow(stringResource(R.string.ai_privacy), stringResource(R.string.ai_privacy_text), R.drawable.ic_lock) }
         }
     }
-    if (consent) AiConsent({ consent = false }) { consent = false; s.aiConsentSeen.value = true; save() }
     if (legal) LegalDialog(first = true, onDismiss = { legal = false }) { legal = false; s.recordConsentSeen.value = true; s.recordMode.value = RecordMode.ALL }
-    ask?.let { n ->
-        TextDialog(
-            stringResource(if (n == Keys.Name.CLOUDFLARE_ACCOUNT) R.string.ai_account else R.string.ai_token), "", stringResource(R.string.ai_key), { ask = null }, stringResource(R.string.ai_key_help),
-            keyboard = KeyboardType.Password, validate = { true },
-        ) { v -> Graph.keys.set(n, v); s.aiVerified.value = ""; s.aiConsentSeen.value = true }
-    }
 }
 
 /** The reason in our words, then the service's own, which is what a search engine knows. */
@@ -238,7 +177,7 @@ fun AssistantPage(nav: Navigator) {
     val s = Graph.settings
     val on by s.assistant.flow.collectAsStateWithLifecycle()
     val provider by s.aiProvider.flow.collectAsStateWithLifecycle()
-    val known by Graph.keys.known.collectAsStateWithLifecycle()
+    val counts by Graph.keys.counts.collectAsStateWithLifecycle()
     val provenOn by s.assistantProven.flow.collectAsStateWithLifecycle()
     val refusedOn by s.assistantRefused.flow.collectAsStateWithLifecycle()
     val name by s.assistantName.flow.collectAsStateWithLifecycle()
@@ -251,7 +190,7 @@ fun AssistantPage(nav: Navigator) {
     var consent by rememberSaveable { mutableStateOf(false) }
     var voice by remember { mutableStateOf<Boolean?>(null) }
     var speaking by remember { mutableStateOf(false) }
-    val ready = AiClient.ready(provider, known)
+    val ready = AiClient.ready(counts)
     val proven = provenOn == android.os.Build.FINGERPRINT
     val refused = refusedOn == android.os.Build.FINGERPRINT
     val voiceId by s.assistantVoice.flow.collectAsStateWithLifecycle()

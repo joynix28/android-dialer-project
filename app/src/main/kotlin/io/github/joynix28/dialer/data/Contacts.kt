@@ -6,6 +6,7 @@ import android.accounts.Account
 import android.accounts.AccountManager
 import android.content.ContentProviderOperation
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
@@ -62,6 +63,8 @@ data class ContactDetail(
     val rawContactId: Long?,
     val ids: List<Long> = listOf(id),
     val origins: List<Origin> = emptyList(),
+    /** Entries it is made of, those of messaging apps left out: more than one can be separated. */
+    val parts: Int = 1,
 ) {
     val phones: List<DetailItem> get() = items.filter { it.kind == DetailItem.Kind.PHONE }
     val uri: Uri get() = ContactsContract.Contacts.getLookupUri(id, lookupKey)
@@ -131,24 +134,78 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.WhileSubscribed(10_000), null)
 
-    /** The same people before twins are shown as one: groups of entries that could be joined for good. */
-    suspend fun twins(): List<List<Contact>> = withContext(Dispatchers.IO) { Twins.groups(load(false), sims.countryIso) }
+    /** People entered several times, before the lists show them as one. */
+    suspend fun proposals(): List<Proposal> = withContext(Dispatchers.IO) {
+        val mails = HashMap<Long, MutableList<String>>()
+        query(CommonDataKinds.Email.CONTENT_URI, arrayOf(CommonDataKinds.Email.CONTACT_ID, CommonDataKinds.Email.ADDRESS)) { c -> c.getString(1)?.let { mails.getOrPut(c.getLong(0)) { ArrayList(1) } += it } }
+        Merge.find(load(false), mails, apart(), sims.countryIso)
+    }
 
-    /** Tells Android that these entries are one person, or are not. Nothing is deleted. @return false when the address book refused. */
-    suspend fun link(ids: List<Long>, together: Boolean = true): Boolean = withContext(Dispatchers.IO) {
-        val raws = ArrayList<Long>()
+    /** Entries Android was told to keep apart, by this app or another one. It keeps that itself: a reinstall forgets nothing. */
+    private fun apart(): Set<Pair<Long, Long>> {
+        val raws = ArrayList<Pair<Long, Long>>()
         query(
-            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID),
+            ContactsContract.AggregationExceptions.CONTENT_URI, arrayOf(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, ContactsContract.AggregationExceptions.RAW_CONTACT_ID2),
+            "${ContactsContract.AggregationExceptions.TYPE}=${ContactsContract.AggregationExceptions.TYPE_KEEP_SEPARATE}",
+        ) { raws += it.getLong(0) to it.getLong(1) }
+        if (raws.isEmpty()) return emptySet()
+        val owner = HashMap<Long, Long>()
+        query(ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.CONTACT_ID), "${ContactsContract.RawContacts.DELETED}=0") { owner[it.getLong(0)] = it.getLong(1) }
+        return raws.mapNotNullTo(HashSet()) { (a, b) -> val x = owner[a]; val y = owner[b]; if (x == null || y == null || x == y) null else minOf(x, y) to maxOf(x, y) }
+    }
+
+    /** What [link] changed, to be able to go back. */
+    class Undo internal constructor(internal val pairs: List<Pair<Long, Long>>)
+
+    private class Raw(val id: Long, val contact: Long, val app: Boolean)
+    private fun raws(ids: List<Long>): List<Raw> {
+        val l = ArrayList<Raw>()
+        query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.CONTACT_ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
             "${ContactsContract.RawContacts.CONTACT_ID} IN (${ids.joinToString(",")}) AND ${ContactsContract.RawContacts.DELETED}=0",
-        ) { raws += it.getLong(0) }
-        val type = if (together) ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER else ContactsContract.AggregationExceptions.TYPE_KEEP_SEPARATE
-        // Each with the first is enough for Android to put them all in one.
-        val ops = raws.drop(1).map {
+        ) { l += Raw(it.getLong(0), it.getLong(1), origin(it.getString(2), it.getString(3)).kind == Origin.Kind.APP) }
+        return l
+    }
+
+    private fun tell(pairs: List<Pair<Long, Long>>, type: Int): Boolean {
+        if (pairs.isEmpty()) return false
+        val ops = pairs.map { (a, b) ->
             ContentProviderOperation.newUpdate(ContactsContract.AggregationExceptions.CONTENT_URI).withValue(ContactsContract.AggregationExceptions.TYPE, type)
-                .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, raws.first()).withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID2, it).build()
+                .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, a).withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID2, b).build()
         }
-        if (ops.isEmpty()) return@withContext false
-        runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ArrayList(ops)) }.onFailure { refused(it, "join") }.isSuccess.also { cache.evictAll() }
+        // The address book refuses more than a few hundred at once.
+        return runCatching { ops.chunked(200).forEach { resolver.applyBatch(ContactsContract.AUTHORITY, ArrayList(it)) } }.onFailure { refused(it, "join") }.isSuccess.also { cache.evictAll() }
+    }
+
+    /**
+     * Tells Android that these entries are one person. Nothing is deleted.
+     * @param keep the entry whose name and picture speak for all of them. @return null when the address book refused.
+     */
+    suspend fun link(ids: List<Long>, keep: Long? = null): Undo? = withContext(Dispatchers.IO) {
+        val raws = raws(ids).sortedByDescending { it.contact == keep }
+        // Two entries told apart once would otherwise stay so: every pair is said, not only those with the first.
+        val pairs = if (raws.size > 12) raws.drop(1).map { raws.first().id to it.id } else raws.indices.flatMap { i -> (i + 1 until raws.size).map { raws[i].id to raws[it].id } }
+        if (!tell(pairs, ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER)) return@withContext null
+        if (keep != null) raws.filter { it.contact == keep && !it.app }.map { it.id }.takeIf { it.isNotEmpty() }?.let { mine ->
+            listOf(CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, CommonDataKinds.Photo.CONTENT_ITEM_TYPE).forEach { mime ->
+                var row: Long? = null
+                query(ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID), "${ContactsContract.Data.RAW_CONTACT_ID} IN (${mine.joinToString(",")}) AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(mime)) { if (row == null) row = it.getLong(0) }
+                row?.let { r -> runCatching { resolver.update(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, r), ContentValues().apply { put(ContactsContract.Data.IS_SUPER_PRIMARY, 1) }, null, null) } }
+            }
+        }
+        Undo(pairs)
+    }
+
+    /** Lets Android decide again, as before. */
+    suspend fun undo(u: Undo): Boolean = withContext(Dispatchers.IO) { tell(u.pairs, ContactsContract.AggregationExceptions.TYPE_AUTOMATIC) }
+
+    /** These are different people: never proposed again. Rows of messaging apps follow whom Android thinks best. */
+    suspend fun separate(ids: List<Long>): Boolean = withContext(Dispatchers.IO) {
+        val all = raws(ids)
+        val raws = all.filterNot { it.app }.ifEmpty { all }
+        // Several entries: only what is between them. A single one: everything Android put in it.
+        val one = raws.map { it.contact }.distinct().size < 2
+        tell(raws.indices.flatMap { i -> (i + 1 until raws.size).filter { one || raws[i].contact != raws[it].contact }.map { raws[i].id to raws[it].id } }, ContactsContract.AggregationExceptions.TYPE_KEEP_SEPARATE)
     }
 
     private val simTypes: Set<String> by lazy {
@@ -247,7 +304,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             out += Contact(id, c.getString(1).orEmpty(), name, photo, c.getInt(4) != 0, items, companies[id].orEmpty(), photo, origins = origins[id].orEmpty())
         }
         // Providers put accented and non-Latin names in odd places: group by our own section letter.
-        return (if (once) Twins.once(out, iso) else out).map { c -> keys[c.id]?.let { c.copy(sortName = it) } ?: c }.sortedWith(compareBy<Contact> { it.section == "#" }.thenBy { TextSearch.fold(it.sortName) })
+        return (if (once) Twins.once(out, iso, apart()) else out).map { c -> keys[c.id]?.let { c.copy(sortName = it) } ?: c }.sortedWith(compareBy<Contact> { it.section == "#" }.thenBy { TextSearch.fold(it.sortName) })
     }
 
     private inline fun query(
@@ -346,6 +403,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         val types = HashMap<Long, String?>()
         val origins = ArrayList<Origin>()
         var raw: Long? = null
+        var parts = 0
         query(
             ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
             "${ContactsContract.RawContacts.CONTACT_ID} $inIds AND ${ContactsContract.RawContacts.DELETED}=0",
@@ -353,6 +411,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             types[c.getLong(0)] = c.getString(1)
             val o = origin(c.getString(1), c.getString(2))
             if (o !in origins) origins += o
+            if (o.kind != Origin.Kind.APP) parts++
             if (raw == null && isWritable(c.getString(1))) raw = c.getLong(0)
         }
         val items = ArrayList<DetailItem>()
@@ -400,7 +459,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 }
             }
         }
-        base.copy(items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw, ids = ids, origins = origins.sortedBy { it.kind.ordinal })
+        base.copy(items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw, ids = ids, origins = origins.sortedBy { it.kind.ordinal }, parts = parts)
     }
 
     /** Messaging apps own read-only raw contacts. */

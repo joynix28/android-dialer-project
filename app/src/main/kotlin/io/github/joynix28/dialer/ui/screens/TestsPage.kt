@@ -216,7 +216,7 @@ private suspend fun report(ctx: android.content.Context): String = buildString {
     appendLine("SIM: ${Graph.sims.list().size}, ${Graph.sims.countryIso}")
     appendLine("Shizuku: ${ShizukuWatch.state(ctx)}")
     appendLine("Recording: ${runCatching { Graph.recorder.readiness().name }.getOrDefault("?")}")
-    appendLine("AI: ${Graph.settings.aiProvider.value}, key ${if (Graph.summaries.ready()) "yes" else "no"}, checked with ${Graph.settings.aiVerified.value.ifEmpty { "nothing" }}, automatic ${Graph.settings.aiAutoSummary.value}")
+    appendLine("AI: first ${Graph.settings.aiProvider.value}; " + io.github.joynix28.dialer.ai.Doors.all().joinToString { d -> "$d " + (io.github.joynix28.dialer.ai.Doors.said.value[d]?.let { it.why?.kind?.name ?: "works" } ?: "not asked yet") })
     val a = Graph.settings
     appendLine("Assistant: on ${a.assistant.value}, way ${a.assistantWay.value}, heard ${a.assistantProven.value == Build.FINGERPRINT}, refused ${a.assistantRefused.value == Build.FINGERPRINT}")
     // Outside a call this only says what the phone declares: a real call is the only proof.

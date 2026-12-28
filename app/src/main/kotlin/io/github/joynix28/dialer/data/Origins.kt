@@ -46,14 +46,14 @@ object Twins {
 
     fun plain(name: String): String = TextSearch.fold(name).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.sorted().joinToString(" ")
 
-    /** Groups of two or more, in the order of the list. */
-    fun groups(all: List<Contact>, iso: String): List<List<Contact>> = all.groupBy { plain(it.name) }.values.filter { it.size > 1 }.flatMap { l ->
+    /** Groups of two or more, in the order of the list. @param apart pairs that are known to be two people. */
+    fun groups(all: List<Contact>, iso: String, apart: Set<Pair<Long, Long>> = emptySet()): List<List<Contact>> = all.groupBy { plain(it.name) }.values.filter { it.size > 1 }.flatMap { l ->
         val out = ArrayList<MutableList<Contact>>()
         // Two people called alike, each with their own number, stay two; one without a number joins nobody then.
         val (with, without) = l.partition { it.phones.isNotEmpty() }
         with.forEach { c -> out.filter { g -> g.any { same(it, c, iso) } }.let { hits -> if (hits.isEmpty()) out += mutableListOf(c) else { hits.first() += c; hits.drop(1).forEach { hits.first() += it; out.remove(it) } } } }
         if (out.size <= 1) { if (out.isEmpty()) out += ArrayList<Contact>(); out.first() += without }
-        out.filter { it.size > 1 }
+        out.filter { g -> g.size > 1 && (apart.isEmpty() || g.indices.none { i -> (i + 1 until g.size).any { Merge.split(g[i], g[it], apart) } }) }
     }
 
     fun join(l: List<Contact>, iso: String): Contact {
@@ -68,8 +68,8 @@ object Twins {
     }
 
     /** The list with each person once. */
-    fun once(all: List<Contact>, iso: String): List<Contact> {
-        val groups = groups(all, iso)
+    fun once(all: List<Contact>, iso: String, apart: Set<Pair<Long, Long>> = emptySet()): List<Contact> {
+        val groups = groups(all, iso, apart)
         if (groups.isEmpty()) return all
         val place = HashMap<Long, Contact>()
         val gone = HashSet<Long>()

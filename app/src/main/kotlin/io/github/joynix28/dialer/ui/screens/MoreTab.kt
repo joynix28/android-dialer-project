@@ -372,9 +372,8 @@ fun rememberMissing(): List<Health.Item> {
 /** A service is chosen and its key is there. */
 @Composable
 fun rememberAiReady(): Boolean {
-    val p by Graph.settings.aiProvider.flow.collectAsStateWithLifecycle()
-    val known by Graph.keys.known.collectAsStateWithLifecycle()
-    return AiClient.ready(p, known)
+    val counts by Graph.keys.counts.collectAsStateWithLifecycle()
+    return AiClient.ready(counts)
 }
 
 @Composable

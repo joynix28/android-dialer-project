@@ -540,8 +540,18 @@ def ease():
     else:
         problems.append("Élodie Nowak is not in the list")
     settings("Contacts en double"); time.sleep(2); shot("twins-page")
-    if tap("Fusionner", exact=False, must=False, wait=4):
+    if tap("Fusionner", exact=False, must=False, wait=3):
         shot("twins-joined")
+        if tap("Annuler", exact=True, must=False, tries=2, wait=4):
+            shot("twins-undone")
+    # The low back button: there, then out of the way while reading, and it does go back.
+    settings("Personnaliser", must=False); shot("back-low")
+    n = len(every("Retour"))
+    print("  back buttons:", n)
+    if n < 2:
+        problems.append("the back button within reach is not there")
+    sh("input swipe 540 1700 540 900 300"); time.sleep(1); shot("back-reading")
+    sh("input swipe 540 1000 540 1300 300"); time.sleep(1); tap("Retour", exact=True, must=False, wait=2, lowest=True); shot("back-done")
     settings("Accessibilité"); shot("ease-page")
     if tap("Affichage simple", exact=True, wait=2.5, must=False):
         shot("ease-on"); launch(); tab("Appels", must=False); shot("ease-calls"); gsm("call 0639981240"); time.sleep(5); shot("ease-ringing"); gsm("cancel 0639981240"); time.sleep(3)

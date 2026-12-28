@@ -88,6 +88,9 @@ import kotlinx.coroutines.withContext
 /** True when the screen is the right-hand pane of a wide window: it has no back arrow. */
 val LocalInPane = compositionLocalOf { false }
 
+/** Room the low back button takes under the last line of a page, so that it never hides anything. */
+val LocalBackRoom = compositionLocalOf { 0.dp }
+
 /** Shape of the window, decided once by the shell. */
 @Immutable
 data class ShellLayout(
@@ -138,6 +141,13 @@ fun IconAction(@DrawableRes id: Int, @StringRes label: Int, modifier: Modifier =
     IconButton(onClick = onClick, modifier = modifier.springy(0.14f, enabled), enabled = enabled) { AppIcon(id, stringResource(label)) }
 }
 
+/** Back, on its own round ground: a bare arrow is easy to miss. */
+@Composable
+fun BackAction(modifier: Modifier = Modifier, ground: Color = MaterialTheme.colorScheme.surfaceContainerHigh, onBack: () -> Unit) =
+    IconButton(onClick = onBack, modifier = modifier.springy(0.14f)) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_arrow_back, stringResource(R.string.back)) }
+    }
+
 /** Page with a large collapsing title. [content] scrolls by itself and receives the padding to apply. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,7 +162,7 @@ fun Page(
 ) {
     val behavior = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) else TopAppBarDefaults.pinnedScrollBehavior()
     val back: @Composable () -> Unit = {
-        if (onBack != null && !LocalInPane.current) IconAction(R.drawable.ic_arrow_back, R.string.back, onClick = onBack)
+        if (onBack != null && !LocalInPane.current) BackAction(onBack = onBack)
     }
     val colors = TopAppBarDefaults.topAppBarColors(
         containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background,
@@ -170,7 +180,7 @@ fun Page(
     ) { p ->
         content(
             PaddingValues(
-                start = 0.dp, end = 0.dp, top = p.calculateTopPadding(), bottom = p.calculateBottomPadding() + 24.dp,
+                start = 0.dp, end = 0.dp, top = p.calculateTopPadding(), bottom = p.calculateBottomPadding() + 24.dp + LocalBackRoom.current,
             ),
         )
     }

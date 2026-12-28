@@ -21,8 +21,11 @@ class AiException(val kind: Kind, val detail: String = "") : IOException(kind.na
         /** Nothing was entered. */
         NONE(R.string.ai_err_none),
         KEY(R.string.ai_err_key), QUOTA(R.string.ai_err_quota), SIZE(R.string.ai_err_size), NETWORK(R.string.ai_err_network), SLOW(R.string.ai_err_slow),
-        REGION(R.string.ai_err_region), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer), SILENCE(R.string.ai_err_silence), FILE(R.string.ai_err_file),
+        REGION(R.string.ai_err_region), /** Too many people at once: it passes. */ BUSY(R.string.ai_err_busy), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer), SILENCE(R.string.ai_err_silence), FILE(R.string.ai_err_file),
     }
+
+    /** Worth asking again in a few minutes. */
+    val passing: Boolean get() = kind == Kind.BUSY || kind == Kind.QUOTA || kind == Kind.SLOW || kind == Kind.NETWORK
 
     companion object {
         fun of(t: Throwable): AiException = t as? AiException ?: when (t) {
@@ -82,6 +85,7 @@ internal object Http {
             code == 401 || code == 403 || "API key" in why -> AiException.Kind.KEY
             code == 429 -> AiException.Kind.QUOTA
             code == 413 -> AiException.Kind.SIZE
+            code in 500..599 -> AiException.Kind.BUSY
             else -> AiException.Kind.SERVICE
         },
         "$code $why".trim(),

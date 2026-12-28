@@ -386,6 +386,7 @@ private fun ColumnScope.GlassAndBar() {
     Group(stringResource(R.string.st_bar_size)) { Segs(s.barSize, BarSize.COMPACT to R.string.size_compact, BarSize.NORMAL to R.string.size_normal, BarSize.LARGE to R.string.size_large) }
     Group(stringResource(R.string.st_order)) { Order() }
     Group(stringResource(R.string.st_moves)) {
+        SwitchRow(stringResource(R.string.back_low), s.backLow, stringResource(R.string.back_low_text), R.drawable.ic_arrow_back)
         SwitchRow(stringResource(R.string.st_calm), s.calm, stringResource(R.string.st_calm_text), R.drawable.ic_waves)
         ChoiceRow(
             stringResource(R.string.open_on), s.startTab,

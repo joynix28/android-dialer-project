@@ -29,7 +29,7 @@ Verre liquide, antispam français, enregistrement, résumé par IA et mode hors 
 
 **🎙️ Les deux voix enregistrées, sans root.** Avec [Shizuku](https://shizuku.rikka.app), l'enregistrement capte toi et l'autre. Sans lui, le micro prend le relais.
 
-**✨ Raccroche, le résumé est prêt.** De quoi vous avez parlé, ce qu'il reste à faire, les dates à retenir. Avec ta propre clé Gemini, Groq ou Cloudflare : rien ne passe par un serveur à nous.
+**✨ Raccroche, le résumé est prêt.** De quoi vous avez parlé, ce qu'il reste à faire, les dates à retenir. Avec tes propres clés Gemini, Groq, Mistral ou Cloudflare, jusqu'à cinq par service : quand l'un est surchargé, le suivant prend le relais. Rien ne passe par un serveur à nous.
 
 **💧 Du vrai verre liquide.** Une lentille qui courbe la lumière, et une goutte qui suit ton doigt d'un écran à l'autre. Quatre intensités, dont aucune.
 

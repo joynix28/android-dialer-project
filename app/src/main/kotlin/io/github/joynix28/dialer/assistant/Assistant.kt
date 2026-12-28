@@ -14,6 +14,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.CallSummary
+import io.github.joynix28.dialer.ai.Doors
 import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Prompts
 import io.github.joynix28.dialer.core.AiProvider
@@ -26,6 +27,7 @@ import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.UiCall
+import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +47,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDateTime
 
 data class AssistantUi(
     /** The assistant holds the line: the user hears nothing and is not heard. */
@@ -106,8 +107,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     val ui: StateFlow<AssistantUi> = _ui
 
     /** Switched on, with a service to think with, on a phone that did not refuse. */
-    val offered: StateFlow<Boolean> = combine(settings.assistant.flow, settings.aiProvider.flow, Graph.keys.known, settings.assistantRefused.flow) { on, p, k, no -> on && AiClient.ready(p, k) && possible(no) }
-        .stateIn(scope, SharingStarted.Eagerly, settings.assistant.value && AiClient.ready(settings.aiProvider.value, Graph.keys.known.value) && possible(settings.assistantRefused.value))
+    val offered: StateFlow<Boolean> = combine(settings.assistant.flow, Graph.keys.counts, settings.assistantRefused.flow) { on, k, no -> on && AiClient.ready(k) && possible(no) }
+        .stateIn(scope, SharingStarted.Eagerly, settings.assistant.value && AiClient.ready(Graph.keys.counts.value) && possible(settings.assistantRefused.value))
 
     private val voice by lazy { Voice(ctx) }
     private var job: Job? = null
@@ -252,16 +253,19 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         val pace = settings.assistantPace.value.silenceMs
         fun prompt(past: List<Pair<String, String>> = emptyList()) = Prompts.assistant(settings.assistantName.value.trim(), settings.assistantQuestion.value.trim(), hello, locale, name, LocalDateTime.now(), minutes(), past)
         val client = AiClient.current() ?: throw IllegalStateException("no service")
-        val key = Graph.keys.get(Keys.Name.GEMINI)
         // Gemini listens and speaks by itself; if that door is closed, or closes on the way, the slower way still works.
         // A long conversation outlives its connection: the next one is told what was said.
         var done = false
         var again = 0
-        while (!done && settings.aiProvider.value == AiProvider.GEMINI && key != null && again++ < 6) {
+        // Its keys that are not resting. A second one is tried, not a third: somebody is on the line.
+        val live = if (settings.aiProvider.value != AiProvider.GEMINI) emptyList() else Doors.next().filter { it.service == AiProvider.GEMINI.name && Doors.rest(it) == 0L }.take(2)
+        var turn = 0
+        while (!done && turn < live.size && again++ < 6) {
+            val key = Graph.keys.get(Keys.Name.GEMINI, live[turn].key) ?: break
             val t0 = SystemClock.elapsedRealtime()
             done = runCatching { LiveEngine(key, prompt(if (again == 1) emptyList() else past()), settings.assistantVoice.value.id, pace).run(frames, l) }
                 .onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}") }.getOrDefault(false)
-            if (SystemClock.elapsedRealtime() - t0 < 30_000) break
+            if (SystemClock.elapsedRealtime() - t0 < 30_000) turn++
         }
         if (!done) StepEngine(client, prompt(), past(), locale.language, pace).run(frames, l)
     }

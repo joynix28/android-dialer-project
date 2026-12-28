@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import io.github.joynix28.dialer.ui.components.topInset
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -58,13 +57,16 @@ import io.github.joynix28.dialer.data.CallEntry
 import io.github.joynix28.dialer.data.CallKind
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
+import io.github.joynix28.dialer.ui.components.BackAction
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
+import io.github.joynix28.dialer.ui.components.LocalBackRoom
 import io.github.joynix28.dialer.ui.components.LocalInPane
 import io.github.joynix28.dialer.ui.components.LocalShell
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.topInset
 import io.github.joynix28.dialer.ui.theme.PersonTone
 import io.github.joynix28.dialer.ui.theme.rings
 
@@ -91,7 +93,7 @@ fun PersonScaffold(
 
     Box(Modifier.fillMaxSize().then(outer)) {
         LazyColumn(
-            Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = inset.calculateBottomPadding() + 24.dp),
+            Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = inset.calculateBottomPadding() + 24.dp + LocalBackRoom.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "header") {
@@ -108,7 +110,7 @@ fun PersonScaffold(
                     .heightIn(min = 56.dp).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!LocalInPane.current) IconAction(R.drawable.ic_arrow_back, R.string.back, onClick = onBack) else HSpace(14.dp)
+                if (!LocalInPane.current) BackAction(ground = Color.White.copy(alpha = 0.16f), onBack = onBack) else HSpace(14.dp)
                 Text(
                     title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).alpha(titleAlpha).padding(horizontal = 6.dp),

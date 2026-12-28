@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,23 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -35,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -52,22 +45,18 @@ import io.github.joynix28.dialer.core.Density
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.KeyWeight
 import io.github.joynix28.dialer.core.KeypadSize
-import io.github.joynix28.dialer.core.Labels
-import io.github.joynix28.dialer.data.Contact
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
-import io.github.joynix28.dialer.ui.components.Avatar
-import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.FeatureCard
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
-import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
+import io.github.joynix28.dialer.ui.components.WhileSeen
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.widget.Widgets
@@ -78,61 +67,6 @@ import org.json.JSONObject
 
 // --- The same person twice
 
-/** People kept in two places that Android has not joined by itself. The lists already show them once. */
-@Composable
-fun TwinsPage(nav: Navigator) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val messages = LocalMessages.current
-    val all by Graph.contacts.all.collectAsStateWithLifecycle()
-    var version by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    val groups by produceState<List<List<Contact>>?>(null, all, version) { value = Graph.contacts.twins() }
-    fun join(l: List<List<Contact>>) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            val done = l.count { g -> Graph.contacts.link(g.flatMap { it.ids }) }
-            // Android puts them together in its own time.
-            delay(700)
-            busy = false; version++
-            messages.show(if (done == l.size) ctx.resources.getQuantityString(R.plurals.joined_n, done, done) else ctx.getString(R.string.save_failed))
-        }
-    }
-    Page(stringResource(R.string.twins), onBack = nav::back) { p ->
-        val g = groups
-        LazyColumn(contentPadding = p, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (g == null) { item { CircularProgressIndicator(Modifier.padding(40.dp)) }; return@LazyColumn }
-            if (g.isEmpty()) { item { EmptyState(R.drawable.ic_check, stringResource(R.string.twins_none), stringResource(R.string.twins_none_text)) }; return@LazyColumn }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.twins_text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
-                    Button(enabled = !busy, onClick = { join(g) }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                        if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp) else Text(pluralStringResource(R.plurals.join_all, g.size, g.size), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-            items(g, key = { it.first().id }) { l ->
-                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().animateItem()) {
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        l.forEach { c ->
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Avatar(c.name, c.photoUri, 44.dp)
-                                Column(Modifier.weight(1f)) {
-                                    Text(c.name, style = MaterialTheme.typography.titleMedium)
-                                    val from = c.origins.sorted().map { originName(it) }.joinToString(", ")
-                                    Text(listOfNotNull(c.phones.joinToString(", ") { Labels.number(it.number) }.ifBlank { null }, from.ifBlank { null }).joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                        FilledTonalButton(enabled = !busy, onClick = { join(listOf(l)) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.join)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // --- Shizuku, in words anybody can follow
 
 @Composable
@@ -142,7 +76,7 @@ fun ShizukuPage(nav: Navigator) {
     val resumed = rememberResumeCount()
     var state by remember { mutableStateOf<ShizukuWatch.State?>(null) }
     // It changes in another app: this page has to notice by itself.
-    LaunchedEffect(resumed) { while (true) { val now = ShizukuWatch.state(ctx, 800); if (now != state) { state = now; ShizukuWatch.check(ctx); Widgets.refresh(ctx) }; delay(1_500) } }
+    WhileSeen(resumed) { while (true) { val now = ShizukuWatch.state(ctx, 800); if (now != state) { state = now; ShizukuWatch.check(ctx); Widgets.refresh(ctx) }; delay(1_500) } }
     val s = state
     val ready = s == ShizukuWatch.State.READY
     Page(stringResource(R.string.shizuku), onBack = nav::back) { p ->

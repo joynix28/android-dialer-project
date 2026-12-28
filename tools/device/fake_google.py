@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Stands in for the Gemini API while the app is tested: no real key, no real call leaves the machine.
+"""Stands in for the Gemini and Groq APIs while the app is tested: no real key, no real call leaves the machine.
 
 Usage: fake_google.py <certificate> <private key> <log file>
-Keys holding "WRONG" are refused in Google's own words. Every request is written down, without its sound.
+Keys holding "WRONG" are refused in Google's own words. While a file named "busy" is here, Google is
+overloaded and says so with its 503. Every request is written down, without its sound.
 """
-import base64, http.server, json, math, ssl, struct, sys, time, subprocess
+import base64, http.server, json, math, os, re, ssl, struct, sys, time, subprocess
 
 CERT, KEY, LOG = sys.argv[1:4]
 SUMMARY = {
@@ -50,10 +51,24 @@ class Google(http.server.BaseHTTPRequestHandler):
         else:
             self.reply(200, {"models": [{"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]}]})
 
+    def groq(self, raw):
+        if "transcriptions" in self.path:
+            m = re.search(rb"\r\n\r\n(.{4000,})\r\n--", raw, re.S)
+            note(path=self.path, service="groq", heard=len(m.group(1)) if m else 0)
+            time.sleep(1); return self.reply(200, {"text": "Bonjour, c'est pour confirmer jeudi. Parfait, à jeudi."})
+        body = json.loads(raw); text = " ".join(str(m["content"]) for m in body["messages"])
+        note(path=self.path, service="groq", text=text[:160])
+        self.reply(200, {"choices": [{"message": {"role": "assistant", "content": json.dumps(SUMMARY) if len(text) > 200 else "ok"}}]})
+
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if "groq" in self.headers.get("Host", ""):
+            return self.groq(raw)
         if self.refused():
             return
+        if os.path.exists("busy"):
+            note(path=self.path, busy=True)
+            return self.reply(503, {"error": {"code": 503, "message": "This model is currently experiencing high demand. Please try again later.", "status": "UNAVAILABLE"}})
         body = json.loads(raw)
         parts = [p for c in body.get("contents", []) for p in c.get("parts", [])]
         text = " ".join(p.get("text", "") for p in parts)

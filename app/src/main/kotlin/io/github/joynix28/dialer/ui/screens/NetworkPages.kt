@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import androidx.compose.runtime.rememberCoroutineScope
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
@@ -26,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +55,7 @@ import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.TextDialog
+import io.github.joynix28.dialer.ui.components.WhileSeen
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.copy
@@ -70,7 +71,7 @@ fun NetworkPage(nav: Navigator) {
     val ctx = LocalContext.current
     val resumed = rememberResumeCount()
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { delay(5_000); tick++ } }
+    WhileSeen { while (true) { delay(5_000); tick++ } }
     val radios by produceState<List<Sims.Radio>?>(null, resumed, tick) { value = withContext(Dispatchers.IO) { Graph.sims.radios() } }
     val ask = rememberPermissionRequest { tick++ }
     Page(stringResource(R.string.network), onBack = nav::back) { p ->

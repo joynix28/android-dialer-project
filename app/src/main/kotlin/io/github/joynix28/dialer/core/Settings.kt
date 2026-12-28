@@ -90,7 +90,7 @@ enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE }
 enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
 enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW }
 
-enum class AiProvider { NONE, GEMINI, GROQ, CLOUDFLARE }
+enum class AiProvider { NONE, GEMINI, GROQ, MISTRAL, CLOUDFLARE }
 /** Calls the assistant takes without being asked. */
 enum class AssistantAuto { NEVER, SUSPICIOUS, UNKNOWN }
 /** How long a silence means that the caller has finished. */
@@ -139,6 +139,8 @@ class Settings(context: Context) {
     val barOrder = lines("bar_order", listOf("PHONE", "CONTACTS", "FAVOURITES"))
     /** Screens change at once, nothing swells or stretches. */
     val calm = bool("calm", false)
+    /** A second back button where the thumb already is. */
+    val backLow = bool("back_low", true)
     val launcherIcon = enum("launcher_icon", LauncherIcon.GREEN)
     val widgetLook = enum("widget_look", WidgetLook.AUTO)
     /** Percent. */
@@ -271,6 +273,8 @@ class Settings(context: Context) {
     val aiAutoSummary = bool("ai_auto_summary", true)
     /** Model that answered the last check of the key; empty after a change. */
     val aiVerified = text("ai_verified", "")
+    /** Keys already tried once, as "GEMINI#1". Never the keys themselves. */
+    val aiTried = lines("ai_tried", emptyList())
     val assistant = bool("assistant", false)
     val assistantAuto = enum("assistant_auto", AssistantAuto.NEVER)
     val assistantName = text("assistant_name", "")

@@ -36,26 +36,29 @@ interface AiClient {
     suspend fun speak(text: String, voice: String = "Kore"): Pair<ByteArray, Int>? = null
 
     companion object {
-        /** Null when nothing is chosen or its key is missing. */
-        fun current(p: AiProvider = Graph.settings.aiProvider.value): AiClient? {
-            val k = Graph.keys
-            return when (p) {
-                AiProvider.NONE -> null
-                AiProvider.GEMINI -> k.get(Keys.Name.GEMINI)?.let { Gemini(it) }
-                AiProvider.GROQ -> k.get(Keys.Name.GROQ)?.let { Groq(it) }
-                AiProvider.CLOUDFLARE -> k.get(Keys.Name.CLOUDFLARE_ACCOUNT)?.let { a -> k.get(Keys.Name.CLOUDFLARE_TOKEN)?.let { Cloudflare(a, it) } }
+        /** All the services with a key, as one: see [Relay]. Null when there is none. */
+        fun current(): AiClient? = if (ready(Graph.keys.counts.value)) Relay() else null
+
+        /** Whose key this looks like, null when it could be anybody's. */
+        fun owner(key: String): AiProvider? = key.trim().let {
+            when {
+                it.startsWith("gsk_") -> AiProvider.GROQ
+                it.startsWith("AIza") || it.startsWith("AQ.") -> AiProvider.GEMINI
+                it.length == 32 && it.all { c -> c.isLetterOrDigit() } && it.any { c -> c.isUpperCase() } -> AiProvider.MISTRAL
+                else -> null
             }
         }
 
-        /** Whose key this is: Groq's all begin alike, and Gemini is the service chosen for everybody else. */
-        fun owner(key: String): AiProvider = if (key.trim().startsWith("gsk_")) AiProvider.GROQ else AiProvider.GEMINI
-
-        fun ready(p: AiProvider, known: Set<Keys.Name>): Boolean = when (p) {
-            AiProvider.NONE -> false
-            AiProvider.GEMINI -> Keys.Name.GEMINI in known
-            AiProvider.GROQ -> Keys.Name.GROQ in known
-            AiProvider.CLOUDFLARE -> Keys.Name.CLOUDFLARE_ACCOUNT in known && Keys.Name.CLOUDFLARE_TOKEN in known
+        fun count(p: AiProvider, counts: Map<Keys.Name, Int>): Int = when (p) {
+            AiProvider.NONE -> 0
+            AiProvider.GEMINI -> counts[Keys.Name.GEMINI] ?: 0
+            AiProvider.GROQ -> counts[Keys.Name.GROQ] ?: 0
+            AiProvider.MISTRAL -> counts[Keys.Name.MISTRAL] ?: 0
+            AiProvider.CLOUDFLARE -> minOf(counts[Keys.Name.CLOUDFLARE_ACCOUNT] ?: 0, counts[Keys.Name.CLOUDFLARE_TOKEN] ?: 0)
         }
+
+        /** Any service will do. */
+        fun ready(counts: Map<Keys.Name, Int>): Boolean = AiProvider.entries.any { count(it, counts) > 0 }
     }
 }
 
@@ -80,13 +83,17 @@ private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.
 
 private fun File.base64(): String = java.io.ByteArrayOutputStream((length() * 4 / 3 + 8).toInt()).also { o -> Base64OutputStream(o, Base64.NO_WRAP).use { b -> inputStream().use { it.copyTo(b) } } }.toString("US-ASCII")
 
-/** Google Gemini: listens to the recording itself, so it also tells the voices apart. */
-class Gemini(private val key: String) : AiClient {
+/**
+ * Google Gemini: listens to the recording itself, so it also tells the voices apart.
+ * @param others another service can take over: no need to knock at every model of a crowded one.
+ */
+class Gemini(private val key: String, private val others: Boolean = false) : AiClient {
     private val headers = mapOf("x-goog-api-key" to key)
 
     /** @param silent an empty answer is an answer: nobody spoke. */
     private suspend fun generate(parts: JSONArray, system: String? = null, json: Boolean, most: Int = 50_000, silent: Boolean = false): String {
         var last: AiException? = null
+        var crowds = 0
         for (m in models()) {
             // Little thinking: a call is heard once and told in a few lines, and somebody is waiting.
             for (think in listOf(true, false)) {
@@ -107,7 +114,8 @@ class Gemini(private val key: String) : AiClient {
                     last = e
                     if (think && e.kind == AiException.Kind.SERVICE && "think" in e.detail.lowercase()) continue
                     // Unknown, crowded or silent model: the next one may answer. Anything else would fail everywhere.
-                    if (e.kind !in listOf(AiException.Kind.SERVICE, AiException.Kind.QUOTA, AiException.Kind.ANSWER, AiException.Kind.SLOW)) throw e
+                    if (e.kind !in listOf(AiException.Kind.SERVICE, AiException.Kind.BUSY, AiException.Kind.QUOTA, AiException.Kind.ANSWER, AiException.Kind.SLOW)) throw e
+                    if (e.kind == AiException.Kind.BUSY && ++crowds >= 2 && others) throw e
                     break
                 } catch (e: java.net.SocketTimeoutException) {
                     last = AiException(AiException.Kind.SLOW, m)
@@ -181,7 +189,7 @@ class Gemini(private val key: String) : AiClient {
         } catch (e: AiException) {
             last = e
             if (quick == m) quick = null
-            if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK || e.kind == AiException.Kind.REGION) throw e
+            if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK || e.kind == AiException.Kind.REGION || e.kind == AiException.Kind.BUSY && others) throw e
         } catch (e: java.net.SocketTimeoutException) { last = AiException(AiException.Kind.SLOW, m) }
         throw last ?: AiException(AiException.Kind.SERVICE)
     }
@@ -273,6 +281,25 @@ class Groq(key: String) : TwoSteps() {
     override suspend fun test(): String = io { chat(listOf("user" to "Answer with the single word: ok"), false); models.first() }
 
     private companion object { const val BASE = "https://api.groq.com/openai/v1" }
+}
+
+/** Mistral, in Europe. */
+class Mistral(key: String) : TwoSteps() {
+    private val headers = mapOf("Authorization" to "Bearer $key")
+    private val models = listOf("mistral-small-latest", "ministral-8b-latest")
+
+    override suspend fun listen(audio: ByteArray, name: String, mime: String, language: String?): String =
+        Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", "voxtral-mini-latest"); if (language != null) put("language", language) }, name, mime, audio, patience(60_000)).optString("text").trim()
+
+    override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
+        var last: AiException? = null
+        for (m in models) try { return@io completion("$BASE/chat/completions", headers, m, messages, json) } catch (e: AiException) { last = e; if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK) throw e }
+        throw last ?: AiException(AiException.Kind.SERVICE)
+    }
+
+    override suspend fun test(): String = io { chat(listOf("user" to "Answer with the single word: ok"), false); models.first() }
+
+    private companion object { const val BASE = "https://api.mistral.ai/v1" }
 }
 
 class Cloudflare(private val account: String, token: String) : TwoSteps() {

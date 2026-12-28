@@ -15,6 +15,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.ui.open
@@ -68,6 +71,13 @@ fun rememberMessages(): Messages {
 @Composable
 fun MessagesHost(messages: Messages, modifier: Modifier = Modifier) =
     SnackbarHost(messages.host, modifier.navigationBarsPadding().padding(bottom = 84.dp, start = 8.dp, end = 8.dp))
+
+/** Work that goes on only while somebody looks: a clock in a page left open in the background empties the battery for nothing. */
+@Composable
+fun WhileSeen(vararg keys: Any?, block: suspend CoroutineScope.() -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, *keys) { owner.repeatOnLifecycle(Lifecycle.State.STARTED, block) }
+}
 
 /**
  * Asks for permissions, and falls back to the app's system page when Android no longer

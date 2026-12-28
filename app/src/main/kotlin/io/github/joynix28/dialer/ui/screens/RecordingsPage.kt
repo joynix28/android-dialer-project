@@ -104,7 +104,7 @@ fun RecordingsPage(nav: Navigator) {
     var consent by remember { mutableStateOf<Recording?>(null) }
     fun summarise(r: Recording) {
         when {
-            !AiClient.ready(Graph.settings.aiProvider.value, Graph.keys.known.value) -> nav.open(Dest.SET_AI)
+            !AiClient.ready(Graph.keys.counts.value) -> nav.open(Dest.SET_AI)
             !Graph.settings.aiConsentSeen.value -> consent = r
             else -> Graph.summaries.request(r)
         }

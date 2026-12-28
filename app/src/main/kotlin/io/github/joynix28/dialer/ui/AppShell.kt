@@ -7,6 +7,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -19,6 +20,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,6 +47,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -62,6 +67,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -103,6 +109,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -135,6 +143,7 @@ import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.KeypadState
 import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
+import io.github.joynix28.dialer.ui.components.LocalBackRoom
 import io.github.joynix28.dialer.ui.components.LocalBarHeight
 import io.github.joynix28.dialer.ui.components.LocalInPane
 import io.github.joynix28.dialer.ui.components.LocalPageShift
@@ -584,6 +593,7 @@ private fun Rail(tabs: List<TabItem>, tab: Tab, short: Boolean, onTab: (Tab) -> 
 // --- Pages
 
 /** Shows the top of the back stack over [root], and follows the back gesture with the finger. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PageHost(nav: Navigator, modifier: Modifier, root: @Composable () -> Unit) {
     val holder = rememberSaveableStateHolder()
@@ -628,26 +638,53 @@ private fun PageHost(nav: Navigator, modifier: Modifier, root: @Composable () ->
         }
     }
 
-    transition.AnimatedContent(
-        modifier = modifier,
-        transitionSpec = {
-            val forward = (targetState?.depth ?: 0) >= (initialState?.depth ?: 0)
-            val spec = tween<androidx.compose.ui.unit.IntOffset>(300)
-            if (forward) {
-                (slideInHorizontally(spec) { it / 4 } + fadeIn(tween(200, 40))) togetherWith (slideOutHorizontally(spec) { -it / 8 } + fadeOut(tween(160)))
-            } else {
-                (slideInHorizontally(spec) { -it / 8 } + fadeIn(tween(200, 40))) togetherWith (slideOutHorizontally(spec) { it / 4 } + fadeOut(tween(160)))
+    val low by Graph.settings.backLow.flow.collectAsStateWithLifecycle()
+    // The page beside the list on a wide window has the list to go back to, the demo call its own way out.
+    val back = low && nav.depth > 0 && !LocalInPane.current && target?.route?.dest != Dest.DEMO
+    var shown by remember(target?.key) { mutableStateOf(true) }
+    val scroll = remember(target?.key) {
+        object : NestedScrollConnection {
+            // Reading down: out of the way. The least move up, or the end of the page: there again.
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y < -6f) shown = false else if (consumed.y > 2f || available.y < -1f) shown = true
+                return Offset.Zero
             }
-        },
-        contentKey = { it?.key ?: ROOT },
-    ) { e ->
-        val key = e?.key ?: ROOT
-        holder.SaveableStateProvider(key) {
-            if (e == null) {
-                root()
-            } else {
-                live += key
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { Pages(e.route, nav) }
+        }
+    }
+    Box(modifier.nestedScroll(scroll)) {
+        CompositionLocalProvider(LocalBackRoom provides if (back) 64.dp else 0.dp) {
+            transition.AnimatedContent(
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val forward = (targetState?.depth ?: 0) >= (initialState?.depth ?: 0)
+                    val spec = tween<androidx.compose.ui.unit.IntOffset>(300)
+                    if (forward) {
+                        (slideInHorizontally(spec) { it / 4 } + fadeIn(tween(200, 40))) togetherWith (slideOutHorizontally(spec) { -it / 8 } + fadeOut(tween(160)))
+                    } else {
+                        (slideInHorizontally(spec) { -it / 8 } + fadeIn(tween(200, 40))) togetherWith (slideOutHorizontally(spec) { it / 4 } + fadeOut(tween(160)))
+                    }
+                },
+                contentKey = { it?.key ?: ROOT },
+            ) { e ->
+                val key = e?.key ?: ROOT
+                holder.SaveableStateProvider(key) {
+                    if (e == null) {
+                        root()
+                    } else {
+                        live += key
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { Pages(e.route, nav) }
+                    }
+                }
+            }
+        }
+        val typing = WindowInsets.isImeVisible
+        AnimatedVisibility(
+            back && shown && !typing, Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, bottom = 12.dp),
+            enter = fadeIn(tween(140)) + scaleIn(tween(180), 0.7f), exit = fadeOut(tween(120)) + scaleOut(tween(140), 0.7f),
+        ) {
+            val c = MaterialTheme.colorScheme
+            Surface(shape = CircleShape, color = c.secondaryContainer, contentColor = c.onSecondaryContainer, shadowElevation = 4.dp, modifier = Modifier.springy(0.12f)) {
+                Box(Modifier.size(52.dp).clickable(role = Role.Button) { if (nav.depth > 0) nav.back() }, contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_arrow_back, stringResource(R.string.back)) }
             }
         }
     }

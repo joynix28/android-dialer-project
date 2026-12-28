@@ -19,10 +19,19 @@ import javax.crypto.spec.GCMParameterSpec
  * they belong to.
  */
 class Keys(ctx: Context) {
-    enum class Name { GEMINI, GROQ, CLOUDFLARE_ACCOUNT, CLOUDFLARE_TOKEN, PHONEBLOCK }
+    enum class Name { GEMINI, GROQ, MISTRAL, CLOUDFLARE_ACCOUNT, CLOUDFLARE_TOKEN, PHONEBLOCK }
 
     private val sp = ctx.getSharedPreferences("keys", Context.MODE_PRIVATE)
     private val _known = MutableStateFlow(Name.entries.filter { sp.contains(it.name) }.toSet())
+    private val _counts = MutableStateFlow(Name.entries.associateWith { count(it) })
+
+    /** The first one keeps the name it had when there was only one. */
+    private fun slot(n: Name, i: Int) = if (i == 0) n.name else "${n.name}.${i + 1}"
+    private fun count(n: Name) = (0 until MOST).takeWhile { sp.contains(slot(n, it)) }.size
+    private fun changed() { _known.value = Name.entries.filter { sp.contains(it.name) }.toSet(); _counts.value = Name.entries.associateWith { count(it) } }
+
+    /** How many keys of each kind, without reading them. */
+    val counts: StateFlow<Map<Name, Int>> = _counts
 
     /** Which keys exist, without reading them. */
     val known: StateFlow<Set<Name>> = _known
@@ -37,25 +46,51 @@ class Keys(ctx: Context) {
         }.generateKey()
     }
 
-    fun get(n: Name): String? = runCatching {
-        val raw = Base64.decode(sp.getString(n.name, null) ?: return null, Base64.NO_WRAP)
+    fun get(n: Name, i: Int = 0): String? = runCatching {
+        val raw = Base64.decode(sp.getString(slot(n, i), null) ?: return null, Base64.NO_WRAP)
         val c = Cipher.getInstance(MODE).apply { init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128, raw, 0, IV)) }
         String(c.doFinal(raw, IV, raw.size - IV), Charsets.UTF_8)
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
     /** @return false when the phone's key store refuses to work. */
-    fun set(n: Name, value: String): Boolean = runCatching {
+    fun set(n: Name, value: String, i: Int = 0): Boolean = runCatching {
         val v = value.trim()
-        if (v.isEmpty()) sp.edit().remove(n.name).apply() else {
+        if (v.isEmpty()) sp.edit().remove(slot(n, i)).apply() else {
             val c = Cipher.getInstance(MODE).apply { init(Cipher.ENCRYPT_MODE, secret) }
-            sp.edit().putString(n.name, Base64.encodeToString(c.iv + c.doFinal(v.toByteArray()), Base64.NO_WRAP)).apply()
+            sp.edit().putString(slot(n, i), Base64.encodeToString(c.iv + c.doFinal(v.toByteArray()), Base64.NO_WRAP)).apply()
         }
-        _known.value = if (v.isEmpty()) _known.value - n else _known.value + n
+        changed()
     }.isSuccess
 
-    private companion object {
-        const val ALIAS = "joynix-keys"
-        const val MODE = "AES/GCM/NoPadding"
-        const val IV = 12
+    enum class Added { YES, FULL, TWICE, REFUSED }
+
+    /** One more, after the others. */
+    fun add(n: Name, value: String): Added {
+        val v = value.trim()
+        val c = count(n)
+        return when {
+            v.isEmpty() -> Added.REFUSED
+            (0 until c).any { get(n, it) == v } -> Added.TWICE
+            c >= MOST -> Added.FULL
+            else -> if (set(n, v, c)) Added.YES else Added.REFUSED
+        }
+    }
+
+    /** The following ones move up. They stay encrypted on the way. */
+    fun remove(n: Name, i: Int) {
+        val c = count(n)
+        if (i !in 0 until c) return
+        val e = sp.edit()
+        for (k in i until c - 1) e.putString(slot(n, k), sp.getString(slot(n, k + 1), null))
+        e.remove(slot(n, c - 1)).apply()
+        changed()
+    }
+
+    companion object {
+        /** Keys of one kind. */
+        const val MOST = 5
+        private const val ALIAS = "joynix-keys"
+        private const val MODE = "AES/GCM/NoPadding"
+        private const val IV = 12
     }
 }

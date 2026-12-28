@@ -13,6 +13,7 @@ import run
 
 SHIZUKU = sys.argv[3]
 HOST = "generativelanguage.googleapis.com"
+SECOND = "api.groq.com"
 ACCOUNT = "essai.joynix@example.com"
 LOG = "google.log"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,12 +40,12 @@ def world():
     """A Google account in the phone, and the fake service behind Google's name. Both need the system stopped."""
     openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=Joynix test CA", "-addext", "basicConstraints=critical,CA:TRUE")
     openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "srv.key", "-out", "srv.csr", "-subj", "/CN=" + HOST)
-    open("san.txt", "w").write("subjectAltName=DNS:" + HOST)
+    open("san.txt", "w").write("subjectAltName=DNS:" + HOST + ",DNS:" + SECOND)
     openssl("x509", "-req", "-in", "srv.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "30", "-extfile", "san.txt", "-out", "srv.pem")
     name = subprocess.run(["openssl", "x509", "-in", "ca.pem", "-subject_hash_old", "-noout"], capture_output=True, text=True).stdout.strip() + ".0"
     subprocess.Popen(["sudo", sys.executable, f"{HERE}/fake_google.py", "srv.pem", "srv.key", LOG])
     root()
-    open("hosts", "w").write("127.0.0.1 localhost\n::1 ip6-localhost\n10.0.2.2 " + HOST + "\n")
+    open("hosts", "w").write("127.0.0.1 localhost\n::1 ip6-localhost\n10.0.2.2 " + HOST + "\n10.0.2.2 " + SECOND + "\n")
     adb("push", "hosts", "/data/local/tmp/hosts"); adb("push", "ca.pem", "/data/local/tmp/" + name)
     sh("stop"); time.sleep(4)
     print(sh(f"""
@@ -153,7 +154,7 @@ def shizuku():
 def key(text):
     """Types into the key field of the AI page."""
     # The card above says "paste your key below": only the field itself has these exact words.
-    tap("Collez votre clé", exact=True, must=False) or tap("Une autre clé", must=False)
+    reach("Collez votre clé", wait=1)
     sh(f"input text {text}"); time.sleep(1)
     tap("Enregistrer et vérifier", exact=True, wait=2)
 
@@ -162,11 +163,11 @@ def ai():
     settings("Résumé par IA"); shot("ai-empty")
     key("AIzaWRONG0000000000"); shot("ai-consent"); tap("J'ai compris", must=False, wait=5); time.sleep(4); shot("ai-refused")
     see("API key not valid")
-    key("AIzaTEST0000000000"); time.sleep(6); shot("ai-ready"); see("gemini-3.8-flash")
+    tap("Retirer la clé", exact=True, wait=1.5); shot("ai-remove"); tap("Retirer la clé", exact=True, wait=2, lowest=True)
+    key("AIzaTEST0000000000"); time.sleep(6); shot("ai-ready"); see("Fonctionne")
     # The keyboard still stands over the switch: "back" puts it away first.
     sh("input keyevent 4"); time.sleep(1)
-    if not find("Votre clé", True):
-        settings("Résumé par IA")
+    settings("Résumé par IA", must=False)
     reach("Enregistrer tous les appels", wait=2); tap("J'ai compris", must=False, wait=2) or tap("Accepter", must=False, wait=2); shot("ai-record-all")
 
 
@@ -185,6 +186,23 @@ def summary():
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("summary-notification"); see("Rendez-vous chez le dentiste")
     sh("cmd statusbar collapse"); time.sleep(1)
     settings("Enregistrements", must=False); time.sleep(1); shot("recordings-summary")
+
+
+def relay():
+    """Google is overloaded, as it often is: the next service answers and the user sees nothing of it."""
+    settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5); settings("Résumé par IA", must=False); shot("ai-two"); see("Groq")
+    open("busy", "w").close(); os.path.exists(LOG) and subprocess.run(["sudo", "truncate", "-s", "0", LOG])
+    settle(); launch(); back()
+    gsm("call 0639981241"); time.sleep(6); slide(must=False)
+    if not active():
+        gsm("accept 0639981241")
+    time.sleep(16); gsm("cancel 0639981241"); time.sleep(14); shot("relay-summary")
+    log = open(LOG).read()
+    print("  refused by Google:", log.count('"busy": true'), "| asked to the other one:", log.count('"service": "groq"'))
+    if '"busy": true' not in log or '"heard"' not in log:
+        problems.append("the second service was not asked when the first one was overloaded")
+    see("Rendez-vous chez le dentiste")
+    settings("Résumé par IA", must=False); time.sleep(1); shot("ai-crowded"); see("surchargé"); os.remove("busy")
 
 
 def assistant():
@@ -229,7 +247,7 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    for part in (shizuku, ai, summary, assistant, contacts, copies, report):
+    for part in (shizuku, ai, summary, assistant, contacts, copies, relay, report):
         print("==", part.__name__, flush=True)
         try:
             part()

@@ -251,7 +251,8 @@ private fun PeopleBar(people: List<Contact>, nav: Navigator, onAll: () -> Unit, 
     if (askJoin) ConfirmDialog(stringResource(R.string.join_ask, people.joinToString(", ") { it.name }), stringResource(R.string.join_text), stringResource(R.string.join), onDismiss = { askJoin = false }) {
         askJoin = false
         val ids = people.flatMap { it.ids }
-        scope.launch { messages.show(ctx.getString(if (Graph.contacts.link(ids)) R.string.join_done else R.string.save_failed)); onDone() }
+        val keep = io.github.joynix28.dialer.data.Merge.best(people).id
+        scope.launch { val u = Graph.contacts.link(ids, keep); if (u == null) messages.show(ctx.getString(R.string.save_failed)) else messages.show(ctx.getString(R.string.join_done), ctx.getString(R.string.undo)) { Graph.scope.launch { Graph.contacts.undo(u) } }; onDone() }
     }
 }
 

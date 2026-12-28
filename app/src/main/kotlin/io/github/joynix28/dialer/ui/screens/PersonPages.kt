@@ -99,6 +99,7 @@ fun ContactPage(id: Long, nav: Navigator) {
     val tone = rememberTone(d.name)
     val company = d.items.firstOrNull { it.kind == DetailItem.Kind.COMPANY }?.value
     var askDelete by remember { mutableStateOf(false) }
+    var askSplit by remember { mutableStateOf(false) }
 
     var askPhoto by remember { mutableStateOf(false) }
     if (askPhoto) PhotoSheet(d.photoUri != null, { askPhoto = false }) { jpeg ->
@@ -118,6 +119,7 @@ fun ContactPage(id: Long, nav: Navigator) {
                 DropdownMenu(menu, { menu = false }) {
                     MenuEntry(R.drawable.ic_share, R.string.share) { menu = false; ctx.shareContact(d) }
                     numbers.firstOrNull()?.let { n -> MenuEntry(R.drawable.ic_home, R.string.add_to_home) { menu = false; Shortcuts.pin(ctx, d.name, n, d.photoUri) } }
+                    if (d.parts > 1) MenuEntry(R.drawable.ic_call_split, R.string.separate) { menu = false; askSplit = true }
                     MenuEntry(R.drawable.ic_delete, R.string.delete, danger = true) { menu = false; askDelete = true }
                 }
             }
@@ -158,6 +160,10 @@ fun ContactPage(id: Long, nav: Navigator) {
             }
         }
         if (infos.isNotEmpty()) item(key = "infos") { CardSlot { Group(stringResource(R.string.details)) { infos.forEach { DetailRow(it) } } } }
+    }
+    if (askSplit) ConfirmDialog(stringResource(R.string.separate_ask, d.name), stringResource(R.string.separate_text), stringResource(R.string.separate), onDismiss = { askSplit = false }) {
+        askSplit = false
+        scope.launch { val ok = Graph.contacts.separate(d.ids); messages.show(ctx.getString(if (ok) R.string.separated else R.string.save_failed)); if (ok) nav.back() }
     }
     if (askDelete) ConfirmDialog(
         stringResource(R.string.delete_contact, d.name), stringResource(R.string.delete_contact_text) + if (d.origins.count { it.kind != Origin.Kind.APP } > 1) "\n\n" + stringResource(R.string.delete_everywhere, d.origins.filter { it.kind != Origin.Kind.APP }.map { originName(it.kind) }.distinct().joinToString(", ")) else "", stringResource(R.string.delete), danger = true,
