@@ -184,7 +184,7 @@ private fun HomePreview() {
         Column(Modifier.fillMaxSize().glassSource(glass).homeBackdrop().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(stringResource(R.string.tab_calls), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
             Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.surfaceContainer)) {
-                listOf("Léa Martin" to R.drawable.ic_call_received, "Hugo Bernard" to R.drawable.ic_call_made, "Inès Petit" to R.drawable.ic_call_missed).forEach { (n, i) ->
+                listOf("Léa Martin" to R.drawable.ic_call_received, "Hugo Bernard" to R.drawable.ic_call_made).forEach { (n, i) ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp + look.room / 2), verticalAlignment = Alignment.CenterVertically) {
                         if (look.photos) { Avatar(n, null, 38.dp); HSpace(12.dp) }
                         Column(Modifier.weight(1f)) {
@@ -197,7 +197,7 @@ private fun HomePreview() {
             }
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 8.dp).fillMaxWidth().height(48.dp).glass(glass, 24.dp, c.surfaceContainer, c.outlineVariant), verticalAlignment = Alignment.CenterVertically,
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 8.dp).fillMaxWidth().height(48.dp).glass(glass, 24.dp, c.surfaceContainer, c.outlineVariant, veil = (level.veil + 0.26f).coerceAtMost(0.88f)), verticalAlignment = Alignment.CenterVertically,
         ) {
             @Composable fun tab(icon: Int, label: Int, on: Boolean) = Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 AppIcon(icon, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(19.dp))
@@ -325,9 +325,9 @@ private fun Accents() {
     )
     val ink = MaterialTheme.colorScheme.onSurface
     @Composable fun dot(on: Boolean, name: String, fill: Brush, icon: Int? = null, onClick: () -> Unit) = Box(
-        Modifier.size(52.dp).clip(CircleShape).selectable(on, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = name }, contentAlignment = Alignment.Center,
+        Modifier.size(45.dp).clip(CircleShape).selectable(on, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = name }, contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(42.dp).then(if (on) Modifier.border(2.5.dp, ink, CircleShape) else Modifier).padding(5.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(41.dp).then(if (on) Modifier.border(2.5.dp, ink, CircleShape) else Modifier).padding(5.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
             if (icon != null) AppIcon(icon, tint = Color.White, modifier = Modifier.size(18.dp))
         }
     }
@@ -335,7 +335,7 @@ private fun Accents() {
         Accent.entries.forEach { a -> dot(own == 0 && a == value, stringResource(names.getValue(a)), shine(Color(a.argb.toInt()))) { s.accentOwn.value = 0; s.accent.value = a } }
         dot(own != 0, stringResource(R.string.accent_own), if (own != 0) shine(Color(own)) else rainbow, R.drawable.ic_brush) { free = true }
         // Keeps the last line aligned with the first.
-        androidx.compose.foundation.layout.Spacer(Modifier.size(52.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.size(45.dp))
     }
     if (free) ColourDialog(if (own != 0) own else value.argb.toInt(), { free = false }) { s.accentOwn.value = it }
 }

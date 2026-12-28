@@ -1073,6 +1073,7 @@
     <string name="w_filtered">filtered</string>
     <string name="w_install">Install</string>
     <string name="w_keypad_text">Opens the keypad</string>
+    <string name="w_listen">Listen</string>
     <string name="w_minutes">minutes</string>
     <string name="w_missed">missed</string>
     <string name="w_missed_none">Nothing missed</string>

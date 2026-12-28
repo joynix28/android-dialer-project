@@ -81,6 +81,17 @@ def find(label, exact=False, lowest=False):
     return max(hits, key=lambda p: p[1]) if lowest else hits[0]
 
 
+def every(label):
+    """Centres of all the controls with exactly this text."""
+    out = []
+    for n in tree():
+        if label in (n.get("text"), n.get("content-desc")):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+            if x2 > x1 and y2 > y1:
+                out.append(((x1 + x2) // 2, (y1 + y2) // 2))
+    return out
+
+
 def front():
     return PKG in sh("dumpsys window | grep mCurrentFocus")
 
@@ -112,6 +123,12 @@ def tab(label, wait=1.2, must=True):
         back()
         if not front():
             launch()
+    # A row of the page can show through the bar, lower than the tab of the same name: the neighbours tell the line.
+    line = find("Favoris" if label != "Favoris" else "Contacts", True, True)
+    spots = [p for p in every(label) if line and abs(p[1] - line[1]) < 12]
+    if spots:
+        sh(f"input tap {spots[-1][0]} {spots[-1][1]}"); time.sleep(wait)
+        return True
     return tap(label, exact=True, wait=wait, must=must, lowest=True)
 
 
@@ -464,7 +481,7 @@ def looks():
     for part in ("Styles", "Couleurs", "Verre et barre", "Texte", "Listes", "Clavier", "Écran d'appel", "Icône"):
         p = find(part, True)
         if not p:
-            sh("input swipe 900 720 300 720 200"); time.sleep(0.8); p = find(part, True)
+            sh("input swipe 900 930 300 930 300"); time.sleep(0.8); p = find(part, True)
         if not p:
             problems.append(f"personalisation: « {part} » not found"); continue
         sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.3); shot("style-" + re.sub(r"\W+", "-", part))

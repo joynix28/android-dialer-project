@@ -233,7 +233,7 @@ class PanelWidget : BaseWidget() {
             Cell(R.drawable.ic_bolt, R.string.shizuku, shizuku, Skin.GREEN, act(ctx, 707, WidgetActions.SHIZUKU)),
             Cell(R.drawable.ic_dialpad, R.string.keypad, false, null, open(ctx, 601, MainActivity.TARGET_KEYPAD)),
             Cell(R.drawable.ic_tab_contacts, R.string.tab_contacts, false, null, open(ctx, 711, MainActivity.TARGET_CONTACTS)),
-            Cell(R.drawable.ic_mic, R.string.recordings, false, null, open(ctx, 712, MainActivity.TARGET_RECORDINGS)),
+            Cell(R.drawable.ic_notes, R.string.w_listen, false, null, open(ctx, 712, MainActivity.TARGET_RECORDINGS)),
         )
         val root = view(ctx, R.layout.w_grid)
         root.removeAllViews(R.id.rows)

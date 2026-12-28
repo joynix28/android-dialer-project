@@ -1,0 +1,11 @@
+# What must be ready before anybody waits for it: the call screen, the main screens and what they are made of.
+# Android compiles these ahead of time, instead of while the phone rings.
+HSPLio/github/joynix28/dialer/ui/**;->**(**)**
+HSPLio/github/joynix28/dialer/telecom/**;->**(**)**
+HSPLio/github/joynix28/dialer/core/**;->**(**)**
+HSPLio/github/joynix28/dialer/data/**;->**(**)**
+HSPLio/github/joynix28/dialer/spam/SpamEngine;->**(**)**
+Lio/github/joynix28/dialer/ui/**;
+Lio/github/joynix28/dialer/telecom/**;
+Lio/github/joynix28/dialer/App;
+Lio/github/joynix28/dialer/Graph;
