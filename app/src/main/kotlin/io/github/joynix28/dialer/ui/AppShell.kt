@@ -231,9 +231,13 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
     }
     val toTop = remember { mutableStateMapOf<Tab, Int>() }
     fun pick(t: Tab) {
-        if (t == tab && t == Tab.PHONE && !pager.isScrollInProgress) keypad.open = !keypad.open
-        else if (t == tab && !pager.isScrollInProgress) toTop[t] = (toTop[t] ?: 0) + 1
-        else scope.launch { go(page(t)) }
+        // Read at the touch itself: what was last drawn may already be a page behind.
+        val here = tabs[pager.currentPage].tab == t && !pager.isScrollInProgress && pager.targetPage == pager.currentPage
+        when {
+            here && t == Tab.PHONE -> keypad.open = !keypad.open
+            here -> toTop[t] = (toTop[t] ?: 0) + 1
+            else -> scope.launch { go(page(t)) }
+        }
     }
     // Back goes to the first tab before it leaves the app.
     BackHandler(enabled = nav.depth == 0 && pager.currentPage != start) { scope.launch { go(start) } }

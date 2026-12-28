@@ -148,7 +148,11 @@ def ai():
     key("AIzaWRONG0000000000"); shot("ai-consent"); tap("J'ai compris", must=False, wait=5); time.sleep(4); shot("ai-refused")
     see("API key not valid")
     key("AIzaTEST0000000000"); time.sleep(6); shot("ai-ready"); see("gemini-3.8-flash")
-    tap("Enregistrer tous les appels", wait=2); tap("J'ai compris", must=False, wait=2) or tap("Accepter", must=False, wait=2); shot("ai-record-all")
+    # The keyboard still stands over the switch: "back" puts it away first.
+    sh("input keyevent 4"); time.sleep(1)
+    if not find("Votre clé", True):
+        settings("Résumé par IA")
+    reach("Enregistrer tous les appels", wait=2); tap("J'ai compris", must=False, wait=2) or tap("Accepter", must=False, wait=2); shot("ai-record-all")
 
 
 def summary():
