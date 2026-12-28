@@ -96,25 +96,6 @@ def main():
             </intent-filter>
         </activity-alias>
 ''')
-    # The picture of the user, which only a rooted phone can put there, see system/RootIcon.kt.
-    out.append('''        <activity-alias
-            android:name="io.github.joynix28.dialer.IconOwn"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_own"
-            android:targetActivity=".ui.MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <!-- Opens nothing. Switched on and off so that the home screen reads the icons again. -->
-        <activity-alias
-            android:name="io.github.joynix28.dialer.IconNudge"
-            android:enabled="false"
-            android:exported="false"
-            android:targetActivity=".ui.MainActivity" />
-''')
     m = open(MANIFEST).read()
     first, last = m.index("        <activity-alias"), max(m.rindex(e) + len(e) for e in ENDS if e in m)
     between = re.sub(r"        (<!-- Opens nothing.*? -->\s*)?<activity-alias[^>]*?(/>|>.*?</activity-alias>)\n", "", m[first:last], flags=re.S).strip()

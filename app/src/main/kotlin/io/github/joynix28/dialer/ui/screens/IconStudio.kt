@@ -66,7 +66,6 @@ import io.github.joynix28.dialer.core.AvatarShape
 import io.github.joynix28.dialer.system.IconDesign
 import io.github.joynix28.dialer.system.IconIdeas
 import io.github.joynix28.dialer.system.OwnIcon
-import io.github.joynix28.dialer.system.RootIcon
 import io.github.joynix28.dialer.system.Symbols
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.Group
@@ -107,7 +106,6 @@ fun IconStudio(nav: Navigator) {
     var bench by rememberSaveable { mutableStateOf(Bench.IDEAS) }
     var name by remember { mutableStateOf(s.iconName.value) }
     var asking by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     val symbols by produceState(emptyList<Symbols.Symbol>()) { value = withContext(Dispatchers.IO) { Symbols.all(ctx) } }
     LaunchedEffect(d) { delay(400); s.iconDesign.value = d.write() }
 
@@ -187,15 +185,6 @@ fun IconStudio(nav: Navigator) {
                     Group(stringResource(R.string.icon_own_name)) {
                         OutlinedTextField(name, { name = it.take(24) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), singleLine = true, placeholder = { Text(stringResource(R.string.app_name)) })
                         Text(stringResource(R.string.icon_own_text), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
-                    }
-                    Group {
-                        NavRow(stringResource(R.string.icon_real), stringResource(R.string.icon_real_text), R.drawable.ic_key, chevron = false, enabled = RootIcon.possible && !busy) {
-                            busy = true
-                            scope.launch {
-                                val done = withContext(Dispatchers.IO) { RootIcon.place(ctx, d) }
-                                busy = false; messages.show(ctx.getString(if (done) R.string.icon_real_done else R.string.icon_real_no))
-                            }
-                        }
                     }
                 }
             }

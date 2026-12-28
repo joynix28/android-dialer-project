@@ -602,7 +602,6 @@ private fun ColumnScope.IconPart(nav: Navigator) {
     val messages = LocalMessages.current
     val nowLogo by s.launcherLogo.flow.collectAsStateWithLifecycle()
     val nowColour by s.launcherIcon.flow.collectAsStateWithLifecycle()
-    val official by s.iconOfficial.flow.collectAsStateWithLifecycle()
     var logo by remember { mutableStateOf(nowLogo) }
     var colour by remember { mutableStateOf(nowColour) }
 
@@ -618,7 +617,7 @@ private fun ColumnScope.IconPart(nav: Navigator) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             art(logo, colour, 84.dp)
             Button(
-                enabled = official || logo != nowLogo || colour != nowColour, modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                enabled = logo != nowLogo || colour != nowColour, modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                 onClick = { if (Launcher.set(ctx, logo, colour)) messages.show(ctx.getString(R.string.icon_changed)) },
             ) { Text(stringResource(R.string.icon_use), textAlign = TextAlign.Center) }
         }

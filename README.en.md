@@ -64,7 +64,6 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Wallpaper colours | Android 12 (API 31) | Nothing |
 | Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
 | Icon studio | Android 9 (API 28) | A home screen that accepts shortcuts |
-| Your own icon in place of the real one (experimental) | Android 14 (API 34) | A rooted phone |
 | Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
 | Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
 | Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |

@@ -158,8 +158,6 @@ class Settings(context: Context) {
     val updateTold = text("update_told", "")
     /** What the user made in the studio, see system/OwnIcon.kt. */
     val iconDesign = text("icon_design", "")
-    /** It took the place of the icon of the app itself: rooted phones only. */
-    val iconOfficial = bool("icon_official", false)
     val iconName = text("icon_name", "")
     val widgetLook = enum("widget_look", WidgetLook.AUTO)
     /** Percent. */

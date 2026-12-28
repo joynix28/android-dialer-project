@@ -18,29 +18,17 @@ object Launcher {
     /** Blocking for a moment. @return false when it is already this one, or refused. */
     fun set(ctx: Context, l: LauncherLogo, c: LauncherIcon): Boolean = runCatching {
         val s = Graph.settings
-        if (s.launcherLogo.value == l && s.launcherIcon.value == c && !s.iconOfficial.value) return false
+        if (s.launcherLogo.value == l && s.launcherIcon.value == c) return false
         open(ctx, entry(ctx, l, c))
-        s.launcherLogo.value = l; s.launcherIcon.value = c; s.iconOfficial.value = false
+        s.launcherLogo.value = l; s.launcherIcon.value = c
     }.isSuccess
-
-    /** The one that shows the user's picture, once it is in place, see RootIcon. */
-    fun setOwn(ctx: Context): Boolean = runCatching {
-        open(ctx, own(ctx))
-        val pm = ctx.packageManager
-        val nudge = ComponentName(ctx.packageName, "io.github.joynix28.dialer.IconNudge")
-        val on = pm.getComponentEnabledSetting(nudge) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        pm.setComponentEnabledSetting(nudge, if (on) PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-        Graph.settings.iconOfficial.value = true
-    }.isSuccess
-
-    private fun own(ctx: Context) = ComponentName(ctx.packageName, "io.github.joynix28.dialer.IconOwn")
 
     private fun open(ctx: Context, new: ComponentName) {
         val pm = ctx.packageManager
         // The new one first: there is always a way in.
         pm.setComponentEnabledSetting(new, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
         val first = entry(ctx, LauncherLogo.DISC, LauncherIcon.GREEN)
-        for (e in LauncherLogo.entries.flatMap { l -> LauncherIcon.entries.map { entry(ctx, l, it) } } + own(ctx)) {
+        for (e in LauncherLogo.entries.flatMap { l -> LauncherIcon.entries.map { entry(ctx, l, it) } }) {
             // There are many: only those that are open are closed. The first one is open without having been asked to.
             val open = when (pm.getComponentEnabledSetting(e)) { PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true; PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> e == first; else -> false }
             if (open && e != new) pm.setComponentEnabledSetting(e, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)

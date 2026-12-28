@@ -542,10 +542,6 @@
     <string name="icon_picture_choose">Choisir une image</string>
     <string name="icon_plain">La même couleur partout</string>
     <string name="icon_random">Au hasard</string>
-    <string name="icon_real">Remplacer la vraie icône de l\'appli</string>
-    <string name="icon_real_done">C\'est maintenant l\'icône de l\'appli. L\'écran d\'accueil peut mettre quelques secondes.</string>
-    <string name="icon_real_no">Le root n\'a pas répondu ou a refusé</string>
-    <string name="icon_real_text">Téléphone rooté uniquement, Android 14 ou plus récent. Android le refuse à Shizuku.</string>
     <string name="icon_search">Chat, étoile, voiture…</string>
     <string name="icon_size">Taille du dessin</string>
     <string name="icon_snow">Neige</string>

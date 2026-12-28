@@ -542,10 +542,6 @@
     <string name="icon_picture_choose">اختيار صورة</string>
     <string name="icon_plain">اللون نفسه في كل مكان</string>
     <string name="icon_random">عشوائي</string>
-    <string name="icon_real">استبدال أيقونة التطبيق الأصلية</string>
-    <string name="icon_real_done">هذه الآن أيقونة التطبيق. قد تحتاج الشاشة الرئيسية بضع ثوانٍ.</string>
-    <string name="icon_real_no">لم يستجب الروت أو رفض</string>
-    <string name="icon_real_text">للهواتف ذات صلاحية الروت فقط، أندرويد 14 أو أحدث. لا يسمح أندرويد بذلك عبر Shizuku.</string>
     <string name="icon_search">قطة، نجمة، سيارة…</string>
     <string name="icon_size">حجم الرسم</string>
     <string name="icon_snow">ثلج</string>

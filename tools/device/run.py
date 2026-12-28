@@ -482,7 +482,7 @@ def outgoing():
 
 
 def icons():
-    """The icon of the app: another logo in another colour, then one of the user's own beside it, then in its place as root."""
+    """The icon of the app: another logo in another colour, then one of the user's own beside it."""
     def page():
         settings("Personnaliser"); time.sleep(1)
         for _ in range(4):
@@ -516,21 +516,6 @@ def icons():
     n = len(re.findall(r"id=own_icon", sh("dumpsys shortcut"))); print("  pinned:", n)
     if not n: problems.append("the icon of one's own was not placed")
     launch(); page(); tap("Atelier d'icônes", wait=3); tap("Au hasard", must=False, wait=2); shot("studio-random"); tap("Ajouter à l'écran d'accueil", exact=True, wait=3); shot("studio-changed"); sh("input keyevent 3"); time.sleep(3); shot("icon-home-2")
-    # In the place of the icon of the app. This machine's su does not serve apps: the app draws and asks, then the same words are said as root.
-    launch(); page(); tap("Atelier d'icônes", wait=3); tap("Couleurs", exact=True, wait=2); reach("Remplacer la vraie icône", exact=False, wait=5, must=False); shot("icon-root-asked")
-    text = open(f"{HERE}/../../app/src/main/kotlin/io/github/joynix28/dialer/system/RootIcon.kt").read()
-    words = [w for w in re.findall(r'"((?:cp|chmod|chcon|cmd|rm|echo) [^"]*)"', text)]
-    line = " && ".join(words).replace("$TEMP", "/data/local/tmp/yad_own_icon.png").replace("$picture", f"/data/user/0/{PKG}/files/official_icon.png").replace("$pkg", PKG).replace("$user", "0")
-    print("  the picture:", sh(f"ls -lZ /data/user/0/{PKG}/files/official_icon.png 2>&1").strip()); sh("logcat -c")
-    said = sh(f"( {line} ) 2>&1", timeout=90).strip(); print("  as root:", said)
-    if "in-place" not in said:
-        print("  system:", sh("logcat -d | grep -iE 'overlay|idmap|avc' | tail -15"))
-        print("  without a name:", sh("( " + line.replace("--target-name OwnIcon ", "") + " ) 2>&1", timeout=90).strip())
-        print("  a colour:", sh(f"( cmd overlay fabricate --target {PKG} --target-name OwnIcon --name own_icon {PKG}:drawable/launcher_own color 0xffff0000 && cmd overlay enable --user 0 com.android.shell:own_icon && echo yes ) 2>&1").strip())
-    print("  mapped:", sh("cmd overlay dump com.android.shell:own_icon 2>&1 | head -30")); print("  overlay:", sh("cmd overlay list | grep own_icon").strip())
-    if "in-place" not in said: problems.append("the overlay was refused: " + said[-300:])
-    sh(f"pm enable {PKG}/io.github.joynix28.dialer.IconOwn; pm disable {PKG}/io.github.joynix28.dialer.IconHandsetBlue"); time.sleep(4); print("  starts:", starts()); drawer("icon-drawer-root")
-    sh(f"pm enable {PKG}/io.github.joynix28.dialer.IconHandsetBlue; pm disable {PKG}/io.github.joynix28.dialer.IconOwn")
 
 
 def update():

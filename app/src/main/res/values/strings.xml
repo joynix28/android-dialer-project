@@ -542,10 +542,6 @@
     <string name="icon_picture_choose">Choose a picture</string>
     <string name="icon_plain">The same colour everywhere</string>
     <string name="icon_random">Surprise me</string>
-    <string name="icon_real">Replace the app\'s real icon</string>
-    <string name="icon_real_done">This is now the icon of the app. The home screen may take a few seconds.</string>
-    <string name="icon_real_no">Root did not answer, or refused</string>
-    <string name="icon_real_text">Rooted phones only, Android 14 or later. Android refuses this to Shizuku.</string>
     <string name="icon_search">Cat, star, car…</string>
     <string name="icon_size">Size of the drawing</string>
     <string name="icon_snow">Snow</string>

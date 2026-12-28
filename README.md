@@ -64,7 +64,6 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 | Couleurs du fond d'écran | Android 12 (API 31) | Rien |
 | Icône : 12 logos, 10 couleurs | Android 9 (API 28) | Rien |
 | Atelier d'icônes | Android 9 (API 28) | Un écran d'accueil qui accepte les raccourcis |
-| Remplacer la vraie icône par la vôtre (expérimental) | Android 14 (API 34) | Un téléphone rooté |
 | Mise à jour depuis l'appli | Android 9 (API 28), sans question dès Android 12 (API 31) | Autoriser l'appli à installer ses mises à jour |
 | Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
 | Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |

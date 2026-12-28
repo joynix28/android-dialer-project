@@ -27,7 +27,6 @@ class BootReceiver : BroadcastReceiver() {
                 ShizukuWatch.schedule(context)
                 ShizukuWatch.soon(context, if (intent.action == Intent.ACTION_BOOT_COMPLETED) 4 else 1)
                 DeadMode.refresh(context)
-                RootIcon.again(context)
             } finally {
                 pending.finish()
             }

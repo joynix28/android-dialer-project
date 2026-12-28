@@ -1487,23 +1487,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name="io.github.joynix28.dialer.IconOwn"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_own"
-            android:targetActivity=".ui.MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <!-- Opens nothing. Switched on and off so that the home screen reads the icons again. -->
-        <activity-alias
-            android:name="io.github.joynix28.dialer.IconNudge"
-            android:enabled="false"
-            android:exported="false"
-            android:targetActivity=".ui.MainActivity" />
 
         <activity
             android:name=".ui.ShizukuCheckActivity"

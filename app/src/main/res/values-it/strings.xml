@@ -542,10 +542,6 @@
     <string name="icon_picture_choose">Scegli un\'immagine</string>
     <string name="icon_plain">Lo stesso colore ovunque</string>
     <string name="icon_random">A caso</string>
-    <string name="icon_real">Sostituisci la vera icona dell\'app</string>
-    <string name="icon_real_done">Ora è l\'icona dell\'app. La schermata Home può impiegare qualche secondo.</string>
-    <string name="icon_real_no">Il root non ha risposto o ha rifiutato</string>
-    <string name="icon_real_text">Solo telefoni con root, Android 14 o successivo. Android non lo concede a Shizuku.</string>
     <string name="icon_search">Gatto, stella, auto…</string>
     <string name="icon_size">Dimensione del disegno</string>
     <string name="icon_snow">Neve</string>

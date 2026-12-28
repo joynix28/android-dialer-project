@@ -542,10 +542,6 @@
     <string name="icon_picture_choose">Escolher uma imagem</string>
     <string name="icon_plain">A mesma cor em todo o lado</string>
     <string name="icon_random">Ao acaso</string>
-    <string name="icon_real">Substituir o ícone real da aplicação</string>
-    <string name="icon_real_done">É agora o ícone da aplicação. O ecrã principal pode demorar uns segundos.</string>
-    <string name="icon_real_no">O root não respondeu ou recusou</string>
-    <string name="icon_real_text">Só telefones com root, Android 14 ou mais recente. O Android recusa isto ao Shizuku.</string>
     <string name="icon_search">Gato, estrela, carro…</string>
     <string name="icon_size">Tamanho do desenho</string>
     <string name="icon_snow">Neve</string>

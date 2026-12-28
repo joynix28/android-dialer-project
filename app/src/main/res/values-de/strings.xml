@@ -542,10 +542,6 @@
     <string name="icon_picture_choose">Bild wählen</string>
     <string name="icon_plain">Überall dieselbe Farbe</string>
     <string name="icon_random">Zufall</string>
-    <string name="icon_real">Das echte Symbol der App ersetzen</string>
-    <string name="icon_real_done">Das ist jetzt das Symbol der App. Der Startbildschirm braucht evtl. einige Sekunden.</string>
-    <string name="icon_real_no">Root hat nicht geantwortet oder abgelehnt</string>
-    <string name="icon_real_text">Nur gerootete Telefone, ab Android 14. Shizuku erlaubt Android das nicht.</string>
     <string name="icon_search">Katze, Stern, Auto…</string>
     <string name="icon_size">Größe des Motivs</string>
     <string name="icon_snow">Schnee</string>

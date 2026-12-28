@@ -93,7 +93,12 @@ android {
 }
 
 androidComponents {
-    onVariants(selector().withBuildType("beta")) { v -> v.outputs.forEach { it.versionName.set(betaVersion) } }
+    onVariants(selector().withBuildType("beta")) { v -> 
+        // Each beta counts higher than the one before, or the app would not take it for an update: 1.7.0-beta2 is 1070002.
+        val (a, b, c, n) = Regex("""(\d+)\.(\d+)\.(\d+)-beta(\d+)""").matchEntire(betaVersion)!!.destructured
+        val code = (a.toInt() * 10000 + b.toInt() * 100 + c.toInt()) * 100 + n.toInt()
+        v.outputs.forEach { it.versionName.set(betaVersion); it.versionCode.set(code) }
+    }
 }
 
 dependencies {
