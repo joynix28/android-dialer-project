@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. Written by tools/icons/launcher.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M29.00,54.00a25,25 0 1,0 50,0a25,25 0 1,0 -50,0ZM36.01,45.75a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM42.81,39.30a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM52.02,37.59a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM60.68,41.18a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM65.99,48.90a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM66.24,58.27a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM61.34,66.26a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM52.88,70.30a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM43.59,69.07a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM36.46,62.99a3.7,3.7 0 1,0 7.4,0a3.7,3.7 0 1,0 -7.4,0ZM47.00,54.00a7,7 0 1,0 14,0a7,7 0 1,0 -14,0Z" />
+</vector>
