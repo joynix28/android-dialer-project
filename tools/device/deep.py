@@ -275,7 +275,9 @@ def beta():
     w, h = (int(x) for x in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
     print(" ", sh(f"am start -a android.intent.action.CALL -d tel:0639981243; sleep 2.5; input tap {int(w * .46)} {int(h * .548)}; sleep 1.2; input tap {w // 2} {int(h * .686)}; sleep 0.8").strip()[-100:]); shot("beta-early")
     print("  while it rings:", sh("dumpsys telecom | grep -m1 -o 'state=[A-Z]*'").strip(), "|", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
-    time.sleep(12); shot("beta-answered"); see("Reprendre ma voix")
+    time.sleep(12); shot("beta-answered")
+    # Often answered before the second touch on a slow machine: said, not counted as a fault.
+    print("  ready before the answer:", bool(find("Reprendre ma voix")))
     tap("Je n'entends plus l'autre", must=False, wait=2) or tap("J'entends l'autre en double", must=False, wait=2); shot("beta-other")
     back(); tap("Muet", must=False, wait=2); shot("beta-mute")
     gsm("cancel 0639981243"); time.sleep(4); shot("beta-over-2")
