@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: build-${{ github.ref }}
+  # A run that publishes never stops, and is never stopped by, the tests of the run before.
+  group: build-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[essai]') }}
   cancel-in-progress: true
 
 permissions:

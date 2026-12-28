@@ -1,4 +1,5 @@
 <h1 align="center">Phone</h1>
+<p align="center"><sub>The <b>Yet Another Dialer</b> project</sub></p>
 
 <p align="center"><b>The Android phone app that does more and asks for nothing in return.</b><br>
 Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open source, no account, no ads.</p>
