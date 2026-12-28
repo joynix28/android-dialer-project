@@ -291,7 +291,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, ai, summary, assistant, contacts, copies, relay, report, beta)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in (beta,) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
+    for part in (shizuku, beta) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
         print("==", part.__name__, flush=True)
         try:
             part()
