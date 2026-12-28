@@ -10,14 +10,16 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds
 import android.provider.Settings
 import io.github.joynix28.dialer.core.Journal
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Contacts in and out: what Google keeps for the accounts of this phone, and one .vcf file with
@@ -88,7 +90,34 @@ class Transfer(private val ctx: Context, private val contacts: Contacts) {
      * Writes every Google contact a second time, in the phone's own memory: they stay when the account
      * leaves. Can be asked again, those already there are left alone. The lists go on showing each person once.
      */
-    suspend fun copyToPhone(progress: (Int, Int) -> Unit): Copied = withContext(Dispatchers.IO) {
+    suspend fun copyToPhone(progress: (Int, Int) -> Unit): Copied {
+        val was = online() ?: return copy(progress)
+        // This phone refuses contacts in its own memory while an online account is the place for new ones.
+        val helper = io.github.joynix28.dialer.system.Health.helper(ctx) ?: return copy(progress)
+        val held = io.github.joynix28.dialer.Graph.settings.heldPlace
+        held.value = was
+        val said = withContext(Dispatchers.IO) { runCatching { helper.setUp("contacts-phone") }.getOrElse { it.message.orEmpty() } }
+        Journal.add("contacts", "place opened: " + said.ifEmpty { "yes" })
+        return try { copy(progress) } finally { withContext(NonCancellable) { giveBack() } }
+    }
+
+    /** The place for new contacts as the user had it. Also called at start, in case the app was stopped on the way. */
+    suspend fun giveBack() {
+        val held = io.github.joynix28.dialer.Graph.settings.heldPlace
+        if (held.value.isEmpty()) return
+        val helper = io.github.joynix28.dialer.system.Health.helper(ctx) ?: return
+        val said = withContext(Dispatchers.IO) { runCatching { helper.setUp("contacts-back:" + held.value) }.getOrElse { it.message ?: "error" } }
+        Journal.add("contacts", "place given back: " + said.ifEmpty { "yes" })
+        if (said.isEmpty()) held.value = ""
+    }
+
+    /** The online account Android puts new contacts in, null when it is the phone or nobody chose. */
+    private fun online(): String? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) null else runCatching {
+        val d = ContactsContract.RawContacts.DefaultAccount.getDefaultAccountForNewContacts(resolver)
+        d.account?.takeIf { d.state != ContactsContract.RawContacts.DefaultAccount.DefaultAccountAndState.DEFAULT_ACCOUNT_STATE_LOCAL }?.let { "${d.state}:${it.name}:${it.type}" }
+    }.getOrNull()
+
+    private suspend fun copy(progress: (Int, Int) -> Unit): Copied = withContext(Dispatchers.IO) {
         val (google, phone) = held()
         val twins = twinsOf(phone)
         val todo = google.filter { it !in twins }

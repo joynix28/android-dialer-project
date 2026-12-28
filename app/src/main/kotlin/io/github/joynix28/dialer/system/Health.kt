@@ -84,11 +84,16 @@ object Health {
     /** Items of [checks] that one press can settle. */
     fun quick(checks: List<Check>): List<Item> = checks.filter { it.status != Status.OK && it.item in grants && (it.item != Item.AUTOSTART || Device.isXiaomi) }.map { it.item }
 
+    /** The part of the app that Shizuku runs, null when it does not. */
+    suspend fun helper(ctx: Context): dev.lyo.callrec.aidl.IRecorderService? {
+        if (ShizukuWatch.state(ctx, 1_500) != ShizukuWatch.State.READY) return null
+        Graph.recorder.shizuku.recompute()
+        return withTimeoutOrNull(6_000) { Graph.recorder.shizuku.service.first { it != null } }
+    }
+
     /** Grants [items] one after the other through Shizuku. @return those the system refused. */
     suspend fun grant(ctx: Context, items: List<Item>): List<Item> = withContext(Dispatchers.IO) {
-        if (ShizukuWatch.state(ctx, 1_500) != ShizukuWatch.State.READY) return@withContext items
-        Graph.recorder.shizuku.recompute()
-        val s = withTimeoutOrNull(6_000) { Graph.recorder.shizuku.service.first { it != null } } ?: return@withContext items
+        val s = helper(ctx) ?: return@withContext items
         items.filter { i ->
             val said = runCatching { s.setUp(grants.getValue(i)) }.getOrElse { it.javaClass.simpleName + " " + it.message }
             Journal.add("setup", "$i: " + said.ifEmpty { "granted" })

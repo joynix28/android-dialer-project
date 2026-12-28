@@ -93,14 +93,14 @@ def contacts():
     if "Atelier" not in sh("content query --uri content://com.android.contacts/data --projection data1 --where \"mimetype='vnd.android.cursor.item/organization'\""):
         problems.append("changing a contact did not work")
     settings("Gérer les contacts"); time.sleep(1); shot("transfer")
-    tap("Importer un fichier", exact=True, wait=3)
+    reach("Importer un fichier", wait=3)
     if not tap("contacts.vcf", must=False, tries=2, wait=5):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=5)
     shot("vcf-imported")
     rows = sh("content query --uri content://com.android.contacts/raw_contacts --projection display_name:account_type")
     if "Camille" not in rows:
         problems.append("importing a .vcf did not work on a phone with a Google account")
-    tap("Importer", exact=True, wait=6, must=False); shot("google-import")
+    settings("Gérer les contacts"); tap("Importer", exact=True, wait=6, must=False); shot("google-import")
     sh("rm -f /sdcard/Download/contacts-*.vcf")
     tap("Enregistrer", exact=True, wait=3); tap("SAVE", must=False, wait=6) or tap("Save", must=False, wait=6); shot("exported")
     name = sh("ls /sdcard/Download/ | grep '^contacts-' | head -1").strip()
@@ -120,6 +120,9 @@ def copies():
     tap("Copier", exact=True, wait=8, must=False, lowest=True); shot("copy-after")
     rows = sh("content query --uri content://com.android.contacts/raw_contacts --projection account_type:display_name")
     print(f"  rows: {before} before, {rows.count('Row:')} after; in the phone: {rows.count('account_type=NULL')}")
+    if "account_type=NULL" not in rows:
+        problems.append("the Google contacts were not copied to the phone")
+    print("  place for new contacts:", sh("content call --uri content://com.android.contacts --method getDefaultAccountForNewContacts").strip()[-200:])
     launch(); tab("Contacts", must=False); time.sleep(2); shot("copy-list"); print("  Zelda is shown", len(run.every("Zelda")), "time(s)")
 
 

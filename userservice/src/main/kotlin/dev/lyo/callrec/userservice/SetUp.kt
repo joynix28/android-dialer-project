@@ -26,8 +26,21 @@ internal object SetUp {
         "autostart" -> op("10008")
         "battery" -> run("cmd", "deviceidle", "whitelist", "+$APP").let { if ("Added" in it) "" else it } + op("RUN_ANY_IN_BACKGROUND")
         "permissions" -> permissions.map { run("pm", "grant", APP, "android.permission.$it") }.firstOrNull { it.isNotBlank() }.orEmpty()
-        else -> "unknown"
+        // Android 16 and later: while contacts are copied to the phone, new ones may go there.
+        "contacts-phone" -> place("2")
+        else -> if (what.startsWith("contacts-back:")) back(what.removePrefix("contacts-back:")) else "unknown"
     }
+
+    /** The account that was there before: "3:somebody@gmail.com:com.google". */
+    private fun back(was: String): String {
+        val (state, name, type) = was.split(':').takeIf { it.size == 3 } ?: return "malformed"
+        if (state !in listOf("1", "2", "3", "4")) return "malformed"
+        return if (name.isEmpty()) place(state) else place(state, "--extra", "account_name:s:$name", "--extra", "account_type:s:$type")
+    }
+
+    private fun place(state: String, vararg account: String): String =
+        run("content", "call", "--uri", "content://com.android.contacts", "--method", "setDefaultAccountForNewContacts", "--extra", "key_default_account_state:i:$state", *account)
+            .let { if ("Error" in it || "Exception" in it) it else "" }
 
     /** "allow", "deny", "default"… or "" when this system has no such switch. */
     fun restricted(): String {

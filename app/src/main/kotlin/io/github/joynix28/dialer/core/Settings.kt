@@ -294,6 +294,8 @@ class Settings(context: Context) {
     val assistantOpenMic = bool("assistant_open_mic", false)
     /** Call volume to give back if the app was stopped while the assistant held it down; -1: nothing to give back. */
     val heldVolume = int("held_volume", -1)
+    /** Account for new contacts to put back after a copy to the phone, see Transfer. */
+    val heldPlace = text("held_place", "")
     /** System version on which the user said the restricted settings are allowed: Android does not tell the app. */
     val restrictedDone = text("restricted_done", "")
 
@@ -327,7 +329,7 @@ class Settings(context: Context) {
     private companion object {
         /** Consent and first-run flags must be given again on a new phone. */
         val notExported = setOf(
-            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
+            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Addresses that only mean something on this phone.
             "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )

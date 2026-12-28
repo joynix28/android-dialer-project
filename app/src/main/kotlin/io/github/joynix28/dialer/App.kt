@@ -61,6 +61,7 @@ class App : Application() {
         Graph.scope.launch(Dispatchers.IO) {
             delay(5_000)
             Graph.assistant.recover()
+            runCatching { Graph.transfer.giveBack() }
             ListUpdateJob.schedule(this@App)
             Shortcuts.publish(this@App)
             if (Graph.settings.deadMode.value) DeadMode.refresh(this@App)

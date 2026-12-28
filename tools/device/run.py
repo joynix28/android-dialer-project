@@ -520,7 +520,7 @@ def ease():
         sh(f"input motionevent MOVE {r} {y}"); time.sleep(2); shot("bar-far")
         sh(f"input motionevent UP {r} {y}"); time.sleep(2); see("Rechercher un réglage"); shot("bar-left")
         # Touching the tab one is already on still opens and closes the keypad.
-        tab("Appels", must=False, wait=5); up = bool(find("Nom ou numéro")); tab("Appels", must=False, wait=4)
+        tab("Appels", must=False, wait=5); up = bool(find("Nom ou numéro")); shot("again-1"); tab("Appels", must=False, wait=4); shot("again-2")
         if bool(find("Nom ou numéro")) == up:
             problems.append("touching Appels again no longer moves the keypad")
     # The same person in two places: one row, both sources.

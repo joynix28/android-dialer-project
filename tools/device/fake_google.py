@@ -5,7 +5,7 @@
 Usage: fake_google.py <certificate> <private key> <log file>
 Keys holding "WRONG" are refused in Google's own words. Every request is written down, without its sound.
 """
-import base64, http.server, json, math, ssl, struct, sys, time
+import base64, http.server, json, math, ssl, struct, sys, time, subprocess
 
 CERT, KEY, LOG = sys.argv[1:4]
 SUMMARY = {
@@ -73,7 +73,15 @@ class Google(http.server.BaseHTTPRequestHandler):
         self.reply(200, {"candidates": [{"content": {"parts": [answer]}, "finishReason": "STOP"}]})
 
 
-server = http.server.ThreadingHTTPServer(("0.0.0.0", 443), Google)
+for left in range(5, -1, -1):
+    try:
+        server = http.server.ThreadingHTTPServer(("0.0.0.0", 443), Google)
+        break
+    except OSError:
+        if not left:
+            raise
+        # A web server the runner came with. This machine is thrown away after the test.
+        subprocess.run(["fuser", "-k", "443/tcp"]); time.sleep(1)
 tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 tls.load_cert_chain(CERT, KEY)
 server.socket = tls.wrap_socket(server.socket, server_side=True)
