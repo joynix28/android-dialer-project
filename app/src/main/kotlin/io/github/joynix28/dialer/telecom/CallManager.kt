@@ -258,19 +258,19 @@ object CallManager {
         // The assistant writes everything down by itself.
         if (t.recordingChecked || c.emergency || Graph.assistant.ui.value.active) return
         t.recordingChecked = true
-        if (Graph.recorder.shouldRecord(c.number, c.caller != null, Graph.sims.countryIso)) startRecording(c)
+        if (Graph.recorder.shouldRecord(c.number, c.caller != null, Graph.sims.countryIso)) startRecording(c, auto = true)
     }
 
-    private fun startRecording(c: UiCall) {
+    private fun startRecording(c: UiCall, auto: Boolean = false) {
         recordedId = c.id
-        Graph.recorder.start(RecordedCall(c.number, c.name, c.incoming))
+        Graph.recorder.start(RecordedCall(c.number, c.name, c.incoming), auto)
     }
 
-    private fun stopRecording() {
+    private fun stopRecording(byHand: Boolean = false) {
         if (recordedId == null && !Graph.recorder.ui.value.busy) return
         recordedId = null
         recordingForSummary = false
-        Graph.recorder.stop(_summaryWanted.value)
+        Graph.recorder.stop(_summaryWanted.value, byHand)
         _summaryWanted.value = false
     }
 
@@ -286,7 +286,7 @@ object CallManager {
     }
 
     fun toggleRecording() {
-        if (Graph.recorder.ui.value.busy) stopRecording()
+        if (Graph.recorder.ui.value.busy) stopRecording(byHand = true)
         else _ui.value.calls.firstOrNull { it.phase == CallPhase.ACTIVE && !it.emergency }?.let { startRecording(it) }
     }
 

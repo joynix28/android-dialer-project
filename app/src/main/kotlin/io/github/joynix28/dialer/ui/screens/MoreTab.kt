@@ -326,7 +326,7 @@ private val index: List<Pair<Int, Dest>> = listOf(
     ),
     Dest.SET_RING to listOf(R.string.ring_contacts, R.string.ring_favourites, R.string.ring_unknown, R.string.ring_suspicious, R.string.ring_rise, R.string.ring_vibration, R.string.flash_ring, R.string.speak_caller),
     Dest.SET_REPLIES to listOf(R.string.quick_replies, R.string.reply_at_once, R.string.remind_delays, R.string.remind_tell),
-    Dest.SET_RECORDING to listOf(R.string.record_when, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.adb_title),
+    Dest.SET_RECORDING to listOf(R.string.record_when, R.string.slip, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.adb_title),
     Dest.SET_AI to listOf(R.string.ai_auto, R.string.ai_your_key, R.string.ai_services, R.string.ai_add),
     Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto, R.string.assistant_pace, R.string.assistant_beep),
     Dest.DEAD to listOf(R.string.dead_mode, R.string.dead_reply, R.string.dead_tile),

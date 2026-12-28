@@ -1,0 +1,3 @@
+- An automatic recording stopped within the first 3 seconds is not kept. The delay can be changed.
+- Fixed: a recording stopped while starting could go on.
+- The changed voice and recording work better together.

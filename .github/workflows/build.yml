@@ -390,7 +390,7 @@ jobs:
     needs: apk
     if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'beta')
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 80
     continue-on-error: true
     permissions:
       contents: write # adds the pictures to the "latest build" release

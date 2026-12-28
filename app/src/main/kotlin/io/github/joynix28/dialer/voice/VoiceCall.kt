@@ -15,6 +15,7 @@ import io.github.joynix28.dialer.recording.CallTap
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
+import io.github.joynix28.dialer.telecom.CallsUi
 import io.github.joynix28.dialer.telecom.RouteKind
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -69,7 +70,7 @@ internal object VoiceCall {
     private var job: Job? = null
 
     /** Main thread. */
-    fun start(ctx: Context) { out.clear(); again = false; CallManager.silent = CallManager.ui.value.audio.muted; go(ctx) }
+    fun start(ctx: Context) { if (!fits(CallManager.ui.value)) return; out.clear(); again = false; CallManager.silent = CallManager.ui.value.audio.muted; go(ctx) }
 
     fun listen() { if (_now.value.state == State.WAITING && trial.value == 0) wanted.value = true }
 
@@ -293,6 +294,9 @@ internal object VoiceCall {
         }
     }
 
+    /** One call, and not an emergency: with two, nobody could tell who hears which voice. */
+    fun fits(u: CallsUi): Boolean { val c = u.primary; return c != null && (c.phase == CallPhase.ACTIVE || c.phase == CallPhase.DIALING) && u.calls.size == 1 && !c.emergency }
+
     /** The end of the call, a second one or the assistant: the line goes back at once. */
-    suspend fun follow(ctx: Context) = CallManager.ui.map { u -> val c = u.primary; c != null && (c.phase == CallPhase.ACTIVE || c.phase == CallPhase.DIALING) && u.calls.size == 1 && !c.emergency }.distinctUntilChanged().collectLatest { ok -> if (!ok) { delay(50); if (busy.value || _now.value.state != State.OFF) withContext(Dispatchers.Main) { stop() }; delay(1_500); if (!busy.value) recover(ctx) } }
+    suspend fun follow(ctx: Context) = CallManager.ui.map(::fits).distinctUntilChanged().collectLatest { ok -> if (!ok) { delay(50); if (busy.value || _now.value.state != State.OFF) withContext(Dispatchers.Main) { stop() }; delay(1_500); if (!busy.value) recover(ctx) } }
 }

@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer
 
 import io.github.joynix28.dialer.recording.CallTap
+import io.github.joynix28.dialer.recording.Slip
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -39,6 +40,14 @@ class CallTapTest {
         val s = ByteArray(4)
         CallTap.replace(s, 4, CallTap.BOTH, channels = 2)
         assertArrayEquals(intArrayOf(200, -200), samples(s))
+    }
+
+    @Test fun `an automatic recording stopped at once is taken back`() {
+        assertEquals(true, Slip.drops(2_900, 3))
+        assertEquals(false, Slip.drops(3_000, 3))
+        assertEquals(true, Slip.drops(0, 1))
+        assertEquals(false, Slip.drops(0, 0))
+        assertEquals(true, 3 in Slip.choices)
     }
 
     @Test fun `nobody recording does not make the next one late`() {

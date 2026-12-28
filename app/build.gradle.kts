@@ -13,7 +13,7 @@ val keystore = Properties().apply {
 }
 
 // The CI publishes it as soon as it is new, like versionName below.
-val betaVersion = "1.6.0-beta4"
+val betaVersion = "1.6.1-beta1"
 
 android {
     namespace = "io.github.joynix28.dialer"
@@ -24,9 +24,9 @@ android {
         applicationId = "io.github.joynix28.phone"
         minSdk = 28
         targetSdk = 36
-        // 1.6.0 is 10600: written here, not given by the CI, so that anybody building this version gets the same.
-        versionCode = 10600
-        versionName = "1.6.0"
+        // 1.6.1 is 10601: written here, not given by the CI, so that anybody building this version gets the same.
+        versionCode = 10601
+        versionName = "1.6.1"
     }
 
     signingConfigs {

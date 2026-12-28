@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Smart recorder. Combines a hard-coded fallback ladder with an in-call live
@@ -122,8 +123,12 @@ class RecorderController(
      * subscribes to [state] / [levels].
      */
     fun start(callId: String, voiceMemo: Boolean = false) {
-        scope.launch { startInternal(callId, voiceMemo) }
+        // Here and not in the coroutine: a stop that comes first must win.
+        stopping = false
+        startJob = scope.launch { startInternal(callId, voiceMemo) }
     }
+
+    private var startJob: Job? = null
 
     private suspend fun startInternal(callId: String, voiceMemo: Boolean) {
         if (activeOutcome != null) { L.w("Recorder", "start() while already active — ignored"); return }
@@ -133,7 +138,6 @@ class RecorderController(
             _state.value = RecordingState.Failed(tr(R.string.rec_err_not_connected))
             return
         }
-        stopping = false
         // Voice-memo mode is mic-only by design: no call → no remote-side
         // audio path → dual/voicecall strategies will all fall through to
         // SingleMic anyway, just slower and with a misleading "downlink
@@ -209,7 +213,7 @@ class RecorderController(
                     when (verdict) {
                         Verdict.Audible -> {
                             L.i("Recorder", "${strategy.name} AUDIBLE — adopting (uplink=${uplinkMeter?.lastRms} dn=${downlinkMeter?.lastRms})")
-                            if (mutateCache) {
+                            if (mutateCache && !CallTap.on) {
                                 capabilities.update {
                                     it.copy(
                                         preferredStrategy = strategy,
@@ -503,7 +507,9 @@ class RecorderController(
             )
             if (up.isAudible) upSeen = true
             if (dn != null && dn.isAudible) dnSeen = true
-            val proven = if (strategy.isDual) upSeen && dnSeen else upSeen
+            // A changed voice: what goes into the file comes from the line itself, however quiet. The capture only has to run.
+            val fed = CallTap.on && up.totalFrames > sampleRate / 4 && (dn == null || dn.totalFrames > 0)
+            val proven = fed || if (strategy.isDual) upSeen && dnSeen else upSeen
             if (proven) {
                 startWatchdog()
                 return Verdict.Audible
@@ -556,6 +562,8 @@ class RecorderController(
      */
     suspend fun stop(): Outcome? {
         stopping = true
+        // Still opening a source: it notices within a moment. Left alone, it would go on recording after the stop.
+        withTimeoutOrNull(8_000) { startJob?.join() }
         client.service.value?.runCatching { stop() }
         // Snapshot per-side max RMS BEFORE teardown nulls out the meters.
         val upMax = uplinkMeter?.maxRms ?: 0f

@@ -273,13 +273,13 @@ def voice(name="voice"):
         gsm("accept 0639981242")
     time.sleep(3); shot(f"{name}-call"); tap("Ma voix", exact=True, wait=2); shot(f"{name}-sheet"); tap("Changer ma voix maintenant", wait=14); shot(f"{name}-changing"); time.sleep(12); shot(f"{name}-changed")
     # A recording beside it: neither may stop the other, and it holds what went over the line.
-    back(); before = sh(f"ls /data/data/{run.PKG}/files -R | grep -c -E 'm4a|wav'").strip()
+    back(); before = sh(f"ls /sdcard/Android/data/{run.PKG}/files/recordings | wc -l").strip()
     if tap("Enregistrer", exact=True, must=False, wait=3):
         tap("J'ai compris", exact=True, must=False, tries=1)
         time.sleep(9); shot(f"{name}-recording"); see("Sébastien")
         print("  recorder:", sh("logcat -d -v time | grep -E 'Callrec' | grep -iE 'AUDIBLE|SILENT|INIT_FAIL|opened|ear' | tail -8").strip()[-900:])
         tap("Enregistrer", exact=True, must=False, wait=3)
-        print("  files:", before, ">", sh(f"ls /data/data/{run.PKG}/files -R | grep -c -E 'm4a|wav'").strip())
+        print("  files:", before, ">", sh(f"ls /sdcard/Android/data/{run.PKG}/files/recordings | wc -l").strip())
     print("  mode in the call:", sh("dumpsys audio | grep -m2 -i 'mode = \\|muted'").strip()[:200])
     gsm("cancel 0639981242"); time.sleep(4); shot(f"{name}-over")
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
@@ -294,10 +294,64 @@ def voice(name="voice"):
     print("  ready before the answer:", bool(find("Reprendre ma voix")))
     tap("Je n'entends plus l'autre", must=False, wait=2) or tap("J'entends l'autre en double", must=False, wait=2); shot(f"{name}-other")
     back(); tap("Muet", must=False, wait=2); shot(f"{name}-mute")
-    gsm("cancel 0639981243"); time.sleep(4); shot(f"{name}-over-2")
+    # A call made from here is not in the modem's list: hung up like a person does.
+    gsm("cancel 0639981243"); sh("input keyevent 6"); time.sleep(4); shot(f"{name}-over-2")
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
     text = sh(f"cat /data/data/{run.PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if " voice" in l or "way " in l or "boost" in l)[-3500:])
     print("  library:", sh(f"dumpsys package {run.PKG} | grep -i primaryCpuAbi").strip(), "| dead:", run.PKG not in sh("ps -A -o NAME"))
+
+
+def slip():
+    """Recording by itself: stopped at once, nothing is kept; stopped later, the file is there."""
+    settings("Enregistrement des appels", must=False); tap("Tous les appels", exact=True, wait=2, must=False)
+    tap("J'ai compris", exact=True, must=False, tries=1); shot("slip-settings"); reach("Annuler si j'arrête vite", must=False, wait=1); shot("slip-choice")
+    tap("5 s", exact=True, must=False, tries=2)
+    where = f"/sdcard/Android/data/{run.PKG}/files/recordings"
+    spot = None
+    for seconds, kept in ((0, 0), (12, 1)):
+        settle(); launch(); back(); sh("input keyevent 3"); time.sleep(1)
+        before = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
+        gsm("call 0639981244"); time.sleep(6); slide(must=False)
+        if not active():
+            gsm("accept 0639981244")
+        if spot is None:
+            # Where the button is: learnt in a call that does not count, reading the screen takes longer than the delay.
+            time.sleep(3); spot = find("Enregistrer", exact=True); shot("slip-learn")
+            gsm("cancel 0639981244"); time.sleep(5)
+            before = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
+            gsm("call 0639981244"); time.sleep(6); gsm("accept 0639981244")
+        if not spot:
+            problems.append("no button to stop the recording"); return
+        time.sleep(2 + seconds); sh(f"input tap {spot[0]} {spot[1]}"); time.sleep(1.2); shot(f"slip-{seconds}"); time.sleep(5)
+        gsm("cancel 0639981244"); time.sleep(3)
+        after = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
+        print(f"  stopped after about {2 + seconds} s: files {before} > {after}")
+        if after - before != kept:
+            problems.append(f"recording stopped after about {2 + seconds} s: {after - before} file kept instead of {kept}")
+    print("  journal:", [l for l in sh(f"cat /data/data/{run.PKG}/files/journal.txt").splitlines() if "taken back" in l][-3:])
+    settings("Enregistrement des appels", must=False); tap("À la demande", must=False, tries=1)
+
+
+def bench():
+    """How fast it starts and how much it takes. On this slow machine: only good to compare one version with the next."""
+    sh("settings put global animator_duration_scale 1")
+    for how in ("cold", "warm"):
+        t = []
+        for _ in range(6):
+            sh("input keyevent 3"); time.sleep(1.5)
+            if how == "cold":
+                sh(f"am force-stop {run.PKG}"); time.sleep(1.5)
+            t += [int(x) for x in re.findall(r"TotalTime: (\d+)", sh(f"am start -W -n {run.MAIN}"))]; time.sleep(2)
+        print(f"  start, {how}: median {sorted(t)[len(t) // 2] if t else '?'} ms, {t}")
+    run.tab("Contacts", must=False); sh(f"dumpsys gfxinfo {run.PKG} reset > /dev/null")
+    for _ in range(6):
+        sh("input swipe 540 1700 540 500 250"); time.sleep(0.6); sh("input swipe 540 500 540 1700 250"); time.sleep(0.6)
+    g = sh(f"dumpsys gfxinfo {run.PKG}")
+    print("  scrolling:", " | ".join(l.strip() for l in g.splitlines() if re.match(r"\s*(Total frames|Janky frames:|50th|90th|99th)", l))[:300])
+    m = sh(f"dumpsys meminfo {run.PKG}")
+    print("  memory:", " ".join((re.findall(r"TOTAL PSS:.*", m) or ["?"])[0].split())[:120])
+    sh("input keyevent 3"); time.sleep(20)
+    print("  processor, left alone in the background:", sh(f"top -b -n 1 -d 5 | grep {run.PKG[:20]} | head -3").strip()[:300] or "none")
 
 
 def main():
@@ -316,9 +370,9 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    parts = (shizuku, voice, ai, summary, assistant, contacts, copies, relay, report)
+    parts = (shizuku, slip, voice, bench, ai, summary, assistant, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in (shizuku, voice, beta) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
+    for part in (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
         print("==", part.__name__, flush=True)
         try:
             part()

@@ -1066,6 +1066,11 @@
     <string name="size_normal">Normale</string>
     <string name="size_small">Piccolo</string>
     <string name="slide_to_answer">Scorri per rispondere</string>
+    <string name="slip">Annulla se fermo subito</string>
+    <string name="slip_done">Registrazione annullata, nulla è stato conservato</string>
+    <string name="slip_never">Conserva sempre</string>
+    <string name="slip_seconds">%d s</string>
+    <string name="slip_text">Una registrazione partita da sola e fermata da te prima di questo tempo viene eliminata, come se non fosse iniziata. Dopo, viene conservata.</string>
     <string name="sound_click">Clic</string>
     <string name="sound_tones">Toni</string>
     <string name="source_arcep">Intervalli ufficiali del telemarketing</string>

@@ -1066,6 +1066,11 @@
     <string name="size_normal">Normale</string>
     <string name="size_small">Petite</string>
     <string name="slide_to_answer">Glisser pour répondre</string>
+    <string name="slip">Annuler si j\'arrête vite</string>
+    <string name="slip_done">Enregistrement annulé, rien n\'a été gardé</string>
+    <string name="slip_never">Toujours garder</string>
+    <string name="slip_seconds">%d s</string>
+    <string name="slip_text">Un enregistrement parti tout seul et arrêté par vous avant ce délai est effacé, comme s\'il n\'avait pas commencé. Après, il est gardé.</string>
     <string name="sound_click">Clic</string>
     <string name="sound_tones">Tonalités</string>
     <string name="source_arcep">Plages officielles du démarchage</string>

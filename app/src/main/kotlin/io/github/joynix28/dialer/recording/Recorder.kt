@@ -29,6 +29,8 @@ import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.system.MicAccessService
 import io.github.joynix28.dialer.system.Notices
+import io.github.joynix28.dialer.ui.toast
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,7 +43,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
 
 data class RecorderUi(
     val phase: Phase = Phase.IDLE,
@@ -101,6 +102,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     private var startedWall = 0L
     private var startedTick = 0L
     private var starting: Job? = null
+    private var auto = false
 
     private fun observe(c: RecorderController) {
         scope.launch {
@@ -136,8 +138,10 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    fun start(c: RecordedCall) {
+    /** @param auto nobody pressed anything: it can be taken back, see [stop]. */
+    fun start(c: RecordedCall, auto: Boolean = false) {
         if (starting?.isActive == true || _ui.value.busy) return
+        this.auto = auto
         _ui.value = RecorderUi(RecorderUi.Phase.STARTING, SystemClock.elapsedRealtime())
         Graph.summaries.forgetLatest()
         starting = scope.launch {
@@ -190,8 +194,15 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    /** @param summary send it to the artificial intelligence once it is saved. */
-    fun stop(summary: Boolean = false) {
+    /**
+     * @param summary send it to the artificial intelligence once it is saved.
+     * @param byHand the user pressed stop. Soon after an automatic start it means "not this one": nothing is kept.
+     */
+    fun stop(summary: Boolean = false, byHand: Boolean = false) {
+        // As the person saw it: the time the capture takes to close does not count.
+        val ui = _ui.value
+        val lasted = if (ui.phase == RecorderUi.Phase.RECORDING) SystemClock.elapsedRealtime() - ui.startedAt else 0
+        val drop = auto && byHand && !summary && Slip.drops(lasted, settings.recordSlip.value)
         scope.launch {
             starting?.join()
             lock.withLock {
@@ -201,11 +212,18 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 val (file, method, micOnly) = when (out) {
                     is RecorderController.Outcome.Dual -> Triple(out.file, out.strategy.name, false)
                     is RecorderController.Outcome.Single -> Triple(out.file, out.strategy.name, out.strategy.micOnly)
-                    else -> { _ui.value = RecorderUi(); client.unbind(false); return@withLock }
+                    // Stopped before any source was open.
+                    else -> { _ui.value = RecorderUi(); client.unbind(false); if (drop) withContext(Dispatchers.Main) { ctx.toast(R.string.slip_done) }; return@withLock }
                 }
                 client.unbind(false)
                 _ui.value = RecorderUi()
                 val f = File(file.path)
+                if (drop) {
+                    f.delete()
+                    Journal.add("recording", "taken back after $lasted ms")
+                    withContext(Dispatchers.Main) { ctx.toast(R.string.slip_done) }
+                    return@withLock
+                }
                 val duration = SystemClock.elapsedRealtime() - startedTick
                 if (!f.exists() || f.length() < MIN_BYTES || duration < MIN_MS) {
                     f.delete()

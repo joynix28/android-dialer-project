@@ -1066,6 +1066,11 @@
     <string name="size_normal">Normal</string>
     <string name="size_small">Pequeno</string>
     <string name="slide_to_answer">Deslize para atender</string>
+    <string name="slip">Cancelar se eu parar logo</string>
+    <string name="slip_done">Gravação cancelada, nada foi guardado</string>
+    <string name="slip_never">Guardar sempre</string>
+    <string name="slip_seconds">%d s</string>
+    <string name="slip_text">Uma gravação que começou sozinha e que parar antes deste prazo é apagada, como se não tivesse começado. Depois, é guardada.</string>
     <string name="sound_click">Clique</string>
     <string name="sound_tones">Tons</string>
     <string name="source_arcep">Gamas oficiais de telemarketing</string>

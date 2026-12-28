@@ -1066,6 +1066,11 @@
     <string name="size_normal">Normal</string>
     <string name="size_small">Klein</string>
     <string name="slide_to_answer">Zum Annehmen schieben</string>
+    <string name="slip">Verwerfen, wenn ich schnell stoppe</string>
+    <string name="slip_done">Aufnahme verworfen, nichts wurde behalten</string>
+    <string name="slip_never">Immer behalten</string>
+    <string name="slip_seconds">%d s</string>
+    <string name="slip_text">Eine von selbst gestartete Aufnahme, die Sie vor Ablauf dieser Zeit stoppen, wird gelöscht, als hätte sie nie begonnen. Danach bleibt sie erhalten.</string>
     <string name="sound_click">Klick</string>
     <string name="sound_tones">Wähltöne</string>
     <string name="source_arcep">Offizielle Werbeanruf-Bereiche</string>

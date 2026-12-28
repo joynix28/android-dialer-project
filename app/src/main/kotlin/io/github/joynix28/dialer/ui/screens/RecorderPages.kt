@@ -44,6 +44,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.recording.Recorder
 import io.github.joynix28.dialer.recording.RecordingFiles
+import io.github.joynix28.dialer.recording.Slip
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.system.MicAccessService
 import io.github.joynix28.dialer.ui.Dest
@@ -91,6 +92,11 @@ fun RecorderPage(nav: Navigator) {
             if (mode != RecordMode.OFF && ready != Recorder.Readiness.BOTH_SIDES) ShizukuGap(shizuku, R.string.gap_recording) { nav.open(Dest.SHIZUKU) }
             Group(stringResource(R.string.record_when)) {
                 RecordMode.entries.forEach { m -> RadioRow(stringResource(modeTitle(m)), mode == m, stringResource(modeText(m))) { choose(m) } }
+                if (mode != RecordMode.OFF && mode != RecordMode.MANUAL) ChoiceRow(
+                    stringResource(R.string.slip), s.recordSlip,
+                    Slip.choices.map { it to if (it == 0) stringResource(R.string.slip_never) else stringResource(R.string.slip_seconds, it) },
+                    stringResource(R.string.slip_text),
+                )
             }
             Group(stringResource(R.string.record_how)) {
                 ShizukuTest { version++ }

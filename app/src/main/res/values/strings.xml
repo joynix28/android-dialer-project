@@ -1066,6 +1066,11 @@
     <string name="size_normal">Normal</string>
     <string name="size_small">Small</string>
     <string name="slide_to_answer">Slide to answer</string>
+    <string name="slip">Cancel if I stop quickly</string>
+    <string name="slip_done">Recording cancelled, nothing was kept</string>
+    <string name="slip_never">Always keep</string>
+    <string name="slip_seconds">%d s</string>
+    <string name="slip_text">A recording that started by itself and that you stop before this delay is erased, as if it had never begun. After it, it is kept.</string>
     <string name="sound_click">Click</string>
     <string name="sound_tones">Phone tones</string>
     <string name="source_arcep">Official cold-calling ranges</string>

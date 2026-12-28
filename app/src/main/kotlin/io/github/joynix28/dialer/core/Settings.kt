@@ -271,6 +271,8 @@ class Settings(context: Context) {
     val recordRawMic = bool("record_fallback_rawmic", true)
     val recordChosen = lines("record_chosen", emptyList())
     val recordKeepDays = int("record_keep_days", 0)
+    /** An automatic recording stopped by hand before that many seconds leaves nothing. 0: always kept. */
+    val recordSlip = int("record_slip", 3)
     val recordNotify = bool("record_notify", true)
     /** Folder picked by the user (document tree); empty: inside the app. */
     val recordFolder = text("record_folder", "")

@@ -44,6 +44,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.system.ShizukuWatch
+import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.Dest
@@ -94,9 +95,10 @@ object Lab {
         val ready by v.ready.collectAsStateWithLifecycle()
         val now by VoiceCall.now.collectAsStateWithLifecycle()
         val picked by v.picked.collectAsStateWithLifecycle()
+        val calls by CallManager.ui.collectAsStateWithLifecycle()
         val assistant by Graph.assistant.ui.collectAsStateWithLifecycle()
         var open by remember { mutableStateOf(false) }
-        if (!shown || !ready || call.emergency || (call.phase != CallPhase.ACTIVE && call.phase != CallPhase.DIALING) || assistant.active) return
+        if (!shown || !ready || call.emergency || !VoiceCall.fits(calls) || assistant.active) return
         val other = now.state == VoiceCall.State.ON || now.state == VoiceCall.State.WAITING
         val early = call.phase == CallPhase.DIALING
         GlassChip(R.drawable.ic_voice, if (other) picked.label else stringResource(R.string.lab_mine), on = other) { open = true }

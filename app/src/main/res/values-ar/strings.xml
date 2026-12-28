@@ -1066,6 +1066,11 @@
     <string name="size_normal">عادي</string>
     <string name="size_small">صغير</string>
     <string name="slide_to_answer">اسحب للرد</string>
+    <string name="slip">إلغاء إذا أوقفتُ بسرعة</string>
+    <string name="slip_done">أُلغي التسجيل ولم يُحفظ شيء</string>
+    <string name="slip_never">الاحتفاظ دائمًا</string>
+    <string name="slip_seconds">%d ث</string>
+    <string name="slip_text">يُحذف التسجيل الذي بدأ تلقائيًا إذا أوقفته قبل هذه المدة، وكأنه لم يبدأ. وبعدها يُحتفظ به.</string>
     <string name="sound_click">نقرة</string>
     <string name="sound_tones">نغمات الهاتف</string>
     <string name="source_arcep">نطاقات التسويق الهاتفي الرسمية</string>
