@@ -309,7 +309,7 @@ def slip():
     where = f"/sdcard/Android/data/{run.PKG}/files/recordings"
     spot = None
     for seconds, kept in ((0, 0), (12, 1)):
-        settle(); launch(); back(); sh("input keyevent 3"); time.sleep(1)
+        settle(); sh("input keyevent 6"); launch(); back(); sh("input keyevent 3"); time.sleep(1)
         before = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
         gsm("call 0639981244"); time.sleep(6); slide(must=False)
         if not active():
@@ -317,7 +317,7 @@ def slip():
         if spot is None:
             # Where the button is: learnt in a call that does not count, reading the screen takes longer than the delay.
             time.sleep(3); spot = find("Enregistrer", exact=True); shot("slip-learn")
-            gsm("cancel 0639981244"); time.sleep(5)
+            gsm("cancel 0639981244"); sh("input keyevent 6"); time.sleep(5)
             before = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
             gsm("call 0639981244"); time.sleep(6); gsm("accept 0639981244")
         if not spot:
@@ -326,8 +326,8 @@ def slip():
         for _ in range(20):
             if active(): break
             time.sleep(0.5)
-        time.sleep(5 + seconds); sh(f"input tap {spot[0]} {spot[1]}"); time.sleep(1.2); shot(f"slip-{seconds}"); time.sleep(5)
-        gsm("cancel 0639981244"); time.sleep(3)
+        time.sleep(5 + seconds); sh(f"input tap {spot[0]} {spot[1]}"); time.sleep(3); shot(f"slip-{seconds}"); time.sleep(5)
+        gsm("cancel 0639981244"); sh("input keyevent 6"); time.sleep(3)
         after = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
         print(f"  stopped after about {5 + seconds} s: files {before} > {after}")
         if after - before != kept:
