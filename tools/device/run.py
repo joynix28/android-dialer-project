@@ -521,16 +521,9 @@ def ease():
         tab("Appels", must=False, wait=5); up = bool(find("1, Messagerie")); shot("again-1"); tab("Appels", must=False, wait=4); shot("again-2")
         if bool(find("1, Messagerie")) == up:
             problems.append("touching Appels again no longer moves the keypad")
-    # The same person in two places: one row, both sources.
-    contact("Ada Martin", "0639984477"); contact("ADA MARTIN", "+33639984477")
-    # Android joins them by itself: told not to, as it happens between two accounts.
-    ids = re.findall(r"_id=(\d+)", sh("content query --uri content://com.android.contacts/raw_contacts --projection _id"))[-2:]
-    print("  apart:", sh(f"content insert --uri content://com.android.contacts/aggregation_exceptions --bind type:i:2 --bind raw_contact_id1:i:{ids[0]} --bind raw_contact_id2:i:{ids[1]} 2>&1; content update --uri content://com.android.contacts/aggregation_exceptions --bind type:i:2 --bind raw_contact_id1:i:{ids[0]} --bind raw_contact_id2:i:{ids[1]} 2>&1").strip()[:200])
+    # Two entries, one number, two ways to write the name: proposed, joined, taken back, told apart.
+    contact("Ada Martin", "0639984477"); contact("Ada", "+33639984477"); contact("Maison Martin", "0199009911"); contact("Paul Martin", "0199009911")
     time.sleep(3); tab("Contacts", must=False, wait=4); shot("twins-list")
-    n = len(every("Ada Martin")) + len(every("ADA MARTIN"))
-    print("  Ada is shown", n, "time(s)")
-    if n != 1:
-        problems.append(f"the same person kept twice is shown {n} time(s)")
     tap("Ada Martin", must=False) or tap("ADA MARTIN", must=False); reach("Enregistré dans", must=False); shot("origins"); see("Téléphone"); back()
     p = find("Élodie Nowak")
     if p:
@@ -539,11 +532,17 @@ def ease():
         tap("Bureau", exact=True, must=False); see("2 sélectionnés"); tap("Plus d'options", exact=True, must=False); see("Fusionner"); shot("selected-two"); back(2)
     else:
         problems.append("Élodie Nowak is not in the list")
-    settings("Contacts en double"); time.sleep(2); shot("twins-page")
-    if tap("Fusionner", exact=False, must=False, wait=3):
-        shot("twins-joined")
-        if tap("Annuler", exact=True, must=False, tries=2, wait=4):
-            shot("twins-undone")
+    settings("Contacts en double"); time.sleep(2); shot("twins-page"); see("Même numéro"); see("Même numéro, noms différents")
+    def people(name): return sh("content query --uri content://com.android.contacts/contacts --projection display_name").count("display_name=" + name)
+    both = people("Ada")
+    tap("Fusionner", exact=True, wait=3.5); shot("twins-joined"); one = people("Ada")
+    tap("Annuler", exact=True, must=False, wait=4); shot("twins-undone"); again = people("Ada")
+    print("  Ada:", both, "entries, joined", one, "undone", again)
+    if (both, one, again) != (2, 1, 2):
+        problems.append(f"joining and undoing: {both}, {one}, {again} instead of 2, 1, 2")
+    tap("Pas la même personne", exact=True, must=False, wait=3); shot("twins-apart")
+    if find("Même numéro", True):
+        problems.append("two people told apart are still proposed")
     # The low back button: there, then out of the way while reading, and it does go back.
     settings("Personnaliser", must=False); shot("back-low")
     n = len(every("Retour"))

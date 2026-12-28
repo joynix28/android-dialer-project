@@ -30,6 +30,7 @@ import io.github.joynix28.dialer.telecom.CallActionReceiver
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.CallsUi
+import io.github.joynix28.dialer.telecom.LouderVoice
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.rememberMessages
 import io.github.joynix28.dialer.ui.theme.JoynixTheme
@@ -94,6 +95,7 @@ class CallActivity : ComponentActivity() {
     /** While it rings, the volume keys silence the phone and nothing else. */
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
         if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) && CallManager.ui.value.ringing != null) { CallManager.silence(); return true }
+        if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) && LouderVoice.key(this, keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP)) return true
         return super.onKeyDown(keyCode, event)
     }
 

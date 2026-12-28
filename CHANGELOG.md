@@ -1,5 +1,31 @@
 # Versions
 
+## 1.4.0
+
+À installer par-dessus la 1.3.0, sans rien perdre / Installs over 1.3.0 and keeps everything.
+
+**Français**
+
+- IA : plusieurs services en même temps (Gemini, Groq, Mistral, Cloudflare), jusqu'à 5 clés chacun. Quand l'un est surchargé, à court de quota ou en panne, le suivant répond tout de suite, pour les résumés comme pour l'assistant. La page montre l'état de chaque clé et quand elle sera réessayée.
+- IA : si tous les services sont pris en même temps, le résumé est refait tout seul quelques minutes plus tard.
+- Contacts en double : l'appli retrouve aussi les fiches au même numéro ou à la même adresse e-mail. Celles qui sont sûres se fusionnent d'un geste, les autres sont à vérifier une par une. Vous choisissez le nom gardé, « Annuler » revient en arrière, et « Pas la même personne » n'est plus jamais proposé.
+- Fiche d'un contact : « Séparer » défait une fusion.
+- Retour : une flèche bien visible en haut, et un bouton sous le pouce en bas à gauche, qui s'efface pendant la lecture. Il se coupe dans Personnaliser.
+- Voix de l'autre plus forte : un réglage discret (Appels, « Pendant l'appel »), éteint au départ. Il met le volume au maximum et, avec Shizuku, amplifie un peu la voix reçue. Expérimental.
+- Shizuku est vraiment facultatif : au premier lancement, une page dit ce qu'on manque et se passe d'un geste. Dans les réglages, ce qui en dépend est grisé et expliqué.
+- Batterie : les widgets ne réveillent plus le téléphone toutes les demi-heures, et les pages laissées ouvertes ne travaillent plus en arrière-plan.
+
+**English**
+
+- AI: several services at once (Gemini, Groq, Mistral, Cloudflare), up to 5 keys each. When one is overloaded, out of quota or down, the next answers right away, for summaries and for the assistant. The page shows how each key is doing and when it is tried again.
+- AI: when every service is busy at once, the summary is made again by itself a few minutes later.
+- Duplicate contacts: entries with the same number or e-mail address are found too. The sure ones are merged in one touch, the others are for you to check. You choose the name to keep, "Undo" goes back, and "Not the same person" is never proposed again.
+- Contact page: "Separate" undoes a merge.
+- Back: a clearly visible arrow at the top, and a button within thumb reach at the bottom left that steps aside while you read. It can be turned off in Personalise.
+- Louder voice of the other person: a discreet setting (Calls, "During calls"), off at first. It puts the volume at its highest and, with Shizuku, slightly amplifies the voice received. Experimental.
+- Shizuku is truly optional: at first launch, one page says what is missed without it and can be skipped. In the settings, what depends on it is greyed and explained.
+- Battery: widgets no longer wake the phone every half hour, and pages left open no longer work in the background.
+
 ## 1.3.0
 
 À installer par-dessus la 1.2.0, sans rien perdre / Installs over 1.2.0 and keeps everything.

@@ -14,6 +14,7 @@ import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.system.Shortcuts
 import io.github.joynix28.dialer.system.Tiles
+import io.github.joynix28.dialer.telecom.LouderVoice
 import io.github.joynix28.dialer.widget.Widgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -62,6 +63,7 @@ class App : Application() {
             delay(5_000)
             Graph.assistant.recover()
             runCatching { Graph.transfer.giveBack() }
+            runCatching { LouderVoice.recover(this@App) }
             ListUpdateJob.schedule(this@App)
             Shortcuts.publish(this@App)
             if (Graph.settings.deadMode.value) DeadMode.refresh(this@App)

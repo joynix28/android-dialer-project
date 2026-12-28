@@ -57,12 +57,14 @@ import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.KeypadSize
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.LockInfo
+import io.github.joynix28.dialer.core.Louder
 import io.github.joynix28.dialer.core.NumberStyle
 import io.github.joynix28.dialer.core.RowSwipe
 import io.github.joynix28.dialer.core.StartTab
 import io.github.joynix28.dialer.core.ThemeMode
 import io.github.joynix28.dialer.data.Backup
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
@@ -78,6 +80,7 @@ import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.rememberKeyTones
+import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.glass
 import io.github.joynix28.dialer.ui.theme.glassSource
@@ -127,6 +130,7 @@ fun CallSettingsPage(nav: Navigator) {
     val s = Graph.settings
     val swipe by s.rowSwipe.flow.collectAsStateWithLifecycle()
     val floating by s.floating.flow.collectAsStateWithLifecycle()
+    val shizuku = rememberShizuku()
     Page(stringResource(R.string.set_calls), onBack = nav::back) { p ->
         GroupColumn(p) {
             Group(stringResource(R.string.incoming_calls)) {
@@ -159,6 +163,10 @@ fun CallSettingsPage(nav: Navigator) {
                 SwitchRow(stringResource(R.string.proximity), s.proximity, stringResource(R.string.proximity_text), R.drawable.ic_earpiece)
                 SwitchRow(stringResource(R.string.vibrate_answer), s.vibrateOnAnswer, null, R.drawable.ic_vibration)
                 SwitchRow(stringResource(R.string.vibrate_end), s.vibrateOnEnd, null, R.drawable.ic_call_end)
+                ChoiceRow(
+                    stringResource(R.string.louder), s.louder, listOf(Louder.OFF to stringResource(R.string.louder_off), Louder.LITTLE to stringResource(R.string.louder_little), Louder.MORE to stringResource(R.string.louder_more)),
+                    stringResource(if (shizuku == ShizukuWatch.State.READY) R.string.louder_text else R.string.louder_text_without), R.drawable.ic_volume_up,
+                )
                 SwitchRow(stringResource(R.string.after_call), s.afterCallCard, stringResource(R.string.after_call_text), R.drawable.ic_note)
                 NavRow(stringResource(R.string.power_button), stringResource(R.string.power_button_text), R.drawable.ic_accessibility) { ctx.open(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
             }

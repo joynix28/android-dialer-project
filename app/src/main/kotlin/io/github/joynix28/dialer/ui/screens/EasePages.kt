@@ -54,6 +54,7 @@ import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.Perks
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.WhileSeen
@@ -112,6 +113,7 @@ fun ShizukuPage(nav: Navigator) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text(stringResource(when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; else -> R.string.shizuku_open }), style = MaterialTheme.typography.titleMedium) }
             }
+            if (s != null) Group(stringResource(if (ready) R.string.perks_on else R.string.perks_off)) { Perks(ready, quiet = true) }
             Group {
                 SwitchRow(stringResource(R.string.shizuku_reminder), Graph.settings.shizukuReminder, stringResource(R.string.shizuku_reminder_help), R.drawable.ic_notifications)
                 NavRow(stringResource(R.string.shizuku_widget), stringResource(R.string.w_shizuku_text), R.drawable.ic_widgets) { nav.open(Dest.WIDGETS) }

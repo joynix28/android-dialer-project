@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import io.github.joynix28.dialer.recording.RecordingFiles
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.rememberLauncherForActivityResult
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +43,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.recording.Recorder
+import io.github.joynix28.dialer.recording.RecordingFiles
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.system.MicAccessService
 import io.github.joynix28.dialer.ui.Dest
@@ -56,9 +56,11 @@ import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.RadioRow
+import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.open
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,9 +84,11 @@ fun RecorderPage(nav: Navigator) {
     }
     fun choose(m: RecordMode) { if (m != RecordMode.OFF && !seen) wanted = m else apply(m) }
 
+    val shizuku = rememberShizuku()
     Page(stringResource(R.string.set_recording), onBack = nav::back) { p ->
         GroupColumn(p) {
             ReadyCard(ready)
+            if (mode != RecordMode.OFF && ready != Recorder.Readiness.BOTH_SIDES) ShizukuGap(shizuku, R.string.gap_recording) { nav.open(Dest.SHIZUKU) }
             Group(stringResource(R.string.record_when)) {
                 RecordMode.entries.forEach { m -> RadioRow(stringResource(modeTitle(m)), mode == m, stringResource(modeText(m))) { choose(m) } }
             }

@@ -193,6 +193,14 @@ class RecorderService : IRecorderService.Stub() {
     override fun getImsSetting(subId: Int, what: Int): Int { verifyCaller(); return ImsSettings.get(subId, what) }
     override fun setImsSetting(subId: Int, what: Int, on: Boolean): Boolean { verifyCaller(); return ImsSettings.set(subId, what, on) }
 
+    private val booster by lazy { CallBooster(captureContext) }
+
+    override fun startBoost(db: Int, device: Int, owner: IBinder): Int { verifyCaller(); return booster.start(db.coerceIn(0, 12), device, owner) }
+    override fun openBoost(on: Boolean) { verifyCaller(); booster.open(on) }
+    override fun boostPeak(): Int { verifyCaller(); return booster.peak() }
+    override fun stopBoost() { verifyCaller(); booster.stop() }
+    override fun boostInfo(): String? { verifyCaller(); return booster.info }
+
     override fun getState(): Int = state.get()
 
     override fun getLastError(): String? = lastError.get()
@@ -250,6 +258,7 @@ class RecorderService : IRecorderService.Stub() {
     fun onDestroy() {
         runCatching { stop() }
         runCatching { bridge.stop() }
+        runCatching { booster.stop() }
     }
 
     companion object {

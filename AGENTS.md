@@ -40,6 +40,11 @@ JDK 21, compileSdk 37, minSdk 29.
 - A button answers when the finger lands, not when it leaves: `ui/components/Press` (`springy`, `watch`). Compose alone waits a tenth
   of a second inside a pager.
 - `assistant/Paths`, `assistant/Turns` and `data/Origins` are pure and tested. The assistant never ends a call before `Farewell` agrees.
+- AI requests go through `ai/Relay`, never through one client: `Rota` (pure, tested) decides who rests and who is asked. A 503 rests the whole service, a 429 only its key.
+- `data/Merge` (pure, tested) finds people entered twice. Only what is `sure` may be joined in bulk. "Not the same person" is kept by Android itself (aggregation exceptions), not by us.
+- `telecom/LouderVoice` only ever touches the sound received. The original goes down only once the copy is known to carry sound, and comes back at the first doubt.
+- What needs Shizuku says so (`ui/components/ShizukuParts`): greyed, with what is missed. Never a dead end, never a condition to go on.
+- A clock or a poll in a page runs in `WhileSeen`, never in a bare `LaunchedEffect`: a page left open in the background must cost nothing.
 - Lists show twins once (`Twins`, in `data/Origins`): anything that changes a contact goes through `Contact.ids`, not `id` alone.
 - A notification opens a screen of this app, never another app: HyperOS drops the touch without a word.
 - Something under the finger moves with `ui/components/Glide`, never with `Animatable.snapTo` in a

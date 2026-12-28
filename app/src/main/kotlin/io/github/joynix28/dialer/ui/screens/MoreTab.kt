@@ -75,6 +75,7 @@ import io.github.joynix28.dialer.ui.components.TabHeader
 import io.github.joynix28.dialer.ui.components.TileRow
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.components.shine
 import io.github.joynix28.dialer.ui.components.tabListPadding
 import io.github.joynix28.dialer.ui.theme.LocalDark
@@ -211,7 +212,9 @@ private fun Menu(nav: Navigator) {
         TileRow(stringResource(R.string.my_rules), stringResource(R.string.my_rules_text), R.drawable.ic_block, Hue.dead) { nav.open(Dest.RULES) }
         TileRow(stringResource(R.string.voicemail), stringResource(R.string.voicemail_call), R.drawable.ic_voicemail, Hue.network) { if (Placer.voicemail(ctx) != Placer.Result.Done) ctx.toast(R.string.voicemail_none) }
         TileRow(stringResource(R.string.recordings), if (recordings.isEmpty()) stringResource(R.string.recordings_none) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size), R.drawable.ic_notes, Hue.recordings) { nav.open(Dest.RECORDINGS) }
-        TileRow(stringResource(R.string.assistant), stringResource(if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.assistant) { nav.open(Dest.SET_ASSISTANT) }
+        val shizuku = rememberShizuku()
+        val off = shizuku != null && shizuku != io.github.joynix28.dialer.system.ShizukuWatch.State.READY
+        TileRow(stringResource(R.string.assistant), stringResource(if (off) R.string.needs_shizuku else if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.assistant, faded = off) { nav.open(Dest.SET_ASSISTANT) }
     }
     LookCard(nav)
     Group(stringResource(R.string.set_group_calls)) { calling.forEach { x -> TileRow(stringResource(x.title), current(x.dest) ?: stringResource(x.text), x.icon, x.color) { nav.open(x.dest) } } }

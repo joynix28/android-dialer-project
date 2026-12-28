@@ -111,9 +111,9 @@ fun NavRow(title: String, text: String? = null, @DrawableRes icon: Int? = null, 
 
 /** Row of a menu: the coloured tile is what the eye looks for. */
 @Composable
-fun TileRow(title: String, text: String?, @DrawableRes icon: Int, color: Color, badge: String? = null, onClick: () -> Unit) {
+fun TileRow(title: String, text: String?, @DrawableRes icon: Int, color: Color, badge: String? = null, faded: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 60.dp + LocalLook.current.room).padding(horizontal = 14.dp, vertical = 9.dp + LocalLook.current.room / 2), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon, color)
+        IconTile(icon, if (faded) MaterialTheme.colorScheme.outline else color)
         HSpace(14.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)

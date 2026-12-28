@@ -42,6 +42,7 @@ import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.data.Sims
 import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.system.Ims
+import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.Placer
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.LocalCaller
@@ -58,6 +59,7 @@ import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.WhileSeen
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.toast
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +132,14 @@ private fun ImsSwitches(subId: Int) {
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
     val state by produceState<Ims.State?>(null, subId, version) { value = Ims.read(subId) }
-    val s = state ?: return
+    val shizuku = rememberShizuku()
+    LaunchedEffect(shizuku) { version++ }
+    val s = state
+    if (s == null) {
+        // Shown, and grey: people look for it here. The system page below does the same thing.
+        if (shizuku != null && shizuku != ShizukuWatch.State.READY && Graph.recorder.privilegedSupported) SwitchRow(stringResource(R.string.wifi_calling), false, stringResource(R.string.gap_wifi), R.drawable.ic_wifi_call, enabled = false) {}
+        return
+    }
     if (s.wifi != null) SwitchRow(stringResource(R.string.wifi_calling), s.wifi, stringResource(R.string.wifi_calling_shizuku), R.drawable.ic_wifi_call) { on -> scope.launch { Ims.setWifi(subId, on); version++ } }
     if (s.volte != null) SwitchRow(stringResource(R.string.volte), s.volte, stringResource(R.string.volte_text), R.drawable.ic_cell_tower) { on -> scope.launch { Ims.setVolte(subId, on); version++ } }
 }

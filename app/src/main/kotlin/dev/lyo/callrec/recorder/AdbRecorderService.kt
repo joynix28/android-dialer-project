@@ -80,6 +80,11 @@ class AdbRecorderService(
     override fun stopBridge() = Unit
     override fun bridgeInfo(): String? = null
     override fun bridgeUplink(): Int = -1
+    override fun startBoost(db: Int, device: Int, owner: android.os.IBinder): Int = 0
+    override fun openBoost(on: Boolean) = Unit
+    override fun boostPeak(): Int = -1
+    override fun stopBoost() = Unit
+    override fun boostInfo(): String? = null
     override fun setUp(what: String): String = "no shizuku"
     override fun restrictedSettings(): String = ""
     override fun getImsSetting(subId: Int, what: Int): Int = -1

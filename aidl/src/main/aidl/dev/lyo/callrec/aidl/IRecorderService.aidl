@@ -128,6 +128,29 @@ interface IRecorderService {
     @nullable
     String bridgeInfo() = 44;
 
+    // --- The other person a little louder, see CallBooster
+
+    /**
+     * Reads a copy of what the other person says and gets ready to play it louder. Silent until openBoost.
+     * Called again while it runs, only changes how much.
+     *
+     * @param db     how much louder
+     * @param device AudioDeviceInfo type of the output in use: earpiece or wired headset
+     * @param owner  when its process dies, the call gets its ordinary volume back
+     * @return bitmask: 1 copy open, 2 output open, 4 output confirmed on that device
+     */
+    int startBoost(int db, int device, IBinder owner) = 70;
+
+    void openBoost(boolean on) = 71;
+
+    /** Loudest sample of the copy since the last question, 0 for perfect silence, -1 when nothing runs. */
+    int boostPeak() = 72;
+
+    void stopBoost() = 73;
+
+    @nullable
+    String boostInfo() = 74;
+
     /** @param what 0 calling over Wi-Fi, 1 calling over 4G. @return 0, 1, or -1 when the phone does not say. */
     int getImsSetting(int subId, int what) = 50;
 

@@ -76,10 +76,12 @@ import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.RadioRow
+import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.Tag
 import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.open
 import java.time.LocalDate
@@ -145,7 +147,7 @@ fun AiPage(nav: Navigator) {
                     val done = summaries.any { it.callId == last.callId }
                     CheckLine(
                         if (state is Summaries.State.Working) Check.WAIT else if (state is Summaries.State.Failed) Check.NO else if (done) Check.YES else Check.MAYBE, stringResource(R.string.ai_try),
-                        if (state is Summaries.State.Failed) why(ctx, state.why) else (last.name ?: Labels.number(last.number).ifBlank { stringResource(R.string.hidden_number) }) + ", " + Labels.dayAndTime(ctx, last.startedAt),
+                        if (state is Summaries.State.Failed) why(ctx, state) else (last.name ?: Labels.number(last.number).ifBlank { stringResource(R.string.hidden_number) }) + ", " + Labels.dayAndTime(ctx, last.startedAt),
                         if (state is Summaries.State.Working) null else stringResource(if (done) R.string.open else R.string.test),
                     ) { if (done) nav.open(Dest.SUMMARY, last.callId) else Graph.summaries.request(last) }
                 }
@@ -158,8 +160,9 @@ fun AiPage(nav: Navigator) {
     if (legal) LegalDialog(first = true, onDismiss = { legal = false }) { legal = false; s.recordConsentSeen.value = true; s.recordMode.value = RecordMode.ALL }
 }
 
-/** The reason in our words, then the service's own, which is what a search engine knows. */
-fun why(ctx: android.content.Context, e: AiException): String = ctx.getString(e.kind.text) + if (e.detail.isBlank()) "" else " (${e.detail})"
+/** The reason in our words, with those of the service when they help: a crowd needs no explanation, then the service's own, which is what a search engine knows. */
+fun why(ctx: android.content.Context, f: Summaries.State.Failed): String = why(ctx, f.why) + if (f.again) " " + ctx.getString(R.string.ai_again) else ""
+fun why(ctx: android.content.Context, e: AiException): String = ctx.getString(e.kind.text) + if (e.detail.isBlank() || e.passing) "" else " (${e.detail})"
 
 /** What leaves the phone, to whom, and what the law asks. Before the first use, never again. */
 @Composable
@@ -185,7 +188,8 @@ fun AssistantPage(nav: Navigator) {
     val summaries by Graph.db.summaries.collectAsStateWithLifecycle(emptyList())
     val resumed = rememberResumeCount()
     var version by remember { mutableIntStateOf(0) }
-    val shizuku by produceState<ShizukuWatch.State?>(null, resumed, version) { value = ShizukuWatch.state(ctx, 1_200) }
+    val shizuku = rememberShizuku()
+    val stopped = shizuku != null && shizuku != ShizukuWatch.State.READY
     var edit by rememberSaveable { mutableStateOf(0) }
     var consent by rememberSaveable { mutableStateOf(false) }
     var voice by remember { mutableStateOf<Boolean?>(null) }
@@ -199,6 +203,7 @@ fun AssistantPage(nav: Navigator) {
 
     Page(stringResource(R.string.assistant), onBack = nav::back) { p ->
         GroupColumn(p) {
+            if (possible) ShizukuGap(shizuku, R.string.gap_assistant) { nav.open(Dest.SHIZUKU) }
             FeatureCard(
                 R.drawable.ic_assistant, Hue.assistant, stringResource(R.string.assistant_on),
                 stringResource(
@@ -206,18 +211,19 @@ fun AssistantPage(nav: Navigator) {
                         !possible -> R.string.assistant_needs_13
                         refused -> R.string.assistant_withdrawn
                         !ready -> R.string.assistant_needs_ai
+                        stopped && on -> R.string.assistant_paused
                         !on -> R.string.assistant_intro
                         else -> R.string.assistant_silent
                     },
                 ),
-                on && ready && !refused, { v -> if (v && !s.aiConsentSeen.value) consent = true else s.assistant.value = v }, enabled = possible && ready && !refused,
+                on && ready && !refused && !stopped, { v -> if (v && !s.aiConsentSeen.value) consent = true else s.assistant.value = v }, enabled = possible && ready && !refused && !stopped,
             )
             Group(stringResource(R.string.assistant_needs)) {
                 CheckLine(if (ready) Check.YES else Check.NO, stringResource(R.string.ai_your_key), stringResource(if (ready) R.string.ai_key_saved else R.string.assistant_needs_ai), if (ready) null else stringResource(R.string.open)) { nav.open(Dest.SET_AI) }
                 CheckLine(
                     when (shizuku) { null -> Check.WAIT; ShizukuWatch.State.READY -> Check.YES; else -> Check.NO }, stringResource(R.string.shizuku), shizuku?.let { stringResource(it.text) },
                     if (shizuku == null || shizuku == ShizukuWatch.State.READY) null else stringResource(R.string.open),
-                ) { if (shizuku == ShizukuWatch.State.NOT_ALLOWED) nav.open(Dest.TESTS) else ctx.open(ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent()) }
+                ) { nav.open(Dest.SHIZUKU) }
                 CheckLine(
                     if (speaking) Check.WAIT else when (voice) { null -> Check.MAYBE; true -> Check.YES; false -> Check.NO }, stringResource(R.string.assistant_voice),
                     stringResource(if (voice == false) R.string.assistant_no_voice else R.string.assistant_voice_text), if (speaking) null else stringResource(R.string.play),

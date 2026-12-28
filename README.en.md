@@ -29,7 +29,7 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 
 **🎙️ Both voices recorded, without root.** With [Shizuku](https://shizuku.rikka.app), recordings hold you and the other person. Without it, the microphone takes over.
 
-**✨ Hang up, the summary is ready.** What you talked about, what is left to do, the dates to remember. With your own Gemini, Groq or Cloudflare key: nothing goes through a server of ours.
+**✨ Hang up, the summary is ready.** What you talked about, what is left to do, the dates to remember. With your own Gemini, Groq, Mistral or Cloudflare keys, up to five per service: when one is overloaded, the next takes over. Nothing goes through a server of ours.
 
 **💧 Real liquid glass.** A lens that bends light, and a drop that follows your finger from screen to screen. Four strengths, including none.
 

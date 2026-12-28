@@ -155,8 +155,9 @@ def key(text):
     """Types into the key field of the AI page."""
     # The card above says "paste your key below": only the field itself has these exact words.
     reach("Collez votre clé", wait=1)
-    sh(f"input text {text}"); time.sleep(1)
-    tap("Enregistrer et vérifier", exact=True, wait=2)
+    time.sleep(1.5); sh(f"input text {text}"); time.sleep(1)
+    # The keyboard moves the page while it opens: the "done" key does the same as the button.
+    shot("key-typed"); sh("input keyevent 66"); time.sleep(2)
 
 
 def ai():

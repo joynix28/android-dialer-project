@@ -219,7 +219,7 @@ private fun RecordingItem(
                     }
                 }
                 if (state is Summaries.State.Working) Text(stringResource(R.string.summary_wait), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                if (state is Summaries.State.Failed) Text(why(ctx, state.why), style = MaterialTheme.typography.bodyMedium, color = c.error)
+                if (state is Summaries.State.Failed) Text(why(ctx, state), style = MaterialTheme.typography.bodyMedium, color = c.error)
                 val total = (playing?.durationMs?.takeIf { it > 0 } ?: r.durationMs.toInt()).coerceAtLeast(1)
                 val at = playing?.positionMs ?: 0
                 Slider(value = at.toFloat().coerceIn(0f, total.toFloat()), onValueChange = { player.seek(it.toInt()) }, valueRange = 0f..total.toFloat(), enabled = playing != null && !playing.error)

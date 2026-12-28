@@ -798,7 +798,7 @@ private fun SummaryStrip(state: Summaries.State?, row: SummaryRow?, onOpen: () -
         }
         when {
             row != null -> Text(row.text, style = MaterialTheme.typography.bodyMedium, maxLines = 7, overflow = TextOverflow.Ellipsis)
-            state is Summaries.State.Failed -> Text(io.github.joynix28.dialer.ui.screens.why(ctx, state.why), style = MaterialTheme.typography.bodyMedium)
+            state is Summaries.State.Failed -> Text(io.github.joynix28.dialer.ui.screens.why(ctx, state), style = MaterialTheme.typography.bodyMedium)
             else -> {
                 Text(stringResource(R.string.summary_wait), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f))

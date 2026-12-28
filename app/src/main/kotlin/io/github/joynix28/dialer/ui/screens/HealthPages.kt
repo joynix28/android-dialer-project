@@ -84,9 +84,13 @@ import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.Perks
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.rememberShizuku
+import io.github.joynix28.dialer.ui.components.shizukuAction
+import io.github.joynix28.dialer.ui.components.shizukuGo
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.glass
 import io.github.joynix28.dialer.ui.theme.glassSource
@@ -250,7 +254,7 @@ private fun CheckRow(c: Health.Check, onFix: () -> Unit) {
 
 // --- First launch
 
-private enum class Step { WELCOME, DEFAULT, PERMISSIONS, SYSTEM, BACKGROUND, EXTRAS, DONE }
+private enum class Step { WELCOME, DEFAULT, PERMISSIONS, SYSTEM, BACKGROUND, EXTRAS, SHIZUKU, DONE }
 
 /** Short steps, each skippable: nothing here is needed to look around. */
 @Composable
@@ -260,9 +264,14 @@ fun Onboarding(onDone: () -> Unit) {
     val checks = rememberChecks(version)
     val fix = rememberFix(null) { version++ }
     val c = MaterialTheme.colorScheme
-    BackHandler(step != Step.WELCOME) { step = Step.entries[step.ordinal - 1] }
+    val shizuku = rememberShizuku()
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    // Older phones cannot use it: no page about what they will not have.
+    val steps = remember { Step.entries.filter { it != Step.SHIZUKU || Graph.recorder.privilegedSupported } }
+    BackHandler(step != Step.WELCOME) { step = steps[steps.indexOf(step) - 1] }
 
-    fun next() { if (step == Step.DONE) onDone() else step = Step.entries[step.ordinal + 1] }
+    fun next() { if (step == Step.DONE) onDone() else step = steps[steps.indexOf(step) + 1] }
     fun missing(i: Health.Item) = checks.any { it.item == i && it.status != Health.Status.OK }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background)) {
@@ -271,7 +280,7 @@ fun Onboarding(onDone: () -> Unit) {
         val body: @Composable (Modifier) -> Unit = { m ->
             Column(m.padding(horizontal = 24.dp, vertical = 20.dp), horizontalAlignment = Alignment.Start) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 18.dp)) {
-                    Step.entries.forEach { s ->
+                    steps.forEach { s ->
                         val fill by animateColorAsState(if (s.ordinal <= step.ordinal) c.primary else c.surfaceContainerHighest, label = "progress")
                         Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(fill))
                     }
@@ -291,6 +300,7 @@ fun Onboarding(onDone: () -> Unit) {
                             Step.SYSTEM -> R.string.ob_system to R.string.ob_system_text
                             Step.BACKGROUND -> R.string.ob_background to R.string.ob_background_text
                             Step.EXTRAS -> R.string.ob_extras to R.string.ob_extras_text
+                            Step.SHIZUKU -> R.string.ob_shizuku to if (shizuku == ShizukuWatch.State.READY) R.string.ob_shizuku_ready else R.string.ob_shizuku_text
                             Step.DONE -> R.string.ob_done to R.string.ob_done_text
                         }
                         Text(stringResource(title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
@@ -298,31 +308,33 @@ fun Onboarding(onDone: () -> Unit) {
                         val items = when (s) {
                             Step.SYSTEM -> listOf(Health.Item.RESTRICTED, Health.Item.FULL_SCREEN, Health.Item.POPUPS)
                             Step.BACKGROUND -> listOf(Health.Item.BATTERY, Health.Item.AUTOSTART)
-                            Step.EXTRAS -> listOf(Health.Item.ACCESSIBILITY, Health.Item.SHIZUKU)
+                            Step.EXTRAS -> listOf(Health.Item.ACCESSIBILITY)
                             else -> emptyList()
                         }
                         if (s == Step.SYSTEM || s == Step.BACKGROUND) QuickSetUp(checks) { version++ }
                         if (items.isNotEmpty()) Group {
-                            checks.filter { it.item in items }.forEach { k -> if (k.item == Health.Item.SHIZUKU) ShizukuTest { version++ } else CheckRow(k) { fix(k.item) } }
+                            checks.filter { it.item in items }.forEach { k -> CheckRow(k) { fix(k.item) } }
                         }
+                        if (s == Step.SHIZUKU) Group(stringResource(if (shizuku == ShizukuWatch.State.READY) R.string.perks_on else R.string.perks_off)) { Perks(shizuku == ShizukuWatch.State.READY) }
                     }
                 }
                 val action = when {
                     step == Step.DEFAULT && missing(Health.Item.DEFAULT_APP) -> R.string.default_banner_action to { fix(Health.Item.DEFAULT_APP) }
                     step == Step.PERMISSIONS && missing(Health.Item.PERMISSIONS) -> R.string.allow to { fix(Health.Item.PERMISSIONS) }
+                    step == Step.SHIZUKU && shizuku != null && shizuku != ShizukuWatch.State.READY -> shizukuAction(shizuku) to { scope.launch { shizukuGo(ctx, shizuku); version++ }; Unit }
                     else -> null
                 }
                 Button(onClick = action?.second ?: ::next, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(stringResource(action?.first ?: if (step == Step.DONE) R.string.start else R.string.next), style = MaterialTheme.typography.titleMedium)
                 }
-                if (action != null) TextButton(onClick = ::next, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(stringResource(R.string.later)) }
+                if (action != null) TextButton(onClick = ::next, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(stringResource(if (step == Step.SHIZUKU) R.string.ob_shizuku_skip else R.string.later)) }
             }
         }
         if (wide) Row(Modifier.fillMaxSize()) {
             hero(Modifier.weight(0.8f).fillMaxHeight())
             body(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding())
         } else Column(Modifier.fillMaxSize()) {
-            hero(Modifier.fillMaxWidth().weight(if (step == Step.SYSTEM || step == Step.BACKGROUND || step == Step.EXTRAS) 0.42f else 0.8f))
+            hero(Modifier.fillMaxWidth().weight(if (step == Step.SYSTEM || step == Step.BACKGROUND || step == Step.EXTRAS || step == Step.SHIZUKU) 0.42f else 0.8f))
             // The coloured part already covers the status bar.
             body(Modifier.weight(1f).widthIn(max = 640.dp).align(Alignment.CenterHorizontally).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
             LightStatusBarIcons()
@@ -340,6 +352,7 @@ private fun Hero(step: Step, modifier: Modifier) {
         Step.SYSTEM -> R.drawable.ic_notifications
         Step.BACKGROUND -> R.drawable.ic_battery
         Step.EXTRAS -> R.drawable.ic_tune
+        Step.SHIZUKU -> R.drawable.ic_bolt
         Step.DONE -> R.drawable.ic_check
     }
     val wave = rememberInfiniteTransition(label = "wave")

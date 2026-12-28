@@ -86,6 +86,7 @@ enum class KeyBuzz { OFF, LIGHT, NORMAL, STRONG }
 enum class CallScene { PERSON, ACCENT, NIGHT, SUNSET, OCEAN, FOREST, PICTURE }
 enum class CallAvatar(val scale: Float) { NONE(0f), SMALL(0.7f), NORMAL(1f), LARGE(1.25f) }
 /** Buttons above the slider while the phone rings. */
+enum class Louder { OFF, LITTLE, MORE }
 enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE }
 enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
 enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW }
@@ -180,6 +181,12 @@ class Settings(context: Context) {
     val answerStyle = enum("answer_style", AnswerStyle.SLIDE)
     val floating = enum("floating", FloatingMode.PIP)
     val proximity = bool("proximity", true)
+    /** What the other person says, louder. */
+    val louder = enum("louder", Louder.OFF)
+    /** Where the volume keys left it last time, in hundredths. */
+    val louderLevel = int("louder_level", 80)
+    /** Volume of the music to give back after the call, -1 when nothing was changed. */
+    val louderBefore = int("louder_before", -1)
     val pocketMode = bool("pocket_mode", true)
     val vibrateOnAnswer = bool("vibrate_on_answer", true)
     val vibrateOnEnd = bool("vibrate_on_end", false)
