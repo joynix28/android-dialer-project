@@ -43,6 +43,7 @@ JDK 21, compileSdk 37, minSdk 29.
 - AI requests go through `ai/Relay`, never through one client: `Rota` (pure, tested) decides who rests and who is asked. A 503 rests the whole service, a 429 only its key.
 - `data/Merge` (pure, tested) finds people entered twice. Only what is `sure` may be joined in bulk. "Not the same person" is kept by Android itself (aggregation exceptions), not by us.
 - `telecom/LouderVoice` only ever touches the sound received. The original goes down only once the copy is known to carry sound, and comes back at the first doubt.
+- The signing key lives in the Actions cache of the branch `joynix-phone`, not of `main`: releases are published by pushing there. Keep that branch until the key is in the repository secrets (`SIGNING_*`). The workflow refuses to publish with any other key.
 - `src/beta` is what only the beta has (voice changing, module `:voicelab`), `src/stable` the empty version of the same doors (`voice/Lab`). The beta is another app (`.beta`) with its own version, `betaVersion`, and its own notes, `CHANGELOG-BETA.md`. The engine in `:voicelab` is not ours: keep `voicelab/NOTICE`, and never commit or ship its voices.
 - What needs Shizuku says so (`ui/components/ShizukuParts`): greyed, with what is missed. Never a dead end, never a condition to go on.
 - A clock or a poll in a page runs in `WhileSeen`, never in a bare `LaunchedEffect`: a page left open in the background must cost nothing.

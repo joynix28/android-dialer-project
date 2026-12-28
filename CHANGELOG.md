@@ -1,6 +1,8 @@
 # Versions
 
-## 1.4.0
+## 1.4.1
+
+Remplace la 1.4.0, publiée avec une signature différente et que votre téléphone refusait d'installer. / Replaces 1.4.0, published with another signature, which phones refused to install.
 
 À installer par-dessus la 1.3.0, sans rien perdre / Installs over 1.3.0 and keeps everything.
 

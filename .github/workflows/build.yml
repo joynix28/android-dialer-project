@@ -92,7 +92,7 @@ jobs:
       # never in the way of the other one.
       - name: Build the beta
         id: beta
-        if: github.event_name != 'pull_request' && github.ref_name == 'main'
+        if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'joynix-phone')
         continue-on-error: true
         env:
           BUILD: ${{ github.run_number }}
@@ -128,13 +128,33 @@ jobs:
           # Release notes: the section of this version in CHANGELOG.md.
           awk -v v="$version" '$0 ~ "^## " { on = ($2 == v) ; next } on' CHANGELOG.md > notes.md
 
+      # Caches belong to a branch, and so does the key kept in one: another branch would sign with a key
+      # of its own, and Android would refuse the update. Nothing is published unless the key is the one
+      # everybody already has. This is the public fingerprint of its certificate.
+      - name: Check the signature
+        id: key
+        env:
+          EXPECTED: a68d18f48e146c429d11b9db55684d5a3a1e1a3c8f3f8160d1eb4030e5e9daff
+        run: |
+          set -euo pipefail
+          tool="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          good=true
+          for f in dist/telephone.apk beta/*.apk; do
+            [ -f "$f" ] || continue
+            got="$("$tool" verify --print-certs "$f" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+            echo "$f $got"
+            [ "$got" = "$EXPECTED" ] || good=false
+          done
+          echo "good=$good" >> "$GITHUB_OUTPUT"
+          if [ "$good" = false ]; then echo "::warning::Signed with another key: built and tested, not published."; fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: joynix-phone
           path: dist/
 
       - name: Refresh the latest build
-        if: github.event_name != 'pull_request' && github.ref_name == 'main'
+        if: github.event_name != 'pull_request' && steps.key.outputs.good == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: joynix-phone-latest
@@ -150,7 +170,7 @@ jobs:
           files: dist/telephone.apk
 
       - name: Publish the new version
-        if: github.event_name != 'pull_request' && github.ref_name == 'main' && steps.apk.outputs.new == 'true'
+        if: github.event_name != 'pull_request' && steps.key.outputs.good == 'true' && steps.apk.outputs.new == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.apk.outputs.version }}
@@ -163,7 +183,7 @@ jobs:
 
       - name: Publish the beta
         # "[essai]" in the message of a commit: built and tested, not published.
-        if: steps.beta.outputs.version != '' && !contains(github.event.head_commit.message, '[essai]')
+        if: steps.beta.outputs.version != '' && steps.key.outputs.good == 'true' && !contains(github.event.head_commit.message, '[essai]')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.beta.outputs.version }}
