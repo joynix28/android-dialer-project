@@ -309,7 +309,10 @@ private fun Home(
     val bar by Graph.settings.barSize.flow.collectAsStateWithLifecycle()
     // And it comes to rest exactly on a page.
     LaunchedEffect(pager) {
-        snapshotFlow { !pager.isScrollInProgress && pager.currentPageOffsetFraction.let { it != 0f && it.absoluteValue < 0.02f } }.collectLatest { if (it) { delay(120); pager.scrollToPage(pager.currentPage) } }
+        snapshotFlow { !pager.isScrollInProgress && pager.currentPageOffsetFraction.let { it != 0f && it.absoluteValue < 0.02f } }.collectLatest {
+            // Asked again after the wait: a touch in between has already sent the pages somewhere else.
+            if (it) { delay(160); if (!pager.isScrollInProgress && pager.currentPageOffsetFraction.absoluteValue < 0.02f) pager.scrollToPage(pager.currentPage) }
+        }
     }
     // The neighbours are made ready once the first screen stands: a swipe then shows them at once.
     var ready by rememberSaveable { mutableStateOf(false) }
@@ -327,7 +330,7 @@ private fun Home(
                         pageNestedScrollConnection = Apart,
                     ) { i ->
                         val shift = remember(pager, i, rtl) { { (i - pager.currentPage - pager.currentPageOffsetFraction) * pager.layoutInfo.pageSize * if (rtl) 1f else -1f } }
-                        CompositionLocalProvider(LocalTabShown provides (pager.settledPage == i && nav.depth == 0), LocalPageShift provides shift, LocalToTop provides (toTop[tabs[i].tab] ?: 0)) {
+                        CompositionLocalProvider(LocalTabShown provides (pager.currentPage == i && nav.depth == 0), LocalPageShift provides shift, LocalToTop provides (toTop[tabs[i].tab] ?: 0)) {
                             when (tabs[i].tab) {
                                 Tab.PHONE -> CallsTab(nav, keypad, missedOnly, onMissedOnly, onMain)
                                 Tab.CONTACTS -> ContactsTab(nav)
