@@ -5,7 +5,7 @@ Verre liquide, antispam français, enregistrement, résumé par IA et mode hors 
 
 <p align="center">
   <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/android-dialer-project?label=version&color=16A34A"></a>
-  <a href="https://github.com/joynix28/android-dialer-project/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/android-dialer-project/build.yml?branch=joynix-phone&label=build"></a>
+  <a href="https://github.com/joynix28/android-dialer-project/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/android-dialer-project/build.yml?branch=main&label=build"></a>
   <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white">
   <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/GPL--3.0-or--later-3A66F0"></a>
 </p>

@@ -111,7 +111,7 @@ jobs:
           path: dist/
 
       - name: Refresh the latest build
-        if: github.event_name != 'pull_request' && github.ref_name == 'joynix-phone'
+        if: github.event_name != 'pull_request' && github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: joynix-phone-latest
@@ -127,7 +127,7 @@ jobs:
           files: dist/telephone.apk
 
       - name: Publish the new version
-        if: github.event_name != 'pull_request' && github.ref_name == 'joynix-phone' && steps.apk.outputs.new == 'true'
+        if: github.event_name != 'pull_request' && github.ref_name == 'main' && steps.apk.outputs.new == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.apk.outputs.version }}
@@ -142,7 +142,7 @@ jobs:
   # The pictures and the log are in device-test.zip, on the "latest build" release.
   device:
     needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'joynix-phone'
+    if: github.event_name != 'pull_request' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     continue-on-error: true
@@ -185,7 +185,7 @@ jobs:
   # The same tour for what changes the look of the app, the widgets, and the mode that refuses every call.
   looks:
     needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'joynix-phone'
+    if: github.event_name != 'pull_request' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     continue-on-error: true
@@ -229,7 +229,7 @@ jobs:
   # answers from this machine. Contacts, summaries and the assistant are tried from end to end.
   deep:
     needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'joynix-phone'
+    if: github.event_name != 'pull_request' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     continue-on-error: true

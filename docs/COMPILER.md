@@ -4,7 +4,7 @@
 ./gradlew :app:testDebugUnitTest :app:assembleRelease
 ```
 
-JDK 21. À chaque envoi de code sur la branche `joynix-phone`, GitHub compile l'APK, l'installe sur un émulateur, y simule des appels et publie le résultat dans Releases. Une nouvelle valeur de `versionName` crée une nouvelle version.
+JDK 21. À chaque envoi de code sur la branche `main`, GitHub compile l'APK, l'installe sur un émulateur, y simule des appels et publie le résultat dans Releases. Une nouvelle valeur de `versionName` crée une nouvelle version.
 
 Android n'accepte une mise à jour que si elle est signée avec la même clé. Sans réglage, une clé est créée au premier passage et gardée dans le cache de GitHub, qui peut l'oublier. Pour une clé durable, créez-la une fois puis ajoutez quatre secrets dans *Settings → Secrets and variables → Actions* :
 
