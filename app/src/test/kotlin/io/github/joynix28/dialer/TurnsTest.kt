@@ -66,6 +66,7 @@ class TurnsTest {
 
     @Test fun anEarlyGoodbyeIsCutOff() {
         assertEquals("C'est noté, je transmets.", Farewell.without("C'est noté, je transmets. Merci, au revoir !"))
+        assertEquals("C'est noté.", Farewell.without("C'est noté. Merci, au revoir."))
         assertEquals(listOf("C'est bien noté.", "Quand peut-on vous rappeler ?"), Farewell.sentences("C'est bien noté. Quand peut-on vous rappeler ?"))
         assertEquals(listOf("Oui. Je vous écoute."), Farewell.sentences("Oui. Je vous écoute."))
     }

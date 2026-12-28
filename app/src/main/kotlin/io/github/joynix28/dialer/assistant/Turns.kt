@@ -44,13 +44,14 @@ internal class Farewell {
         fun said(text: String): Boolean = BYE.containsMatchIn(text.replace('’', '\''))
 
         /** What was said before the goodbye that comes too early. */
-        fun without(text: String): String = sentences(text).filterNot { said(it) }.joinToString(" ")
+        fun without(text: String): String = split(text).filterNot { said(it) }.joinToString(" ")
+
+        private fun split(text: String) = text.trim().split(Regex("(?<=[.!?…؟])\\s+")).filter { it.isNotBlank() }
 
         /** One at a time: the first can be heard while the next is still being made. */
         fun sentences(text: String): List<String> {
             val out = ArrayList<String>()
-            for (p in text.trim().split(Regex("(?<=[.!?…؟])\\s+"))) {
-                if (p.isBlank()) continue
+            for (p in split(text)) {
                 // "M." or "Oui." alone would leave a hole in the voice.
                 if (out.isNotEmpty() && out.last().length < 12) out[out.lastIndex] = out.last() + " " + p else out += p
             }
