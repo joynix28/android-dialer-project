@@ -72,6 +72,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.MobileData
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
@@ -109,6 +110,7 @@ private fun textOf(i: Health.Item) = when (i) {
     Health.Item.FULL_SCREEN -> ItemText(R.drawable.ic_notifications, R.string.h_full_screen, R.string.h_full_screen_text, R.string.open)
     Health.Item.POPUPS -> ItemText(R.drawable.ic_layers, R.string.h_popups, R.string.h_popups_text, R.string.open)
     Health.Item.BATTERY -> ItemText(R.drawable.ic_battery, R.string.h_battery, R.string.h_battery_text, R.string.allow)
+    Health.Item.DATA -> ItemText(R.drawable.ic_cell_tower, R.string.data_title, R.string.data_held, R.string.allow)
     Health.Item.AUTOSTART -> ItemText(R.drawable.ic_autostart, R.string.h_autostart, Device.autostartHint, R.string.open)
     Health.Item.OVERLAY -> ItemText(R.drawable.ic_bubble, R.string.h_overlay, R.string.h_overlay_text, R.string.open)
     Health.Item.ACCESSIBILITY -> ItemText(R.drawable.ic_accessibility, R.string.h_accessibility, R.string.h_accessibility_text, R.string.open)
@@ -147,6 +149,7 @@ private fun rememberFix(nav: Navigator?, onChange: () -> Unit): (Health.Item) ->
             Health.Item.FULL_SCREEN -> ctx.open(Health.fullScreenIntent(ctx))
             Health.Item.POPUPS -> ctx.open(Device.xiaomiPermissions(ctx))
             Health.Item.BATTERY -> ctx.open(Device.batteryIntent(ctx))
+            Health.Item.DATA -> { Device.openFirst(ctx, MobileData.pages(ctx)); Unit }
             Health.Item.AUTOSTART -> ctx.open(Device.autostartIntent(ctx) ?: Device.appInfo(ctx))
             Health.Item.OVERLAY -> ctx.open(Health.overlayIntent(ctx))
             Health.Item.ACCESSIBILITY -> ctx.open(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))

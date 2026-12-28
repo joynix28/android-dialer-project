@@ -76,7 +76,7 @@
     <string name="ai_err_busy">This service is overloaded at the moment.</string>
     <string name="ai_err_file">The recording can no longer be found.</string>
     <string name="ai_err_key">The key is missing, wrong or not allowed.</string>
-    <string name="ai_err_network">No connection to the service.</string>
+    <string name="ai_err_network">No connection to the service. On mobile data, check that this app may use it: Test this phone &gt; Mobile data.</string>
     <string name="ai_err_none">Enter a key first, in Artificial intelligence.</string>
     <string name="ai_err_quota">The free limit is reached. Try again later.</string>
     <string name="ai_err_region">Google does not offer this service for free in this country. A Groq key works too.</string>
@@ -325,7 +325,15 @@
     <string name="copy_phone_refused">This phone only accepts new contacts in an online account. Start Shizuku and try again: the app then does it by itself.</string>
     <string name="copy_phone_text">All your Google accounts at once. The copies stay on this phone even without the account, and each person still appears once.</string>
     <string name="created_by">Created by joynix28</string>
+    <string name="data_closed">The network is there, but closed to this app. Allow mobile data in its page.</string>
+    <string name="data_held">Android\'s data saver stops this app as soon as it leaves the screen: summaries and lists wait for Wi-Fi.</string>
     <string name="data_network">Data</string>
+    <string name="data_none">No mobile network for now. Is mobile data on?</string>
+    <string name="data_open">Open this app\'s page</string>
+    <string name="data_test">Checks that this app gets through on 4G and 5G</string>
+    <string name="data_testing">Trying the mobile network…</string>
+    <string name="data_title">Mobile data</string>
+    <string name="data_works">Works: Wi-Fi is not needed</string>
     <string name="dead_always">Until I stop it</string>
     <string name="dead_default_text">I can\'t take calls right now. I\'ll call you back.</string>
     <string name="dead_emergency">Emergency services</string>
@@ -621,7 +629,7 @@
     <string name="list_from_file">From a file</string>
     <string name="list_from_file_text">Text, CSV or JSON, one number per line</string>
     <string name="list_from_url">From a web address</string>
-    <string name="list_from_url_text">Updated once a day on Wi-Fi</string>
+    <string name="list_from_url_text">Updated once a day, on Wi-Fi or mobile data</string>
     <string name="list_url_help">Only add lists from people you trust: they decide who can reach you.</string>
     <string name="listed_numbers">Numbers from the lists</string>
     <string name="lists">Block lists</string>

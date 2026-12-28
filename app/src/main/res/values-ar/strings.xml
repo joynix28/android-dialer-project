@@ -76,7 +76,7 @@
     <string name="ai_err_busy">هذه الخدمة مزدحمة حاليًا.</string>
     <string name="ai_err_file">لم يعد التسجيل موجودًا.</string>
     <string name="ai_err_key">المفتاح مفقود أو خاطئ أو غير مسموح به.</string>
-    <string name="ai_err_network">لا اتصال بالخدمة.</string>
+    <string name="ai_err_network">لا اتصال بالخدمة. عند استخدام بيانات الجوّال تأكد من السماح للتطبيق بها: اختبار هذا الهاتف &gt; بيانات الجوّال.</string>
     <string name="ai_err_none">أدخل مفتاحًا أولًا في الذكاء الاصطناعي.</string>
     <string name="ai_err_quota">تم بلوغ الحد المجاني. حاول لاحقًا.</string>
     <string name="ai_err_region">لا تقدم Google هذه الخدمة مجانًا في هذا البلد. يمكن استخدام مفتاح Groq أيضًا.</string>
@@ -325,7 +325,15 @@
     <string name="copy_phone_refused">لا يقبل هذا الهاتف جهات اتصال جديدة إلا في حساب عبر الإنترنت. شغّل Shizuku ثم أعد المحاولة: يتكفل التطبيق بالباقي.</string>
     <string name="copy_phone_text">كل حسابات Google دفعة واحدة. تبقى النسخ على هذا الهاتف حتى دون الحساب، ويظهر كل شخص مرة واحدة فقط.</string>
     <string name="created_by">من إنشاء joynix28</string>
+    <string name="data_closed">الشبكة متاحة لكنها مغلقة أمام هذا التطبيق. اسمح ببيانات الجوّال في صفحته.</string>
+    <string name="data_held">يحظر موفّر البيانات في أندرويد التطبيق فور مغادرته الشاشة: تنتظر الملخصات والقوائم شبكة Wi-Fi.</string>
     <string name="data_network">البيانات</string>
+    <string name="data_none">لا توجد شبكة جوّال حاليًا. هل بيانات الجوّال مفعّلة؟</string>
+    <string name="data_open">فتح صفحة التطبيق</string>
+    <string name="data_test">يتحقق من عمل التطبيق عبر 4G و5G</string>
+    <string name="data_testing">جارٍ تجربة شبكة الجوّال…</string>
+    <string name="data_title">بيانات الجوّال</string>
+    <string name="data_works">يعمل: لا حاجة إلى Wi-Fi</string>
     <string name="dead_always">حتى أوقفه</string>
     <string name="dead_default_text">لا يمكنني الرد الآن. سأعاود الاتصال بك.</string>
     <string name="dead_emergency">خدمات الطوارئ</string>
@@ -621,7 +629,7 @@
     <string name="list_from_file">من ملف</string>
     <string name="list_from_file_text">نص أو CSV أو JSON، رقم في كل سطر</string>
     <string name="list_from_url">من عنوان ويب</string>
-    <string name="list_from_url_text">تُحدّث مرة يوميًا عبر Wi-Fi</string>
+    <string name="list_from_url_text">تُحدّث مرة يوميًا عبر Wi-Fi أو بيانات الجوّال</string>
     <string name="list_url_help">أضف قوائم تثق بمصدرها فقط: فهي تقرر من يمكنه الوصول إليك.</string>
     <string name="listed_numbers">أرقام القوائم</string>
     <string name="lists">قوائم الحظر</string>

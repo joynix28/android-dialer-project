@@ -9,9 +9,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
@@ -48,13 +48,14 @@ import androidx.compose.ui.unit.dp
 import io.github.joynix28.dialer.BuildConfig
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.MobileData
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.Haptics
 import io.github.joynix28.dialer.telecom.Ringer
 import io.github.joynix28.dialer.ui.Navigator
-import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.InfoRow
@@ -62,14 +63,14 @@ import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.copy
+import kotlin.math.log10
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.log10
-import kotlin.math.sqrt
 
 /** Each part of the phone a call relies on, checked in one tap, and a report to paste in a bug. */
 @Composable
@@ -115,7 +116,15 @@ fun TestsPage(nav: Navigator) {
                 test("near", R.string.test_proximity, stringResource(R.string.test_proximity_text), R.drawable.ic_touch_app) {}
                 if (running == "near") Near()
             }
-            Group(stringResource(R.string.tests_links)) { ShizukuTest() }
+            Group(stringResource(R.string.tests_links)) {
+                var data by remember { mutableStateOf<MobileData.Answer?>(null) }
+                val words = when (data) { null -> R.string.data_test; MobileData.Answer.WORKS -> R.string.data_works; MobileData.Answer.NO_SIGNAL -> R.string.data_none; MobileData.Answer.CLOSED -> R.string.data_closed }
+                test("data", R.string.data_title, stringResource(if (running == "data") R.string.data_testing else words), R.drawable.ic_cell_tower) {
+                    scope.launch { data = MobileData.test(ctx); if (running == "data") running = null }
+                }
+                if (data == MobileData.Answer.CLOSED) NavRow(stringResource(R.string.data_open), null, R.drawable.ic_settings) { Device.openFirst(ctx, MobileData.pages(ctx).reversed()) }
+                ShizukuTest()
+            }
             Group(stringResource(R.string.report)) {
                 val text by produceState("") { value = withContext(Dispatchers.IO) { report(ctx) } }
                 NavRow(stringResource(R.string.report_copy), stringResource(R.string.report_copy_text), R.drawable.ic_content_copy, chevron = false) { ctx.copy(text) }

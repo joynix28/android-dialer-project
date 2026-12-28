@@ -76,7 +76,7 @@
     <string name="ai_err_busy">Este servicio está saturado en este momento.</string>
     <string name="ai_err_file">No se encuentra la grabación.</string>
     <string name="ai_err_key">La clave falta, es incorrecta o no está permitida.</string>
-    <string name="ai_err_network">Sin conexión con el servicio.</string>
+    <string name="ai_err_network">Sin conexión con el servicio. Con datos móviles, comprueba que la app puede usarlos: Probar este teléfono &gt; Datos móviles.</string>
     <string name="ai_err_none">Primero introduce una clave, en Inteligencia artificial.</string>
     <string name="ai_err_quota">Se alcanzó el límite gratuito. Inténtalo más tarde.</string>
     <string name="ai_err_region">Google no ofrece este servicio gratis en este país. También vale una clave de Groq.</string>
@@ -325,7 +325,15 @@
     <string name="copy_phone_refused">Este teléfono solo acepta contactos nuevos en una cuenta en línea. Inicia Shizuku y vuelve a intentarlo: la aplicación lo hará sola.</string>
     <string name="copy_phone_text">Todas tus cuentas de Google a la vez. Las copias se quedan en este teléfono aunque quites la cuenta, y cada persona sigue apareciendo una sola vez.</string>
     <string name="created_by">Creada por joynix28</string>
+    <string name="data_closed">Hay red, pero cerrada para esta app. Permite los datos móviles en su página.</string>
+    <string name="data_held">El ahorro de datos de Android bloquea la app en cuanto sale de la pantalla: los resúmenes y las listas esperan al wifi.</string>
     <string name="data_network">Datos</string>
+    <string name="data_none">No hay red móvil por ahora. ¿Están activados los datos móviles?</string>
+    <string name="data_open">Abrir la página de la app</string>
+    <string name="data_test">Comprueba que la app funciona con 4G y 5G</string>
+    <string name="data_testing">Probando la red móvil…</string>
+    <string name="data_title">Datos móviles</string>
+    <string name="data_works">Funciona: no hace falta wifi</string>
     <string name="dead_always">Hasta que lo pare</string>
     <string name="dead_default_text">Ahora no puedo atender. Te llamo más tarde.</string>
     <string name="dead_emergency">Servicios de emergencia</string>
@@ -621,7 +629,7 @@
     <string name="list_from_file">Desde un archivo</string>
     <string name="list_from_file_text">Texto, CSV o JSON, un número por línea</string>
     <string name="list_from_url">Desde una dirección web</string>
-    <string name="list_from_url_text">Se actualiza una vez al día con wifi</string>
+    <string name="list_from_url_text">Se actualiza una vez al día, con wifi o datos móviles</string>
     <string name="list_url_help">Añade solo listas de confianza: deciden quién puede llamarte.</string>
     <string name="listed_numbers">Números de las listas</string>
     <string name="lists">Listas de bloqueo</string>

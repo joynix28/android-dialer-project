@@ -76,7 +76,7 @@
     <string name="ai_err_busy">Ce service est surchargé en ce moment.</string>
     <string name="ai_err_file">L\'enregistrement est introuvable.</string>
     <string name="ai_err_key">La clé est absente, fausse ou refusée.</string>
-    <string name="ai_err_network">Pas de connexion au service.</string>
+    <string name="ai_err_network">Pas de connexion au service. En données mobiles, vérifiez que l\'appli y a droit : Tester ce téléphone &gt; Données mobiles.</string>
     <string name="ai_err_none">Entrez d\'abord une clé, dans Intelligence artificielle.</string>
     <string name="ai_err_quota">La limite gratuite est atteinte. Réessayez plus tard.</string>
     <string name="ai_err_region">Google ne propose pas ce service gratuitement dans ce pays. Une clé Groq marche aussi.</string>
@@ -325,7 +325,15 @@
     <string name="copy_phone_refused">Ce téléphone n\'accepte de nouveaux contacts que dans un compte en ligne. Démarrez Shizuku et réessayez : l\'appli s\'en charge alors toute seule.</string>
     <string name="copy_phone_text">Tous vos comptes Google d\'un coup. Les copies restent sur ce téléphone même sans le compte, et chaque personne n\'apparaît toujours qu\'une fois.</string>
     <string name="created_by">Créée par joynix28</string>
+    <string name="data_closed">Le réseau est là, mais fermé à cette appli. Autorisez les données mobiles dans sa page.</string>
+    <string name="data_held">L\'économiseur de données d\'Android bloque l\'appli dès qu\'elle quitte l\'écran : les résumés et les listes attendent le Wi-Fi.</string>
     <string name="data_network">Données</string>
+    <string name="data_none">Pas de réseau mobile pour l\'instant. Les données mobiles sont-elles activées ?</string>
+    <string name="data_open">Ouvrir la page de l\'appli</string>
+    <string name="data_test">Vérifie que l\'appli passe en 4G et en 5G</string>
+    <string name="data_testing">Essai du réseau mobile…</string>
+    <string name="data_title">Données mobiles</string>
+    <string name="data_works">Ça marche : pas besoin de Wi-Fi</string>
     <string name="dead_always">Jusqu\'à l\'arrêt</string>
     <string name="dead_default_text">Je ne suis pas joignable pour le moment. Je vous rappelle.</string>
     <string name="dead_emergency">Services d\'urgence</string>
@@ -621,7 +629,7 @@
     <string name="list_from_file">Depuis un fichier</string>
     <string name="list_from_file_text">Texte, CSV ou JSON, un numéro par ligne</string>
     <string name="list_from_url">Depuis une adresse web</string>
-    <string name="list_from_url_text">Mise à jour une fois par jour en Wi-Fi</string>
+    <string name="list_from_url_text">Mise à jour une fois par jour, en Wi-Fi ou en données mobiles</string>
     <string name="list_url_help">N\'ajoutez que des listes de confiance : elles décident de qui peut vous joindre.</string>
     <string name="listed_numbers">Numéros des listes</string>
     <string name="lists">Listes de blocage</string>

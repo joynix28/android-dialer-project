@@ -41,7 +41,7 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 - 🌍 **Multilingual**: English, French, Spanish, German, Italian, Portuguese, Arabic
 - 🔓 **Open source** (GPL-3.0) and **free**: no account, no ads, no tracking
 
-The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root. Both are optional: everything else works without them.
+Everything works **on Wi-Fi and on 4G/5G**. The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root. Both are optional: everything else works without them.
 
 ## Install it
 

@@ -25,6 +25,8 @@ internal object SetUp {
         "popups" -> op("10021") + op("10020") + op("10017")
         "autostart" -> op("10008")
         "battery" -> run("cmd", "deviceidle", "whitelist", "+$APP").let { if ("Added" in it) "" else it } + op("RUN_ANY_IN_BACKGROUND")
+        // The data saver lets this app through.
+        "data" -> uid()?.let { run("cmd", "netpolicy", "add", "restrict-background-whitelist", "$it") } ?: "no uid"
         "permissions" -> permissions.map { run("pm", "grant", APP, "android.permission.$it") }.firstOrNull { it.isNotBlank() }.orEmpty()
         // Android 16 and later: while contacts are copied to the phone, new ones may go there.
         "contacts-phone" -> place("2")
@@ -48,6 +50,8 @@ internal object SetUp {
         // Never touched by anybody: the system prints its default instead.
         return (Regex("ACCESS_RESTRICTED_SETTINGS: *([a-z]+)").find(said) ?: Regex("Default mode: *([a-z]+)").find(said))?.groupValues?.get(1).orEmpty()
     }
+
+    private fun uid(): Int? = runCatching { ServiceContext.get().packageManager.getPackageUid(APP, 0) }.getOrNull()
 
     private fun op(name: String): String = run("cmd", "appops", "set", APP, name, "allow")
 

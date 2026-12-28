@@ -23,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything the app needs from Android and from the manufacturer, checked live. */
 object Health {
-    enum class Item { DEFAULT_APP, PERMISSIONS, RESTRICTED, FULL_SCREEN, POPUPS, BATTERY, AUTOSTART, OVERLAY, ACCESSIBILITY, SHIZUKU, RECORDING }
+    enum class Item { DEFAULT_APP, PERMISSIONS, RESTRICTED, FULL_SCREEN, POPUPS, BATTERY, DATA, AUTOSTART, OVERLAY, ACCESSIBILITY, SHIZUKU, RECORDING }
     enum class Status { OK, MISSING, OPTIONAL, UNKNOWN }
     data class Check(val item: Item, val status: Status)
 
@@ -83,7 +83,7 @@ object Health {
     /** What Shizuku can grant by itself, and the name of each in the privileged service. */
     private val grants = mapOf(
         Item.PERMISSIONS to "permissions", Item.RESTRICTED to "restricted", Item.FULL_SCREEN to "fullscreen", Item.POPUPS to "popups", Item.BATTERY to "battery",
-        Item.AUTOSTART to "autostart", Item.OVERLAY to "overlay",
+        Item.AUTOSTART to "autostart", Item.OVERLAY to "overlay", Item.DATA to "data",
     )
 
     /** Items of [checks] that one press can settle. */
@@ -117,6 +117,8 @@ object Health {
             add(Check(Item.POPUPS, when (p) { true -> Status.OK; false -> Status.MISSING; null -> Status.UNKNOWN }))
         }
         put(Item.BATTERY, Device.batteryUnrestricted(ctx), Status.OPTIONAL)
+        // Said only when it is a problem.
+        if (MobileData.heldBack(ctx)) add(Check(Item.DATA, Status.MISSING))
         if (Device.autostartIntent(ctx) != null) add(Check(Item.AUTOSTART, when (Device.xiaomiAutostart(ctx)) { true -> Status.OK; false -> Status.OPTIONAL; null -> Status.UNKNOWN }))
         if (Graph.settings.floating.value == FloatingMode.BUBBLE) put(Item.OVERLAY, Settings.canDrawOverlays(ctx))
         put(Item.ACCESSIBILITY, MicAccessService.isEnabled(ctx), Status.OPTIONAL)

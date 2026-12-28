@@ -76,7 +76,7 @@
     <string name="ai_err_busy">Questo servizio è sovraccarico in questo momento.</string>
     <string name="ai_err_file">La registrazione non si trova più.</string>
     <string name="ai_err_key">La chiave manca, è errata o non è ammessa.</string>
-    <string name="ai_err_network">Nessuna connessione al servizio.</string>
+    <string name="ai_err_network">Nessuna connessione al servizio. Con i dati mobili, controlla che l\'app possa usarli: Prova questo telefono &gt; Dati mobili.</string>
     <string name="ai_err_none">Inserisci prima una chiave, in Intelligenza artificiale.</string>
     <string name="ai_err_quota">Limite gratuito raggiunto. Riprova più tardi.</string>
     <string name="ai_err_region">Google non offre il servizio gratis in questo paese. Va bene anche una chiave Groq.</string>
@@ -325,7 +325,15 @@
     <string name="copy_phone_refused">Questo telefono accetta nuovi contatti solo in un account online. Avvia Shizuku e riprova: ci penserà l\'app da sola.</string>
     <string name="copy_phone_text">Tutti gli account Google insieme. Le copie restano su questo telefono anche senza l\'account, e ogni persona compare sempre una volta sola.</string>
     <string name="created_by">Creata da joynix28</string>
+    <string name="data_closed">La rete c\'è, ma è chiusa a questa app. Consenti i dati mobili nella sua pagina.</string>
+    <string name="data_held">Il risparmio dati di Android blocca l\'app appena esce dallo schermo: riassunti ed elenchi aspettano il Wi-Fi.</string>
     <string name="data_network">Dati</string>
+    <string name="data_none">Nessuna rete mobile per ora. I dati mobili sono attivi?</string>
+    <string name="data_open">Apri la pagina dell\'app</string>
+    <string name="data_test">Controlla che l\'app passi in 4G e 5G</string>
+    <string name="data_testing">Provo la rete mobile…</string>
+    <string name="data_title">Dati mobili</string>
+    <string name="data_works">Funziona: il Wi-Fi non serve</string>
     <string name="dead_always">Finché non lo fermo</string>
     <string name="dead_default_text">Al momento non posso rispondere. Ti richiamo.</string>
     <string name="dead_emergency">Servizi di emergenza</string>
@@ -621,7 +629,7 @@
     <string name="list_from_file">Da un file</string>
     <string name="list_from_file_text">Testo, CSV o JSON, un numero per riga</string>
     <string name="list_from_url">Da un indirizzo web</string>
-    <string name="list_from_url_text">Aggiornato una volta al giorno con Wi-Fi</string>
+    <string name="list_from_url_text">Aggiornato una volta al giorno, con Wi-Fi o dati mobili</string>
     <string name="list_url_help">Aggiungi solo elenchi affidabili: decidono chi può raggiungerti.</string>
     <string name="listed_numbers">Numeri degli elenchi</string>
     <string name="lists">Elenchi di blocco</string>

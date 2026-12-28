@@ -41,7 +41,7 @@ Appels, enregistrement, résumé par IA, antispam et verre liquide. Sans compte,
 - 🌍 **Multilingue** : français, anglais, espagnol, allemand, italien, portugais, arabe
 - 🔓 **Open source** (GPL-3.0) et **gratuit** : pas de compte, pas de pub, pas de suivi
 
-La **clé API** se crée chez le service de votre choix (Gemini, Groq, Mistral, Cloudflare) et se colle dans l'appli. **[Shizuku](https://shizuku.rikka.app)** est une appli gratuite, sans root. Les deux sont facultatifs : sans eux, tout le reste marche.
+Tout marche **en Wi-Fi comme en 4G/5G**. La **clé API** se crée chez le service de votre choix (Gemini, Groq, Mistral, Cloudflare) et se colle dans l'appli. **[Shizuku](https://shizuku.rikka.app)** est une appli gratuite, sans root. Les deux sont facultatifs : sans eux, tout le reste marche.
 
 ## L'installer
 

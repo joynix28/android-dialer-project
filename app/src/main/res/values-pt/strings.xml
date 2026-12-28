@@ -76,7 +76,7 @@
     <string name="ai_err_busy">Este serviço está sobrecarregado neste momento.</string>
     <string name="ai_err_file">A gravação já não existe.</string>
     <string name="ai_err_key">A chave falta, está errada ou não é permitida.</string>
-    <string name="ai_err_network">Sem ligação ao serviço.</string>
+    <string name="ai_err_network">Sem ligação ao serviço. Com dados móveis, verifique se a aplicação os pode usar: Testar este telefone &gt; Dados móveis.</string>
     <string name="ai_err_none">Introduza primeiro uma chave, em Inteligência artificial.</string>
     <string name="ai_err_quota">O limite gratuito foi atingido. Tente mais tarde.</string>
     <string name="ai_err_region">O Google não oferece este serviço grátis neste país. Uma chave Groq também serve.</string>
@@ -325,7 +325,15 @@
     <string name="copy_phone_refused">Este telefone só aceita novos contactos numa conta online. Inicie o Shizuku e tente de novo: a aplicação trata disso sozinha.</string>
     <string name="copy_phone_text">Todas as contas Google de uma vez. As cópias ficam neste telefone mesmo sem a conta, e cada pessoa continua a aparecer uma só vez.</string>
     <string name="created_by">Criada por joynix28</string>
+    <string name="data_closed">Há rede, mas está fechada para esta aplicação. Permita os dados móveis na página dela.</string>
+    <string name="data_held">A poupança de dados do Android bloqueia a aplicação assim que sai do ecrã: os resumos e as listas esperam pelo Wi-Fi.</string>
     <string name="data_network">Dados</string>
+    <string name="data_none">Sem rede móvel de momento. Os dados móveis estão ligados?</string>
+    <string name="data_open">Abrir a página da aplicação</string>
+    <string name="data_test">Verifica se a aplicação passa em 4G e 5G</string>
+    <string name="data_testing">A testar a rede móvel…</string>
+    <string name="data_title">Dados móveis</string>
+    <string name="data_works">Funciona: o Wi-Fi não é preciso</string>
     <string name="dead_always">Até eu parar</string>
     <string name="dead_default_text">Agora não posso atender. Ligo mais tarde.</string>
     <string name="dead_emergency">Serviços de emergência</string>
@@ -621,7 +629,7 @@
     <string name="list_from_file">De um ficheiro</string>
     <string name="list_from_file_text">Texto, CSV ou JSON, um número por linha</string>
     <string name="list_from_url">De um endereço web</string>
-    <string name="list_from_url_text">Atualizada uma vez por dia por Wi-Fi</string>
+    <string name="list_from_url_text">Atualizada uma vez por dia, por Wi-Fi ou dados móveis</string>
     <string name="list_url_help">Adicione só listas de confiança: decidem quem lhe pode ligar.</string>
     <string name="listed_numbers">Números das listas</string>
     <string name="lists">Listas de bloqueio</string>

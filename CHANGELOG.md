@@ -10,6 +10,7 @@
 - Corrigé : un enregistrement arrêté pendant son démarrage pouvait continuer tout seul.
 - Avec la voix modifiée, l'enregistrement démarre tout de suite, même si personne ne parle.
 - La voix modifiée ne se propose plus quand deux appels sont en cours.
+- **Données mobiles** : résumés, listes et téléchargements marchent en 4G et 5G comme en Wi-Fi. Si l'économiseur de données d'Android bloque l'appli, elle le signale. Un essai dans « Tester ce téléphone » dit si votre téléphone laisse passer l'appli.
 - VoiceMaude, d'où vient la voix modifiée, est créditée dans l'appli et dans le README, refait en plus simple.
 - Traductions : tutoiement ou vouvoiement unifié en allemand, en espagnol et en italien, et titres longs affichés en entier.
 
@@ -40,6 +41,7 @@
 - Fixed: a recording stopped while it was starting could go on by itself.
 - With the changed voice, recording starts at once, even when nobody speaks.
 - The changed voice is no longer offered while two calls are going on.
+- **Mobile data**: summaries, lists and downloads work on 4G and 5G as on Wi-Fi. If Android's data saver holds the app back, it says so. A check in "Test this phone" tells whether your phone lets the app through.
 - VoiceMaude, where the changed voice comes from, is credited in the app and in the README, rewritten to be simpler.
 - Translations: one form of address throughout in German, Spanish and Italian, and long titles shown whole.
 
