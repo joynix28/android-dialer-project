@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -176,7 +177,9 @@ private fun rememberTabs(): List<TabItem> {
     return remember(order) { known.sortedBy { t -> if (t.tab == Tab.MORE) 99 else order.indexOf(t.tab.name).let { if (it < 0) 50 else it } } }
 }
 
-/** Quick to leave, soft to arrive: the same for a touch, a swipe that ends and a drag along the bar. */
+/** After a touch on a name. It has a real end: a spring's last, invisible moments would swallow the next scroll. */
+private val travel = tween<Float>(340, easing = CubicBezierEasing(0.2f, 0.85f, 0.25f, 1f))
+/** After the finger lets go, on a page or on the bar: goes on at the speed it was given. */
 private val slide = spring<Float>(dampingRatio = 1f, stiffness = 360f)
 
 @Composable
@@ -190,7 +193,7 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
     val pager = rememberPagerState(start) { tabs.size }
     val tab = tabs[pager.currentPage].tab
     val nav = rememberNavigator()
-    suspend fun go(i: Int) = if (calm) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = slide)
+    suspend fun go(i: Int) = if (calm) pager.scrollToPage(i) else pager.animateScrollToPage(i, animationSpec = travel)
     val keypad = rememberKeypadState(Graph.settings.keypadOpen.value)
     val caller = LocalCaller.current
     val scope = rememberCoroutineScope()

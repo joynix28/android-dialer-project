@@ -132,7 +132,7 @@ def reach(label, exact=True, wait=1.2, must=True, tries=7):
 
 def settings(label=None, wait=1.2, must=True):
     """The settings tab from its top, then one of its pages."""
-    launch(); tab("Réglages", wait=0.8)
+    launch(); tab("Réglages", wait=2)
     sh("input swipe 540 700 540 1900 120"); time.sleep(0.8)
     return reach(label, wait=wait, must=must) if label else True
 
@@ -506,7 +506,8 @@ def dead():
         problems.append("dead mode: the call was not refused")
     shot("dead-call"); gsm("cancel 0639985511"); time.sleep(2)
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("dead-notification")
-    tap("Désactiver", exact=True, must=False, wait=2); sh("cmd statusbar collapse"); time.sleep(1)
+    sh("cmd statusbar collapse"); time.sleep(1)
+    launch(); tab("Appels", must=False); tap("Désactiver", exact=True, wait=2); shot("dead-stopped"); sh("input keyevent 3"); time.sleep(1)
     gsm("call 0639985512"); time.sleep(6)
     if "RINGING" not in sh("dumpsys telecom | grep -m3 'state=RINGING'"):
         problems.append("after dead mode: a call no longer rings")
