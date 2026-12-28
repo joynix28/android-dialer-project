@@ -232,6 +232,33 @@ def report():
     open(f"{OUT}/journal.txt", "w").write(text)
 
 
+def beta():
+    """The other app, beside this one: it starts, its voices arrive, one of them works on this machine."""
+    apk = os.path.join(os.path.dirname(APK), "telephone-beta.apk")
+    if not os.path.exists(apk):
+        print("  no beta in this build"); return
+    run.PKG = PKG + ".beta"; run.MAIN = MAIN.replace(PKG, run.PKG, 1)
+    print(" ", adb("install", "-r", "-g", apk, timeout=240).strip()[-60:], "| both:", sh("pm list packages | grep joynix28").split())
+    sh(f"cmd locale set-app-locales {run.PKG} --user 0 --locales fr-FR; cmd role add-role-holder --user 0 android.app.role.DIALER {run.PKG}")
+    launch()
+    for _ in range(9):
+        if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
+            break
+    tap("Démarrer", must=False)
+    settings("Appels"); reach("Voix modifiée (bêta)", wait=2); shot("beta-page")
+    tap("Télécharger les voix", wait=2); shot("beta-fetching")
+    for _ in range(40):
+        if find("Essayer avec ma voix"):
+            break
+        time.sleep(3)
+    shot("beta-voices")
+    if not find("Essayer avec ma voix"):
+        problems.append("the voices of the beta did not arrive"); return
+    tap("Sébastien", exact=True); tap("Essayer avec ma voix", wait=7); shot("beta-working"); time.sleep(20); shot("beta-after")
+    see("Essayer avec ma voix")
+    print("  library:", sh(f"dumpsys package {run.PKG} | grep -i primaryCpuAbi").strip(), "| dead:", run.PKG not in sh("ps -A -o NAME"))
+
+
 def main():
     root()
     adb("push", APK, "/data/local/tmp/app.apk")
@@ -245,10 +272,10 @@ def main():
     run.france(); run.vcard(); adb("logcat", "-c")
     launch()
     for _ in range(8):
-        if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1)):
+        if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    for part in (shizuku, ai, summary, assistant, contacts, copies, relay, report):
+    for part in (shizuku, ai, summary, assistant, contacts, copies, relay, report, beta):
         print("==", part.__name__, flush=True)
         try:
             part()

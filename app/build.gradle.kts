@@ -12,6 +12,9 @@ val keystore = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// The CI publishes it as soon as it is new, like versionName below.
+val betaVersion = "1.5.0-beta1"
+
 android {
     namespace = "io.github.joynix28.dialer"
     compileSdk = 37
@@ -43,6 +46,18 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug")
         }
+        // Installs beside the other one, with what is still being tried: see src/beta.
+        create("beta") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".beta"
+            matchingFallbacks += "release"
+        }
+    }
+
+    // What the beta adds, or nothing at all in the others.
+    sourceSets {
+        getByName("release").kotlin.directories += "src/stable/kotlin"
+        getByName("debug").kotlin.directories += "src/stable/kotlin"
     }
 
     buildFeatures {
@@ -81,7 +96,12 @@ android {
     }
 }
 
+androidComponents {
+    onVariants(selector().withBuildType("beta")) { v -> v.outputs.forEach { it.versionName.set(betaVersion) } }
+}
+
 dependencies {
+    "betaImplementation"(project(":voicelab"))
     implementation(project(":aidl"))
     implementation(project(":userservice"))
 

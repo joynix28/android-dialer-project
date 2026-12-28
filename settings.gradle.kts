@@ -35,3 +35,4 @@ rootProject.name = "joynix-phone"
 include(":app")
 include(":aidl")
 include(":userservice")
+include(":voicelab")

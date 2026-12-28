@@ -67,6 +67,14 @@ android {
         buildConfigField("int", "VERSION_CODE_USERSERVICE", "$userServiceVersion")
     }
 
+    buildTypes {
+        create("beta") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("String", "APP_PACKAGE_ID", "\"$appPackageId.beta\"")
+        }
+    }
+
     buildFeatures {
         buildConfig = true
     }

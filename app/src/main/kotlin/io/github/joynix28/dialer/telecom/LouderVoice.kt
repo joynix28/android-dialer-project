@@ -31,9 +31,9 @@ internal object LouderVoice {
     @Volatile private var amplifying = false
 
     /** For as long as the call service lives. */
-    suspend fun follow(ctx: Context) = combine(CallManager.ui, Graph.recorder.ui, Graph.settings.louder.flow, Graph.assistant.ui) { calls, rec, louder, assistant ->
+    suspend fun follow(ctx: Context) = combine(CallManager.ui, Graph.recorder.ui, Graph.settings.louder.flow, Graph.assistant.ui, io.github.joynix28.dialer.voice.Lab.busy) { calls, rec, louder, assistant, voice ->
         val c = calls.primary
-        if (louder == Louder.OFF || c == null || c.phase != CallPhase.ACTIVE || assistant.active) null
+        if (louder == Louder.OFF || c == null || c.phase != CallPhase.ACTIVE || assistant.active || voice) null
         else Want(
             louder,
             // The loudspeaker would send the louder voice back to whoever is talking. A recording needs the same source: it goes first.

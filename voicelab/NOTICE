@@ -1,0 +1,14 @@
+Voice conversion used by the beta of Téléphone only.
+
+The engine in src/main/cpp/beatrice comes from Voracle 2.4.6, by way of VoiceMaude (joynix28):
+  Voracle, Copyright 2026 Foxy (fox3000foxy) and contributors, Apache License 2.0
+  https://github.com/fox3000foxy/Voracle            see LICENSE-Apache-2.0.txt
+It follows the Kotlin port of Beatrice 2 by IchiGirl, Copyright (c) 2025, MIT licence
+  https://github.com/ichigirl/beatrice-v2-kotlin-port    see beatrice-kotlin-MIT.txt
+Beatrice 2 is the work of Project Beatrice, Copyright (c) 2024, MIT licence   see beatrice-model-MIT.txt
+PocketFFT, Copyright (C) 2010-2018 Max-Planck-Society, BSD 3-Clause            see src/main/cpp/pocketfft-LICENSE.md
+
+The files of the engine are unchanged. The JNI bridge (voice_jni.cpp) is adapted from Voracle's.
+
+No voice is part of this repository nor of the APK. The app downloads them when asked, from the
+release where Voracle publishes them. They keep their own terms.

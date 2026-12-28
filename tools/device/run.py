@@ -323,7 +323,7 @@ def onboarding():
     tap("Suivant", must=False); shot("system")
     tap("Suivant", must=False); shot("background")
     tap("Suivant", must=False); shot("extras")
-    tap("Suivant", must=False); shot("done")
+    tap("Suivant", must=False); shot("shizuku-optional"); see("Ce qu'on manque sans lui"); tap("Continuer sans Shizuku", must=False); shot("done")
     tap("Démarrer")
 
 

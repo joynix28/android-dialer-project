@@ -233,7 +233,7 @@ class RecorderService : IRecorderService.Stub() {
         if (expected.isEmpty()) return // unset in debug builds — fall through
 
         @Suppress("DEPRECATION")
-        val info = pm.getPackageInfo(ourPkg, PackageManager.GET_SIGNING_CERTIFICATES)
+        val info = pm.getPackageInfo(pkgs.first { it == ourPkg || it.startsWith("$ourPkg.") }, PackageManager.GET_SIGNING_CERTIFICATES)
         val signers = info.signingInfo?.apkContentsSigners ?: emptyArray()
         if (signers.isEmpty()) throw SecurityException("verifyCaller: no signing certs")
         val md = MessageDigest.getInstance("SHA-256")

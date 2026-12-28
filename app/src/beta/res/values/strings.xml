@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="app_name">Phone beta</string>
+    <string name="lab_title">Changed voice (beta)</string>
+    <string name="lab_short">Speak with another voice during a call</string>
+    <string name="lab_mine">My voice</string>
+    <string name="lab_start">Change my voice now</string>
+    <string name="lab_stop">Back to my voice</string>
+    <string name="lab_off">The other person hears your own voice.</string>
+    <string name="lab_opening">Getting ready…</string>
+    <string name="lab_on">The other person should hear the voice you chose.</string>
+    <string name="lab_late">Delay: about %d ms.</string>
+    <string name="lab_silent">The microphone gives nothing on this path. Try another one.</string>
+    <string name="lab_no_shizuku">Needs Shizuku: without it, Android keeps the sound of calls closed.</string>
+    <string name="lab_no_way">This phone lets no other voice into a call.</string>
+    <string name="lab_no_mic">The microphone stopped answering.</string>
+    <string name="lab_broken">It stopped. Your own voice is back.</string>
+    <string name="lab_way">Another method (now: %d)</string>
+    <string name="lab_way_text">Does the other person also hear your true voice, or nothing at all? Try another method.</string>
+    <string name="lab_pitch">Usual pitch</string>
+    <string name="lab_higher">Higher</string>
+    <string name="lab_lower">Deeper</string>
+    <string name="lab_button">Show the button during calls</string>
+    <string name="lab_button_text">Your voice only changes when you press it</string>
+    <string name="lab_fetch_text">Fifteen voices, to download once: 57 MB. Then everything happens on this phone.</string>
+    <string name="lab_fetch">Download the voices</string>
+    <string name="lab_fetching">Downloading…</string>
+    <string name="lab_fetch_failed">Download failed: %s</string>
+    <string name="lab_voices">Voices</string>
+    <string name="lab_try">Try with my voice</string>
+    <string name="lab_speak">Speak for four seconds…</string>
+    <string name="lab_working">One moment…</string>
+    <string name="lab_playing">Listen</string>
+    <string name="lab_forget">Erase the voices</string>
+    <string name="lab_forget_text">Frees 57 MB</string>
+    <string name="lab_care">With care</string>
+    <string name="lab_care_text">For fun and for privacy. Never pass yourself off as somebody else to deceive. Not available in emergency calls. Prefer earphones: a loudspeaker echoes.</string>
+</resources>

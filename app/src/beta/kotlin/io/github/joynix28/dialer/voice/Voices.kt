@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.voice
+
+import android.content.Context
+import io.github.joynix28.dialer.core.Journal
+import java.io.File
+import java.io.FilterInputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+
+/** @param pitch semitones that suit this voice, as chosen in VoiceMaude. */
+internal data class Voice(val id: String, val label: String, val speaker: Int, val pitch: Int)
+
+internal val VOICES = listOf(
+    Voice("skye", "Skye", 10, 7), Voice("lina", "Lina", 3, 6), Voice("zoe", "Zoé", 14, 6), Voice("maelle", "Maëlle", 4, 5), Voice("siwis", "Siwis", 9, 5),
+    Voice("quinn", "Quinn", 7, 5), Voice("solara", "Solara", 11, 4), Voice("tom", "Tom", 12, 0), Voice("axel", "Axel", 0, -1), Voice("harper", "Harper", 1, -1),
+    Voice("malo", "Malo", 5, -2), Voice("justus", "Justus", 2, -3), Voice("tristan", "Tristan", 13, -4), Voice("noe", "Noé", 6, -5), Voice("sebastien", "Sébastien", 8, -6),
+)
+
+/** What was chosen, and the files of the voices. They are not in the APK: fetched once, when asked, from where Voracle publishes them. */
+internal class Voices(private val ctx: Context) {
+    private val sp = ctx.getSharedPreferences("voice_lab", Context.MODE_PRIVATE)
+    private val _picked = MutableStateFlow(sp.getString("voice", null)?.let { id -> VOICES.firstOrNull { it.id == id } } ?: VOICES.first())
+    val picked: StateFlow<Voice> = _picked
+    private val _shift = MutableStateFlow(sp.getInt("shift", 0))
+    /** The user's own correction, on top of the voice's. */
+    val shift: StateFlow<Int> = _shift
+    private val _on = MutableStateFlow(sp.getBoolean("on", false))
+    /** The button shows in calls. */
+    val on: StateFlow<Boolean> = _on
+    /** The last way into the call that opened, -1 none. */
+    var way: Int
+        get() = sp.getInt("way", -1)
+        set(v) = sp.edit().putInt("way", v).apply()
+
+    fun pick(v: Voice) { _picked.value = v; sp.edit().putString("voice", v.id).apply() }
+    fun shift(n: Int) { _shift.value = n.coerceIn(-6, 6); sp.edit().putInt("shift", _shift.value).apply() }
+    fun switch(v: Boolean) { _on.value = v; sp.edit().putBoolean("on", v).apply() }
+    fun pitch(): Int = (_picked.value.pitch + _shift.value).coerceIn(-12, 12)
+
+    val folder = File(ctx.filesDir, "voices")
+    private val _ready = MutableStateFlow(File(folder, DONE).exists())
+    val ready: StateFlow<Boolean> = _ready
+    private val _progress = MutableStateFlow<Float?>(null)
+    /** Null: nothing is being fetched. */
+    val progress: StateFlow<Float?> = _progress
+
+    /** @return null when it went well. */
+    suspend fun fetch(): String? = withContext(Dispatchers.IO) {
+        if (_progress.value != null || _ready.value) return@withContext null
+        _progress.value = 0f
+        val part = File(ctx.cacheDir, "voices.zip")
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val c = URL(PACK).openConnection() as HttpURLConnection
+            c.connectTimeout = 15_000; c.readTimeout = 30_000
+            try {
+                if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+                DigestInputStream(c.inputStream, digest).use { i ->
+                    part.outputStream().use { o ->
+                        val b = ByteArray(64 * 1024)
+                        var got = 0L
+                        while (isActive) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n); got += n; if (got > SIZE) error("too large"); _progress.value = got.toFloat() / SIZE }
+                    }
+                }
+            } finally { c.disconnect() }
+            if (digest.digest().joinToString("") { "%02x".format(it) } != SHA) error("not the expected file")
+            folder.mkdirs()
+            ZipInputStream(part.inputStream().buffered()).use { z ->
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    // Known names only: nothing in the archive decides where it is written.
+                    val name = e.name.substringAfterLast('/')
+                    if (NAMES.matches(name)) File(folder, name).outputStream().use { o -> object : FilterInputStream(z) { override fun close() = Unit }.copyTo(o) }
+                }
+            }
+            val missing = listOf("phone", "pitch", "vocoder-shared-v1").map { "$it.weights" } + VOICES.map { "speaker-${it.speaker}.weights" }
+            missing.firstOrNull { !File(folder, it).exists() }?.let { error("missing $it") }
+            File(folder, DONE).createNewFile()
+            _ready.value = true
+            Journal.add("voice", "voices ready")
+            null
+        } catch (e: CancellationException) { throw e } catch (t: Throwable) {
+            Journal.add("voice", "voices: ${t.javaClass.simpleName} ${t.message}")
+            t.message ?: t.javaClass.simpleName
+        } finally { part.delete(); _progress.value = null }
+    }
+
+    fun forget() { folder.listFiles()?.forEach { it.delete() }; _ready.value = false }
+
+    private companion object {
+        const val PACK = "https://github.com/fox3000foxy/Voracle/releases/download/models-beatrice-native-v1/Official-Flamingo-Runtime-Pack.zip"
+        const val SHA = "a9e1f1ad0d7087c91b48b53c492871a905db9b04de6fa266b7f5bf6857c77b0f"
+        const val SIZE = 56_842_426L
+        const val DONE = "complete"
+        val NAMES = Regex("(phone|pitch|vocoder-shared-v1|speaker-\\d{1,2})\\.weights")
+    }
+}

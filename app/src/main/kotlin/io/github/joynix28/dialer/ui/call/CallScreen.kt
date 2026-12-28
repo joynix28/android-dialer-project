@@ -528,6 +528,7 @@ private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
     BackHandler(keypad) { keypad = false }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 14.dp else 10.dp)) {
         if (!keypad) SummaryChip(call)
+        if (!keypad) io.github.joynix28.dialer.voice.Lab.Chip(call)
         Column(
             Modifier.fillMaxWidth().callGlass(34.dp, veil = 0.1f).padding(horizontal = 6.dp, vertical = if (tall) 20.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 22.dp else 12.dp),

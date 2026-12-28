@@ -87,6 +87,27 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleRelease -PbuildNumber="$BUILD" --stacktrace
 
+      # The beta has its own identity and its own releases. Built only when its version is new, and
+      # never in the way of the other one.
+      - name: Build the beta
+        id: beta
+        if: github.event_name != 'pull_request' && github.ref_name == 'main'
+        continue-on-error: true
+        env:
+          BUILD: ${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^val betaVersion = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "already published: $version"; exit 0; fi
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+          ./gradlew :app:assembleBeta -PbuildNumber="$BUILD" --stacktrace
+          mkdir -p beta
+          cp app/build/outputs/apk/beta/app-beta.apk "beta/telephone-$version.apk"
+          (cd beta && sha256sum *.apk | tee sha256-beta.txt)
+          awk -v v="$version" '$0 ~ "^## " { on = ($2 == v) ; next } on' CHANGELOG-BETA.md > notes-beta.md
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Collect the APK
         id: apk
         env:
@@ -99,6 +120,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/telephone-$version.apk"
           cp app/build/outputs/apk/release/app-release.apk dist/telephone.apk
           (cd dist && sha256sum *.apk | tee sha256.txt)
+          if [ -d beta ]; then cp beta/*.apk dist/telephone-beta.apk; fi
           if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then new=false; else new=true; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
@@ -137,6 +159,20 @@ jobs:
           files: |
             dist/telephone-${{ steps.apk.outputs.version }}.apk
             dist/sha256.txt
+
+      - name: Publish the beta
+        # "[essai]" in the message of a commit: built and tested, not published.
+        if: steps.beta.outputs.version != '' && !contains(github.event.head_commit.message, '[essai]')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.beta.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Téléphone bêta ${{ steps.beta.outputs.version }}
+          body_path: notes-beta.md
+          prerelease: true
+          files: |
+            beta/telephone-${{ steps.beta.outputs.version }}.apk
+            beta/sha256-beta.txt
 
   # Installs the APK on an emulator, goes through the screens and simulates calls.
   # The pictures and the log are in device-test.zip, on the "latest build" release.

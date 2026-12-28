@@ -100,7 +100,6 @@
     <string name="ai_make_first">Put first</string>
     <string name="ai_mistral_text">Based in Europe. Listens to the call, then writes the summary.</string>
     <string name="ai_need_key">Paste your key below: nothing else to set.</string>
-    <string name="ai_other">Another service</string>
     <string name="ai_privacy">What is sent</string>
     <string name="ai_privacy_text">Only the call you ask for, only to the services above, one after the other. Summaries stay on the phone.</string>
     <string name="ai_ready_text">Ready. Each recorded call is summarised as soon as you hang up.</string>

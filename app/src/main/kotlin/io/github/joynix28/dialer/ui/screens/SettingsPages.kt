@@ -167,6 +167,7 @@ fun CallSettingsPage(nav: Navigator) {
                     stringResource(R.string.louder), s.louder, listOf(Louder.OFF to stringResource(R.string.louder_off), Louder.LITTLE to stringResource(R.string.louder_little), Louder.MORE to stringResource(R.string.louder_more)),
                     stringResource(if (shizuku == ShizukuWatch.State.READY) R.string.louder_text else R.string.louder_text_without), R.drawable.ic_volume_up,
                 )
+                io.github.joynix28.dialer.voice.Lab.Row(nav)
                 SwitchRow(stringResource(R.string.after_call), s.afterCallCard, stringResource(R.string.after_call_text), R.drawable.ic_note)
                 NavRow(stringResource(R.string.power_button), stringResource(R.string.power_button_text), R.drawable.ic_accessibility) { ctx.open(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
             }

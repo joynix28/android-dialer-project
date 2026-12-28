@@ -98,13 +98,20 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
 
     /** The owner of the phone hears the conversation. */
     @Volatile var aloud = false
+    /** Only the other person is played: nobody wants to hear themselves a moment late. */
+    @Volatile var solo = false
+    /** Where, an AudioDeviceInfo type; null: a headset if there is one, else the loudspeaker. */
+    @Volatile var output: Int? = null
+        set(v) { if (field != v) { field = v; moved = true } }
+    @Volatile private var moved = false
     private val mine = ArrayDeque<ShortArray>()
     private var speaker: AudioTrack? = null
 
     /** Paced by the caller's voice, which arrives 50 times a second. */
     @Synchronized
     private fun relay(heard: ShortArray) {
-        val said = synchronized(mine) { mine.removeFirstOrNull() }
+        val said = synchronized(mine) { if (solo) { mine.clear(); null } else mine.removeFirstOrNull() }
+        if (moved) { moved = false; speaker?.let { runCatching { it.pause(); it.release() } }; speaker = null }
         if (!aloud) { speaker?.let { runCatching { it.pause(); it.release() } }; speaker = null; return }
         val t = speaker ?: track()?.also { speaker = it } ?: return
         val mix = if (said == null) heard else ShortArray(FRAME) { i -> (heard[i] + said[i]).coerceIn(-32768, 32767).toShort() }
@@ -121,7 +128,9 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
                 val all = am?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
                 val own = listOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET)
                 // With a headset Android's own choice is the right one.
-                if (all.none { it.type in own }) all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { t.preferredDevice = it }
+                val wanted = output?.let { w -> all.firstOrNull { it.type == w } }
+                if (wanted != null) t.preferredDevice = wanted
+                else if (all.none { it.type in own }) all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { t.preferredDevice = it }
                 t.play()
             }
     }.onFailure { Journal.add("assistant", "listening: ${it.javaClass.simpleName} ${it.message}") }.getOrNull()

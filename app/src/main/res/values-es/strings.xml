@@ -100,7 +100,6 @@
     <string name="ai_make_first">Poner primero</string>
     <string name="ai_mistral_text">Con sede en Europa. Escucha la llamada y luego escribe el resumen.</string>
     <string name="ai_need_key">Pega tu clave abajo: nada más que ajustar.</string>
-    <string name="ai_other">Otro servicio</string>
     <string name="ai_privacy">Qué se envía</string>
     <string name="ai_privacy_text">Solo la llamada pedida, solo a los servicios de arriba, uno tras otro. Los resúmenes se quedan en el teléfono.</string>
     <string name="ai_ready_text">Listo. Cada llamada grabada se resume al colgar.</string>

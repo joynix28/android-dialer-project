@@ -100,7 +100,6 @@
     <string name="ai_make_first">Metti per primo</string>
     <string name="ai_mistral_text">Con sede in Europa. Ascolta la chiamata, poi scrive il riassunto.</string>
     <string name="ai_need_key">Incolla la chiave qui sotto: non serve altro.</string>
-    <string name="ai_other">Un altro servizio</string>
     <string name="ai_privacy">Cosa viene inviato</string>
     <string name="ai_privacy_text">Solo la chiamata richiesta, solo ai servizi qui sopra, uno dopo l\'altro. I riassunti restano sul telefono.</string>
     <string name="ai_ready_text">Pronto. Ogni chiamata registrata viene riassunta appena riagganci.</string>

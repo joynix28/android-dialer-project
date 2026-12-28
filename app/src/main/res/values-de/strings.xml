@@ -100,7 +100,6 @@
     <string name="ai_make_first">Nach vorn</string>
     <string name="ai_mistral_text">Sitz in Europa. Hört das Gespräch an und schreibt dann die Zusammenfassung.</string>
     <string name="ai_need_key">Füge unten deinen Schlüssel ein: mehr ist nicht nötig.</string>
-    <string name="ai_other">Anderer Dienst</string>
     <string name="ai_privacy">Was gesendet wird</string>
     <string name="ai_privacy_text">Nur das gewünschte Gespräch, nur an die Dienste oben, einen nach dem anderen. Zusammenfassungen bleiben auf dem Telefon.</string>
     <string name="ai_ready_text">Bereit. Jeder aufgenommene Anruf wird nach dem Auflegen zusammengefasst.</string>

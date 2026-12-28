@@ -72,4 +72,5 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.TWINS -> TwinsPage(nav)
     Dest.SHIZUKU -> ShizukuPage(nav)
     Dest.EASE -> EasePage(nav)
+    Dest.VOICE_LAB -> io.github.joynix28.dialer.voice.Lab.Page(nav)
 }

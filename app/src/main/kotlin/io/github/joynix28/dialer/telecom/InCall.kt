@@ -42,6 +42,7 @@ class InCall : InCallService() {
         bubble = Bubble(this)
         CallManager.attach(this)
         scope.launch { LouderVoice.follow(applicationContext) }
+        scope.launch { io.github.joynix28.dialer.voice.Lab.follow(applicationContext) }
         scope.launch {
             combine(CallManager.ui, Graph.recorder.ui, CallActivity.visible, io.github.joynix28.dialer.ui.MainActivity.visible) { calls, rec, visible, home -> Triple(calls, rec, visible || home) }
                 .collect { (calls, rec, visible) ->
