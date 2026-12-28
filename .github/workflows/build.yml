@@ -48,9 +48,18 @@ jobs:
       # Android only accepts an update signed with the same key as the installed app.
       # With the SIGNING_* secrets the key is yours for good. Without them, one key is
       # generated once and kept in the Actions cache, which GitHub drops when unused.
+      # A branch reads its own caches and those of the default branch, nothing else.
       - name: Find the signing key
+        id: found
         if: github.event_name != 'pull_request'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
+        with:
+          path: .signing
+          key: signing-good
+
+      - name: Find the signing key where it was first
+        if: github.event_name != 'pull_request' && steps.found.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
         with:
           path: .signing
           key: signing-v1
@@ -89,21 +98,20 @@ jobs:
       # never in the way of the other one.
       - name: Build the beta
         id: beta
-        if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'joynix-phone')
+        if: github.event_name != 'pull_request' && github.ref_name == 'beta'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="$(sed -n 's/^val betaVersion = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
-          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "already published: $version"; exit 0; fi
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
           ./gradlew :app:assembleBeta --stacktrace
           mkdir -p beta
           cp app/build/outputs/apk/beta/app-beta.apk "beta/telephone-$version.apk"
           (cd beta && sha256sum *.apk | tee sha256-beta.txt)
           awk -v v="$version" '$0 ~ "^## " { on = ($2 == v) ; next } on' CHANGELOG-BETA.md > notes-beta.md
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "already published: $version"; else echo "version=$version" >> "$GITHUB_OUTPUT"; fi
 
       - name: Collect the APK
         id: apk
@@ -144,13 +152,20 @@ jobs:
           echo "good=$good" >> "$GITHUB_OUTPUT"
           if [ "$good" = false ]; then echo "::warning::Signed with another key: built and tested, not published."; fi
 
+      - name: Keep the signing key for this branch
+        if: github.event_name != 'pull_request' && steps.key.outputs.good == 'true' && steps.found.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .signing
+          key: signing-good
+
       - uses: actions/upload-artifact@v4
         with:
           name: joynix-phone
           path: dist/
 
       - name: Refresh the latest build
-        if: github.event_name != 'pull_request' && steps.key.outputs.good == 'true'
+        if: github.event_name != 'pull_request' && github.ref_name == 'main' && steps.key.outputs.good == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: joynix-phone-latest
@@ -166,7 +181,7 @@ jobs:
           files: dist/telephone.apk
 
       - name: Publish the new version
-        if: github.event_name != 'pull_request' && steps.key.outputs.good == 'true' && steps.apk.outputs.new == 'true'
+        if: github.event_name != 'pull_request' && github.ref_name == 'main' && steps.key.outputs.good == 'true' && steps.apk.outputs.new == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.apk.outputs.version }}
@@ -326,7 +341,7 @@ jobs:
   # answers from this machine. Contacts, summaries and the assistant are tried from end to end.
   deep:
     needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'main'
+    if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'beta')
     runs-on: ubuntu-latest
     timeout-minutes: 50
     continue-on-error: true
@@ -362,7 +377,7 @@ jobs:
           disable-animations: true
           script: python3 tools/device/deep.py dist/telephone.apk deep-test shizuku.apk
         env:
-          MESSAGE: ${{ github.event.head_commit.message }}
+          MESSAGE: ${{ github.ref_name == 'beta' && '[bêta]' || github.event.head_commit.message }}
       - name: Keep the pictures and the log
         if: always()
         env:
