@@ -37,10 +37,10 @@ internal class Voices(private val ctx: Context) {
     private val _on = MutableStateFlow(sp.getBoolean("on", false))
     /** The button shows in calls. */
     val on: StateFlow<Boolean> = _on
-    /** The last way into the call that opened, -1 none. */
-    var way: Int
-        get() = sp.getInt("way", -1)
-        set(v) = sp.edit().putInt("way", v).apply()
+    /** What the other person said they hear alone: way into the call, then the ear used. Empty: not found yet. */
+    var good: Pair<Int, String>?
+        get() = sp.getString("good", null)?.split(' ')?.takeIf { it.size == 2 }?.let { l -> l[0].toIntOrNull()?.let { it to l[1] } }
+        set(v) = sp.edit().putString("good", v?.let { "${it.first} ${it.second}" }).apply()
 
     fun pick(v: Voice) { _picked.value = v; sp.edit().putString("voice", v.id).apply() }
     fun shift(n: Int) { _shift.value = n.coerceIn(-6, 6); sp.edit().putInt("shift", _shift.value).apply() }

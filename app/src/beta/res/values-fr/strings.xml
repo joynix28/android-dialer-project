@@ -9,15 +9,10 @@
     <string name="lab_stop">Reprendre ma voix</string>
     <string name="lab_off">L\'autre personne entend votre vraie voix.</string>
     <string name="lab_opening">Préparation…</string>
-    <string name="lab_on">L\'autre personne doit entendre la voix choisie.</string>
     <string name="lab_late">Retard : environ %d ms.</string>
-    <string name="lab_silent">Le micro ne donne rien avec cette méthode. Essayez-en une autre.</string>
     <string name="lab_no_shizuku">Demande Shizuku : sans lui, Android ferme l\'accès au son des appels.</string>
-    <string name="lab_no_way">Ce téléphone ne laisse entrer aucune autre voix dans un appel.</string>
     <string name="lab_no_mic">Le micro ne répond plus.</string>
     <string name="lab_broken">Ça s\'est arrêté. Votre vraie voix est revenue.</string>
-    <string name="lab_way">Une autre méthode (actuelle : %d)</string>
-    <string name="lab_way_text">L\'autre entend aussi votre vraie voix, ou plus rien ? Essayez une autre méthode.</string>
     <string name="lab_pitch">Hauteur habituelle</string>
     <string name="lab_higher">Plus aiguë</string>
     <string name="lab_lower">Plus grave</string>
@@ -36,4 +31,14 @@
     <string name="lab_forget_text">Libère 57 Mo</string>
     <string name="lab_care">À utiliser avec soin</string>
     <string name="lab_care_text">Pour s\'amuser ou protéger sa vie privée. Ne vous faites jamais passer pour quelqu\'un d\'autre pour tromper. Indisponible pour les urgences. Préférez des écouteurs : le haut-parleur fait de l\'écho.</string>
+    <string name="lab_way_text">Demandez-lui : qu\'est-ce que tu entends ?</string>
+    <string name="lab_alone">Seulement la voix modifiée</string>
+    <string name="lab_both">Les deux voix</string>
+    <string name="lab_nothing">Plus rien</string>
+    <string name="lab_pure">Seule la voix modifiée quitte le téléphone.</string>
+    <string name="lab_other">Essai d\'une autre méthode…</string>
+    <string name="lab_on">L\'autre personne entend la voix choisie. Votre vraie voix passe peut-être aussi : répondez ci-dessous.</string>
+    <string name="lab_no_way">Plus de méthode à essayer : ce téléphone ne laisse entrer aucune autre voix, ou pas sans la vraie.</string>
+    <string name="lab_report">Copier le rapport</string>
+    <string name="lab_report_text">Ce qui a été essayé et ce qui a répondu. Aucun numéro, aucun nom.</string>
 </resources>

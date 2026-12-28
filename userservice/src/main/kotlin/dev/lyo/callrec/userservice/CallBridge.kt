@@ -40,6 +40,9 @@ import kotlin.math.abs
  * route of the call changes, and the caller would then hear the room behind the assistant. The usual
  * mute may silence the assistant too on some phones, so there are ways without it.
  *
+ * A thousand more first gives the call another microphone than the real one, one that hears nothing: what
+ * the real one catches is then for the app alone.
+ *
  * "Redirected" is Android's MODE_CALL_REDIRECT: the earpiece and the microphone are taken off the
  * line, so the owner of the phone hears nothing and is not heard. Some drivers only let the voice
  * through in that mode. The other two ways keep the ordinary mode and turn the earpiece down.
@@ -99,9 +102,10 @@ internal class CallBridge(private val ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) { note = "Android < 13"; closePipes(); return 0 }
         val before = audio?.mode
         running = true
+        if (way >= 1000) reroute()
         val quiet = if (way % 10 < 2) redirect() else turnDown()
         micOff = way % 100 >= 10
-        muted = way >= 100
+        muted = way % 1000 >= 100
         lockMic()
         // The driver needs a moment to take the earpiece and the microphone off the line.
         if (redirected) Thread.sleep(60)
@@ -180,6 +184,26 @@ internal class CallBridge(private val ctx: Context) {
         }
     }
 
+    private var rerouted = false
+
+    /** Android chooses the microphone of a call like any other: by what the capture is for. */
+    private fun reroute() {
+        val a = audio ?: return
+        val found = runCatching { a.getDevices(AudioManager.GET_DEVICES_INPUTS).toList() }.getOrDefault(emptyList())
+        // In the order of how surely they are silent.
+        val d = listOf(AudioDeviceInfo.TYPE_FM_TUNER, AudioDeviceInfo.TYPE_REMOTE_SUBMIX, AudioDeviceInfo.TYPE_TV_TUNER, AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_BUS, 28 /* echo reference */).firstNotNullOfOrNull { t -> found.firstOrNull { it.type == t } }
+        note = listOfNotNull(note, "inputs=" + found.joinToString(",") { it.type.toString() }, "tx=${d?.type}").joinToString(" ")
+        if (d == null) return
+        runCatching {
+            val k = Class.forName("android.media.AudioDeviceAttributes")
+            val x = k.getConstructor(AudioDeviceInfo::class.java).newInstance(d)
+            val done = AudioManager::class.java.getMethod("setPreferredDeviceForCapturePreset", Int::class.javaPrimitiveType, k).invoke(a, MediaRecorder.AudioSource.VOICE_COMMUNICATION, x)
+            rerouted = true
+            note += " rerouted=$done"
+            Thread.sleep(120)
+        }.onFailure { note += " reroute: " + cause(it) }
+    }
+
     private fun lockMic() {
         val a = audio ?: return
         if (micOff) runCatching { a.setParameters("device_mute=true;direction=tx") }
@@ -205,6 +229,7 @@ internal class CallBridge(private val ctx: Context) {
     }
 
     private fun restore() = synchronized(modeLock) {
+        if (rerouted) { rerouted = false; runCatching { AudioManager::class.java.getMethod("clearPreferredDevicesForCapturePreset", Int::class.javaPrimitiveType).invoke(audio, MediaRecorder.AudioSource.VOICE_COMMUNICATION) } }
         if (muted) { muted = false; runCatching { audio?.isMicrophoneMute = false } }
         if (micOff) { micOff = false; runCatching { audio?.setParameters("device_mute=false;direction=tx") } }
         if (redirected) { redirected = false; runCatching { audio?.mode = AudioManager.MODE_NORMAL } }

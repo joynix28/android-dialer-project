@@ -140,6 +140,8 @@ class Settings(context: Context) {
     val barOrder = lines("bar_order", listOf("PHONE", "CONTACTS", "FAVOURITES"))
     /** Screens change at once, nothing swells or stretches. */
     val calm = bool("calm", false)
+    /** The card that says the glass is off was sent away. */
+    val glassHintSeen = bool("glass_hint_seen", false)
     /** A second back button where the thumb already is. */
     val backLow = bool("back_low", true)
     val launcherIcon = enum("launcher_icon", LauncherIcon.GREEN)

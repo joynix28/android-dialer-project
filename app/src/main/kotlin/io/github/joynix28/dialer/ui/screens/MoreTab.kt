@@ -177,6 +177,8 @@ private fun Menu(nav: Navigator) {
     val week = remember(filtered) { filtered.count { it.dateMillis > System.currentTimeMillis() - WEEK_MS } }
     val missing = rememberMissing()
     if (missing.isNotEmpty()) SetupCard(missing.size) { nav.open(Dest.HEALTH) }
+    val sent by s.glassHintSeen.flow.collectAsStateWithLifecycle()
+    if (!sent) GlassCard { s.glassHintSeen.value = true }
 
     val recording = consent && mode != RecordMode.OFF && mode != RecordMode.MANUAL
     Pair2(

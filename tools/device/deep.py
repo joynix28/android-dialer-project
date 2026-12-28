@@ -258,6 +258,18 @@ def beta():
     tap("Sébastien", exact=True); tap("Essayer avec ma voix", wait=7); shot("beta-working"); time.sleep(20); shot("beta-after")
     see("Essayer avec ma voix")
     print("  voice:", sh("logcat -d -v time | grep -iE 'voicelab|UnsatisfiedLink|libvoicelab' | tail -5").strip()[-700:])
+    # In a call. There is no real microphone here: what matters is that every step answers and the line comes back.
+    settings("L'aide pour enregistrer et pour l'assistant", must=False) or settings("Shizuku", must=False); tap("Autoriser", exact=True, must=False, wait=3); tap("Allow all the time", must=False, wait=3); shot("beta-shizuku")
+    settings('Décrocher, fenêtre flottante, vibrations, réponses'); reach("Voix modifiée (bêta)", wait=2); tap("Afficher le bouton pendant les appels", wait=1); shot("beta-on")
+    settle(); launch(); back()
+    gsm("call 0639981242"); time.sleep(6); slide(must=False)
+    if not active():
+        gsm("accept 0639981242")
+    time.sleep(3); shot("beta-call"); tap("Ma voix", exact=True, wait=2); shot("beta-sheet"); tap("Changer ma voix maintenant", wait=14); shot("beta-changing"); time.sleep(12); shot("beta-changed")
+    print("  mode in the call:", sh("dumpsys audio | grep -m2 -i 'mode = \\|muted'").strip()[:200])
+    gsm("cancel 0639981242"); time.sleep(4); shot("beta-over")
+    print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
+    text = sh(f"cat /data/data/{run.PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if " voice" in l or "way " in l or "boost" in l)[-3500:])
     print("  library:", sh(f"dumpsys package {run.PKG} | grep -i primaryCpuAbi").strip(), "| dead:", run.PKG not in sh("ps -A -o NAME"))
 
 

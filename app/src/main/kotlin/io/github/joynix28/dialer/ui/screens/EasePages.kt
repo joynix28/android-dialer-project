@@ -137,7 +137,7 @@ fun Steps(steps: List<String>) = Column(Modifier.padding(16.dp), verticalArrange
 // --- Easier to see, to touch and to hear
 
 /** Larger and plainer in one switch. What it replaces is kept, and comes back when it is switched off. */
-private fun simple(on: Boolean) = with(Graph.settings) {
+internal fun simple(on: Boolean) = with(Graph.settings) {
     val touched = setOf("text_scale", "strong_contrast", "keypad_size", "key_weight", "bar_size", "bar_labels", "answer_style", "density", "calm", "glass_level", "backdrop", "favourite_size")
     if (on) {
         simpleBefore.value = JSONObject(export().filterKeys { it in touched } as Map<*, *>).toString()

@@ -30,8 +30,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -155,6 +157,7 @@ fun LookPage(nav: Navigator) {
             // One scroll position per subject.
             androidx.compose.runtime.key(part) {
                 GroupColumn(PaddingValues(top = 4.dp, bottom = p.calculateBottomPadding())) {
+                    if (part == Part.STYLE || part == Part.GLASS) GlassCard(null)
                     when (part) {
                         Part.STYLE -> Styles()
                         Part.COLOURS -> Colours()
@@ -167,6 +170,41 @@ fun LookPage(nav: Navigator) {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Glass, moves and pages that follow the finger: any of them can have been switched off long ago, by a
+ * style or by the simple display. Says which one, and brings everything back in one touch.
+ */
+@Composable
+internal fun GlassCard(onDismiss: (() -> Unit)?) {
+    val s = Graph.settings
+    val level by s.glass.flow.collectAsStateWithLifecycle()
+    val calm by s.calm.flow.collectAsStateWithLifecycle()
+    val contrast by s.strongContrast.flow.collectAsStateWithLifecycle()
+    val swipe by s.rowSwipe.flow.collectAsStateWithLifecycle()
+    val simple by s.simpleBefore.flow.collectAsStateWithLifecycle()
+    val saving = rememberPowerSaving()
+    val still = remember { !android.animation.ValueAnimator.areAnimatorsEnabled() }
+    val strong = io.github.joynix28.dialer.ui.theme.rememberSystemContrast()
+    val ours = listOfNotNull(
+        R.string.ease_simple.takeIf { simple.isNotEmpty() }, R.string.glass.takeIf { level == GlassLevel.OFF }, R.string.strong_contrast.takeIf { contrast }, R.string.st_calm.takeIf { calm }, R.string.swipe_actions.takeIf { swipe == RowSwipe.ACTIONS },
+    )
+    val theirs = listOfNotNull(R.string.glass_by_saver.takeIf { saving }, R.string.glass_by_moves.takeIf { still }, R.string.glass_by_contrast.takeIf { strong })
+    if (ours.isEmpty() && theirs.isEmpty()) return
+    val c = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = c.primaryContainer, contentColor = c.onPrimaryContainer) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.glass_card), style = MaterialTheme.typography.titleMedium)
+            Text((ours + theirs).map { stringResource(it) }.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
+            if (ours.isNotEmpty()) Button({
+                if (simple.isNotEmpty()) simple(false)
+                if (s.glass.value == GlassLevel.OFF) s.glass.value = GlassLevel.MEDIUM
+                s.strongContrast.value = false; s.calm.value = false; s.rowSwipe.value = RowSwipe.TABS
+            }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(stringResource(R.string.glass_card_go)) }
+            if (onDismiss != null) TextButton(onDismiss, Modifier.fillMaxWidth()) { Text(stringResource(R.string.glass_card_no)) }
         }
     }
 }

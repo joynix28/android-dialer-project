@@ -1,5 +1,12 @@
 # Versions
 
+## 1.4.2
+
+À installer par-dessus la 1.4.1 ou la 1.3.0, sans rien perdre / Installs over 1.4.1 or 1.3.0 and keeps everything.
+
+- Quand le verre liquide, les animations ou les écrans qui suivent le doigt sont coupés, une carte dans Réglages dit par quel réglage, et « Tout remettre » les ramène d'un geste.
+- When the liquid glass, the animations or the pages that follow the finger are off, a card in Settings says which setting did it, and one touch brings everything back.
+
 ## 1.4.1
 
 Remplace la 1.4.0, publiée avec une signature différente et que votre téléphone refusait d'installer. / Replaces 1.4.0, published with another signature, which phones refused to install.

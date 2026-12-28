@@ -1,5 +1,17 @@
 # Versions de la bêta / Beta versions
 
+## 1.5.0-beta3
+
+À installer par-dessus la beta2 / Installs over beta2.
+
+- **Seulement la voix modifiée** : le vrai micro est maintenant coupé pour l'appel, et l'appli cherche toute seule par où elle peut quand même vous entendre. La première fois, ça prend quelques secondes.
+- Dans l'appel, dites ce que l'autre entend : « Seulement la voix modifiée », « Les deux voix » ou « Plus rien ». L'appli passe à la méthode suivante, et retient la bonne.
+- Page « Voix modifiée » : « Copier le rapport », si aucune méthode ne convient.
+
+- **Only the changed voice**: the true microphone is now shut for the call, and the app finds by itself how it can still hear you. The first time takes a few seconds.
+- During the call, say what the other person hears; the app moves to the next method and remembers the right one.
+- "Changed voice" page: "Copy the report", when no method will do.
+
 ## 1.5.0-beta2
 
 Même contenu que la beta1, signée avec la clé définitive. Si la beta1 est installée, désinstallez-la d'abord. / Same as beta1, signed with the final key. If beta1 is installed, uninstall it first.

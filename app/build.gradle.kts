@@ -13,7 +13,7 @@ val keystore = Properties().apply {
 }
 
 // The CI publishes it as soon as it is new, like versionName below.
-val betaVersion = "1.5.0-beta2"
+val betaVersion = "1.5.0-beta3"
 
 android {
     namespace = "io.github.joynix28.dialer"
@@ -26,7 +26,7 @@ android {
         targetSdk = 36
         // The CI passes its run number so that each APK installs over the previous one.
         versionCode = providers.gradleProperty("buildNumber").map { it.toInt() }.getOrElse(1)
-        versionName = "1.4.1"
+        versionName = "1.4.2"
     }
 
     signingConfigs {

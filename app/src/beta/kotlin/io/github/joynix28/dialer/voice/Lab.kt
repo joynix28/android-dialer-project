@@ -57,7 +57,9 @@ import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberShizuku
+import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.screens.Chip as Choice
+import io.github.joynix28.dialer.ui.screens.report
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -99,8 +101,10 @@ object Lab {
                 else Button({ if (Health.granted(ctx, Manifest.permission.RECORD_AUDIO)) VoiceCall.start(ctx) else ask(listOf(Manifest.permission.RECORD_AUDIO)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.lab_start)) }
                 Picker(v)
                 if (now.state == VoiceCall.State.ON) {
-                    Text(stringResource(R.string.lab_way_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton({ VoiceCall.nextWay(ctx) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_way, now.way)) }
+                    Text(stringResource(R.string.lab_way_text), style = MaterialTheme.typography.titleSmall)
+                    FilledTonalButton({ VoiceCall.heard(ctx, VoiceCall.Heard.ALONE); open = false }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_alone)) }
+                    FilledTonalButton({ VoiceCall.heard(ctx, VoiceCall.Heard.BOTH) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_both)) }
+                    FilledTonalButton({ VoiceCall.heard(ctx, VoiceCall.Heard.NOTHING) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_nothing)) }
                 }
             }
         }
@@ -109,8 +113,8 @@ object Lab {
     @Composable
     private fun words(n: VoiceCall.Now): String = when (n.state) {
         VoiceCall.State.OFF -> stringResource(R.string.lab_off)
-        VoiceCall.State.OPENING -> stringResource(R.string.lab_opening)
-        VoiceCall.State.ON -> if (n.silentMic) stringResource(R.string.lab_silent) else stringResource(R.string.lab_on) + if (n.late > 0) " " + stringResource(R.string.lab_late, n.late) else ""
+        VoiceCall.State.OPENING -> stringResource(if (n.step == 0) R.string.lab_opening else R.string.lab_other)
+        VoiceCall.State.ON -> stringResource(if (n.sure || n.pure) R.string.lab_pure else R.string.lab_on) + if (n.late > 0) " " + stringResource(R.string.lab_late, n.late) else ""
         VoiceCall.State.NO_SHIZUKU -> stringResource(R.string.lab_no_shizuku)
         VoiceCall.State.NO_WAY -> stringResource(R.string.lab_no_way)
         VoiceCall.State.NO_MIC -> stringResource(R.string.lab_no_mic)
@@ -168,6 +172,7 @@ object Lab {
                     }
                     Group { NavRow(stringResource(R.string.lab_forget), stringResource(R.string.lab_forget_text), R.drawable.ic_delete, chevron = false) { VoiceCall.stop(); v.switch(false); scope.launch(Dispatchers.IO) { v.forget() } } }
                 }
+                Group { NavRow(stringResource(R.string.lab_report), stringResource(R.string.lab_report_text), R.drawable.ic_content_copy, chevron = false) { scope.launch { ctx.copy(withContext(Dispatchers.IO) { report(ctx) }) } } }
                 Group { InfoRow(stringResource(R.string.lab_care), stringResource(R.string.lab_care_text), R.drawable.ic_info) }
             }
         }

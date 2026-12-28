@@ -457,6 +457,12 @@
     <string name="gap_stopped">O Shizuku está parado</string>
     <string name="gap_wifi">Muda-se aqui com o Shizuku. Senão, nas definições do Android.</string>
     <string name="glass">Vidro líquido</string>
+    <string name="glass_by_contrast">Contraste elevado nas definições do Android</string>
+    <string name="glass_by_moves">Animações desligadas nas definições do Android</string>
+    <string name="glass_by_saver">Poupança de bateria do telefone</string>
+    <string name="glass_card">O vidro líquido ou as animações estão desligados</string>
+    <string name="glass_card_go">Repor tudo</string>
+    <string name="glass_card_no">Deixar assim</string>
     <string name="glass_light">Claro</string>
     <string name="glass_medium">Médio</string>
     <string name="glass_off">Desligado</string>

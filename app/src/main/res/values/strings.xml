@@ -457,6 +457,12 @@
     <string name="gap_stopped">Shizuku is stopped</string>
     <string name="gap_wifi">Can be switched here with Shizuku. Otherwise, in Android\'s settings.</string>
     <string name="glass">Liquid glass</string>
+    <string name="glass_by_contrast">High contrast in Android\'s settings</string>
+    <string name="glass_by_moves">Animations removed in Android\'s settings</string>
+    <string name="glass_by_saver">Battery saver of the phone</string>
+    <string name="glass_card">The liquid glass or the animations are off</string>
+    <string name="glass_card_go">Bring everything back</string>
+    <string name="glass_card_no">Leave it so</string>
     <string name="glass_light">Clear</string>
     <string name="glass_medium">Medium</string>
     <string name="glass_off">Off</string>
