@@ -40,7 +40,7 @@ JDK 21, compileSdk 37, minSdk 29.
 - A button answers when the finger lands, not when it leaves: `ui/components/Press` (`springy`, `watch`). Compose alone waits a tenth
   of a second inside a pager.
 - `assistant/Paths`, `assistant/Turns` and `data/Origins` are pure and tested. The assistant never ends a call before `Farewell` agrees.
-- Lists show twins once (`data/Twins`): anything that changes a contact goes through `Contact.ids`, not `id` alone.
+- Lists show twins once (`Twins`, in `data/Origins`): anything that changes a contact goes through `Contact.ids`, not `id` alone.
 - A notification opens a screen of this app, never another app: HyperOS drops the touch without a word.
 - Something under the finger moves with `ui/components/Glide`, never with `Animatable.snapTo` in a
   coroutine: the end of a quick swipe would be lost.
