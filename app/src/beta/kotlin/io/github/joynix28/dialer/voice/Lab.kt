@@ -104,7 +104,6 @@ object Lab {
                 val ask = rememberPermissionRequest { ok -> if (ok) VoiceCall.start(ctx) }
                 if (on) FilledTonalButton({ VoiceCall.stop() }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.lab_stop)) }
                 else Button({ if (Health.granted(ctx, Manifest.permission.RECORD_AUDIO)) VoiceCall.start(ctx) else ask(listOf(Manifest.permission.RECORD_AUDIO)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(if (early) R.string.lab_ready else R.string.lab_start)) }
-                Picker(v)
                 if (now.state == VoiceCall.State.WAITING) {
                     val trial by VoiceCall.trial.collectAsStateWithLifecycle()
                     FilledTonalButton({ VoiceCall.listen() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = trial == 0) { Text(trying(trial)) }
@@ -113,6 +112,7 @@ object Lab {
                     val native by v.native.collectAsStateWithLifecycle()
                     FilledTonalButton({ VoiceCall.other(ctx, twice = !native) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(if (native) R.string.lab_deaf else R.string.lab_twice)) }
                 }
+                Picker(v)
                 if (now.state == VoiceCall.State.ON) {
                     Text(stringResource(R.string.lab_way_text), style = MaterialTheme.typography.titleSmall)
                     FilledTonalButton({ VoiceCall.heard(ctx, VoiceCall.Heard.ALONE); open = false }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_alone)) }

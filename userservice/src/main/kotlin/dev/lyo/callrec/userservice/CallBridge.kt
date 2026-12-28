@@ -211,7 +211,9 @@ internal class CallBridge(private val ctx: Context) {
 
     /** No call any more and nobody said stop: the microphone of the phone would stay shut for every app. */
     private fun watchCall() {
-        val t = ctx.getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager ?: return
+        // Like [audio], bound to the shell's identity: Telecom checks that the name and the caller go together.
+        val t = runCatching { android.telecom.TelecomManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }.newInstance(ctx) }.getOrNull()
+            ?: ctx.getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager ?: return
         var none = 0
         while (running) {
             Thread.sleep(500)

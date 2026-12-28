@@ -271,14 +271,13 @@ def beta():
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
     # Before anybody answers: the voice is got ready, listened to, and in place at the first word.
     settle(); back()
-    print(" ", sh("am start -a android.intent.action.CALL -d tel:0639981243").strip()[-100:]); time.sleep(5); shot("beta-dialing")
-    if tap("Ma voix", exact=True, wait=2, must=False):
-        shot("beta-early"); tap("Préparer ma voix", wait=5); shot("beta-ready"); see("Essayer avec ma voix")
-        print("  mic while it rings:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
-        tap("Essayer avec ma voix", wait=3, must=False); shot("beta-listen"); time.sleep(12)
-        gsm("accept 0639981243"); time.sleep(14); shot("beta-answered")
-    else:
-        problems.append("no voice button while it rings")
+    # The machine at the other end answers by itself after a few seconds: no time to read the screen between two touches.
+    w, h = (int(x) for x in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    print(" ", sh(f"am start -a android.intent.action.CALL -d tel:0639981243; sleep 2.5; input tap {int(w * .46)} {int(h * .548)}; sleep 1.2; input tap {w // 2} {int(h * .686)}; sleep 0.8").strip()[-100:]); shot("beta-early")
+    print("  while it rings:", sh("dumpsys telecom | grep -m1 -o 'state=[A-Z]*'").strip(), "|", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
+    time.sleep(12); shot("beta-answered"); see("Reprendre ma voix")
+    tap("Je n'entends plus l'autre", must=False, wait=2) or tap("J'entends l'autre en double", must=False, wait=2); shot("beta-other")
+    back(); tap("Muet", must=False, wait=2); shot("beta-mute")
     gsm("cancel 0639981243"); time.sleep(4); shot("beta-over-2")
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
     text = sh(f"cat /data/data/{run.PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if " voice" in l or "way " in l or "boost" in l)[-3500:])
