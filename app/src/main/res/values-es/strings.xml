@@ -296,7 +296,7 @@
     <string name="contact_refused">La agenda del teléfono lo rechazó: %s</string>
     <string name="contacts_empty_text">Añade tu primer contacto con el botón de arriba.</string>
     <string name="contacts_empty_title">Sin contactos</string>
-    <string name="contacts_io">Contactos: copiar, importar, exportar</string>
+    <string name="contacts_io">Gestionar contactos</string>
     <string name="contacts_io_short">Google y .vcf</string>
     <string name="contacts_locked_text">Permite el acceso para poner nombre a los números.</string>
     <string name="contacts_locked_title">Los contactos están bloqueados</string>

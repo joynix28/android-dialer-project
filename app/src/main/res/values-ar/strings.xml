@@ -296,7 +296,7 @@
     <string name="contact_refused">رفض دليل الهاتف: %s</string>
     <string name="contacts_empty_text">أضف أول جهة اتصال بالزر في الأعلى.</string>
     <string name="contacts_empty_title">لا توجد جهات اتصال</string>
-    <string name="contacts_io">جهات الاتصال: نسخ واستيراد وتصدير</string>
+    <string name="contacts_io">إدارة جهات الاتصال</string>
     <string name="contacts_io_short">Google و‎.vcf</string>
     <string name="contacts_locked_text">اسمح بالوصول لإظهار الأسماء بدل الأرقام.</string>
     <string name="contacts_locked_title">جهات الاتصال مقفلة</string>

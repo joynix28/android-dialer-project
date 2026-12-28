@@ -92,7 +92,7 @@ def contacts():
     tap("Enregistrer", exact=True, wait=3); shot("contact-changed")
     if "Atelier" not in sh("content query --uri content://com.android.contacts/data --projection data1 --where \"mimetype='vnd.android.cursor.item/organization'\""):
         problems.append("changing a contact did not work")
-    settings("Contacts : copier, importer, exporter"); time.sleep(1); shot("transfer")
+    settings("Gérer les contacts"); time.sleep(1); shot("transfer")
     tap("Importer un fichier", exact=True, wait=3)
     if not tap("contacts.vcf", must=False, tries=2, wait=5):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=5)
@@ -113,7 +113,7 @@ def contacts():
 
 def copies():
     """Google contacts written a second time, in the phone itself."""
-    settings("Contacts : copier, importer, exporter"); time.sleep(2); shot("copy-before")
+    settings("Gérer les contacts"); time.sleep(2); shot("copy-before")
     before = sh("content query --uri content://com.android.contacts/raw_contacts --projection account_type").count("Row:")
     if not tap("Copier", exact=True, wait=2, must=False):
         print("  nothing to copy"); return

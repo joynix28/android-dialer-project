@@ -296,7 +296,7 @@
     <string name="contact_refused">La rubrica del telefono ha rifiutato: %s</string>
     <string name="contacts_empty_text">Aggiungi il primo contatto con il pulsante in alto.</string>
     <string name="contacts_empty_title">Nessun contatto</string>
-    <string name="contacts_io">Contatti: copia, importa, esporta</string>
+    <string name="contacts_io">Gestisci contatti</string>
     <string name="contacts_io_short">Google e .vcf</string>
     <string name="contacts_locked_text">Consenti l\'accesso per dare un nome ai numeri.</string>
     <string name="contacts_locked_title">I contatti sono bloccati</string>

@@ -329,7 +329,7 @@ def onboarding():
 def import_photos():
     """More > Import and export > Import a file, through the system's file picker."""
     tap("Masquer le clavier", must=False, tries=1)
-    settings("Contacts : copier, importer, exporter"); shot("import-export")
+    settings("Gérer les contacts"); shot("import-export")
     tap("Importer un fichier", exact=True, wait=3); shot("file-picker")
     if not tap("contacts.vcf", must=False, tries=2, wait=4):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=4)

@@ -296,7 +296,7 @@
     <string name="contact_refused">Le carnet d\'adresses du téléphone a refusé : %s</string>
     <string name="contacts_empty_text">Ajoutez un premier contact avec le bouton en haut.</string>
     <string name="contacts_empty_title">Aucun contact</string>
-    <string name="contacts_io">Contacts : copier, importer, exporter</string>
+    <string name="contacts_io">Gérer les contacts</string>
     <string name="contacts_io_short">Google et .vcf</string>
     <string name="contacts_locked_text">Autorisez l\'accès pour mettre un nom sur les numéros.</string>
     <string name="contacts_locked_title">Les contacts sont verrouillés</string>

@@ -296,7 +296,7 @@
     <string name="contact_refused">The phone\'s address book refused: %s</string>
     <string name="contacts_empty_text">Add your first contact with the button at the top.</string>
     <string name="contacts_empty_title">No contacts</string>
-    <string name="contacts_io">Contacts: copy, import, export</string>
+    <string name="contacts_io">Manage contacts</string>
     <string name="contacts_io_short">Google and .vcf</string>
     <string name="contacts_locked_text">Allow access to put names on numbers.</string>
     <string name="contacts_locked_title">Contacts are locked</string>

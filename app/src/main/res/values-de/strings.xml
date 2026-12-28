@@ -296,7 +296,7 @@
     <string name="contact_refused">Das Adressbuch des Telefons hat abgelehnt: %s</string>
     <string name="contacts_empty_text">Füge oben deinen ersten Kontakt hinzu.</string>
     <string name="contacts_empty_title">Keine Kontakte</string>
-    <string name="contacts_io">Kontakte: kopieren, importieren, exportieren</string>
+    <string name="contacts_io">Kontakte verwalten</string>
     <string name="contacts_io_short">Google und .vcf</string>
     <string name="contacts_locked_text">Zugriff erlauben, um Nummern Namen zuzuordnen.</string>
     <string name="contacts_locked_title">Kontakte sind gesperrt</string>
