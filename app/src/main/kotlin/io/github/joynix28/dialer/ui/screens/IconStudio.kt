@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -74,18 +75,18 @@ import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
-import io.github.joynix28.dialer.ui.theme.PersonShape
 import io.github.joynix28.dialer.ui.components.PhotoSheet
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.SliderRow
+import io.github.joynix28.dialer.ui.theme.PersonShape
 import io.github.joynix28.dialer.ui.theme.graphicsScale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
-private enum class Bench(val title: Int) { IDEAS(R.string.icon_ideas), SYMBOLS(R.string.icon_symbols), EMOJI(R.string.icon_emoji), PICTURE(R.string.scene_picture), COLOURS(R.string.colours) }
+private enum class Bench(val title: Int) { IDEAS(R.string.icon_ideas), SYMBOLS(R.string.icon_symbols), EMOJI(R.string.icon_emoji), COLOURS(R.string.colours), PICTURE(R.string.scene_picture) }
 
 private val groups = listOf(
     "" to R.string.sym_all, "NATURE" to R.string.sym_nature, "PEOPLE" to R.string.sym_people, "GAMES" to R.string.sym_games, "THINGS" to R.string.sym_things, "TALK" to R.string.sym_talk, "MEDIA" to R.string.sym_media,
@@ -232,11 +233,14 @@ private fun SymbolGrid(all: List<Symbols.Symbol>, chosen: String?, padding: Padd
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf("") }
     val shown by produceState(all, all, query, group) { value = withContext(Dispatchers.Default) { Symbols.find(if (group.isEmpty()) all else all.filter { it.group == group }, query) } }
+    // The grid follows the drawing it was on: another search starts from the top.
+    val grid = rememberLazyGridState()
+    LaunchedEffect(shown) { grid.scrollToItem(0) }
     Column(Modifier.fillMaxSize()) {
         SearchField(query, { query = it; group = "" }, stringResource(R.string.icon_search), Modifier.padding(horizontal = 16.dp))
         Pills(groups.map { it.first to stringResource(it.second) }, group) { group = it }
         if (all.isNotEmpty() && shown.isEmpty()) Text(stringResource(R.string.icon_none_found), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp))
-        LazyVerticalGrid(GridCells.Adaptive(58.dp), Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = padding.calculateBottomPadding())) {
+        LazyVerticalGrid(GridCells.Adaptive(58.dp), Modifier.weight(1f).fillMaxWidth(), grid, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = padding.calculateBottomPadding())) {
             items(shown, key = { it.name }) { s ->
                 val on = s.name == chosen
                 val ink = if (on) c.onPrimaryContainer else c.onSurface

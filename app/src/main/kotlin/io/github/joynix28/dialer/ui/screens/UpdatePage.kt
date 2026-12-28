@@ -95,14 +95,14 @@ fun UpdatePage(nav: Navigator) {
                     } else if (!store && v !is State.Looking) TextButton({ scope.launch { Updates.look() } }) { Text(stringResource(R.string.update_look)) }
                 }
             }
-            Updates.release?.page?.let { Versions.notes(it, french) }?.takeIf { it.isNotBlank() }?.let { n ->
-                Group(stringResource(R.string.update_new)) { Text(n, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) }
-            }
             if (!store) Group {
                 ChoiceRow(
                     stringResource(R.string.update_mode), s.updateMode, listOf(UpdateMode.TELL to stringResource(R.string.update_tell), UpdateMode.SELF to stringResource(R.string.update_self), UpdateMode.OFF to stringResource(R.string.update_never)), icon = R.drawable.ic_schedule,
                 )
                 Text(stringResource(R.string.update_mode_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp))
+            }
+            Updates.release?.page?.let { Versions.notes(it, french) }?.takeIf { it.isNotBlank() }?.let { n ->
+                Group(stringResource(R.string.update_new)) { Text(n, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) }
             }
             Group { NavRow(stringResource(R.string.update_all), null, R.drawable.ic_history) { ctx.open(Intent(Intent.ACTION_VIEW, Uri.parse("$PROJECT_URL/releases"))) } }
         }

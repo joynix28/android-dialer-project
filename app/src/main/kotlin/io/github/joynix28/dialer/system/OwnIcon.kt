@@ -90,7 +90,7 @@ object Symbols {
 
     fun find(list: List<Symbol>, query: String): List<Symbol> {
         val w = java.text.Normalizer.normalize(query.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").replace("œ", "oe").replace("ß", "ss").split(' ').filter { it.isNotBlank() }
-        return if (w.isEmpty()) list else list.filter { s -> w.all { it in s.name || it in s.words } }.sortedBy { if (it.name.startsWith(w[0])) 0 else if (w[0] in it.name) 1 else 2 }
+        return if (w.isEmpty()) list else list.filter { s -> w.all { it in s.name || it in s.words } }.sortedWith(compareBy({ if (it.name.startsWith(w[0])) 0 else if (w[0] in it.name) 1 else 2 }, { it.name.length }))
     }
 }
 
