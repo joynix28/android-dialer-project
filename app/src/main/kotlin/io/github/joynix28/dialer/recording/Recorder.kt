@@ -103,10 +103,13 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     private var startedTick = 0L
     private var starting: Job? = null
     private var auto = false
+    /** Being closed: the button already says so, whatever the capture still tells. */
+    @Volatile private var closing = false
 
     private fun observe(c: RecorderController) {
         scope.launch {
             c.state.collect { s ->
+                if (closing) return@collect
                 when (s) {
                     is RecorderController.RecordingState.Active -> {
                         val strategy = when (val o = s.outcome) {
@@ -203,9 +206,11 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         val ui = _ui.value
         val lasted = if (ui.phase == RecorderUi.Phase.RECORDING) SystemClock.elapsedRealtime() - ui.startedAt else 0
         val drop = auto && byHand && !summary && Slip.drops(lasted, settings.recordSlip.value)
+        if (ui.busy) { closing = true; _ui.value = RecorderUi() }
+        val opening = starting
         scope.launch {
-            starting?.join()
-            lock.withLock {
+            opening?.join()
+            try { lock.withLock {
                 val c = call ?: run { if (_ui.value.phase != RecorderUi.Phase.IDLE) _ui.value = RecorderUi(); return@withLock }
                 call = null
                 val out = controller.stop()
@@ -238,7 +243,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 else Journal.add("summary", "not asked: on=${settings.aiAutoSummary.value} agreed=${settings.aiConsentSeen.value} key=${Graph.summaries.ready()} ${duration / 1000} s of call")
                 // The summary brings its own notification.
                 if (settings.recordNotify.value && !sent) Notices.recorded(ctx, rec, micOnly)
-            }
+            } } finally { closing = false }
         }
     }
 

@@ -305,7 +305,7 @@ def slip():
     """Recording by itself: stopped at once, nothing is kept; stopped later, the file is there."""
     settings(); tap("Enregistrement automatique", wait=2, lowest=True); tap("Tous les appels", exact=True, wait=2)
     tap("J'ai compris", exact=True, must=False, tries=1); shot("slip-settings"); reach("Annuler si j'arrête vite", must=False, wait=1); shot("slip-choice")
-    tap("5 s", exact=True, must=False, tries=2)
+    tap("10 s", exact=True, must=False, tries=2)
     where = f"/sdcard/Android/data/{run.PKG}/files/recordings"
     spot = None
     for seconds, kept in ((0, 0), (12, 1)):
@@ -322,12 +322,16 @@ def slip():
             gsm("call 0639981244"); time.sleep(6); gsm("accept 0639981244")
         if not spot:
             problems.append("no button to stop the recording"); return
-        time.sleep(2 + seconds); sh(f"input tap {spot[0]} {spot[1]}"); time.sleep(1.2); shot(f"slip-{seconds}"); time.sleep(5)
+        # The call screen of this slow machine takes a few seconds to follow.
+        for _ in range(20):
+            if active(): break
+            time.sleep(0.5)
+        time.sleep(5 + seconds); sh(f"input tap {spot[0]} {spot[1]}"); time.sleep(1.2); shot(f"slip-{seconds}"); time.sleep(5)
         gsm("cancel 0639981244"); time.sleep(3)
         after = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
-        print(f"  stopped after about {2 + seconds} s: files {before} > {after}")
+        print(f"  stopped after about {5 + seconds} s: files {before} > {after}")
         if after - before != kept:
-            problems.append(f"recording stopped after about {2 + seconds} s: {after - before} file kept instead of {kept}")
+            problems.append(f"recording stopped after about {5 + seconds} s: {after - before} file kept instead of {kept}")
     print("  journal:", [l for l in sh(f"cat /data/data/{run.PKG}/files/journal.txt").splitlines() if "taken back" in l][-3:])
     settings(); tap("Enregistrement automatique", wait=2, lowest=True, must=False); tap("Quand je touche Enregistrer", exact=True, must=False, tries=2)
 
