@@ -8,7 +8,7 @@ The Google account is a row in the emulator's own database and the AI service is
 nothing here talks to anybody.
 """
 import json, os, re, subprocess, sys, time
-from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, see, settings, settle, sh, shot, slide, tab, tap, tree
+from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, reach, see, settings, settle, sh, shot, slide, tab, tap, tree
 import run
 
 SHIZUKU = sys.argv[3]
@@ -121,7 +121,7 @@ def shizuku():
     for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
         sh(f"appops set {PKG} {op} deny")
     sh(f"am force-stop {PKG}"); settings("Vérifier l'installation"); shot("health")
-    sh("input swipe 540 1900 540 600 300"); time.sleep(1); tap("Tester", lowest=True, wait=3, must=False); shot("shizuku-question")
+    reach("Tester", wait=3, must=False); shot("shizuku-question")
     tap("Allow all the time", must=False, wait=3) or tap("Autoriser", must=False, wait=3); time.sleep(3); shot("shizuku-allowed")
     settings("Vérifier l'installation", must=False); time.sleep(2); shot("health-quick")
     if tap("Autoriser en un geste", wait=8):
@@ -137,7 +137,8 @@ def shizuku():
 
 def key(text):
     """Types into the key field of the AI page."""
-    tap("Collez votre clé", must=False) or tap("Une autre clé")
+    # The card above says "paste your key below": only the field itself has these exact words.
+    tap("Collez votre clé", exact=True, must=False) or tap("Une autre clé", must=False)
     sh(f"input text {text}"); hide_keys(); time.sleep(1)
     tap("Enregistrer et vérifier", wait=2)
 

@@ -3,6 +3,8 @@
 <resources>
     <color name="brand">#10573A</color>
     <color name="window">#F2F3F6</color>
+    <!-- The deep grey of an unknown caller: what the first instant of a call shows. -->
+    <color name="call_window">#3A3F49</color>
     <color name="widget_card">#FFFFFF</color>
     <color name="widget_text">#14161B</color>
     <color name="widget_text2">#595E69</color>

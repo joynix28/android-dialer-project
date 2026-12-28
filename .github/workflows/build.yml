@@ -170,7 +170,7 @@ jobs:
           profile: pixel_7
           ram-size: 4096M
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
           script: python3 tools/device/run.py dist/telephone.apk device-test
       - name: Keep the pictures and the log
@@ -213,7 +213,7 @@ jobs:
           profile: pixel_7
           ram-size: 4096M
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
           script: python3 tools/device/run.py dist/telephone.apk looks-test looks dead
       - name: Keep the pictures and the log
@@ -261,7 +261,7 @@ jobs:
           profile: pixel_7
           ram-size: 4096M
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
           script: python3 tools/device/deep.py dist/telephone.apk deep-test shizuku.apk
       - name: Keep the pictures and the log

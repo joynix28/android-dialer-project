@@ -9,7 +9,7 @@
     </style>
     <!-- The call screen is always deep-coloured: no white flash in the dark. -->
     <style name="Theme.Joynix.Call" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">@color/call_window</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
