@@ -228,7 +228,7 @@ fun EasePage(nav: Navigator) {
             FeatureCard(R.drawable.ic_accessibility, Hue.contacts, stringResource(R.string.ease_simple), stringResource(R.string.ease_simple_text), before.isNotEmpty(), { simple(it) })
             Group(stringResource(R.string.ease_see)) {
                 SliderRow(stringResource(R.string.text_size), sliding, 0.85f..1.6f, 14, "${(sliding * 100).roundToInt()} %", onDone = { s.textScale.value = sliding }) { sliding = it }
-                SwitchRow(stringResource(R.string.strong_contrast), s.strongContrast, stringResource(R.string.strong_contrast_text), R.drawable.ic_contrast)
+                SwitchRow(stringResource(R.string.strong_contrast), s.strongContrast, stringResource(R.string.strong_contrast_text), R.drawable.ic_visibility)
                 SwitchRow(stringResource(R.string.st_calm), s.calm, stringResource(R.string.ease_calm_text), R.drawable.ic_busy)
             }
             Group(stringResource(R.string.ease_touch)) {
