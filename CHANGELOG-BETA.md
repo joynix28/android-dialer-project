@@ -8,7 +8,7 @@
 
 La bêta est une deuxième appli, « Téléphone bêta », qui s'installe à côté de la normale. **En plus de la normale 1.6.1 : rien pour l'instant**, les deux ont les mêmes fonctions. Les prochaines nouveautés arriveront d'abord ici.
 
-- **Annuler un enregistrement automatique** : si vous l'arrêtez dans les 3 premières secondes, rien n'est gardé. Au-delà, il est enregistré normalement. La durée se règle de 1 à 30 secondes, ou « Toujours garder » : Réglages → Enregistrement des appels.
+- **Annuler un enregistrement automatique** : si vous l'arrêtez dans les 3 premières secondes, rien n'est gardé. Au-delà, il est enregistré normalement. La durée se règle de 1 à 30 secondes, ou « Toujours garder » : Réglages → Enregistrement automatique.
 - Corrigé : un enregistrement arrêté pendant son démarrage pouvait continuer tout seul.
 - Avec la voix modifiée, l'enregistrement démarre tout de suite, même si personne ne parle.
 - La voix modifiée ne se propose plus quand deux appels sont en cours.
@@ -40,7 +40,7 @@ La bêta est une deuxième appli, « Téléphone bêta », qui s'installe à cô
 
 The beta is a second app, "Phone beta", which installs beside the normal one. **On top of the normal 1.6.1: nothing for now**, both do the same. What comes next will reach the beta first.
 
-- **Taking back an automatic recording**: stop it within the first 3 seconds and nothing is kept. After that, it is saved as usual. The delay can be set from 1 to 30 seconds, or "Always keep": Settings → Call recording.
+- **Taking back an automatic recording**: stop it within the first 3 seconds and nothing is kept. After that, it is saved as usual. The delay can be set from 1 to 30 seconds, or "Always keep": Settings → Automatic recording.
 - Fixed: a recording stopped while it was starting could go on by itself.
 - With the changed voice, recording starts at once, even when nobody speaks.
 - The changed voice is no longer offered while two calls are going on.

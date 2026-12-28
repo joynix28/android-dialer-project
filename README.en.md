@@ -6,7 +6,7 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 
 <p align="center">
   <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/yet-another-dialer?label=version&color=16A34A"></a>
-  <a href="https://github.com/joynix28/yet-another-dialer/actions"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/joynix28/yet-another-dialer/build.yml?branch=main&label=build"></a>
+  <a href="https://github.com/joynix28/yet-another-dialer/actions"><img alt="Build" src="https://img.shields.io/github/check-runs/joynix28/yet-another-dialer/main?nameFilter=apk&label=build"></a>
   <a href="https://github.com/joynix28/yet-another-dialer/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/joynix28/yet-another-dialer/total?label=downloads&color=0C8F9E"></a>
   <a href="https://hits.sh/github.com/joynix28/yet-another-dialer/"><img alt="views" src="https://hits.sh/github.com/joynix28/yet-another-dialer.svg?label=views&color=8A44D6"></a>
   <a href="https://github.com/joynix28/yet-another-dialer/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/joynix28/yet-another-dialer?label=stars&color=E08A00"></a>

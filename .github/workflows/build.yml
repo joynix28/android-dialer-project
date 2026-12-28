@@ -426,7 +426,7 @@ jobs:
           disable-animations: true
           script: python3 tools/device/deep.py dist/telephone.apk deep-test shizuku.apk
         env:
-          MESSAGE: ${{ github.ref_name == 'beta' && '[bêta]' || github.event.head_commit.message }}
+          MESSAGE: ${{ github.ref_name == 'beta' && format('[bêta] {0}', github.event.head_commit.message) || github.event.head_commit.message }}
       - name: Keep the pictures and the log
         if: always()
         env:

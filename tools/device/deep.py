@@ -303,7 +303,7 @@ def voice(name="voice"):
 
 def slip():
     """Recording by itself: stopped at once, nothing is kept; stopped later, the file is there."""
-    settings("Enregistrement des appels", must=False); tap("Tous les appels", exact=True, wait=2, must=False)
+    settings(); tap("Enregistrement automatique", wait=2, lowest=True); tap("Tous les appels", exact=True, wait=2)
     tap("J'ai compris", exact=True, must=False, tries=1); shot("slip-settings"); reach("Annuler si j'arrête vite", must=False, wait=1); shot("slip-choice")
     tap("5 s", exact=True, must=False, tries=2)
     where = f"/sdcard/Android/data/{run.PKG}/files/recordings"
@@ -329,7 +329,7 @@ def slip():
         if after - before != kept:
             problems.append(f"recording stopped after about {2 + seconds} s: {after - before} file kept instead of {kept}")
     print("  journal:", [l for l in sh(f"cat /data/data/{run.PKG}/files/journal.txt").splitlines() if "taken back" in l][-3:])
-    settings("Enregistrement des appels", must=False); tap("Quand je touche Enregistrer", exact=True, must=False, tries=2)
+    settings(); tap("Enregistrement automatique", wait=2, lowest=True, must=False); tap("Quand je touche Enregistrer", exact=True, must=False, tries=2)
 
 
 def bench():
@@ -372,7 +372,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
+    for part in (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
         print("==", part.__name__, flush=True)
         try:
             part()
