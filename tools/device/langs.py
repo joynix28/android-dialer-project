@@ -40,6 +40,7 @@ def look(lang, where):
             if not t:
                 continue
             seen.append((t, (x1 + x2) // 2, (y1 + y2) // 2))
+            left[(t, (y1 + y2) // 2)] = x1
             # Contacts of this test are French.
             if t in own or len(t) < 4 or t in ("Bureau", "Papa", "Mamie"):
                 continue
@@ -55,7 +56,7 @@ def look(lang, where):
     return seen
 
 
-foreign, latin = {}, {}
+foreign, latin, left = {}, {}, {}
 
 
 def touch(lang, key, seen, lowest=False, wait=1.5):
@@ -73,7 +74,10 @@ def row(lang, key):
     for _ in range(9):
         seen = look(lang, "settings")
         want = clean(ALL[lang][key])
-        hit = next(((x, y) for t, x, y in seen if t == want and y < 2050), None)
+        # A group can have the name of its first row: the row stands further in, beside its icon.
+        edge = lambda t, x, y: left.get((t, y), 0) if lang != "ar" else 2 * x - 1080 - left.get((t, y), 0) + 1080
+        hits = sorted(((edge(t, x, y), x, y) for t, x, y in seen if t == want and y < 2050), reverse=lang != "ar")
+        hit = hits[0][1:] if hits and (len(hits) > 1 or key != "set_calls" or (hits[0][0] > 150 if lang != "ar" else hits[0][0] < 930)) else None
         if hit:
             sh(f"input tap {hit[0]} {hit[1]}"); time.sleep(1.6)
             return True

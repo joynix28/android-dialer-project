@@ -37,6 +37,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -172,7 +173,9 @@ fun Page(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            val text: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) }
+            // Some languages need more room than others: a long title gets smaller before it is cut.
+            val fit = (25f / title.length.coerceAtLeast(1)).coerceIn(0.7f, 1f)
+            val text: @Composable () -> Unit = { val t = LocalTextStyle.current; Text(title, style = if (fit < 1f) t.copy(fontSize = t.fontSize * fit) else t, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) }
             if (large) LargeTopAppBar(expandedHeight = 116.dp, title = text, navigationIcon = back, actions = actions, scrollBehavior = behavior, colors = colors)
             else TopAppBar(title = text, navigationIcon = back, actions = actions, scrollBehavior = behavior, colors = colors)
         },

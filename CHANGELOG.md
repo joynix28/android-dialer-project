@@ -10,6 +10,7 @@
 - Corrigé : un enregistrement arrêté pendant son démarrage pouvait continuer tout seul.
 - Avec la voix modifiée, l'enregistrement démarre tout de suite, même si personne ne parle.
 - La voix modifiée ne se propose plus quand deux appels sont en cours.
+- Traductions : tutoiement ou vouvoiement unifié en allemand, en espagnol et en italien, et titres longs affichés en entier.
 
 ### Quel Android pour quoi
 
@@ -38,6 +39,7 @@
 - Fixed: a recording stopped while it was starting could go on by itself.
 - With the changed voice, recording starts at once, even when nobody speaks.
 - The changed voice is no longer offered while two calls are going on.
+- Translations: one form of address throughout in German, Spanish and Italian, and long titles shown whole.
 
 ### Which Android for what
 
