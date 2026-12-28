@@ -14,6 +14,8 @@ import dev.lyo.callrec.core.tr
 import dev.lyo.callrec.userservice.RecorderService
 import io.github.joynix28.dialer.BuildConfig
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.system.RootLink
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +25,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
 import rikka.shizuku.Shizuku
 
 class ShizukuClient(private val ctx: Context) : RecorderClient {
@@ -99,6 +100,7 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
 
     /** Re-derive [health] from current Shizuku/binding state. Idempotent; safe to call often. */
     override fun recompute() {
+        RootLink.service.value?.let { s -> if ((_health.value as? DaemonHealth.Bound)?.service !== s) _health.value = DaemonHealth.Bound(s); return }
         val current = _health.value
         // A Bound state is only trustworthy while the Shizuku binder itself
         // still answers. When the phone kills wireless ADB, the Shizuku
@@ -153,6 +155,7 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
      * for the UI.
      */
     suspend fun testAndRepair(): String {
+        if (RootLink.wanted && RootLink.open(ctx, again = true)) { recompute(); return tr(R.string.root_works) }
         if (!Shizuku.pingBinder()) {
             _health.value = if (isShizukuInstalled()) DaemonHealth.NotRunning else DaemonHealth.NotInstalled
             return if (isShizukuInstalled()) {
@@ -215,6 +218,7 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
      * [DaemonHealth.Idle] when the answer is "nothing is wrong".
      */
     override fun unbind(remove: Boolean) {
+        if (RootLink.service.value != null) { recompute(); return }
         runCatching { Shizuku.unbindUserService(args, conn, remove) }
         _health.value = when {
             !Shizuku.pingBinder() ->

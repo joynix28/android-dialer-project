@@ -957,6 +957,12 @@
     <string name="ringtone_phone">Sonnerie du téléphone</string>
     <string name="ringtone_text">Réglages du son d\'Android</string>
     <string name="roaming">itinérance</string>
+    <string name="root_asking">Demande du root : acceptez dans votre gestionnaire…</string>
+    <string name="root_group">Téléphone rooté</string>
+    <string name="root_refused">Root refusé, ou ce téléphone n\'est pas rooté. Coupez puis réactivez pour réessayer.</string>
+    <string name="root_text">Fait la même chose, sans rien à relancer après un redémarrage. Votre gestionnaire de root demande une fois. Expérimental.</string>
+    <string name="root_use">Utiliser le root au lieu de Shizuku</string>
+    <string name="root_works">Le root marche : pas besoin de Shizuku</string>
     <string name="rule_action">Alors</string>
     <string name="rule_exact">Numéro exact</string>
     <string name="rule_exact_help">Le numéro entier</string>

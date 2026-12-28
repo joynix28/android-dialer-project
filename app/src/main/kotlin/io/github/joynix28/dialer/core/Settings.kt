@@ -300,6 +300,8 @@ class Settings(context: Context) {
     val aiConsentSeen = bool("ai_consent_seen", false)
     /** Shizuku worked once on this phone: from then on, its absence is worth a reminder. */
     val shizukuUsed = bool("shizuku_used", false)
+    /** On a rooted phone: `su` in place of Shizuku. */
+    val useRoot = bool("use_root", false)
     /** System version (Build.FINGERPRINT) on which the assistant was heard alone in a call, or could not speak. An update asks the question again. */
     val assistantProven = text("assistant_alone", "")
     val assistantRefused = text("assistant_refused", "")
