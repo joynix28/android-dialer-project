@@ -139,8 +139,8 @@ def key(text):
     """Types into the key field of the AI page."""
     # The card above says "paste your key below": only the field itself has these exact words.
     tap("Collez votre clé", exact=True, must=False) or tap("Une autre clé", must=False)
-    sh(f"input text {text}"); hide_keys(); time.sleep(1)
-    tap("Enregistrer et vérifier", wait=2)
+    sh(f"input text {text}"); time.sleep(1)
+    tap("Enregistrer et vérifier", exact=True, wait=2)
 
 
 def ai():
@@ -209,7 +209,7 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    for part in (contacts, shizuku, ai, summary, assistant, report):
+    for part in (shizuku, ai, summary, assistant, contacts, report):
         print("==", part.__name__, flush=True)
         try:
             part()

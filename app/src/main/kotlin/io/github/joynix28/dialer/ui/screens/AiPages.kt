@@ -170,6 +170,8 @@ fun AiPage(nav: Navigator) {
                 } else Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         typed, { typed = it }, label = { Text(stringResource(if (ready) R.string.ai_key_replace else R.string.ai_key_paste)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        // The keyboard covers the button below: this one stays in sight.
+                        trailingIcon = if (typed.isBlank()) null else ({ IconAction(R.drawable.ic_check, R.string.ai_key_save) { save() } }),
                         visualTransformation = PasswordVisualTransformation(), supportingText = { Text(stringResource(R.string.ai_key_help)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
                     )
