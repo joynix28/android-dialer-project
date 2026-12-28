@@ -186,7 +186,7 @@ def assistant():
 
 
 def report():
-    settings(); sh("input swipe 540 1900 540 500 300"); time.sleep(1); sh("input swipe 540 1900 540 500 300"); time.sleep(1)
+    settings(); sh("input swipe 540 1900 540 500 900"); time.sleep(1); sh("input swipe 540 1900 540 500 900"); time.sleep(1)
     tap("Tests", must=False); time.sleep(3)
     text = sh(f"run-as {PKG} cat files/journal.txt 2>/dev/null || cat /data/data/{PKG}/files/journal.txt")
     print("---- journal ----\n" + text)
@@ -225,6 +225,8 @@ def main():
     text = "\n\n".join(problems) or "No problem found."
     open(f"{OUT}/report.txt", "w").write(text)
     print("\n==== report ====\n" + text)
+    # The runner waits for every program this one started.
+    subprocess.run(["sudo", "pkill", "-f", "fake_google.py"])
     sys.exit(1 if problems else 0)
 
 

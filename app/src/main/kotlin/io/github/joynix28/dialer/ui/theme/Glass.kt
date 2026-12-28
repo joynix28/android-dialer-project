@@ -143,10 +143,11 @@ fun Modifier.glass(
  *
  * @param box where it is, in the pixels of this surface; it may leave its bounds.
  * @param force 0 a flat mark, 1 a full lens.
- * @param picture what lies under it, drawn in the coordinates of this surface.
+ * @param picture what lies under it, drawn in the coordinates of this surface; only while it moves: at rest it is already there.
+ * @param words what shows inside it, moving or not.
  */
 @Composable
-fun Modifier.glassDrop(state: GlassState, tint: Color, rest: Float, moving: Float, box: () -> Rect, force: () -> Float, picture: DrawScope.() -> Unit): Modifier {
+fun Modifier.glassDrop(state: GlassState, tint: Color, rest: Float, moving: Float, box: () -> Rect, force: () -> Float, picture: DrawScope.() -> Unit, words: DrawScope.() -> Unit): Modifier {
     val layer = rememberGraphicsLayer()
     val dark = LocalDark.current
     val path = remember { ComposePath() }
@@ -158,13 +159,13 @@ fun Modifier.glassDrop(state: GlassState, tint: Color, rest: Float, moving: Floa
         if (lens != null && f > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             layer.renderEffect = lens.effect(Size(b.width, b.height), b.height / 2, 0f, tint.copy(alpha = rest + (moving - rest) * f), density, dark, f * 0.6f, f, gentle = true).asComposeRenderEffect()
             layer.record(size = IntSize(ceil(b.width).toInt(), ceil(b.height).toInt())) {
-                translate(-b.left, -b.top) { scale(1f + 0.07f * f, 1f + 0.07f * f, b.center) { picture() } }
+                translate(-b.left, -b.top) { scale(1f + 0.07f * f, 1f + 0.07f * f, b.center) { picture(); words() } }
             }
             translate(b.left, b.top) { drawLayer(layer) }
         } else {
             path.rewind()
             path.addRoundRect(RoundRect(b, CornerRadius(b.height / 2)))
-            clipPath(path) { picture(); drawRect(tint.copy(alpha = rest), b.topLeft, b.size) }
+            clipPath(path) { drawRect(tint.copy(alpha = rest), b.topLeft, b.size); words() }
         }
     }
 }

@@ -442,13 +442,12 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
                     tabs.drop(2).forEach { BarItem(it, names, c.primary, true, Modifier.weight(1f)) }
                 }
                 Spacer(
-                    Modifier.matchParentSize().glassDrop(glass, c.primary, rest = 0.15f, moving = 0.05f, box = ::box, force = { swell }) {
+                    Modifier.matchParentSize().glassDrop(glass, c.primary, rest = 0.15f, moving = 0.05f, box = ::box, force = { swell }, picture = {
                         if (glass.enabled) {
                             translate(glass.origin.x - origin.x, glass.origin.y - origin.y) { drawLayer(glass.layer) }
                             translate(plate.origin.x - origin.x, plate.origin.y - origin.y) { drawLayer(plate.layer) }
-                        } else drawRoundRect(c.surfaceContainer, cornerRadius = CornerRadius(high / 2))
-                        translate(EDGE.value * one, 0f) { drawLayer(bright) }
-                    },
+                        }
+                    }, words = { translate(EDGE.value * one, 0f) { drawLayer(bright) } }),
                 )
             }
         }

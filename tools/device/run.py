@@ -140,7 +140,7 @@ def reach(label, exact=True, wait=1.2, must=True, tries=7):
             sh(f"input tap {p[0]} {p[1]}")
             time.sleep(wait)
             return True
-        sh("input swipe 540 1650 540 900 250"); time.sleep(0.8)
+        sh("input swipe 540 1650 540 900 900"); time.sleep(0.8)
     if must:
         problems.append(f"« {label} » not reached by scrolling (after picture {step_no})")
         shot("missing-" + re.sub(r"\W+", "-", label)[:24])
@@ -150,7 +150,8 @@ def reach(label, exact=True, wait=1.2, must=True, tries=7):
 def settings(label=None, wait=1.2, must=True):
     """The settings tab from its top, then one of its pages."""
     launch(); tab("Réglages", wait=2)
-    sh("input swipe 540 700 540 1900 120"); time.sleep(0.8)
+    for _ in range(2):
+        sh("input swipe 540 700 540 1900 500"); time.sleep(0.5)
     return reach(label, wait=wait, must=must) if label else True
 
 
@@ -386,7 +387,7 @@ def screens():
     if p: finger([(p[0], p[1]), (p[0] + 60, p[1]), (p[0] + 120, p[1]), (p[0] + 170, p[1])], "sliding-drop")
     tab("Appels", must=False)
     settings(); shot("more")
-    sh("input swipe 500 1800 500 700 250"); time.sleep(1); shot("more-middle"); sh("input swipe 500 1800 500 400 250"); time.sleep(1); shot("more-bottom")
+    sh("input swipe 500 1800 500 700 900"); time.sleep(1); shot("more-middle"); sh("input swipe 500 1800 500 400 900"); time.sleep(1); shot("more-bottom")
     for page, name in (("Protection", "protection"), ("Enregistrements", "recordings"), ("Assistant", "assistant")):
         if settings(page):
             shot(name)
