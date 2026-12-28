@@ -957,6 +957,12 @@
     <string name="ringtone_phone">نغمة الهاتف</string>
     <string name="ringtone_text">إعدادات الصوت في أندرويد</string>
     <string name="roaming">تجوال</string>
+    <string name="root_asking">جارٍ طلب الجذر: وافق في مدير الجذر…</string>
+    <string name="root_group">هاتف بصلاحيات الجذر</string>
+    <string name="root_refused">رُفض الجذر، أو أن هذا الهاتف ليس بصلاحيات الجذر. أوقفه ثم شغّله للمحاولة مجددًا.</string>
+    <string name="root_text">يؤدي العمل نفسه من دون تشغيل أي شيء بعد إعادة التشغيل. يسألك مدير الجذر مرة واحدة. تجريبي.</string>
+    <string name="root_use">استخدام الجذر بدلًا من Shizuku</string>
+    <string name="root_works">الجذر يعمل: لا حاجة إلى Shizuku</string>
     <string name="rule_action">عندها</string>
     <string name="rule_exact">رقم محدد</string>
     <string name="rule_exact_help">الرقم كاملًا</string>

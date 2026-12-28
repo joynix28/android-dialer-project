@@ -39,6 +39,8 @@ object ShizukuWatch {
 
     /** The service introduces itself a moment after this app starts: [waitMs] leaves it the time. */
     suspend fun state(ctx: Context, waitMs: Long = 0): State = withContext(Dispatchers.IO) {
+        // Root does the same work: the rest of the app need not know which of the two it is.
+        if (RootLink.wanted && RootLink.open(ctx)) return@withContext State.READY
         if (!installed(ctx)) return@withContext State.NOT_INSTALLED
         var left = waitMs
         while (left > 0 && !Shizuku.pingBinder()) { delay(250); left -= 250 }

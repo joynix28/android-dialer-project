@@ -957,6 +957,12 @@
     <string name="ringtone_phone">Klingelton des Telefons</string>
     <string name="ringtone_text">Android-Toneinstellungen</string>
     <string name="roaming">Roaming</string>
+    <string name="root_asking">Root wird angefragt: Stimme in deinem Root-Manager zu…</string>
+    <string name="root_group">Gerootetes Telefon</string>
+    <string name="root_refused">Root verweigert, oder dieses Telefon ist nicht gerootet. Aus- und wieder einschalten, um es erneut zu versuchen.</string>
+    <string name="root_text">Leistet dasselbe, ohne Neustart nach dem Hochfahren. Dein Root-Manager fragt einmal. Experimentell.</string>
+    <string name="root_use">Root statt Shizuku verwenden</string>
+    <string name="root_works">Root funktioniert: Shizuku ist nicht nötig</string>
     <string name="rule_action">Dann</string>
     <string name="rule_exact">Genaue Nummer</string>
     <string name="rule_exact_help">Die ganze Nummer</string>

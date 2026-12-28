@@ -332,6 +332,27 @@ def slip():
     settings(); tap("Enregistrement automatique", wait=2, lowest=True, must=False); tap("Quand je touche Enregistrer", exact=True, must=False, tries=2)
 
 
+def root_link():
+    """The rooted phone: the same service, started by su. The app may not run this machine's su: this test does it, with the same words."""
+    settle(); sh("pkill -f shizuku; pkill -f :recorder; pkill -f moe.shizuku"); time.sleep(2); print("  shizuku gone:", not sh("ps -A -o NAME | grep shizuku_server").strip())
+    launch(); apk = sh(f"pm path {run.PKG}").strip().split("\n")[0].replace("package:", "")
+    line = f"CLASSPATH={apk} exec app_process /system/bin --nice-name={run.PKG}:root dev.lyo.callrec.userservice.RootMain {run.PKG}"
+    held = subprocess.Popen(["adb", "shell", f"su 2000 sh -c '{line}' 2>&1"], stdin=subprocess.PIPE, stdout=open(f"{OUT}/root.txt", "w"))
+    time.sleep(9); print("  it says:", open(f"{OUT}/root.txt").read().strip()[-300:]); print("  runs as:", sh("ps -A -o USER,NAME | grep ':root'").strip())
+    settings("Shizuku", must=False); reach("Utiliser le root au lieu de Shizuku", wait=4, must=False); shot("root-page"); see("Le root marche : pas besoin de Shizuku")
+    launch(); back(); gsm("call 0639981245"); time.sleep(6); slide(must=False)
+    if not active():
+        gsm("accept 0639981245")
+    time.sleep(3); tap("Enregistrer", exact=True, must=False, wait=2); tap("J'ai compris", exact=True, must=False, tries=1); time.sleep(8); shot("root-recording"); see("Enregistrement")
+    print("  recorder:", sh("logcat -d -v time | grep -E 'Callrec' | grep -iE 'AUDIBLE|SILENT|INIT_FAIL|Dual|root' | tail -6").strip()[-900:])
+    tap("Enregistrer", exact=True, must=False, wait=3)
+    if find("Ma voix", exact=True):
+        tap("Ma voix", exact=True, wait=2); tap("Changer ma voix maintenant", wait=14, must=False); shot("root-voice")
+    gsm("cancel 0639981245"); sh("input keyevent 6"); time.sleep(4)
+    print("  journal:\n" + "\n".join(l for l in sh(f"cat /data/data/{run.PKG}/files/journal.txt").splitlines() if " root" in l or "way " in l or " voice" in l)[-1500:])
+    held.stdin.close(); time.sleep(4); print("  ends with the app:", not sh("ps -A -o NAME | grep ':root'").strip())
+
+
 def bench():
     """How fast it starts and how much it takes. On this slow machine: only good to compare one version with the next."""
     sh("settings put global animator_duration_scale 1")
@@ -372,7 +393,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
+    for part in (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
         print("==", part.__name__, flush=True)
         try:
             part()

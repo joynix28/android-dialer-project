@@ -45,6 +45,7 @@ import io.github.joynix28.dialer.core.Density
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.KeyWeight
 import io.github.joynix28.dialer.core.KeypadSize
+import io.github.joynix28.dialer.system.RootLink
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
@@ -112,6 +113,19 @@ fun ShizukuPage(nav: Navigator) {
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text(stringResource(when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; else -> R.string.shizuku_open }), style = MaterialTheme.typography.titleMedium) }
+            }
+            if (RootLink.possible) {
+                val root by Graph.settings.useRoot.flow.collectAsStateWithLifecycle()
+                val link by RootLink.service.collectAsStateWithLifecycle()
+                var asking by remember { mutableStateOf(false) }
+                val refused = root && link == null && !asking
+                Group(stringResource(R.string.root_group)) {
+                    SwitchRow(stringResource(R.string.root_use), root, stringResource(if (asking) R.string.root_asking else if (link != null) R.string.root_works else if (refused) R.string.root_refused else R.string.root_text), R.drawable.ic_lock) { on ->
+                        Graph.settings.useRoot.value = on
+                        if (!on) { RootLink.close(); Graph.recorder.shizuku.recompute() }
+                        else scope.launch { asking = true; RootLink.open(ctx, again = true); asking = false; Graph.recorder.shizuku.recompute(); state = ShizukuWatch.state(ctx) }
+                    }
+                }
             }
             if (s != null) Group(stringResource(if (ready) R.string.perks_on else R.string.perks_off)) { Perks(ready, quiet = true) }
             Group {
