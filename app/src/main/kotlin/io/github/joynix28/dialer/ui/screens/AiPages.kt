@@ -51,6 +51,8 @@ import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.core.AssistantAuto
+import io.github.joynix28.dialer.core.AssistantPace
+import io.github.joynix28.dialer.core.AssistantVoice
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
@@ -83,6 +85,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -251,6 +254,8 @@ fun AssistantPage(nav: Navigator) {
     val ready = AiClient.ready(provider, known)
     val proven = provenOn == android.os.Build.FINGERPRINT
     val refused = refusedOn == android.os.Build.FINGERPRINT
+    val voiceId by s.assistantVoice.flow.collectAsStateWithLifecycle()
+    LaunchedEffect(on, ready, name, question, voiceId) { if (on && ready) { delay(1_500); Graph.assistant.rehearse() } }
     val possible = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
 
     Page(stringResource(R.string.assistant), onBack = nav::back) { p ->
@@ -280,7 +285,7 @@ fun AssistantPage(nav: Navigator) {
                 ) { speaking = true; scope.launch { voice = Graph.assistant.preview(); speaking = false } }
                 CheckLine(
                     if (proven) Check.YES else if (refused) Check.NO else Check.MAYBE, stringResource(R.string.assistant_check),
-                    stringResource(if (proven) R.string.assistant_proven else if (refused) R.string.assistant_no_phone else R.string.assistant_check_text), if (refused) stringResource(R.string.retry) else null,
+                    stringResource(if (proven) R.string.assistant_proven else if (refused) R.string.assistant_no_phone else R.string.assistant_check_text), if (refused || proven) stringResource(R.string.retry) else null,
                 ) { Graph.assistant.tryAgain(); messages.show(ctx.getString(R.string.assistant_again)) }
             }
             Group(stringResource(R.string.assistant_says)) {
@@ -296,7 +301,20 @@ fun AssistantPage(nav: Navigator) {
                     listOf(AssistantAuto.NEVER to stringResource(R.string.assistant_auto_never), AssistantAuto.SUSPICIOUS to stringResource(R.string.assistant_auto_suspicious), AssistantAuto.UNKNOWN to stringResource(R.string.assistant_auto_unknown)),
                     stringResource(if (proven) R.string.assistant_auto_text else R.string.assistant_auto_locked), R.drawable.ic_autostart, enabled = proven,
                 )
-                ChoiceRow(stringResource(R.string.assistant_minutes), s.assistantMinutes, listOf(2, 3, 5, 10).map { it to Labels.delay(ctx, it) }, null, R.drawable.ic_schedule)
+                ChoiceRow(stringResource(R.string.assistant_minutes), s.assistantMinutes, listOf(2, 3, 5, 10, 15).map { it to Labels.delay(ctx, it) }, null, R.drawable.ic_schedule)
+            }
+            Group(stringResource(R.string.assistant_manner)) {
+                ChoiceRow(
+                    stringResource(R.string.assistant_pace), s.assistantPace,
+                    listOf(AssistantPace.QUICK to stringResource(R.string.assistant_pace_quick), AssistantPace.CALM to stringResource(R.string.assistant_pace_calm), AssistantPace.PATIENT to stringResource(R.string.assistant_pace_patient)),
+                    stringResource(R.string.assistant_pace_text), R.drawable.ic_schedule,
+                )
+                SwitchRow(stringResource(R.string.assistant_beep), s.assistantBeep, stringResource(R.string.assistant_beep_text), R.drawable.ic_music)
+                if (provider == AiProvider.GEMINI) ChoiceRow(
+                    stringResource(R.string.assistant_voice_choice), s.assistantVoice,
+                    listOf(AssistantVoice.KORE to R.string.voice_1, AssistantVoice.AOEDE to R.string.voice_2, AssistantVoice.PUCK to R.string.voice_3, AssistantVoice.CHARON to R.string.voice_4).map { it.first to stringResource(it.second) },
+                    stringResource(R.string.assistant_voice_choice_text), R.drawable.ic_voice,
+                )
             }
             val mine = summaries.filter { it.assistant }.take(20)
             if (mine.isNotEmpty()) Group(stringResource(R.string.assistant_calls)) {

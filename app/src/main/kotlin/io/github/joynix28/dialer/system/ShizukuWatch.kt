@@ -5,7 +5,6 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -87,17 +86,4 @@ class ShizukuJob : JobService() {
         return true
     }
     override fun onStopJob(params: JobParameters): Boolean { job?.cancel(); return false }
-}
-
-/** "Test" button of the reminder. */
-class ShizukuTestReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
-        Graph.scope.launch {
-            try {
-                val s = ShizukuWatch.state(context, 3_000)
-                if (s == ShizukuWatch.State.READY) Notices.shizukuBack(context) else Notices.shizuku(context, s)
-            } finally { pending.finish() }
-        }
-    }
 }

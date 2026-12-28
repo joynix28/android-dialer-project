@@ -83,7 +83,7 @@ fun DeadPage(nav: Navigator) {
     Page(stringResource(R.string.dead_mode), onBack = nav::back) { p ->
         GroupColumn(p) {
             FeatureCard(
-                R.drawable.ic_skull, Hue.dead, stringResource(if (on) R.string.dead_on_title else R.string.dead_mode),
+                R.drawable.ic_offline, Hue.dead, stringResource(if (on) R.string.dead_on_title else R.string.dead_mode),
                 when { !on -> stringResource(R.string.dead_text); end != null -> stringResource(R.string.dead_on_until, Labels.time(ctx, end)); else -> stringResource(R.string.dead_on_text) },
                 on, { DeadMode.set(ctx, it) },
             )
@@ -124,7 +124,7 @@ fun DeadPage(nav: Navigator) {
 @SuppressLint("NewApi")
 private fun addTile(ctx: Context) {
     runCatching {
-        ctx.getSystemService(StatusBarManager::class.java)?.requestAddTileService(ComponentName(ctx, DeadTile::class.java), ctx.getString(R.string.dead_mode), Icon.createWithResource(ctx, R.drawable.ic_skull), ctx.mainExecutor) {}
+        ctx.getSystemService(StatusBarManager::class.java)?.requestAddTileService(ComponentName(ctx, DeadTile::class.java), ctx.getString(R.string.dead_mode), Icon.createWithResource(ctx, R.drawable.ic_offline), ctx.mainExecutor) {}
     }
 }
 
@@ -136,7 +136,7 @@ fun DeadBanner(onOpen: () -> Unit) {
     val until by Graph.settings.deadUntil.flow.collectAsStateWithLifecycle()
     Surface(shape = MaterialTheme.shapes.extraLarge, color = Hue.dead, contentColor = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().clickableRow(onClick = onOpen).padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(R.drawable.ic_skull, tint = Color.White)
+            AppIcon(R.drawable.ic_offline, tint = Color.White)
             HSpace(14.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(stringResource(R.string.dead_on_title), style = MaterialTheme.typography.titleMedium)

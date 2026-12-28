@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,20 +51,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.assistant.AssistantUi
+import io.github.joynix28.dialer.assistant.Heard
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.springy
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import io.github.joynix28.dialer.ui.theme.rememberTone
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
 /** The conversation as it is written, newest line at the bottom. */
@@ -90,7 +92,7 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        val note = ui.problem?.let { stringResource(it.text) } ?: ui.urgent
+        val note = ui.problem?.let { stringResource(it.text) } ?: ui.urgent ?: if (ui.openMic) stringResource(R.string.assistant_open_mic) else null
         if (note != null) Row(
             Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CallColors.hangUp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -104,9 +106,10 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
         ) {
             Text(stringResource(R.string.assistant_heard), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.assistant_heard_text), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+            Answer(R.string.assistant_heard_alone, Heard.ASSISTANT, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Answer(R.string.yes, true, Modifier.weight(1f))
-                Answer(R.string.assistant_heard_no, false, Modifier.weight(1.6f))
+                Answer(R.string.assistant_heard_both, Heard.BOTH, Modifier.weight(1f))
+                Answer(R.string.assistant_heard_nothing, Heard.NOTHING, Modifier.weight(1f))
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,8 +127,8 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Answer(label: Int, yes: Boolean, modifier: Modifier) = Box(
-    modifier.clip(CircleShape).background(if (yes) CallColors.answer else Color.White.copy(alpha = 0.22f)).clickableRow { Graph.assistant.heard(yes) }.heightIn(min = 46.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center,
+private fun Answer(label: Int, what: Heard, modifier: Modifier) = Box(
+    modifier.springy().clip(CircleShape).background(if (what == Heard.ASSISTANT) CallColors.answer else Color.White.copy(alpha = 0.22f)).clickableRow { Graph.assistant.heard(what) }.heightIn(min = 46.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center,
 ) { Text(stringResource(label), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 
 /** A made-up call, to see how it goes before setting anything up. Nothing is dialled, nothing is sent. */

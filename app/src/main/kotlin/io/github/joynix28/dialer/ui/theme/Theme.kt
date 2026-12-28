@@ -121,7 +121,8 @@ fun JoynixTheme(dark: Boolean = isAppDark(), content: @Composable () -> Unit) {
     val font by s.font.flow.collectAsStateWithLifecycle()
     val black by s.pureBlack.flow.collectAsStateWithLifecycle()
     val zoom by s.textScale.flow.collectAsStateWithLifecycle()
-    val strong by s.strongContrast.flow.collectAsStateWithLifecycle()
+    val asked by s.strongContrast.flow.collectAsStateWithLifecycle()
+    val strong = asked || rememberSystemContrast()
     val ctx = LocalContext.current
     val scheme = remember(dark, dynamic, accent, black, strong, ctx) {
         if (dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

@@ -1,5 +1,33 @@
 # Versions
 
+## 1.3.0
+
+À installer par-dessus la 1.2.0, sans rien perdre / Installs over 1.2.0 and keeps everything.
+
+**Français**
+
+- Assistant : une vraie conversation. Il laisse finir, réfléchit, relance, et ne dit plus au revoir après une seule phrase. Deux notes douces font patienter pendant qu'il réfléchit. Réponses plus rapides, rythme et voix au choix, jusqu'à 15 minutes.
+- Assistant : votre micro est coupé plus fermement et le reste pendant tout l'appel. Au premier appel, l'appli demande ce qu'entend l'autre personne et se corrige selon la réponse.
+- Contacts : chaque personne n'apparaît qu'une fois, avec l'endroit où elle est enregistrée (téléphone, SIM, Google…). Page des doublons, copie de tous les contacts Google sur le téléphone, tri par nom ou prénom, photos nettes.
+- Appui long sur un contact : sélectionner, partager, effacer, modifier, fusionner, mettre en favori.
+- « Souvent appelés » : on peut retirer quelqu'un ou masquer la liste. Trois tailles de tuiles.
+- Verre et boutons répondent dès que le doigt se pose. Sur la barre, la goutte vient sous le doigt et les écrans la suivent en direct.
+- Le mode mort devient le mode hors ligne. Le widget Shizuku tient en un bouton : il vérifie, et ouvre Shizuku s'il est arrêté. La notification de Shizuku ouvre toujours une page claire.
+- Nouvelle page Accessibilité, avec un affichage simple en un geste. Numéros bloqués, messagerie et doublons à portée de main dans les réglages.
+- Clavier physique, souris et clic droit, contraste et animations suivent les réglages d'Android.
+
+**English**
+
+- Assistant: a real conversation. It lets people finish, thinks, asks further, and no longer says goodbye after one sentence. Two soft notes while it thinks. Faster answers, a choice of pace and voice, up to 15 minutes.
+- Assistant: your microphone is shut more firmly, for the whole call. On the first call the app asks what the other person hears and corrects itself.
+- Contacts: each person once, with where they are saved (phone, SIM, Google…). Page for duplicates, copy of all Google contacts to the phone, sorting by first or last name, sharp pictures.
+- Hold a contact to select, share, delete, edit, merge or star.
+- "Often called": remove somebody or hide the list. Three tile sizes.
+- Glass and buttons answer as soon as the finger lands. On the bar the drop comes under the finger and the pages follow it live.
+- Dead mode is now offline mode. The Shizuku widget is one button: it checks, and opens Shizuku when it is stopped. Its reminder always opens a clear page.
+- New Accessibility page with a simple display in one touch. Blocked numbers, voicemail and duplicates within reach in the settings.
+- Hardware keyboard, mouse and right click; contrast and animations follow Android's settings.
+
 ## 1.2.0
 
 À installer par-dessus la 1.1.2, sans rien perdre / Installs over 1.1.2 and keeps everything.

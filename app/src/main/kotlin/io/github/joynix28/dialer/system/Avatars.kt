@@ -101,7 +101,7 @@ object Avatars {
         p.close()
     }
 
-    private val photos = LruCache<String, Bitmap>(80)
+    private val photos = object : LruCache<String, Bitmap>(28 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount / 1024 + 1 }
 
     /** Blocking. */
     fun photo(ctx: Context, uri: String?, px: Int): Bitmap? {
@@ -109,7 +109,7 @@ object Avatars {
         val key = "$uri@$px"
         photos.get(key)?.let { return it }
         return runCatching {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, Uri.parse(uri))) { d, info, _ ->
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, Uri.parse(uri.substringBefore('#')))) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 val side = minOf(info.size.width, info.size.height).coerceAtLeast(1)
                 val k = minOf(1f, px.toFloat() / side)

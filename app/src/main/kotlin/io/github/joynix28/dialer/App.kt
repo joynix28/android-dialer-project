@@ -11,6 +11,7 @@ import io.github.joynix28.dialer.recording.RecordingCleanup
 import io.github.joynix28.dialer.spam.ListUpdateJob
 import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Notices
+import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.system.Shortcuts
 import io.github.joynix28.dialer.system.Tiles
 import io.github.joynix28.dialer.widget.Widgets
@@ -49,6 +50,12 @@ class App : Application() {
         Graph.scope.launch {
             merge(s.busyMode.flow, s.spamEnabled.flow, s.recordMode.flow, s.recordConsentSeen.flow, s.widgetLook.flow, s.widgetVeil.flow, s.accent.flow, s.accentOwn.flow, s.avatarShape.flow, s.avatarInk.flow)
                 .drop(10).collectLatest { delay(250); Widgets.refresh(this@App); Tiles.refresh(this@App) }
+        }
+        // Shizuku starts and stops on its own: the home screen and the reminder say so at once.
+        val shizuku = { Graph.scope.launch { delay(600); runCatching { ShizukuWatch.check(this@App) }; Widgets.refresh(this@App); Tiles.refresh(this@App) }; Unit }
+        runCatching {
+            rikka.shizuku.Shizuku.addBinderReceivedListener { shizuku() }
+            rikka.shizuku.Shizuku.addBinderDeadListener { shizuku() }
         }
         // Telecom may have started this process for an incoming call: everything else can wait.
         Graph.scope.launch(Dispatchers.IO) {

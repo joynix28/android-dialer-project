@@ -43,8 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.NameOrder
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
+import io.github.joynix28.dialer.ui.components.ChoiceRow
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
@@ -55,12 +58,12 @@ import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.open
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.LocalDate
 
 /** Everybody in, everybody out. [file]: a .vcf opened from another app. */
 @Composable
@@ -124,6 +127,25 @@ fun TransferPage(file: String, nav: Navigator) {
                     }
                 }
                 return@GroupColumn
+            }
+            val only by produceState(0, version, resumed) { value = withContext(Dispatchers.IO) { Graph.transfer.onlyGoogle() } }
+            var step by remember { mutableStateOf("") }
+            var askCopy by remember { mutableStateOf(false) }
+            if (google.isNotEmpty()) Action(
+                R.drawable.ic_phone_device, Hue.keypad, R.string.copy_phone,
+                if (busy == R.string.copy_phone) step else if (only == 0) stringResource(R.string.copy_phone_none) else pluralStringResource(R.plurals.copy_phone_n, only, only), busy == R.string.copy_phone,
+            ) { Button(enabled = busy == null && only > 0, onClick = { askCopy = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.copy_phone_go)) } }
+            if (askCopy) ConfirmDialog(stringResource(R.string.copy_phone), stringResource(R.string.copy_phone_text), stringResource(R.string.copy_phone_go), onDismiss = { askCopy = false }) {
+                askCopy = false
+                work(R.string.copy_phone) {
+                    val r = Graph.transfer.copyToPhone { i, n -> step = "$i / $n" }
+                    if (r.added == 0 && r.refused > 0) ctx.getString(R.string.copy_phone_refused) else many(R.plurals.copied_n, r.added)
+                }
+            }
+            Group {
+                NavRow(stringResource(R.string.twins), stringResource(R.string.twins_short), R.drawable.ic_call_merge) { nav.open(Dest.TWINS) }
+                ChoiceRow(stringResource(R.string.name_sort), Graph.settings.nameSort, listOf(NameOrder.FIRST to stringResource(R.string.name_first), NameOrder.LAST to stringResource(R.string.name_last)), null, R.drawable.ic_sort)
+                ChoiceRow(stringResource(R.string.name_shown), Graph.settings.nameShown, listOf(NameOrder.FIRST to stringResource(R.string.name_first), NameOrder.LAST to stringResource(R.string.name_last)), null, R.drawable.ic_person)
             }
             Action(
                 R.drawable.ic_cloud, Hue.contacts, R.string.google_all,

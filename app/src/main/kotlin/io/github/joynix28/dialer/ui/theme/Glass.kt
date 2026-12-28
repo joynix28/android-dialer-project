@@ -1,32 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.theme
 
-import androidx.core.content.ContextCompat
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.DisposableEffect
-import android.os.PowerManager
-import android.content.IntentFilter
-import android.content.Intent
-import android.content.Context
 import android.content.BroadcastReceiver
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.composed
-import android.graphics.Path
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -37,6 +34,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path as ComposePath
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -44,15 +42,18 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.core.GlassLevel
 import kotlin.math.ceil
-import androidx.compose.ui.graphics.Path as ComposePath
 
 /**
  * Liquid glass. What lies behind is recorded once per frame, blurred a little, then seen through a
@@ -74,8 +75,20 @@ class GlassState(internal val layer: GraphicsLayer, val level: GlassLevel) {
 @Composable
 fun rememberGlassState(level: GlassLevel): GlassState {
     val layer = rememberGraphicsLayer()
-    val real = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !rememberPowerSaving()) level else GlassLevel.OFF
+    val real = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !rememberPowerSaving() && !strongContrast()) level else GlassLevel.OFF
     return remember(layer, real) { GlassState(layer, real) }
+}
+
+/** Whoever asks for contrast wants to read, not to see through. */
+@Composable
+private fun strongContrast(): Boolean { val asked by io.github.joynix28.dialer.Graph.settings.strongContrast.flow.collectAsStateWithLifecycle(); return asked || rememberSystemContrast() }
+
+/** The contrast chosen for the whole phone, from Android 14 on. */
+@Composable
+fun rememberSystemContrast(): Boolean {
+    val ctx = LocalContext.current
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+    return remember { (ctx.getSystemService(android.app.UiModeManager::class.java)?.contrast ?: 0f) >= 0.5f }
 }
 
 /** Battery saver is on. Android drops its own blurs then, and so does the app. */

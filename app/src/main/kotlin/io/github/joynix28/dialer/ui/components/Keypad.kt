@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -179,10 +180,9 @@ private fun Key(
 ) {
     val content = style.ink
     val view = LocalView.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.93f else 1f, label = "key")
-    val fill by animateColorAsState(if (pressed) lerp(color.takeOrElse { content.copy(alpha = 0f) }, content.copy(alpha = 1f), 0.16f) else color, label = "fill")
+    val press = rememberPress()
+    val rest = color.takeOrElse { content.copy(alpha = 0f) }
+    val held = lerp(rest, content.copy(alpha = 1f), 0.2f)
     val latin = if (c in '2'..'9') T9.Script.LATIN.rows[c - '2'] else null
     val second = if (c in '2'..'9') extra?.rows?.get(c - '2') else null
     val voicemail = stringResource(R.string.voicemail)
@@ -206,13 +206,16 @@ private fun Key(
     Box(
         modifier
             .height(height)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            // Felt and seen when the finger lands, like a real key.
+            .watch(press) { buzz(false) }
+            .pushed(press, 0.08f)
             .clip(style.shape)
-            .background(fill)
+            .drawBehind { drawRect(lerp(rest, held, press.amount.coerceIn(0f, 1f))) }
             .combinedClickable(
-                interactionSource = source, indication = ripple(color = content), role = Role.Button,
-                onLongClick = { if (onLong(c)) buzz(true) else { buzz(false); onKey(c) } },
-                onClick = { buzz(false); onKey(c) },
+                // Also what shows the key a keyboard or a mouse points at.
+                interactionSource = null, indication = ripple(color = content), role = Role.Button,
+                onLongClick = { if (onLong(c)) buzz(true) else onKey(c) },
+                onClick = { onKey(c) },
             )
             .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,

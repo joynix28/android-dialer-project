@@ -132,7 +132,7 @@ def tab(label, wait=1.2, must=True):
     return tap(label, exact=True, wait=wait, must=must, lowest=True)
 
 
-def reach(label, exact=True, wait=1.2, must=True, tries=7):
+def reach(label, exact=True, wait=1.2, must=True, tries=10):
     """Scrolls down until this row is on screen, above the floating bar, then touches it."""
     for i in range(tries):
         p = find(label, exact)
@@ -329,7 +329,7 @@ def onboarding():
 def import_photos():
     """More > Import and export > Import a file, through the system's file picker."""
     tap("Masquer le clavier", must=False, tries=1)
-    settings("Importer et exporter"); shot("import-export")
+    settings("Contacts : copier, importer, exporter"); shot("import-export")
     tap("Importer un fichier", exact=True, wait=3); shot("file-picker")
     if not tap("contacts.vcf", must=False, tries=2, wait=4):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=4)
@@ -504,15 +504,58 @@ def looks():
             sh("input swipe 540 1800 540 700 300"); time.sleep(1.2); shot(f"widgets-{i + 2}")
 
 
+def ease():
+    """The glass under the finger, contacts held and chosen, twins, Shizuku, larger display."""
+    launch(); tab("Appels", must=False)
+    names = {n: find(n, True, True) for n in ("Appels", "Contacts", "Favoris", "Réglages")}
+    if all(names.values()):
+        y = names["Appels"][1]
+        a, b, r = names["Appels"][0], names["Contacts"][0], names["Réglages"][0]
+        # Held, not lifted: whatever is on these pictures happened under the finger.
+        sh(f"input motionevent DOWN {b} {y}"); time.sleep(1.5); shot("bar-held")
+        if not find("Nouveau contact"):
+            problems.append("a finger held on a tab does not bring its page before it leaves")
+        sh(f"input motionevent MOVE {(a + b) // 2} {y}"); time.sleep(1.5); shot("bar-between")
+        sh(f"input motionevent MOVE {r} {y}"); time.sleep(2); shot("bar-far")
+        sh(f"input motionevent UP {r} {y}"); time.sleep(2); see("Rechercher un réglage"); shot("bar-left")
+        # Touching the tab one is already on still opens and closes the keypad.
+        tab("Appels", must=False, wait=2); up = bool(find("Masquer le clavier")); tab("Appels", must=False, wait=2)
+        if bool(find("Masquer le clavier")) == up:
+            problems.append("touching Appels again no longer moves the keypad")
+    # The same person in two places: one row, both sources.
+    contact("Léa Martin", "0639984477"); contact("LEA MARTIN", "+33639984477"); time.sleep(2)
+    tab("Contacts", must=False); time.sleep(1); shot("twins-list")
+    n = len(every("Léa Martin")) + len(every("LEA MARTIN"))
+    print("  Léa is shown", n, "time(s)")
+    tap("Camille Berthelot", must=False); reach("Enregistré dans", must=False); shot("origins"); back()
+    p = find("Camille Berthelot")
+    if p:
+        sh(f"input swipe {p[0]} {p[1]} {p[0]} {p[1]} 900"); time.sleep(1.5); shot("selected"); see("1 sélectionné")
+        tap("Plus d'options", exact=True, must=False, lowest=False); shot("selected-menu"); see("Modifier"); back()
+        tap("Papa", must=False); see("2 sélectionnés"); tap("Plus d'options", exact=True, must=False); see("Fusionner"); shot("selected-two"); back(2)
+    settings("Contacts en double"); time.sleep(2); shot("twins-page")
+    if tap("Fusionner", exact=False, must=False, wait=4):
+        shot("twins-joined")
+    settings("Accessibilité"); shot("ease-page")
+    if tap("Affichage simple", exact=True, wait=2.5, must=False):
+        shot("ease-on"); launch(); tab("Appels", must=False); shot("ease-calls"); gsm("call 0639981240"); time.sleep(5); shot("ease-ringing"); gsm("cancel 0639981240"); time.sleep(3)
+        settings("Accessibilité"); tap("Affichage simple", exact=True, wait=2, must=False)
+    settings("Shizuku"); time.sleep(2); shot("shizuku-page")
+    sh(f"am start -n {PKG}/io.github.joynix28.dialer.ui.ShizukuCheckActivity"); time.sleep(3); shot("shizuku-touch"); print("  in front after the touch:", sh("dumpsys window | grep mCurrentFocus").strip()[-120:]); sh("input keyevent 3")
+    launch(); tab("Favoris", must=False); shot("favourites-often")
+    # A real keyboard writes the number, from any tab.
+    sh("input keyevent 7 13 10 16"); time.sleep(1.5); shot("typed-by-keyboard")
+
+
 def dead():
     """Refuses a call without a ring, says so, and stops when asked."""
     settle()
-    if not settings("Mode mort"):
+    if not settings("Mode hors ligne"):
         return
-    shot("dead-off"); tap("Mode mort", exact=True, wait=1.5, lowest=True, must=False)
+    shot("dead-off"); tap("Mode hors ligne", exact=True, wait=1.5, lowest=True, must=False)
     on = "dead_mode\">true" in sh(f"cat /data/data/{PKG}/shared_prefs/settings.xml")
     if not on:
-        p = box("Mode mort"); print("  dead mode is still off", p); tap("Jusqu'à l'arrêt", exact=True, wait=1.5)
+        p = box("Mode hors ligne"); print("  dead mode is still off", p); tap("Jusqu'à l'arrêt", exact=True, wait=1.5)
     shot("dead-on")
     tap("Envoyer un SMS", exact=True, must=False); sh("input swipe 540 1700 540 900 250"); time.sleep(1); shot("dead-message")
     launch(); tab("Appels", must=False); shot("dead-banner")

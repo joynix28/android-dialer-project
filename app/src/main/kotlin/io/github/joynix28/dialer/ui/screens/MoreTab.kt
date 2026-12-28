@@ -59,6 +59,7 @@ import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.telecom.Placer
 import io.github.joynix28.dialer.telecom.Ringer
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
@@ -80,6 +81,7 @@ import io.github.joynix28.dialer.ui.theme.LocalDark
 import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.homeBackdrop
 import io.github.joynix28.dialer.ui.theme.rememberPersonShape
+import io.github.joynix28.dialer.ui.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -117,22 +119,26 @@ private val calling = listOf(
 )
 
 private val data = listOf(
+    Section(Dest.TWINS, R.string.twins, R.string.twins_short, R.drawable.ic_call_merge, Color(0xFF0C8F9E)),
     Section(Dest.TRANSFER, R.string.contacts_io, R.string.contacts_io_short, R.drawable.ic_swap_calls, Hue.contacts),
     Section(Dest.SET_BACKUP, R.string.set_backup, R.string.set_backup_text, R.drawable.ic_backup, Hue.backup),
 )
 
 private val system = listOf(
+    Section(Dest.SHIZUKU, R.string.shizuku, R.string.shizuku_short, R.drawable.ic_bolt, Hue.widgets),
     Section(Dest.HEALTH, R.string.health, R.string.health_text, R.drawable.ic_heartbeat, Hue.health),
     Section(Dest.TESTS, R.string.tests, R.string.tests_text, R.drawable.ic_checklist, Hue.tests),
     Section(Dest.ABOUT, R.string.about, R.string.about_text, R.drawable.ic_info, Hue.about),
 )
 
 private val settings = calling + data + listOf(
+    Section(Dest.RULES, R.string.my_rules, R.string.my_rules_text, R.drawable.ic_block, Hue.dead),
+    Section(Dest.EASE, R.string.ease, R.string.ease_text, R.drawable.ic_accessibility, Hue.contacts),
     Section(Dest.SET_LOOK, R.string.set_look, R.string.set_look_text, R.drawable.ic_brush, Hue.look),
     Section(Dest.WIDGETS, R.string.widgets, R.string.widgets_text, R.drawable.ic_widgets, Hue.widgets),
     Section(Dest.SET_RECORDING, R.string.set_recording, R.string.set_recording_text, R.drawable.ic_record, Hue.recordings),
     Section(Dest.SET_AI, R.string.set_ai, R.string.set_ai_text, R.drawable.ic_ai, Hue.ai),
-    Section(Dest.DEAD, R.string.dead_mode, R.string.dead_text, R.drawable.ic_skull, Hue.dead),
+    Section(Dest.DEAD, R.string.dead_mode, R.string.dead_text, R.drawable.ic_offline, Hue.dead),
 )
 
 @Composable
@@ -181,7 +187,7 @@ private fun Menu(nav: Navigator) {
         },
         { m ->
             Tile(
-                R.string.dead_mode, if (!dead) stringResource(R.string.dead_tile_off) else until.toLongOrNull()?.let { stringResource(R.string.dead_until_short, Labels.time(ctx, it)) } ?: stringResource(R.string.dead_on_text), R.drawable.ic_skull, Hue.dead, dead, m,
+                R.string.dead_mode, if (!dead) stringResource(R.string.dead_tile_off) else until.toLongOrNull()?.let { stringResource(R.string.dead_until_short, Labels.time(ctx, it)) } ?: stringResource(R.string.dead_on_text), R.drawable.ic_offline, Hue.dead, dead, m,
                 { DeadMode.set(ctx, it) },
             ) { nav.open(Dest.DEAD) }
         },
@@ -202,6 +208,8 @@ private fun Menu(nav: Navigator) {
         },
     )
     Group {
+        TileRow(stringResource(R.string.my_rules), stringResource(R.string.my_rules_text), R.drawable.ic_block, Hue.dead) { nav.open(Dest.RULES) }
+        TileRow(stringResource(R.string.voicemail), stringResource(R.string.voicemail_call), R.drawable.ic_voicemail, Hue.network) { if (Placer.voicemail(ctx) != Placer.Result.Done) ctx.toast(R.string.voicemail_none) }
         TileRow(stringResource(R.string.recordings), if (recordings.isEmpty()) stringResource(R.string.recordings_none) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size), R.drawable.ic_notes, Hue.recordings) { nav.open(Dest.RECORDINGS) }
         TileRow(stringResource(R.string.assistant), stringResource(if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.assistant) { nav.open(Dest.SET_ASSISTANT) }
     }
@@ -290,6 +298,7 @@ private fun LookCard(nav: Navigator) {
             }
             RowDivider()
             TileRow(stringResource(R.string.widgets), stringResource(R.string.widgets_text), R.drawable.ic_widgets, Hue.widgets) { nav.open(Dest.WIDGETS) }
+            TileRow(stringResource(R.string.ease), stringResource(R.string.ease_text), R.drawable.ic_accessibility, Hue.contacts) { nav.open(Dest.EASE) }
         }
     }
 }
@@ -312,14 +321,17 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.SET_REPLIES to listOf(R.string.quick_replies, R.string.reply_at_once, R.string.remind_delays, R.string.remind_tell),
     Dest.SET_RECORDING to listOf(R.string.record_when, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.adb_title),
     Dest.SET_AI to listOf(R.string.ai_auto, R.string.ai_your_key, R.string.ai_other),
-    Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto),
+    Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto, R.string.assistant_pace, R.string.assistant_beep),
     Dest.DEAD to listOf(R.string.dead_mode, R.string.dead_reply, R.string.dead_tile),
     Dest.WIDGETS to listOf(R.string.widgets, R.string.w_opacity, R.string.w_panel, R.string.w_dialer, R.string.w_person),
     Dest.PROTECTION to listOf(R.string.protection, R.string.quiet_hours, R.string.busy_mode),
     Dest.LISTS to listOf(R.string.sources),
-    Dest.RULES to listOf(R.string.my_rules),
+    Dest.RULES to listOf(R.string.my_rules, R.string.kw_block),
+    Dest.EASE to listOf(R.string.ease, R.string.ease_simple, R.string.text_size, R.string.kw_ease),
+    Dest.TWINS to listOf(R.string.twins),
+    Dest.SHIZUKU to listOf(R.string.shizuku, R.string.shizuku_reminder),
     Dest.NETWORK to listOf(R.string.wifi_calling, R.string.voicemail, R.string.call_forwarding, R.string.call_waiting, R.string.codes),
-    Dest.TRANSFER to listOf(R.string.contacts_io, R.string.google_all, R.string.vcf_all, R.string.import_vcf),
+    Dest.TRANSFER to listOf(R.string.contacts_io, R.string.google_all, R.string.vcf_all, R.string.import_vcf, R.string.copy_phone, R.string.name_sort, R.string.name_shown),
     Dest.HEALTH to listOf(R.string.health, R.string.h_battery, R.string.h_autostart, R.string.h_accessibility),
     Dest.TESTS to listOf(R.string.test_mic, R.string.test_proximity, R.string.test_ring),
     Dest.SET_BACKUP to listOf(R.string.backup, R.string.restore),

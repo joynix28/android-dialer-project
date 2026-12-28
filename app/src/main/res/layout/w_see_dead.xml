@@ -12,7 +12,7 @@
         android:background="@drawable/w_see_disc"
         android:importantForAccessibility="no"
         android:padding="11dp"
-        android:src="@drawable/ic_skull"
+        android:src="@drawable/ic_offline"
         android:tint="@color/widget_accent" />
     <TextView
         android:layout_width="wrap_content"

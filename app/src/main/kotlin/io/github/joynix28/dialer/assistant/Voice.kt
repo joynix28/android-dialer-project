@@ -5,8 +5,11 @@ import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.core.Journal
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -14,8 +17,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.Locale
 
 /**
  * Turns a sentence into sound, in memory. The phone's own speech engine first: free, immediate, no
@@ -45,10 +46,23 @@ internal class Voice(private val ctx: Context) {
     /** @param keep a sentence said again in other calls: its borrowed voice stays on the phone. @return samples and their rate, null when nobody can say it. */
     suspend fun say(text: String, locale: Locale, keep: Boolean = false): Pair<ShortArray, Int>? = lock.withLock {
         last?.takeIf { it.first == text && it.second == locale.toLanguageTag() }?.let { return it.third }
-        val kept = File(ctx.cacheDir, "voice-" + Integer.toHexString((locale.toLanguageTag() + text).hashCode()) + ".wav")
-        val r = own(text, locale) ?: read(kept) ?: borrowed(text)?.also { if (keep) runCatching { kept.writeBytes(Pcm.wav(it.first, it.second)) } } ?: return null
+        val kept = file(text, locale)
+        // The sentences of every call are kept in the voice that will go on talking, when the service has one.
+        val r = (if (keep) read(kept) else null) ?: own(text, locale) ?: borrowed(text)?.also { if (keep) store(kept, it) } ?: return null
         last = Triple(text, locale.toLanguageTag(), r)
         r
+    }
+
+    private fun file(text: String, locale: Locale) = File(ctx.cacheDir, "voice-" + Integer.toHexString((locale.toLanguageTag() + Graph.settings.assistantVoice.value.id + text).hashCode()) + ".wav")
+    private fun store(f: File, s: Pair<ShortArray, Int>) = runCatching { f.writeBytes(Pcm.wav(s.first, s.second)) }
+
+    /** Asks the service, once, to say this sentence with the voice of its live conversations. A greeting and an answer in two voices sound broken. */
+    suspend fun keep(text: String, locale: Locale) {
+        val f = file(text, locale)
+        if (f.exists()) return
+        val s = borrowed(text) ?: return
+        store(f, s)
+        lock.withLock { if (last?.first == text) last = null }
     }
 
     private fun read(f: File): Pair<ShortArray, Int>? = if (f.exists()) runCatching { Pcm.parseWav(f.readBytes()) }.getOrNull() else null
@@ -66,7 +80,7 @@ internal class Voice(private val ctx: Context) {
     }
 
     private suspend fun borrowed(text: String): Pair<ShortArray, Int>? = try {
-        val r = withTimeoutOrNull(12_000) { AiClient.current()?.speak(text) }
+        val r = withTimeoutOrNull(12_000) { AiClient.current()?.speak(text, Graph.settings.assistantVoice.value.id) }
         Journal.add("voice", if (r == null) "the service has no voice" else "borrowed from the service")
         r?.let { (b, rate) -> Pcm.parseWav(b) ?: (Pcm.shorts(b, b.size / 2 * 2) to rate) }
     } catch (e: CancellationException) { throw e } catch (t: Throwable) { Journal.add("voice", "the service refused: ${t.message}"); null }

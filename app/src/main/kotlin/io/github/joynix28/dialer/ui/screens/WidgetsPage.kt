@@ -13,16 +13,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,25 +38,33 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.WidgetLook
+import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.HSpace
+import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.Segments
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.noTouch
+import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.turned
 import io.github.joynix28.dialer.widget.WidgetKind
 import io.github.joynix28.dialer.widget.Widgets
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Every widget as it will look on the home screen, drawn by the same code, with a button to place it. */
@@ -63,7 +76,16 @@ fun WidgetsPage(nav: Navigator) {
     val look by s.widgetLook.flow.collectAsStateWithLifecycle()
     val veil by s.widgetVeil.flow.collectAsStateWithLifecycle()
     var sliding by remember(veil) { mutableFloatStateOf(veil.toFloat()) }
-    Page(stringResource(R.string.widgets), onBack = nav::back) { p ->
+    val scope = rememberCoroutineScope()
+    val life = LocalLifecycleOwner.current.lifecycle
+    var help by remember { mutableStateOf(false) }
+    if (help) AlertDialog(
+        onDismissRequest = { help = false }, title = { Text(stringResource(R.string.w_help)) },
+        text = { Steps(listOf(stringResource(R.string.w_help_1), stringResource(R.string.w_help_2), stringResource(if (Device.isXiaomi) R.string.w_help_3_xiaomi else R.string.w_help_3))) },
+        confirmButton = { TextButton({ help = false }) { Text(stringResource(R.string.understood)) } },
+        dismissButton = if (Device.isXiaomi) ({ TextButton({ help = false; ctx.open(Device.xiaomiPermissions(ctx)) }) { Text(stringResource(R.string.w_help_allow)) } }) else null,
+    )
+    Page(stringResource(R.string.widgets), onBack = nav::back, actions = { IconAction(R.drawable.ic_info, R.string.w_help) { help = true } }) { p ->
         GroupColumn(p) {
             Group(stringResource(R.string.w_style)) {
                 Segments(
@@ -72,7 +94,17 @@ fun WidgetsPage(nav: Navigator) {
                 ) { s.widgetLook.value = it }
                 SliderRow(stringResource(R.string.w_opacity), sliding, 0f..100f, 19, "${sliding.roundToInt()} %", onDone = { s.widgetVeil.value = sliding.roundToInt() }) { sliding = it }
             }
-            WidgetKind.entries.forEach { k -> Sample(k, "$look/$veil") { messages.show(ctx.getString(if (Widgets.place(ctx, k)) R.string.w_placed else R.string.w_by_hand)) } }
+            WidgetKind.entries.forEach { k ->
+                Sample(k, "$look/$veil") {
+                    val before = Widgets.count(ctx, k)
+                    val asked = Widgets.place(ctx, k)
+                    scope.launch {
+                        // Some home screens, Xiaomi's among them, refuse without a word: ask how it went, not whether it was asked.
+                        if (asked) { delay(1_200); snapshotFlow { life.currentState }.first { it.isAtLeast(Lifecycle.State.RESUMED) }; delay(900) }
+                        if (Widgets.count(ctx, k) > before) messages.show(ctx.getString(R.string.w_done)) else help = true
+                    }
+                }
+            }
         }
     }
 }

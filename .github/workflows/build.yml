@@ -215,7 +215,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
-          script: python3 tools/device/run.py dist/telephone.apk looks-test looks dead
+          script: python3 tools/device/run.py dist/telephone.apk looks-test ease looks dead
       - name: Keep the pictures and the log
         if: always()
         env:

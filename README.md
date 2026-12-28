@@ -1,7 +1,7 @@
 <h1 align="center">Téléphone</h1>
 
 <p align="center"><b>L'appli d'appels Android qui en fait plus, sans rien demander en échange.</b><br>
-Verre liquide, antispam français, enregistrement, résumé par IA et mode mort. Libre, gratuite, sans compte ni pub.</p>
+Verre liquide, antispam français, enregistrement, résumé par IA et mode hors ligne. Libre, gratuite, sans compte ni pub.</p>
 
 <p align="center">
   <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/android-dialer-project?label=version&color=16A34A"></a>
@@ -25,7 +25,7 @@ Verre liquide, antispam français, enregistrement, résumé par IA et mode mort.
 
 **🛡️ Le démarchage, terminé.** Les préfixes réservés par l'Arcep sont reconnus d'office. Listes publiques et règles à toi en plus. Chaque appel filtré explique pourquoi, et le 33700 est à un geste.
 
-**💀 Le mode mort.** Un bouton, et plus aucun appel ne passe : une heure, la nuit ou jusqu'à nouvel ordre. L'appli peut prévenir par SMS, laisser passer tes favoris, et les urgences passent toujours.
+**📵 Le mode hors ligne.** Un bouton, et plus aucun appel ne passe : une heure, la nuit ou jusqu'à nouvel ordre. L'appli peut prévenir par SMS, laisser passer tes favoris, et les urgences passent toujours.
 
 **🎙️ Les deux voix enregistrées, sans root.** Avec [Shizuku](https://shizuku.rikka.app), l'enregistrement capte toi et l'autre. Sans lui, le micro prend le relais.
 
@@ -76,7 +76,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 
 | | Sans Shizuku | Avec [Shizuku](https://shizuku.rikka.app) |
 |---|---|---|
-| Appels, contacts, protection, mode mort, widgets | ✅ | ✅ |
+| Appels, contacts, protection, mode hors ligne, widgets | ✅ | ✅ |
 | Enregistrement | par le micro | les deux voix, Android 12 et plus récent |
 | Appels Wi-Fi | ouvre le réglage d'Android | se règle dans l'appli |
 | Assistant qui décroche | ❌ | si le téléphone le permet |

@@ -16,8 +16,13 @@ data class Contact(
     val company: String = "",
     /** Best picture the address book has, for tiles and calls. */
     val largePhotoUri: String? = photoUri,
+    /** Every entry of the address book shown as this one person, its own first. */
+    val ids: List<Long> = listOf(id),
+    val origins: Set<Origin.Kind> = emptySet(),
+    /** What puts it in its place in the list. */
+    val sortName: String = name,
 ) {
-    val section: String get() = TextSearch.section(name)
+    val section: String get() = TextSearch.section(sortName)
     val mainNumber: String? get() = (phones.firstOrNull { it.primary } ?: phones.firstOrNull())?.number
 }
 

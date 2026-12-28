@@ -34,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -49,9 +52,19 @@ fun Modifier.clickableRow(
     enabled: Boolean = true, onClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null, onClick: () -> Unit,
 ): Modifier =
     if (onLongClick == null) clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
-    else combinedClickable(
+    else rightClick(enabled, onLongClick).combinedClickable(
         enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick,
     )
+
+/** What a long press does under a finger, the other button does under a mouse. */
+private fun Modifier.rightClick(enabled: Boolean, action: () -> Unit): Modifier = if (!enabled) this else pointerInput(action) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; action() }
+        }
+    }
+}
 
 /** Lets nothing through to what stands under it. */
 fun Modifier.noTouch(): Modifier = pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { if (it.pressed && !it.previousPressed) it.consume() } } }

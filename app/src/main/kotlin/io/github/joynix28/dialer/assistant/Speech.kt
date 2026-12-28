@@ -70,6 +70,9 @@ internal class SpeechCutter(private val rate: Int, private val endMs: Int = 720,
     private var quiet = 0
 
     val speaking: Boolean get() = now.isNotEmpty()
+    /** Voice so far in this sentence, pauses left out. */
+    var voiceMs = 0
+        private set
 
     /** @return a whole utterance when one just ended. */
     fun add(frame: ShortArray): ShortArray? {
@@ -82,10 +85,11 @@ internal class SpeechCutter(private val rate: Int, private val endMs: Int = 720,
             before += frame
             while (before.size > 300 / ms.coerceAtLeast(1)) before.removeFirst()
             // Three frames in a row: a click on the line is not a word.
-            if (loud >= 3) { now += before; before.clear(); quiet = 0 }
+            if (loud >= 3) { now += before; before.clear(); quiet = 0; voiceMs = 3 * ms }
             return null
         }
         now += frame
+        if (voice) voiceMs += ms
         quiet = if (voice) 0 else quiet + ms
         if (quiet < endMs && now.size * ms < maxMs) return null
         val said = now.sumOf { it.size } * 1000 / rate - quiet
@@ -94,7 +98,7 @@ internal class SpeechCutter(private val rate: Int, private val endMs: Int = 720,
         return out
     }
 
-    fun reset() { now.clear(); before.clear(); loud = 0; quiet = 0 }
+    fun reset() { now.clear(); before.clear(); loud = 0; quiet = 0; voiceMs = 0 }
 
     private fun join(l: List<ShortArray>): ShortArray { val o = ShortArray(l.sumOf { it.size }); var i = 0; for (f in l) { f.copyInto(o, i); i += f.size }; return o }
 }

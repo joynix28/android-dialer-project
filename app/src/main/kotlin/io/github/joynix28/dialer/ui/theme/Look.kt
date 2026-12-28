@@ -54,7 +54,9 @@ fun rememberLook(): Look {
     val shape by s.avatarShape.flow.collectAsStateWithLifecycle()
     val ink by s.avatarInk.flow.collectAsStateWithLifecycle()
     val photos by s.listPhotos.flow.collectAsStateWithLifecycle()
-    val calm by s.calm.flow.collectAsStateWithLifecycle()
+    val chosen by s.calm.flow.collectAsStateWithLifecycle()
+    // "Remove animations", in the accessibility settings of the phone.
+    val calm = chosen || !android.animation.ValueAnimator.areAnimatorsEnabled()
     return remember(accent, own, density, corners, shape, ink, photos, calm) { Look(if (own != 0) own else accent.argb.toInt(), density, corners, shape, ink, photos, calm) }
 }
 

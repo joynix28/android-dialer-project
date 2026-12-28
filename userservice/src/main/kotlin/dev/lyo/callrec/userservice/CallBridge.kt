@@ -35,8 +35,10 @@ import kotlin.math.abs
  *     way 2   ordinary call, voice marked as a call assistant
  *     way 3   ordinary call, voice sent to the modem's own output
  *
- * Ten more also asks the driver to switch the microphone itself off. The usual mute of a call may
- * silence the assistant too on some phones, so the app has to do without it there.
+ * Ten more also asks the driver to switch the microphone itself off, a hundred more keeps the usual
+ * mute of a call on. Both are asked again all along: a driver forgets them each time the mode or the
+ * route of the call changes, and the caller would then hear the room behind the assistant. The usual
+ * mute may silence the assistant too on some phones, so there are ways without it.
  *
  * "Redirected" is Android's MODE_CALL_REDIRECT: the earpiece and the microphone are taken off the
  * line, so the owner of the phone hears nothing and is not heard. Some drivers only let the voice
@@ -59,7 +61,9 @@ internal class CallBridge(private val ctx: Context) {
     private val modeLock = Any()
     @Volatile private var redirected = false
     private var turnedDown = false
-    private var micOff = false
+    @Volatile private var micOff = false
+    @Volatile private var muted = false
+    private var locks = 0
     private var modeLost = 0
 
     // Counted for the test page: they tell a silent phone from a silent caller.
@@ -72,7 +76,7 @@ internal class CallBridge(private val ctx: Context) {
     private var note: String? = null
 
     val info: String?
-        get() = listOfNotNull(opened, note, if (inFrames + outFrames > 0) "in=$inFrames/$inPeak out=$outFrames/$outPeak lost=$modeLost" else null).joinToString(" ").ifBlank { null }
+        get() = listOfNotNull(opened, note, if (inFrames + outFrames > 0) "in=$inFrames/$inPeak out=$outFrames/$outPeak lost=$modeLost locks=$locks" else null).joinToString(" ").ifBlank { null }
 
     fun probe(): Int {
         opened = null; note = null
@@ -90,13 +94,15 @@ internal class CallBridge(private val ctx: Context) {
     fun start(rate: Int, way: Int, heard: ParcelFileDescriptor, spoken: ParcelFileDescriptor): Int {
         stop()
         opened = null; note = null
-        inFrames = 0; outFrames = 0; inPeak = 0; outPeak = 0; modeLost = 0
+        inFrames = 0; outFrames = 0; inPeak = 0; outPeak = 0; modeLost = 0; locks = 0
         pipes = listOf(heard, spoken)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) { note = "Android < 13"; closePipes(); return 0 }
         val before = audio?.mode
         running = true
         val quiet = if (way % 10 < 2) redirect() else turnDown()
-        if (way >= 10) { micOff = true; runCatching { audio?.setParameters("device_mute=true;direction=tx") } }
+        micOff = way % 100 >= 10
+        muted = way >= 100
+        lockMic()
         // The driver needs a moment to take the earpiece and the microphone off the line.
         if (redirected) Thread.sleep(60)
 
@@ -132,6 +138,7 @@ internal class CallBridge(private val ctx: Context) {
         thread("bridge-pipe") { collect(spoken, rate / 50 * 2) }
         thread("bridge-out") { speak(t, rate) }
         if (redirected) thread("bridge-mode") { keepMode() }
+        if (micOff || muted) thread("bridge-mic") { keepMic() }
         var inOk = false
         for (i in 0 until 10) { inOk = r.routedDevice?.type == AudioDeviceInfo.TYPE_TELEPHONY; if (inOk) break; Thread.sleep(20) }
         opened = "way=$way mode=$before>${audio?.mode} in@${r.sampleRate}=${r.routedDevice?.type}$tried quiet=$quiet"
@@ -167,9 +174,24 @@ internal class CallBridge(private val ctx: Context) {
         while (running) {
             synchronized(modeLock) {
                 val a = audio
-                if (a != null && running && redirected && !isRedirected(a)) { modeLost++; runCatching { a.mode = MODE_CALL_REDIRECT } }
+                if (a != null && running && redirected && !isRedirected(a)) { modeLost++; runCatching { a.mode = MODE_CALL_REDIRECT }; lockMic() }
             }
             Thread.sleep(200)
+        }
+    }
+
+    private fun lockMic() {
+        val a = audio ?: return
+        if (micOff) runCatching { a.setParameters("device_mute=true;direction=tx") }
+        // Telecom believes it is muted already and would not ask the driver again.
+        if (muted) runCatching { a.isMicrophoneMute = true }.onFailure { note = "mute: " + cause(it) }
+    }
+
+    /** Often at first, while the call settles, then once a second. */
+    private fun keepMic() {
+        while (running) {
+            Thread.sleep(if (locks < 12) 250 else 1_000)
+            synchronized(modeLock) { if (running) { lockMic(); locks++ } }
         }
     }
 
@@ -183,6 +205,7 @@ internal class CallBridge(private val ctx: Context) {
     }
 
     private fun restore() = synchronized(modeLock) {
+        if (muted) { muted = false; runCatching { audio?.isMicrophoneMute = false } }
         if (micOff) { micOff = false; runCatching { audio?.setParameters("device_mute=false;direction=tx") } }
         if (redirected) { redirected = false; runCatching { audio?.mode = AudioManager.MODE_NORMAL } }
         if (turnedDown) {
@@ -319,7 +342,7 @@ internal class CallBridge(private val ctx: Context) {
 
     @Synchronized
     fun stop() {
-        if (!running && record == null && track == null && !redirected && !turnedDown && !micOff) return
+        if (!running && record == null && track == null && !redirected && !turnedDown && !micOff && !muted) return
         running = false
         queue.clear()
         runCatching { record?.stop() }

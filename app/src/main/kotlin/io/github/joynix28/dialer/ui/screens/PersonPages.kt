@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import androidx.compose.runtime.saveable.rememberSaveable
-import io.github.joynix28.dialer.ui.components.PhotoSheet
 import android.app.Activity
 import android.content.ContentUris
 import android.content.Context
@@ -36,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +53,7 @@ import io.github.joynix28.dialer.data.AppAction
 import io.github.joynix28.dialer.data.CallEntry
 import io.github.joynix28.dialer.data.ContactDetail
 import io.github.joynix28.dialer.data.DetailItem
+import io.github.joynix28.dialer.data.Origin
 import io.github.joynix28.dialer.data.Sim
 import io.github.joynix28.dialer.spam.SpamPacks
 import io.github.joynix28.dialer.system.Shortcuts
@@ -69,6 +69,7 @@ import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.PhotoSheet
 import io.github.joynix28.dialer.ui.components.RoundAction
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.TextDialog
@@ -144,10 +145,22 @@ fun ContactPage(id: Long, nav: Navigator) {
         item(key = "history") { HistoryCard(history, tone.base) { nav.open(Dest.HISTORY, "c:" + d.id) } }
         if (numbers.isNotEmpty()) item(key = "calls") { CardSlot { CallOptions(numbers.first(), numbers, d) } }
         val infos = d.items.filter { it.kind != DetailItem.Kind.PHONE && it.kind != DetailItem.Kind.COMPANY }
+        if (d.origins.isNotEmpty()) item(key = "origins") {
+            CardSlot {
+                Group(stringResource(R.string.origins)) {
+                    d.origins.forEach { o ->
+                        InfoRow(
+                            when (o.kind) { Origin.Kind.GOOGLE -> stringResource(R.string.origin_google); Origin.Kind.APP -> o.name; else -> originName(o.kind) },
+                            when (o.kind) { Origin.Kind.APP -> stringResource(R.string.origin_app_text); Origin.Kind.PHONE -> stringResource(R.string.origin_phone_text); else -> o.name.ifBlank { null } }, originIcon(o.kind),
+                        )
+                    }
+                }
+            }
+        }
         if (infos.isNotEmpty()) item(key = "infos") { CardSlot { Group(stringResource(R.string.details)) { infos.forEach { DetailRow(it) } } } }
     }
     if (askDelete) ConfirmDialog(
-        stringResource(R.string.delete_contact, d.name), stringResource(R.string.delete_contact_text), stringResource(R.string.delete), danger = true,
+        stringResource(R.string.delete_contact, d.name), stringResource(R.string.delete_contact_text) + if (d.origins.count { it.kind != Origin.Kind.APP } > 1) "\n\n" + stringResource(R.string.delete_everywhere, d.origins.filter { it.kind != Origin.Kind.APP }.map { originName(it.kind) }.distinct().joinToString(", ")) else "", stringResource(R.string.delete), danger = true,
         onDismiss = { askDelete = false },
     ) {
         askDelete = false
@@ -476,6 +489,31 @@ private fun Context.shareContact(d: ContactDetail) {
                 .putExtra(Intent.EXTRA_SUBJECT, d.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null,
         ),
     )
+}
+
+/** Several people in one file, for one or many. */
+fun Context.shareContacts(people: List<io.github.joynix28.dialer.data.Contact>) {
+    val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_MULTI_VCARD_URI, Uri.encode(people.joinToString(":") { it.lookupKey }))
+    open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(ContactsContract.Contacts.CONTENT_VCARD_TYPE).putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, people.singleOrNull()?.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+}
+
+@Composable
+fun originName(k: Origin.Kind): String = when (k) {
+    Origin.Kind.PHONE -> stringResource(R.string.origin_phone)
+    Origin.Kind.GOOGLE -> "Google"
+    Origin.Kind.SIM -> stringResource(R.string.origin_sim)
+    Origin.Kind.MAKER -> stringResource(R.string.origin_maker)
+    Origin.Kind.WORK -> stringResource(R.string.origin_work)
+    Origin.Kind.APP -> stringResource(R.string.origin_app)
+    Origin.Kind.OTHER -> stringResource(R.string.origin_other)
+}
+
+fun originIcon(k: Origin.Kind): Int = when (k) {
+    Origin.Kind.PHONE -> R.drawable.ic_phone_device
+    Origin.Kind.GOOGLE, Origin.Kind.MAKER, Origin.Kind.OTHER -> R.drawable.ic_cloud
+    Origin.Kind.SIM -> R.drawable.ic_sim_card
+    Origin.Kind.WORK -> R.drawable.ic_work
+    Origin.Kind.APP -> R.drawable.ic_link
 }
 
 /** French reporting service for unwanted calls. The user reviews the text and sends it. */

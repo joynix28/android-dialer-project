@@ -23,8 +23,17 @@ interface AiClient {
     suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String
     /** A real question, as short as can be: listing models would also work with a key that may not use them. @return model used. */
     suspend fun test(): String
+    /**
+     * The caller has just spoken: what the assistant says next. Somebody is waiting on the line, so speed comes first.
+     * @param history as in [chat], without these last words. @param usable false when the transcript cannot be what was said.
+     */
+    suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, language: String?, usable: (String) -> Boolean): Reply {
+        val text = transcribe(wav, language)
+        if (!usable(text)) return Reply("")
+        return Reply.parse(chat(history + ("user" to text), true), text)
+    }
     /** Speaks one sentence with the service's voice, for phones without one. Null when it has none for this language. */
-    suspend fun speak(text: String): Pair<ByteArray, Int>? = null
+    suspend fun speak(text: String, voice: String = "Kore"): Pair<ByteArray, Int>? = null
 
     companion object {
         /** Null when nothing is chosen or its key is missing. */
@@ -46,6 +55,16 @@ interface AiClient {
             AiProvider.GEMINI -> Keys.Name.GEMINI in known
             AiProvider.GROQ -> Keys.Name.GROQ in known
             AiProvider.CLOUDFLARE -> Keys.Name.CLOUDFLARE_ACCOUNT in known && Keys.Name.CLOUDFLARE_TOKEN in known
+        }
+    }
+}
+
+/** One turn of the assistant. @param heard the caller's words, empty when there were none. */
+data class Reply(val heard: String, val say: String = "", val end: Boolean = false, val sales: Boolean = false, val urgent: Boolean = false, val reason: String = "") {
+    companion object {
+        fun parse(raw: String, heard: String?): Reply {
+            val o = JSONObject(raw.substring(raw.indexOf('{').coerceAtLeast(0), raw.lastIndexOf('}') + 1))
+            return Reply(heard ?: o.optString("heard").trim(), o.optString("say").trim(), o.optBoolean("end"), o.optBoolean("sales"), o.optBoolean("urgent"), o.optString("reason").trim())
         }
     }
 }
@@ -141,6 +160,32 @@ class Gemini(private val key: String) : AiClient {
         ).trim()
     }
 
+    /** Listens and answers in one request: half the wait of writing the words down first. */
+    override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, language: String?, usable: (String) -> Boolean): Reply = io {
+        val turns = JSONArray()
+        fun turn(role: String, part: JSONObject) = turns.put(JSONObject().put("role", role).put("parts", JSONArray().put(part)))
+        val talk = history.filter { it.first != "system" && it.second.isNotBlank() }
+        if (talk.firstOrNull()?.first == "assistant") turn("user", JSONObject().put("text", "(The phone rings. You answer.)"))
+        talk.forEach { (r, t) -> turn(if (r == "assistant") "model" else "user", JSONObject().put("text", t)) }
+        turn("user", JSONObject().put("inlineData", JSONObject().put("mimeType", "audio/wav").put("data", Base64.encodeToString(wav, Base64.NO_WRAP))))
+        val system = history.filter { it.first == "system" }.joinToString("\n") { it.second } + "\nThe caller's words come as sound. Add \"heard\" first in your object: exactly what they said, or empty if nobody speaks."
+        val config = JSONObject().put("temperature", 0.6).put("responseMimeType", "application/json")
+        var last: AiException? = null
+        for ((m, level) in QUICK.sortedByDescending { it.first == quick }) try {
+            val body = JSONObject().put("contents", turns).put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+                .put("generationConfig", JSONObject(config.toString()).put("thinkingConfig", JSONObject().put("thinkingLevel", level)))
+            val c = Http.json("$BASE/models/$m:generateContent", headers, body, patience(12_000)).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: throw AiException(AiException.Kind.ANSWER)
+            val r = Reply.parse((0 until c.length()).joinToString("") { c.optJSONObject(it)?.takeIf { p -> !p.optBoolean("thought") }?.optString("text").orEmpty() }, null)
+            quick = m
+            return@io if (usable(r.heard)) r else Reply("")
+        } catch (e: AiException) {
+            last = e
+            if (quick == m) quick = null
+            if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK || e.kind == AiException.Kind.REGION) throw e
+        } catch (e: java.net.SocketTimeoutException) { last = AiException(AiException.Kind.SLOW, m) }
+        throw last ?: AiException(AiException.Kind.SERVICE)
+    }
+
     override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
         val system = messages.filter { it.first == "system" }.joinToString("\n") { it.second }
         val talk = messages.filter { it.first != "system" }.joinToString("\n") { (r, t) -> (if (r == "assistant") "You: " else "") + t }
@@ -159,11 +204,11 @@ class Gemini(private val key: String) : AiClient {
         good.orEmpty()
     }
 
-    override suspend fun speak(text: String): Pair<ByteArray, Int>? = io {
+    override suspend fun speak(text: String, voice: String): Pair<ByteArray, Int>? = io {
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text))))).put(
             "generationConfig",
             JSONObject().put("responseModalities", JSONArray().put("AUDIO"))
-                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Kore")))),
+                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))),
         )
         for (m in VOICES) {
             val r = try { Http.json("$BASE/models/$m:generateContent", headers, body, patience(25_000)) } catch (e: AiException) { if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.REGION) throw e; continue }
@@ -178,6 +223,9 @@ class Gemini(private val key: String) : AiClient {
         const val BASE = "https://generativelanguage.googleapis.com/v1beta"
         private const val INLINE_MAX = 13_000_000L
         private val KNOWN = listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
+        /** For a conversation: those that answer first, with the least thinking each allows. */
+        private val QUICK = listOf("gemini-3.6-flash" to "minimal", "gemini-3.5-flash-lite" to "minimal", "gemini-3.8-flash" to "low")
+        @Volatile private var quick: String? = null
         private val MORE = listOf("gemini-flash-latest", "gemini-flash-lite-latest")
         private val VOICES = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")
         @Volatile private var good: String? = null
@@ -201,6 +249,8 @@ abstract class TwoSteps : AiClient {
     protected suspend fun completion(url: String, headers: Map<String, String>, model: String, messages: List<Pair<String, String>>, json: Boolean): String {
         val body = JSONObject().put("model", model).put("temperature", 0.2)
             .put("messages", JSONArray(messages.map { (r, t) -> JSONObject().put("role", r).put("content", t) }))
+        // These think before they answer, and somebody is waiting.
+        if ("gpt-oss" in model) body.put("reasoning_effort", "low")
         if (json) body.put("response_format", JSONObject().put("type", "json_object"))
         return Http.json(url, headers, body, patience(45_000)).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() }
             ?: throw AiException(AiException.Kind.ANSWER)

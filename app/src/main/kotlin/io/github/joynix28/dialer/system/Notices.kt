@@ -25,6 +25,7 @@ import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.spam.SpamVerdict
 import io.github.joynix28.dialer.ui.MainActivity
 import io.github.joynix28.dialer.ui.PlaceCallActivity
+import io.github.joynix28.dialer.ui.ShizukuCheckActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -138,26 +139,22 @@ object Notices {
 
     /** Shizuku stopped, usually after a reboot. */
     fun shizuku(ctx: Context, state: ShizukuWatch.State) {
-        val open = (ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent()).let { PendingIntent.getActivity(ctx, 50, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-        val test = PendingIntent.getBroadcast(ctx, 51, Intent(ctx, ShizukuTestReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // Both lead to a screen of this app, which then opens Shizuku: HyperOS lets no notification open another app, and says nothing.
+        val page = open(ctx, 52, MainActivity.TARGET_SHIZUKU)
+        val go = PendingIntent.getActivity(ctx, 53, ShizukuCheckActivity.intent(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         show(
             ctx, ID_SHIZUKU,
             NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_bolt).setContentTitle(ctx.getString(R.string.shizuku_reminder_title))
                 .setContentText(ctx.getString(state.text)).setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(state.text) + "\n" + ctx.getString(R.string.shizuku_reminder_text)))
-                .setContentIntent(open).setOnlyAlertOnce(true)
-                .addAction(R.drawable.ic_bolt, ctx.getString(R.string.shizuku_open), open).addAction(R.drawable.ic_check, ctx.getString(R.string.test), test),
+                .setContentIntent(page).setOnlyAlertOnce(true).setAutoCancel(true)
+                .addAction(R.drawable.ic_bolt, ctx.getString(if (state == ShizukuWatch.State.NOT_ALLOWED) R.string.allow else R.string.shizuku_open), go),
         )
     }
-
-    fun shizukuBack(ctx: Context) = show(
-        ctx, ID_SHIZUKU,
-        NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_check).setContentTitle(ctx.getString(R.string.shizuku_state_ready)).setTimeoutAfter(6_000).setAutoCancel(true),
-    )
 
     /** Stays as long as the phone refuses calls: nobody should find out by accident. */
     fun dead(ctx: Context, on: Boolean, until: Long?) {
         if (!on) { NotificationManagerCompat.from(ctx).cancel(ID_DEAD); return }
-        val b = NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_skull).setContentTitle(ctx.getString(R.string.dead_on_title))
+        val b = NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_offline).setContentTitle(ctx.getString(R.string.dead_on_title))
             .setContentText(if (until == null) ctx.getString(R.string.dead_on_text) else ctx.getString(R.string.dead_on_until, Labels.time(ctx, until)))
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(open(ctx, 91, MainActivity.TARGET_DEAD))
             .addAction(R.drawable.ic_close, ctx.getString(R.string.turn_off), DeadMode.action(ctx, DeadMode.OFF, 92))

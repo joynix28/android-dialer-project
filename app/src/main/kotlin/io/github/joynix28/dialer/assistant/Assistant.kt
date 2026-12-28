@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,6 +59,8 @@ data class AssistantUi(
     val problem: Problem? = null,
     /** Nobody has confirmed yet that callers hear the assistant on this phone. */
     val asking: Boolean = false,
+    /** This phone lets the room through whatever is tried: the user has to keep quiet. */
+    val openMic: Boolean = false,
 ) {
     enum class Phase { IDLE, PREPARING, CONNECTING, SPEAKING, HEARING, THINKING, FAILED }
     enum class Problem(@StringRes val text: Int) {
@@ -76,7 +79,16 @@ internal interface Stage {
     fun urgent(reason: String)
     /** Hangs up once everything said has been heard. */
     fun end()
+    /** False while the caller has not had a chance to say more, see Farewell. */
+    fun mayEnd(sales: Boolean): Boolean
+    /** The caller has finished a sentence: a soft sound tells them they were heard, until the answer comes. */
     fun thinking()
+    fun hearing()
+    /** Nothing to answer: it was a noise. */
+    fun idle()
+    /** Asks the caller to say it again. */
+    suspend fun repeat()
+    val anythingElse: String
     val speaking: Boolean
     suspend fun voice(text: String): Pair<ShortArray, Int>?
 }
@@ -101,18 +113,13 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     private var job: Job? = null
     /** The way into the call now in use; replaced while the conversation goes on when it turns out to be deaf. */
     private val bridge = MutableStateFlow<Bridge?>(null)
-    private val tried = HashSet<Int>()
-    private var way = 0
+    private val said = LinkedHashMap<Path, Heard?>()
+    private var path = Path.of(0)
+    private var farewell = Farewell()
     private var stage: Line? = null
     private var number = ""
     private var name: String? = null
     private var startedAt = 0L
-
-    /** @param muted the call's usual mute also stays on: safest for the room, but some phones then silence the assistant with it. */
-    private class Way(val code: Int, val muted: Boolean)
-
-    /** From the best to the last resort, see CallBridge. The first three also take the earpiece off the line. */
-    private val ways = listOf(Way(0, true), Way(10, false), Way(11, false), Way(2, true), Way(3, true))
 
     val locale: java.util.Locale get() = ctx.resources.configuration.locales[0]
 
@@ -126,8 +133,18 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     /** While it rings: everything slow is done before the call is answered. */
     fun prepare() {
         if (!offered.value) return
-        scope.launch(Dispatchers.IO) { runCatching { service() }; runCatching { voice.say(greeting(), locale, keep = true) } }
+        scope.launch(Dispatchers.IO) { runCatching { service() }; runCatching { voice.say(greeting(), locale, keep = true) }; warm() }
     }
+
+    /** With a service that speaks by itself, the first sentence is kept in the same voice. */
+    private fun warm() {
+        if (settings.aiProvider.value == AiProvider.GEMINI && settings.assistant.value) scope.launch(Dispatchers.IO) {
+            for (t in listOf(greeting(), ctx.getString(R.string.assistant_wait))) runCatching { voice.keep(t, locale) }
+        }
+    }
+
+    /** The settings page is open, or the words just changed. */
+    fun rehearse() = warm()
 
     /** False once real calls showed that this phone, with this system version, keeps the voice for itself. */
     private fun possible(refused: String): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refused != Build.FINGERPRINT
@@ -135,10 +152,10 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     fun proven(): Boolean = settings.assistantProven.value == Build.FINGERPRINT
 
     /** Starts over: another version of the app, or of the phone, may do better. */
-    fun tryAgain() { settings.assistantRefused.value = ""; settings.assistantWay.value = 0 }
+    fun tryAgain() { settings.assistantRefused.value = ""; settings.assistantProven.value = ""; settings.assistantOpenMic.value = false; settings.assistantWay.value = -1 }
 
     fun takesAlone(c: UiCall): Boolean {
-        if (!offered.value || !proven() || c.emergency || c.hidden && settings.assistantAuto.value != AssistantAuto.UNKNOWN) return false
+        if (!offered.value || !proven() || settings.assistantOpenMic.value || c.emergency || c.hidden && settings.assistantAuto.value != AssistantAuto.UNKNOWN) return false
         return when (settings.assistantAuto.value) {
             AssistantAuto.NEVER -> false
             AssistantAuto.SUSPICIOUS -> c.caller == null && c.verdict?.action == SpamAction.WARN
@@ -192,7 +209,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
                 }
                 withContext(Dispatchers.Main) {
                     if (CallManager.ui.value.calls.none { it.id == callId && it.phase == CallPhase.RINGING }) { _ui.value = AssistantUi(); return@withContext }
-                    _ui.update { it.copy(active = true, phase = AssistantUi.Phase.CONNECTING, asking = !proven()) }
+                    _ui.update { it.copy(active = true, phase = AssistantUi.Phase.CONNECTING, asking = !proven(), openMic = proven() && settings.assistantOpenMic.value) }
                     CallManager.answer(callId)
                 }
                 if (_ui.value.active) hold(callId)
@@ -209,8 +226,9 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         withContext(Dispatchers.Main) { CallManager.setMuted(true) }
         hush(true)
         val service = service() ?: run { fail(AssistantUi.Problem.SHIZUKU); return@coroutineScope }
-        tried.clear()
-        if (!connect(service, settings.assistantWay.value)) { refuse(service); return@coroutineScope }
+        said.clear()
+        farewell = Farewell()
+        if (!connect(service, settings.assistantWay.value.takeIf { it >= 0 })) { refuse(service); return@coroutineScope }
 
         val l = Line(callId)
         stage = l
@@ -231,59 +249,81 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
             frames.close()
         }
         launch { watch(l) }
-        val prompt = Prompts.assistant(settings.assistantName.value.trim(), settings.assistantQuestion.value.trim(), hello, locale, name, LocalDateTime.now())
+        val pace = settings.assistantPace.value.silenceMs
+        fun prompt(past: List<Pair<String, String>> = emptyList()) = Prompts.assistant(settings.assistantName.value.trim(), settings.assistantQuestion.value.trim(), hello, locale, name, LocalDateTime.now(), minutes(), past)
         val client = AiClient.current() ?: throw IllegalStateException("no service")
         val key = Graph.keys.get(Keys.Name.GEMINI)
         // Gemini listens and speaks by itself; if that door is closed, or closes on the way, the slower way still works.
-        val done = settings.aiProvider.value == AiProvider.GEMINI && key != null &&
-            runCatching { LiveEngine(key, prompt).run(frames, l) }.onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}") }.getOrDefault(false)
-        if (!done) StepEngine(client, prompt, past(), locale.language).run(frames, l)
+        // A long conversation outlives its connection: the next one is told what was said.
+        var done = false
+        var again = 0
+        while (!done && settings.aiProvider.value == AiProvider.GEMINI && key != null && again++ < 6) {
+            val t0 = SystemClock.elapsedRealtime()
+            done = runCatching { LiveEngine(key, prompt(if (again == 1) emptyList() else past()), settings.assistantVoice.value.id, pace).run(frames, l) }
+                .onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}") }.getOrDefault(false)
+            if (SystemClock.elapsedRealtime() - t0 < 30_000) break
+        }
+        if (!done) StepEngine(client, prompt(), past(), locale.language, pace).run(frames, l)
     }
+
+    private fun minutes() = settings.assistantMinutes.value.coerceIn(1, 15)
 
     private fun past(): List<Pair<String, String>> = _ui.value.lines.filter { it.text.isNotBlank() }.map { (if (it.assistant) "assistant" else "user") to it.text }
 
     // --- The way into the call
 
-    /** Tries the remembered way first, then the others. */
-    private suspend fun connect(service: IRecorderService, first: Int): Boolean = withContext(Dispatchers.IO) {
-        for (i in ways.indices) {
-            val w = (first + i) % ways.size
-            if (!tried.add(w)) continue
-            val b = Bridge(ctx, service)
-            if (!b.open(ways[w].code)) continue
-            way = w
-            withContext(Dispatchers.Main) { CallManager.setMuted(ways[w].muted || !b.redirected) }
-            b.aloud = _ui.value.listening
-            val old = bridge.value
-            bridge.value = b
-            old?.forget()
-            return@withContext true
+    /** Opens the next way worth trying, the remembered one first. @return false when none is left. */
+    private suspend fun connect(service: IRecorderService, start: Int?): Boolean = withContext(Dispatchers.IO) {
+        while (true) {
+            val p = Paths.next(start, said) ?: return@withContext false
+            if (open(service, p)) return@withContext true
+            said[p] = null
         }
-        false
+        @Suppress("UNREACHABLE_CODE") false
     }
 
-    /** The answer of the person on the line: do they hear the assistant? */
-    fun heard(yes: Boolean) {
-        Journal.add("assistant", "way $way ${if (yes) "heard" else "not heard"}, ${bridge.value?.info().orEmpty()}")
-        if (yes) {
-            settings.assistantWay.value = way
-            settings.assistantProven.value = Build.FINGERPRINT
-            _ui.update { it.copy(asking = false) }
-            return
-        }
+    private suspend fun open(service: IRecorderService, p: Path): Boolean {
+        val b = Bridge(ctx, service)
+        if (!b.open(p.code)) return false
+        path = p
+        withContext(Dispatchers.Main) { CallManager.setMuted(p.usual || !b.redirected) }
+        b.aloud = _ui.value.listening
+        val old = bridge.value
+        bridge.value = b
+        old?.forget()
+        return true
+    }
+
+    /** What the person on the line hears: the assistant alone, the room behind it too, or nothing. */
+    fun heard(what: Heard) {
+        Journal.add("assistant", "way ${path.code}: heard $what, ${bridge.value?.info().orEmpty()}")
+        if (what == Heard.ASSISTANT) { keep(false); return }
         val l = stage ?: return
+        said[path] = what
         scope.launch {
             val hello = voice.say(greeting(), locale, keep = true)
-            // One more second in this way, to write down whether the voice reached the modem at all.
             l.interrupted()
-            hello?.let { l.play(it.first, it.second) }
-            withContext(Dispatchers.IO) { delay(250); bridge.value?.let { Journal.add("assistant", "way $way leaves the phone at ${it.uplink()}") } }
+            // One more second in this way, to write down what really leaves the phone: the voice, or a room that should be silent.
+            if (what == Heard.NOTHING) hello?.let { l.play(it.first, it.second) }
+            withContext(Dispatchers.IO) { delay(250); bridge.value?.let { Journal.add("assistant", "way ${path.code} leaves the phone at ${it.uplink()}") } }
             l.interrupted()
             val service = service()
             if (service == null) { fail(AssistantUi.Problem.SHIZUKU); return@launch }
-            if (!connect(service, way + 1)) { refuse(service); return@launch }
+            if (!connect(service, settings.assistantWay.value.takeIf { it >= 0 })) {
+                // Better an assistant and a room that has to keep quiet than no assistant.
+                val best = Paths.fallback(said)
+                if (best == null || !withContext(Dispatchers.IO) { open(service, best) }) { refuse(service); return@launch }
+                keep(true)
+            }
             hello?.let { l.play(it.first, it.second) }
         }
+    }
+
+    private fun keep(open: Boolean) {
+        settings.assistantWay.value = path.code
+        settings.assistantOpenMic.value = open
+        settings.assistantProven.value = Build.FINGERPRINT
+        _ui.update { it.copy(asking = false, openMic = open) }
     }
 
     private fun refuse(service: IRecorderService) {
@@ -317,11 +357,13 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     /** Silence and time limits, whatever the engine does. */
     private suspend fun watch(l: Line) {
         val t0 = SystemClock.elapsedRealtime()
-        val limit = settings.assistantMinutes.value.coerceIn(1, 15) * 60_000L
+        val limit = minutes() * 60_000L
         var asked = 0L
         while (true) {
             delay(500)
             val now = SystemClock.elapsedRealtime()
+            // Thinking takes its time: the silence is ours.
+            if (_ui.value.phase == AssistantUi.Phase.THINKING && now - l.thinkingSince < 25_000) { l.lastVoice = now; continue }
             val calm = now - maxOf(l.lastVoice, bridge.value?.until ?: 0L)
             if (l.lastVoice > asked) asked = 0L
             // During the first calls people compare two phones: silence means nothing then.
@@ -337,7 +379,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     private fun fail(p: AssistantUi.Problem) {
         Journal.add("assistant", "failed: $p, ${bridge.value?.info().orEmpty()}")
         stopWork()
-        _ui.update { it.copy(phase = AssistantUi.Phase.FAILED, problem = p, asking = false, listening = false) }
+        _ui.update { it.copy(phase = AssistantUi.Phase.FAILED, problem = p, asking = false, openMic = false, listening = false) }
         // The caller waits in silence: the user has to know at once.
         Notices.urgent(ctx, name, number, ctx.getString(p.text) + " " + ctx.getString(R.string.assistant_take_it))
     }
@@ -347,6 +389,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         job = null
         val b = bridge.value
         bridge.value = null
+        stage?.silent()
         stage = null
         if (b != null) {
             Journal.add("assistant", "closed after ${(System.currentTimeMillis() - startedAt) / 1000} s, ${b.info()}")
@@ -413,11 +456,44 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         }
 
         override val speaking: Boolean get() = (bridge.value?.until ?: 0L) > SystemClock.elapsedRealtime()
-        override fun play(pcm: ShortArray, rate: Int) { bridge.value?.say(Pcm.resample(pcm, rate, Bridge.RATE)); phase(AssistantUi.Phase.SPEAKING) }
-        override fun interrupted() { bridge.value?.flush() }
-        override fun heard(text: String, done: Boolean) { line(false, text, done); phase(if (done) AssistantUi.Phase.THINKING else AssistantUi.Phase.HEARING) }
+        override fun play(pcm: ShortArray, rate: Int) { quiet(); bridge.value?.say(Pcm.resample(pcm, rate, Bridge.RATE)); phase(AssistantUi.Phase.SPEAKING) }
+        override fun interrupted() { quiet(); bridge.value?.flush() }
+        override fun heard(text: String, done: Boolean) { line(false, text, done); if (done) phase(AssistantUi.Phase.THINKING) else if (waiting == null) phase(AssistantUi.Phase.HEARING) }
         override fun told(text: String, done: Boolean) = line(true, text, done)
-        override fun thinking() = phase(AssistantUi.Phase.THINKING)
+        override fun hearing() { quiet(); phase(AssistantUi.Phase.HEARING) }
+        override fun idle() { quiet(); phase(AssistantUi.Phase.HEARING) }
+        override val anythingElse: String get() = ctx.getString(R.string.assistant_anything)
+        override suspend fun repeat() { quiet(); sayNow(ctx.getString(R.string.assistant_repeat)) }
+
+        // --- While it thinks
+
+        @Volatile var thinkingSince = 0L
+        @Volatile private var waiting: Job? = null
+
+        @Synchronized private fun quiet() { waiting?.cancel(); waiting = null }
+
+        /** Two soft notes: heard, thinking. A long wait is also explained in words, once. */
+        @Synchronized override fun thinking() {
+            quiet()
+            thinkingSince = SystemClock.elapsedRealtime()
+            phase(AssistantUi.Phase.THINKING)
+            waiting = scope.launch {
+                delay(250)
+                if (settings.assistantBeep.value) sound(Tones.thinking(Bridge.RATE))
+                delay(2_600)
+                voice.say(ctx.getString(R.string.assistant_wait), locale, keep = true)?.let { (pcm, rate) -> if (isActive) sound(Pcm.resample(pcm, rate, Bridge.RATE)) }
+                delay(2_400)
+                repeat(5) { if (settings.assistantBeep.value) sound(Tones.still(Bridge.RATE)); delay(2_000) }
+            }
+        }
+
+        fun silent() = quiet()
+        private fun sound(pcm: ShortArray) { bridge.value?.say(pcm) }
+
+        override fun mayEnd(sales: Boolean): Boolean {
+            val caller = _ui.value.lines.filter { !it.assistant && it.text.isNotBlank() }
+            return farewell.mayEnd(caller.size, caller.lastOrNull()?.text.orEmpty(), sales)
+        }
         override suspend fun voice(text: String): Pair<ShortArray, Int>? = voice.say(text, locale)
 
         suspend fun sayNow(text: String) { told(text, true); voice(text)?.let { play(it.first, it.second) } }
@@ -431,8 +507,9 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         override fun end() {
             scope.launch {
                 var left = 24_000L
-                while (speaking && left > 0) { delay(100); left -= 100 }
-                delay(500)
+                // The last words may still be on their way.
+                var calm = 0
+                while (calm < 900 && left > 0) { delay(100); left -= 100; calm = if (speaking) 0 else calm + 100 }
                 // Taken over in the meantime: it is the user's call now.
                 withContext(Dispatchers.Main) { if (_ui.value.active && _ui.value.callId == callId) CallManager.hangUp(callId) }
             }

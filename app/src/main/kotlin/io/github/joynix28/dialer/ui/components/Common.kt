@@ -135,7 +135,7 @@ fun AppIcon(@DrawableRes id: Int, label: String? = null, modifier: Modifier = Mo
 
 @Composable
 fun IconAction(@DrawableRes id: Int, @StringRes label: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = modifier, enabled = enabled) { AppIcon(id, stringResource(label)) }
+    IconButton(onClick = onClick, modifier = modifier.springy(0.14f, enabled), enabled = enabled) { AppIcon(id, stringResource(label)) }
 }
 
 /** Page with a large collapsing title. [content] scrolls by itself and receives the padding to apply. */
@@ -298,7 +298,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
 fun RoundAction(@DrawableRes icon: Int, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
     val alpha = if (enabled) 1f else 0.38f
     Column(
-        modifier.clip(MaterialTheme.shapes.large).clickableRow(enabled = enabled, onClick = onClick).heightIn(min = 64.dp).padding(vertical = 10.dp, horizontal = 4.dp),
+        modifier.springy(0.08f, enabled).clip(MaterialTheme.shapes.large).clickableRow(enabled = enabled, onClick = onClick).heightIn(min = 64.dp).padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AppIcon(icon, tint = tint.copy(alpha = alpha), modifier = Modifier.size(24.dp))

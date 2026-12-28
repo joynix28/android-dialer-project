@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -24,17 +25,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.ui.components.LocalMessages
-import androidx.lifecycle.lifecycleScope
-import io.github.joynix28.dialer.R
-import kotlinx.coroutines.launch
 import io.github.joynix28.dialer.ui.components.MessagesHost
 import io.github.joynix28.dialer.ui.components.rememberMessages
 import io.github.joynix28.dialer.ui.screens.Onboarding
 import io.github.joynix28.dialer.ui.theme.JoynixTheme
 import io.github.joynix28.dialer.ui.theme.isAppDark
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var request by mutableStateOf<ShellRequest?>(null)
@@ -76,6 +77,18 @@ class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); shown.value = true }
     override fun onStop() { shown.value = false; super.onStop() }
 
+    /** Keys no text field wanted. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val k = when (keyCode) {
+            KeyEvent.KEYCODE_ESCAPE -> { onBackPressedDispatcher.onBackPressed(); return true }
+            KeyEvent.KEYCODE_DEL -> '\b'
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_CALL -> '\n'
+            else -> event.unicodeChar.toChar().takeIf { it in "0123456789*#+" }
+        }
+        if (k == null || event.isCtrlPressed || event.isAltPressed) return super.onKeyDown(keyCode, event)
+        return keys.tryEmit(k) || super.onKeyDown(keyCode, event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -108,7 +121,7 @@ class MainActivity : ComponentActivity() {
             TARGET_AI -> ShellRequest.Open(null, Dest.SET_AI)
             TARGET_RECORDING_SET -> ShellRequest.Open(null, Dest.SET_RECORDING)
             TARGET_DEAD -> ShellRequest.Open(null, Dest.DEAD)
-            TARGET_SHIZUKU -> ShellRequest.Open(null, Dest.HEALTH)
+            TARGET_SHIZUKU -> ShellRequest.Open(null, Dest.SHIZUKU)
             TARGET_PROTECTION -> ShellRequest.Open(null, Dest.PROTECTION)
             TARGET_RECORDINGS -> ShellRequest.Open(null, Dest.RECORDINGS)
             TARGET_NEW_CONTACT -> ShellRequest.Open(Tab.CONTACTS, Dest.EDIT_CONTACT, "new:" + i.getStringExtra(EXTRA_NUMBER).orEmpty())
@@ -138,6 +151,7 @@ class MainActivity : ComponentActivity() {
         const val TARGET_CONTACTS = "contacts"
         private const val TARGET_SUMMARY = "summary"
 
+        val keys = kotlinx.coroutines.flow.MutableSharedFlow<Char>(extraBufferCapacity = 32)
         private val shown = kotlinx.coroutines.flow.MutableStateFlow(false)
         /** On screen: no floating window is needed, the bar at the top leads back to the call. */
         val visible: kotlinx.coroutines.flow.StateFlow<Boolean> = shown

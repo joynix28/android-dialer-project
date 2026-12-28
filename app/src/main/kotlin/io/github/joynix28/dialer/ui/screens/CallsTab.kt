@@ -110,6 +110,7 @@ import io.github.joynix28.dialer.ui.components.Tag
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.springy
 import io.github.joynix28.dialer.ui.components.tabListPadding
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.sendMessage
@@ -339,10 +340,12 @@ private fun CallsMenu(nav: Navigator, canClear: Boolean, onClear: () -> Unit) {
             @Composable fun entry(icon: Int, label: Int, action: () -> Unit) = DropdownMenuItem(
                 text = { Text(stringResource(label)) }, leadingIcon = { AppIcon(icon) }, onClick = { open = false; action() },
             )
+            entry(R.drawable.ic_block, R.string.my_rules) { nav.open(Dest.RULES) }
             entry(R.drawable.ic_shield, R.string.filtered_calls) { nav.open(Dest.FILTERED) }
             entry(R.drawable.ic_record, R.string.recordings) { nav.open(Dest.RECORDINGS) }
             entry(R.drawable.ic_speed_dial, R.string.speed_dial) { nav.open(Dest.SPEED_DIAL) }
             if (canClear) entry(R.drawable.ic_delete, R.string.clear_log, onClear)
+            entry(R.drawable.ic_settings, R.string.settings) { nav.open(Dest.SET_CALLS) }
         }
     }
 }
@@ -363,7 +366,7 @@ private fun Filters(value: CallFilter, sims: List<Sim>, sim: String?, onSim: (St
 fun Chip(text: String, selected: Boolean, icon: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
-        Modifier.heightIn(min = 48.dp).clip(CircleShape).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        Modifier.heightIn(min = 48.dp).springy(0.07f).clip(CircleShape).selectable(selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -647,15 +650,21 @@ fun highlighted(text: String, ranges: List<IntRange>): AnnotatedString {
 @Composable
 fun PersonRow(
     name: String, photoUri: String?, title: AnnotatedString, text: AnnotatedString?, onClick: () -> Unit, modifier: Modifier = Modifier,
-    clickLabel: String? = null, onLongClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {},
+    clickLabel: String? = null, onLong: (() -> Unit)? = null, selected: Boolean = false, trailing: @Composable () -> Unit = {},
 ) {
     val look = LocalLook.current
     Row(
-        modifier.fillMaxWidth().clickableRow(onClickLabel = clickLabel, onLongClick = onLongClick, onClick = onClick)
+        modifier.fillMaxWidth().background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .clickableRow(onClickLabel = clickLabel, onLongClick = onLong, onLongClickLabel = if (onLong != null) stringResource(R.string.select) else null, onClick = onClick)
             .heightIn(min = 66.dp + look.room * 2).padding(start = if (look.photos) 14.dp else 18.dp, end = 6.dp, top = 7.dp + look.room / 2, bottom = 7.dp + look.room / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (look.photos) { Avatar(name, photoUri, 46.dp + look.room); HSpace(14.dp) }
+        if (look.photos || selected) {
+            val side = 46.dp + look.room
+            if (selected) Box(Modifier.size(side).clip(rememberPersonShape()).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_check, stringResource(R.string.selected_item), tint = MaterialTheme.colorScheme.onPrimary) }
+            else Avatar(name, photoUri, side)
+            HSpace(14.dp)
+        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (text != null) {

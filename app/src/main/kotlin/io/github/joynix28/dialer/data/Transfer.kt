@@ -57,6 +57,55 @@ class Transfer(private val ctx: Context, private val contacts: Contacts) {
     /** Android's own page to add an account: the app never sees a password. */
     fun addAccount(): Intent = Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf(Contacts.GOOGLE))
 
+    // --- From an account to the phone itself
+
+    data class Copied(val added: Int, val already: Int, val refused: Int)
+
+    /** Entries of the address book held by Google accounts, and those of them the phone already has. */
+    private fun held(): Pair<List<Long>, Set<Long>> {
+        val google = LinkedHashSet<Long>()
+        val phone = HashSet<Long>()
+        resolver.query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts.CONTACT_ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
+            "${ContactsContract.RawContacts.DELETED}=0", null, null,
+        )?.use { c ->
+            while (c.moveToNext()) when (contacts.origin(c.getString(1), c.getString(2)).kind) {
+                Origin.Kind.GOOGLE -> google += c.getLong(0)
+                Origin.Kind.PHONE -> phone += c.getLong(0)
+                else -> Unit
+            }
+        }
+        return google.toList() to phone
+    }
+
+    /** How many people only live in a Google account. Blocking. */
+    fun onlyGoogle(): Int = runCatching { held().let { (g, p) -> val twins = twinsOf(p); g.count { it !in twins } } }.getOrDefault(0)
+
+    /** These entries, and those shown as the same person. */
+    private fun twinsOf(ids: Set<Long>): Set<Long> = ids + contacts.all.value.orEmpty().filter { c -> c.ids.size > 1 && c.ids.any { it in ids } }.flatMap { it.ids }
+
+    /**
+     * Writes every Google contact a second time, in the phone's own memory: they stay when the account
+     * leaves. Can be asked again, those already there are left alone. The lists go on showing each person once.
+     */
+    suspend fun copyToPhone(progress: (Int, Int) -> Unit): Copied = withContext(Dispatchers.IO) {
+        val (google, phone) = held()
+        val twins = twinsOf(phone)
+        val todo = google.filter { it !in twins }
+        var added = 0
+        var refused = 0
+        todo.forEachIndexed { i, id ->
+            progress(i, todo.size)
+            val card = contacts.card(id)?.takeIf { !it.empty } ?: return@forEachIndexed
+            if (add(card, phone = true)) added++ else refused++
+            // The phone does not want any: no need to ask it a thousand times.
+            if (added == 0 && refused >= 5) { contacts.forgetCallers(); return@withContext Copied(0, google.size - todo.size, todo.size) }
+        }
+        contacts.forgetCallers()
+        Journal.add("contacts", "copied $added of ${todo.size} to the phone, $refused refused")
+        Copied(added, google.size - todo.size, refused)
+    }
+
     // --- Files
 
     /** Everybody in one .vcf. @return number of people really in the file. */
@@ -102,7 +151,7 @@ class Transfer(private val ctx: Context, private val contacts: Contacts) {
         Imported(n, cards.size)
     }
 
-    private fun add(v: VCard): Boolean {
+    private fun add(v: VCard, phone: Boolean = false): Boolean {
         val ops = ArrayList<ContentProviderOperation>()
         fun row(mime: String, vararg values: Pair<String, Any?>) {
             val b = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0).withValue(ContactsContract.Data.MIMETYPE, mime)
@@ -127,7 +176,7 @@ class Transfer(private val ctx: Context, private val contacts: Contacts) {
         if (v.address.isNotBlank()) row(CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE, CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS to v.address)
         if (v.birthday.isNotBlank()) row(CommonDataKinds.Event.CONTENT_ITEM_TYPE, CommonDataKinds.Event.START_DATE to v.birthday, CommonDataKinds.Event.TYPE to CommonDataKinds.Event.TYPE_BIRTHDAY)
         v.photo?.let { fit(it) }?.let { row(CommonDataKinds.Photo.CONTENT_ITEM_TYPE, CommonDataKinds.Photo.PHOTO to it) }
-        return contacts.insert(ops) != null
+        return (if (phone) contacts.insertInPhone(ops) else contacts.insert(ops)) != null
     }
 
     /** Android passes a whole contact in one message of a megabyte at most. */

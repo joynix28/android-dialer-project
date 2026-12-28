@@ -73,6 +73,10 @@ enum class AvatarInk { PERSON, ACCENT, GREY }
 enum class Backdrop { PLAIN, GLOW, AURORA, MESH }
 enum class BarLabels { ALWAYS, SELECTED, NEVER }
 enum class BarSize(val height: Float) { COMPACT(58f), NORMAL(68f), LARGE(78f) }
+/** @param dp narrowest a tile may be. */
+enum class FavouriteSize(val dp: Int) { SMALL(104), NORMAL(148), LARGE(260) }
+/** Which part of a name comes first. */
+enum class NameOrder { FIRST, LAST }
 enum class RowSwipe { TABS, ACTIONS }
 enum class KeyShape { NONE, PILL, ROUND, SQUARE }
 enum class KeyWeight { THIN, NORMAL, BOLD }
@@ -89,6 +93,10 @@ enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW }
 enum class AiProvider { NONE, GEMINI, GROQ, CLOUDFLARE }
 /** Calls the assistant takes without being asked. */
 enum class AssistantAuto { NEVER, SUSPICIOUS, UNKNOWN }
+/** How long a silence means that the caller has finished. */
+enum class AssistantPace(val silenceMs: Int) { QUICK(450), CALM(750), PATIENT(1_300) }
+/** Voices of the service that speaks by itself. */
+enum class AssistantVoice(val id: String) { KORE("Kore"), AOEDE("Aoede"), PUCK("Puck"), CHARON("Charon") }
 
 /**
  * All user settings. Backed by SharedPreferences because the incoming-call path
@@ -140,6 +148,14 @@ class Settings(context: Context) {
     val glass = enum("glass_level", if (context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true) GlassLevel.OFF else GlassLevel.MEDIUM)
     val strongContrast = bool("strong_contrast", false)
     val numberStyle = enum("number_style", NumberStyle.NATIONAL)
+    val favouriteSize = enum("favourite_size", FavouriteSize.NORMAL)
+    /** "Often called", and the numbers its owner took out of it. */
+    val oftenShown = bool("often_shown", true)
+    val oftenHidden = lines("often_hidden", emptyList())
+    val nameSort = enum("name_sort", NameOrder.FIRST)
+    val nameShown = enum("name_shown", NameOrder.FIRST)
+    /** What the simple display replaced, to give it back. Empty: it is off. */
+    val simpleBefore = text("simple_before", "")
     val rowSwipe = enum("row_swipe", RowSwipe.TABS)
     val textScale = float("text_scale", 1f)
     val startTab = enum("start_tab", StartTab.PHONE)
@@ -259,18 +275,23 @@ class Settings(context: Context) {
     val assistantAuto = enum("assistant_auto", AssistantAuto.NEVER)
     val assistantName = text("assistant_name", "")
     val assistantQuestion = text("assistant_question", "")
-    val assistantMinutes = int("assistant_minutes", 3)
+    val assistantMinutes = int("assistant_minutes", 5)
+    val assistantPace = enum("assistant_pace", AssistantPace.CALM)
+    val assistantBeep = bool("assistant_beep", true)
+    val assistantVoice = enum("assistant_voice", AssistantVoice.KORE)
 
     // --- State that is not worth a backup
     val onboardingDone = bool("onboarding_done", false)
     val aiConsentSeen = bool("ai_consent_seen", false)
     /** Shizuku worked once on this phone: from then on, its absence is worth a reminder. */
     val shizukuUsed = bool("shizuku_used", false)
-    /** System version (Build.FINGERPRINT) on which the assistant spoke in a call, or could not. An update asks the question again. */
-    val assistantProven = text("assistant_proven", "")
+    /** System version (Build.FINGERPRINT) on which the assistant was heard alone in a call, or could not speak. An update asks the question again. */
+    val assistantProven = text("assistant_alone", "")
     val assistantRefused = text("assistant_refused", "")
     /** How its voice reaches the caller on this phone, see CallBridge: the first way that was heard. */
-    val assistantWay = int("assistant_way", 0)
+    val assistantWay = int("assistant_path", -1)
+    /** The microphone of the phone stays open whatever is tried: the user has to keep quiet. */
+    val assistantOpenMic = bool("assistant_open_mic", false)
     /** Call volume to give back if the app was stopped while the assistant held it down; -1: nothing to give back. */
     val heldVolume = int("held_volume", -1)
     /** System version on which the user said the restricted settings are allowed: Android does not tell the app. */
@@ -306,7 +327,7 @@ class Settings(context: Context) {
     private companion object {
         /** Consent and first-run flags must be given again on a new phone. */
         val notExported = setOf(
-            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_proven", "assistant_refused", "assistant_way", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
+            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Addresses that only mean something on this phone.
             "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )

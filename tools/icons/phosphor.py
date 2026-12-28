@@ -11,6 +11,9 @@ ICONS = """
 accessibility person-arms-spread regular
 account_circle user-circle regular
 add plus bold
+offline phone-slash fill
+phone_device device-mobile regular
+work briefcase regular
 ai sparkle fill
 arrow_back arrow-left bold
 assistant robot fill
@@ -133,7 +136,6 @@ tab_favourites star duotone
 tab_favourites_on star fill
 tab_settings gear-six duotone
 tab_settings_on gear-six fill
-skull skull fill
 widgets squares-four duotone
 brush paint-brush-broad fill
 text_size text-aa bold

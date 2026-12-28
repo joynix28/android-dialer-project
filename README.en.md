@@ -1,7 +1,7 @@
 <h1 align="center">Phone</h1>
 
 <p align="center"><b>The Android phone app that does more and asks for nothing in return.</b><br>
-Liquid glass, spam filter, recording, AI summaries and dead mode. Free, open source, no account, no ads.</p>
+Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open source, no account, no ads.</p>
 
 <p align="center">
   <a href="https://github.com/joynix28/android-dialer-project/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/android-dialer-project?label=version&color=16A34A"></a>
@@ -25,7 +25,7 @@ Liquid glass, spam filter, recording, AI summaries and dead mode. Free, open sou
 
 **🛡️ Cold calls, over.** Official French cold-call ranges are recognised out of the box, with public lists and your own rules on top. Every filtered call says why.
 
-**💀 Dead mode.** One button and no call gets through: for an hour, for the night, or until you say so. It can answer with a text message and let your favourites in. Emergency services always get through.
+**📵 Offline mode.** One button and no call gets through: for an hour, for the night, or until you say so. It can answer with a text message and let your favourites in. Emergency services always get through.
 
 **🎙️ Both voices recorded, without root.** With [Shizuku](https://shizuku.rikka.app), recordings hold you and the other person. Without it, the microphone takes over.
 
@@ -76,7 +76,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 
 | | Without Shizuku | With [Shizuku](https://shizuku.rikka.app) |
 |---|---|---|
-| Calls, contacts, protection, dead mode, widgets | ✅ | ✅ |
+| Calls, contacts, protection, offline mode, widgets | ✅ | ✅ |
 | Recording | by microphone | both voices, Android 12 and later |
 | Wi-Fi calling | opens Android's setting | switched in the app |
 | Assistant that answers | ❌ | if the phone allows it |

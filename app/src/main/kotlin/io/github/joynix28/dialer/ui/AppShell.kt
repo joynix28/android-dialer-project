@@ -22,8 +22,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,15 +76,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -95,6 +103,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -136,6 +145,7 @@ import io.github.joynix28.dialer.ui.components.ShellLayout
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberKeypadState
 import io.github.joynix28.dialer.ui.components.shine
+import io.github.joynix28.dialer.ui.components.springy
 import io.github.joynix28.dialer.ui.screens.CallsTab
 import io.github.joynix28.dialer.ui.screens.ContactsTab
 import io.github.joynix28.dialer.ui.screens.FavouritesTab
@@ -150,6 +160,7 @@ import io.github.joynix28.dialer.ui.theme.homeBackdrop
 import io.github.joynix28.dialer.ui.theme.lift
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import kotlin.math.absoluteValue
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -202,6 +213,17 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
     val scope = rememberCoroutineScope()
     var missedOnly by rememberSaveable { mutableStateOf(false) }
 
+    // A keyboard writes numbers too, from any page: tablets, foldables and desktops have one.
+    LaunchedEffect(Unit) {
+        MainActivity.keys.collect { k ->
+            if (nav.depth > 0) return@collect
+            when (k) {
+                '\b' -> if (!keypad.empty) keypad.erase()
+                '\n' -> if (!keypad.empty && keypad.open) caller.call(keypad.text, keypad.line)
+                else -> { if (tabs[pager.currentPage].tab != Tab.PHONE) go(page(Tab.PHONE)); keypad.open = true; keypad.type(k) }
+            }
+        }
+    }
     LaunchedEffect(request) {
         when (request) {
             null -> return@LaunchedEffect
@@ -230,9 +252,8 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
         }
     }
     val toTop = remember { mutableStateMapOf<Tab, Int>() }
-    fun pick(t: Tab) {
-        // Read at the touch itself: what was last drawn may already be a page behind.
-        val here = tabs[pager.currentPage].tab == t && !pager.isScrollInProgress && pager.targetPage == pager.currentPage
+    /** @param here this page was the one at rest when the finger landed. Read then: what was last drawn may already be a page behind. */
+    fun pick(t: Tab, here: Boolean = tabs[pager.currentPage].tab == t && !pager.isScrollInProgress && pager.targetPage == pager.currentPage) {
         when {
             here && t == Tab.PHONE -> keypad.open = !keypad.open
             here -> toTop[t] = (toTop[t] ?: 0) + 1
@@ -256,7 +277,7 @@ fun AppShell(request: ShellRequest?, onHandled: () -> Unit) {
         val layout = ShellLayout(rail = maxWidth >= 600.dp, panes = maxWidth >= 840.dp && maxHeight >= 500.dp, short = maxHeight < 500.dp, barred = live != null)
         CompositionLocalProvider(LocalShell provides layout) {
             val home: @Composable () -> Unit = {
-                Home(tabs, pager, dialling, keypad, nav, layout, toTop, missedOnly, { missedOnly = it }, ::pick, ::main)
+                Home(tabs, pager, dialling, keypad, nav, layout, toTop, missedOnly, { missedOnly = it }, { pick(it) }, ::pick, ::main)
             }
             if (layout.panes) {
                 Row(Modifier.fillMaxSize()) {
@@ -306,7 +327,7 @@ private fun ReturnBar(call: UiCall?) {
 @Composable
 private fun Home(
     tabs: List<TabItem>, pager: PagerState, dialling: Boolean, keypad: KeypadState, nav: Navigator, layout: ShellLayout,
-    toTop: Map<Tab, Int>, missedOnly: Boolean, onMissedOnly: (Boolean) -> Unit, onTab: (Tab) -> Unit, onMain: () -> Unit,
+    toTop: Map<Tab, Int>, missedOnly: Boolean, onMissedOnly: (Boolean) -> Unit, onTab: (Tab) -> Unit, onTouch: (Tab, Boolean) -> Unit, onMain: () -> Unit,
 ) {
     val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
     val glass = rememberGlassState(if (layout.rail) GlassLevel.OFF else level)
@@ -347,7 +368,7 @@ private fun Home(
             }
             // The full-screen keypad has its own call button: the bar slides away as it opens.
             if (!layout.rail) BottomBar(
-                tabs, bar, pager, dialling, keypad.lineBadge, glass, onTab, onMain,
+                tabs, bar, pager, dialling, keypad.lineBadge, glass, onTab, onTouch, onMain,
                 Modifier.align(Alignment.BottomCenter).graphicsLayer { val f = if (dialling) keypad.rise.value.coerceIn(0f, 1f) else 0f; translationY = f * size.height * 1.3f; alpha = 1f - f },
             )
         }
@@ -371,7 +392,7 @@ private val EDGE = 4.dp
  * moment later, which stretches it. Names under it show in the accent colour, cut at its very edge.
  */
 @Composable
-private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dialling: Boolean, badge: String?, glass: GlassState, onTab: (Tab) -> Unit, onMain: () -> Unit, modifier: Modifier) {
+private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dialling: Boolean, badge: String?, glass: GlassState, onTab: (Tab) -> Unit, onTouch: (Tab, Boolean) -> Unit, onMain: () -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -383,13 +404,32 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val plate = rememberGlassState(glass.level)
     val bright = rememberGraphicsLayer()
-    var dragging by remember { mutableStateOf(false) }
+    /** Page, with its fraction, the finger on the bar stands for. */
+    var finger by remember { mutableStateOf<Float?>(null) }
+    val touched by rememberUpdatedState(onTouch)
+    val dragging = finger != null
     val tail = remember { Animatable(pager.currentPage.toFloat()) }
     fun position() = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, tabs.lastIndex.toFloat())
+    // The pages run after the finger, frame by frame: fast enough to feel held, smooth enough for a finger that lands far away.
+    LaunchedEffect(pager, calm) {
+        snapshotFlow { finger != null }.collectLatest { held ->
+            if (!held || calm) return@collectLatest
+            pager.scroll(MutatePriority.Default) {
+                var before = withFrameNanos { it }
+                while (true) {
+                    val to = finger ?: break
+                    val now = withFrameNanos { it }
+                    val ms = ((now - before) / 1_000_000f).coerceIn(1f, 50f)
+                    before = now
+                    scrollBy((to - position()) * (1f - exp(-ms / 34f)) * (pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing))
+                }
+            }
+        }
+    }
     LaunchedEffect(pager) { snapshotFlow { position() }.collectLatest { if (calm) tail.snapTo(it) else tail.animateTo(it, spring(dampingRatio = 0.78f, stiffness = 300f)) } }
     LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { if (pager.isScrollInProgress || dragging) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } }
     val moving by remember(calm) { derivedStateOf { !calm && (dragging || pager.isScrollInProgress || (position() - tail.value).absoluteValue > 0.02f) } }
-    val swell by animateFloatAsState(if (moving) 1f else 0f, tween(if (moving) 130 else 320), label = "swell")
+    val swell by animateFloatAsState(if (moving) 1f else 0f, tween(if (moving) 90 else 320), label = "swell")
 
     // Same bound as Android's own navigation bars: labels must stay on one line.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.25f))) {
@@ -404,6 +444,11 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
             val slot = (wide - 2 * EDGE.value * one - gap) / tabs.size
             fun centre(i: Int) = EDGE.value * one + slot * (i + 0.5f) + if (i >= tabs.size / 2) gap else 0f
             fun along(p: Float): Float { val i = p.toInt().coerceIn(0, tabs.lastIndex); val j = (i + 1).coerceAtMost(tabs.lastIndex); return centre(i) + (centre(j) - centre(i)) * (p - i) }
+            /** The other way round: the page a place along the bar stands for. */
+            fun place(x: Float): Float {
+                for (i in 0 until tabs.lastIndex) if (x < centre(i + 1)) return i + ((x - centre(i)) / (centre(i + 1) - centre(i))).coerceIn(0f, 1f)
+                return tabs.lastIndex.toFloat()
+            }
             fun box(): Rect {
                 val head = along(position())
                 val pull = (along(tail.value.coerceIn(0f, tabs.lastIndex.toFloat())) - head).coerceIn(-slot * 1.3f, slot * 1.3f)
@@ -419,16 +464,36 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
 
             Box(
                 Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInRoot() }
-                    // Along the bar a finger drags the drop, and the pages with it.
-                    .pointerInput(rtl, slot) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { dragging = true }, onDragCancel = { dragging = false; scope.launch { pager.animateScrollToPage(pager.currentPage, animationSpec = slide) } },
-                            onDragEnd = { dragging = false; scope.launch { pager.animateScrollToPage(position().roundToInt(), animationSpec = slide) } },
-                        ) { change, dx ->
-                            change.consume()
-                            // The two middle names stand further apart: the finger stays on the drop all the same.
-                            val step = if (position() in 1f..2f) slot + gap else slot
-                            pager.dispatchRawDelta((if (rtl) -dx else dx) / step * (pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing))
+                    // The bar belongs to the finger from the moment it lands: the drop comes under it, and goes with it.
+                    .pointerInput(rtl, slot, calm) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            fun along(x: Float) = place(if (rtl) wide - x else x)
+                            val home = pager.settledPage.takeIf { !pager.isScrollInProgress }
+                            // The keypad button is a button, until the finger starts to slide.
+                            var mine = (down.position.x - wide / 2).absoluteValue > gap / 2
+                            var moved = false
+                            if (mine) { down.consume(); finger = along(down.position.x); view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                            var last = down.position.x
+                            var up = false
+                            try {
+                                while (true) {
+                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                    val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                                    last = c.position.x
+                                    if ((last - down.position.x).absoluteValue > viewConfiguration.touchSlop) { moved = true; mine = true }
+                                    if (!mine) { if (!c.pressed) break; continue }
+                                    c.consume()
+                                    if (!c.pressed) { up = true; break }
+                                    finger = along(last)
+                                }
+                            } finally {
+                                finger = null
+                                if (mine) {
+                                    val to = if (up) along(last).roundToInt() else home ?: pager.currentPage
+                                    if (up && !moved) touched(tabs[to].tab, to == home) else scope.launch { pager.animateScrollToPage(to, animationSpec = slide) }
+                                }
+                            }
                         }
                     },
             ) {
@@ -442,9 +507,9 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
                     },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    tabs.take(2).forEach { BarItem(it, names, c.onSurfaceVariant, false, Modifier.weight(1f).selectable(tabs[pager.currentPage] == it, role = Role.Tab, interactionSource = null, indication = null) { onTab(it.tab) }) }
+                    tabs.take(2).forEach { BarItem(it, names, c.onSurfaceVariant, false, Modifier.weight(1f).focusRing(c.primary).selectable(tabs[pager.currentPage] == it, role = Role.Tab, interactionSource = null, indication = null) { onTab(it.tab) }) }
                     MainButton(dialling, badge, onMain, size = main)
-                    tabs.drop(2).forEach { BarItem(it, names, c.onSurfaceVariant, false, Modifier.weight(1f).selectable(tabs[pager.currentPage] == it, role = Role.Tab, interactionSource = null, indication = null) { onTab(it.tab) }) }
+                    tabs.drop(2).forEach { BarItem(it, names, c.onSurfaceVariant, false, Modifier.weight(1f).focusRing(c.primary).selectable(tabs[pager.currentPage] == it, role = Role.Tab, interactionSource = null, indication = null) { onTab(it.tab) }) }
                 }
                 // The same row in the accent colour, never drawn by itself: the drop shows a part of it.
                 Row(row.clearAndSetSemantics {}.drawWithContent { bright.record { this@drawWithContent.drawContent() } }, verticalAlignment = Alignment.CenterVertically) {
@@ -465,6 +530,12 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
     }
 }
 
+/** Only seen when a keyboard, a remote or a switch moves from one name to the next. */
+private fun Modifier.focusRing(color: Color): Modifier = composed {
+    var on by remember { mutableStateOf(false) }
+    onFocusChanged { on = it.isFocused }.then(if (on) Modifier.border(2.5.dp, color, CircleShape) else Modifier)
+}
+
 @Composable
 private fun BarItem(item: TabItem, names: BarLabels, ink: Color, on: Boolean, modifier: Modifier) = Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
     // Read aloud even when it is not written.
@@ -474,7 +545,7 @@ private fun BarItem(item: TabItem, names: BarLabels, ink: Color, on: Boolean, mo
 
 @Composable
 fun MainButton(dialling: Boolean, badge: String?, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 60.dp) =
-    MainFace(dialling, badge, size, modifier.clip(CircleShape).clickable(onClickLabel = null, role = Role.Button, onClick = onClick))
+    MainFace(dialling, badge, size, modifier.springy(0.09f).clip(CircleShape).clickable(onClickLabel = null, role = Role.Button, onClick = onClick))
 
 @Composable
 private fun MainFace(dialling: Boolean, badge: String?, size: Dp, modifier: Modifier = Modifier) {

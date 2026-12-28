@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.data
 
-import kotlinx.coroutines.flow.combine
 import android.Manifest
 import android.accounts.Account
 import android.accounts.AccountManager
@@ -21,8 +20,10 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds
 import android.util.LruCache
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.NameOrder
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.TextSearch
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
@@ -39,7 +41,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 data class DetailItem(val dataId: Long, val kind: Kind, val value: String, val label: String, val type: Int) {
     enum class Kind { PHONE, EMAIL, ADDRESS, WEBSITE, EVENT, NOTE, COMPANY, NICKNAME, RELATION }
@@ -59,6 +60,8 @@ data class ContactDetail(
     val apps: List<AppAction>,
     /** Raw contact that receives edits; null when every source is read-only. */
     val rawContactId: Long?,
+    val ids: List<Long> = listOf(id),
+    val origins: List<Origin> = emptyList(),
 ) {
     val phones: List<DetailItem> get() = items.filter { it.kind == DetailItem.Kind.PHONE }
     val uri: Uri get() = ContactsContract.Contacts.getLookupUri(id, lookupKey)
@@ -110,6 +113,8 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         val obs = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 cache.evictAll()
+                // A picture changed by an account keeps its address.
+                io.github.joynix28.dialer.system.Avatars.forget()
                 trySend(Unit)
             }
         }
@@ -118,11 +123,39 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         awaitClose { resolver.unregisterContentObserver(obs) }
     }
 
+    private val order = combine(io.github.joynix28.dialer.Graph.settings.nameShown.flow, io.github.joynix28.dialer.Graph.settings.nameSort.flow) { a, b -> a to b }
+
     /** Null while loading. */
-    val all: StateFlow<List<Contact>?> = changes.debounce(150).conflate()
-        .map { load() }
+    val all: StateFlow<List<Contact>?> = combine(changes, order) { _, _ -> }.debounce(150).conflate()
+        .map { load(true) }
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.WhileSubscribed(10_000), null)
+
+    /** The same people before twins are shown as one: groups of entries that could be joined for good. */
+    suspend fun twins(): List<List<Contact>> = withContext(Dispatchers.IO) { Twins.groups(load(false), sims.countryIso) }
+
+    /** Tells Android that these entries are one person, or are not. Nothing is deleted. @return false when the address book refused. */
+    suspend fun link(ids: List<Long>, together: Boolean = true): Boolean = withContext(Dispatchers.IO) {
+        val raws = ArrayList<Long>()
+        query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID),
+            "${ContactsContract.RawContacts.CONTACT_ID} IN (${ids.joinToString(",")}) AND ${ContactsContract.RawContacts.DELETED}=0",
+        ) { raws += it.getLong(0) }
+        val type = if (together) ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER else ContactsContract.AggregationExceptions.TYPE_KEEP_SEPARATE
+        // Each with the first is enough for Android to put them all in one.
+        val ops = raws.drop(1).map {
+            ContentProviderOperation.newUpdate(ContactsContract.AggregationExceptions.CONTENT_URI).withValue(ContactsContract.AggregationExceptions.TYPE, type)
+                .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, raws.first()).withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID2, it).build()
+        }
+        if (ops.isEmpty()) return@withContext false
+        runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ArrayList(ops)) }.onFailure { refused(it, "join") }.isSuccess.also { cache.evictAll() }
+    }
+
+    private val simTypes: Set<String> by lazy {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) emptySet() else runCatching { ContactsContract.SimContacts.getSimAccounts(resolver).map { it.accountType }.toSet() }.getOrDefault(emptySet())
+    }
+    private val phoneType: String? by lazy { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) null else runCatching { ContactsContract.RawContacts.getLocalAccountType(ctx) }.getOrNull() }
+    fun origin(type: String?, name: String?) = Origin.of(type, name, simTypes, phoneType)
 
     /** Labels of the address book with their members, without the technical ones. */
     val groups: StateFlow<List<PeopleGroup>> = changes.debounce(400).conflate()
@@ -162,7 +195,8 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         return out
     }
 
-    private fun load(): List<Contact> {
+    /** @param once twins shown as one person. */
+    private fun load(once: Boolean): List<Contact> {
         if (!canRead) return emptyList()
         val phones = HashMap<Long, MutableList<PhoneItem>>()
         val iso = sims.countryIso
@@ -185,22 +219,35 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data.CONTACT_ID, CommonDataKinds.Organization.COMPANY),
             "${ContactsContract.Data.MIMETYPE}=?", arrayOf(CommonDataKinds.Organization.CONTENT_ITEM_TYPE),
         ) { c -> c.getString(1)?.takeIf { it.isNotBlank() }?.let { companies.putIfAbsent(c.getLong(0), it) } }
+        val origins = HashMap<Long, HashSet<Origin.Kind>>()
+        query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts.CONTACT_ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
+            "${ContactsContract.RawContacts.DELETED}=0",
+        ) { c -> origins.getOrPut(c.getLong(0)) { HashSet(2) } += origin(c.getString(1), c.getString(2)).kind }
         val out = ArrayList<Contact>()
+        // "Dupont, Jean": Android knows which part of a name is which.
+        val lastShown = io.github.joynix28.dialer.Graph.settings.nameShown.value == NameOrder.LAST
+        val lastFirst = io.github.joynix28.dialer.Graph.settings.nameSort.value == NameOrder.LAST
+        val keys = HashMap<Long, String>()
         query(
             ContactsContract.Contacts.CONTENT_URI,
             arrayOf(
                 ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
                 ContactsContract.Contacts.PHOTO_THUMBNAIL_URI, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.PHOTO_URI,
+                ContactsContract.Contacts.PHOTO_ID, ContactsContract.Contacts.DISPLAY_NAME_ALTERNATIVE,
             ),
             sort = ContactsContract.Contacts.SORT_KEY_PRIMARY,
         ) { c ->
             val id = c.getLong(0)
             val items = phones[id].orEmpty()
-            val name = c.getString(2) ?: items.firstOrNull()?.number ?: return@query
-            out += Contact(id, c.getString(1).orEmpty(), name, c.getString(3), c.getInt(4) != 0, items, companies[id].orEmpty(), c.getString(5))
+            val name = (if (lastShown) c.getString(7) else null) ?: c.getString(2) ?: items.firstOrNull()?.number ?: return@query
+            if (lastFirst) keys[id] = c.getString(7) ?: name
+            // The small picture is 96 pixels wide: blurred on any screen of today. Its number changes with it, its address does not.
+            val photo = (c.getString(5) ?: c.getString(3))?.let { it + "#" + c.getLong(6) }
+            out += Contact(id, c.getString(1).orEmpty(), name, photo, c.getInt(4) != 0, items, companies[id].orEmpty(), photo, origins = origins[id].orEmpty())
         }
         // Providers put accented and non-Latin names in odd places: group by our own section letter.
-        return out.sortedWith(compareBy<Contact> { it.section == "#" }.thenBy { TextSearch.fold(it.name) })
+        return (if (once) Twins.once(out, iso) else out).map { c -> keys[c.id]?.let { c.copy(sortName = it) } ?: c }.sortedWith(compareBy<Contact> { it.section == "#" }.thenBy { TextSearch.fold(it.sortName) })
     }
 
     private inline fun query(
@@ -284,21 +331,28 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             arrayOf(
                 ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
                 ContactsContract.Contacts.PHOTO_URI, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.CUSTOM_RINGTONE,
+                ContactsContract.Contacts.PHOTO_ID,
             ),
         ) { c ->
             head = ContactDetail(
-                c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getString(3), c.getInt(4) != 0, c.getString(5),
+                c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getString(3)?.let { it + "#" + c.getLong(6) }, c.getInt(4) != 0, c.getString(5),
                 emptyList(), emptyList(), null,
             )
         }
         val base = head ?: return@withContext null
+        // Everything kept under other entries for the same person belongs on this page too.
+        val ids = (listOf(id) + all.value.orEmpty().firstOrNull { id in it.ids }?.ids.orEmpty()).distinct()
+        val inIds = "IN (" + ids.joinToString(",") + ")"
         val types = HashMap<Long, String?>()
+        val origins = ArrayList<Origin>()
         var raw: Long? = null
         query(
-            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE),
-            "${ContactsContract.RawContacts.CONTACT_ID}=? AND ${ContactsContract.RawContacts.DELETED}=0", arrayOf(id.toString()),
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
+            "${ContactsContract.RawContacts.CONTACT_ID} $inIds AND ${ContactsContract.RawContacts.DELETED}=0",
         ) { c ->
             types[c.getLong(0)] = c.getString(1)
+            val o = origin(c.getString(1), c.getString(2))
+            if (o !in origins) origins += o
             if (raw == null && isWritable(c.getString(1))) raw = c.getLong(0)
         }
         val items = ArrayList<DetailItem>()
@@ -310,7 +364,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1, ContactsContract.Data.DATA2,
                 ContactsContract.Data.DATA3, ContactsContract.Data.DATA4, ContactsContract.Data.RAW_CONTACT_ID,
             ),
-            "${ContactsContract.Data.CONTACT_ID}=?", arrayOf(id.toString()),
+            "${ContactsContract.Data.CONTACT_ID} $inIds",
         ) { c ->
             val dataId = c.getLong(0)
             val mime = c.getString(1).orEmpty()
@@ -319,7 +373,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             val custom = c.getString(4)
             fun add(kind: DetailItem.Kind, value: String, label: String) {
                 if (value.isBlank()) return
-                val dup = items.any { it.kind == kind && (it.value == value || (kind == DetailItem.Kind.PHONE && PhoneNumbers.same(it.value, value, iso))) }
+                val dup = items.any { it.kind == kind && (TextSearch.fold(it.value).filterNot(Char::isWhitespace) == TextSearch.fold(value).filterNot(Char::isWhitespace) || (kind == DetailItem.Kind.PHONE && PhoneNumbers.same(it.value, value, iso))) }
                 if (!dup) items += DetailItem(dataId, kind, value, label, type)
             }
             when (mime) {
@@ -340,11 +394,13 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
                 else -> if (!mime.startsWith("vnd.android.cursor.item/") || mime.startsWith("vnd.android.cursor.item/vnd.")) {
                     // Rows written by messaging apps: DATA3 is the text they want shown.
                     val label = custom?.takeIf { it.isNotBlank() } ?: return@query
-                    if (apps.none { it.label == label && it.mimeType == mime }) apps += AppAction(dataId, mime, label, types[c.getLong(6)].orEmpty())
+                    // One number written in two ways gives each messaging app two rows that do the same thing.
+                    val digits = PhoneNumbers.digits(label).takeLast(8)
+                    if (apps.none { it.mimeType == mime && (it.label == label || digits.length == 8 && PhoneNumbers.digits(it.label).takeLast(8) == digits) }) apps += AppAction(dataId, mime, label, types[c.getLong(6)].orEmpty())
                 }
             }
         }
-        base.copy(items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw)
+        base.copy(items = items.sortedBy { it.kind.ordinal }, apps = apps, rawContactId = raw, ids = ids, origins = origins.sortedBy { it.kind.ordinal })
     }
 
     /** Messaging apps own read-only raw contacts. */
@@ -405,6 +461,22 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             val row = r.getOrNull()?.firstOrNull()?.uri
             if (row != null) { if (i > 0) Journal.add("contacts", "saved in place $i of ${places.size}"); return row }
             refused(r.exceptionOrNull(), "place $i of ${places.size}")
+        }
+        return null
+    }
+
+    /**
+     * In the phone's own memory only. Since Android 16 it refuses new contacts there while an online account is the
+     * chosen place for them, except from whoever writes as the owner of that memory.
+     */
+    fun insertInPhone(ops: List<ContentProviderOperation>): Uri? {
+        val name = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) null else runCatching { ContactsContract.RawContacts.getLocalAccountName(ctx) }.getOrNull()
+        for (owner in listOf(false, true)) {
+            val uri = ContactsContract.RawContacts.CONTENT_URI.let { if (owner) it.buildUpon().appendQueryParameter(ContactsContract.CALLER_IS_SYNCADAPTER, "true").build() else it }
+            val first = ContentProviderOperation.newInsert(uri).withValue(ContactsContract.RawContacts.ACCOUNT_NAME, name).withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, phoneType).build()
+            val r = runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ArrayList<ContentProviderOperation>(ops.size + 1).apply { add(first); addAll(ops) }) }
+            r.getOrNull()?.firstOrNull()?.uri?.let { return it }
+            refused(r.exceptionOrNull(), "phone memory" + if (owner) ", as owner" else "")
         }
         return null
     }
@@ -551,26 +623,37 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
 
     /** Replaces or removes the picture. @return false when every source of this contact is read-only. */
     suspend fun setPhoto(id: Long, jpeg: ByteArray?): Boolean = withContext(Dispatchers.IO) {
-        val raw = detail(id)?.rawContactId ?: return@withContext false
-        val where = "${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?"
-        val args = arrayOf(raw.toString(), CommonDataKinds.Photo.CONTENT_ITEM_TYPE)
-        var exists = false
-        query(ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID), where, args) { exists = true }
-        val op = when {
-            jpeg == null -> ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI).withSelection(where, args)
-            exists -> ContentProviderOperation.newUpdate(ContactsContract.Data.CONTENT_URI).withSelection(where, args).withValue(CommonDataKinds.Photo.PHOTO, jpeg)
-            else -> ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValue(ContactsContract.Data.RAW_CONTACT_ID, raw)
-                .withValue(ContactsContract.Data.MIMETYPE, CommonDataKinds.Photo.CONTENT_ITEM_TYPE).withValue(CommonDataKinds.Photo.PHOTO, jpeg)
-                .withValue(ContactsContract.Data.IS_SUPER_PRIMARY, 1)
+        val d = detail(id) ?: return@withContext false
+        val main = d.rawContactId ?: return@withContext false
+        val raws = ArrayList<Long>()
+        query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE),
+            "${ContactsContract.RawContacts.CONTACT_ID} IN (${d.ids.joinToString(",")}) AND ${ContactsContract.RawContacts.DELETED}=0",
+        ) { if (isWritable(it.getString(1))) raws += it.getLong(0) }
+        fun where(raw: Long) = "${ContactsContract.Data.RAW_CONTACT_ID}=$raw AND ${ContactsContract.Data.MIMETYPE}='${CommonDataKinds.Photo.CONTENT_ITEM_TYPE}'"
+        val ops = ArrayList<ContentProviderOperation>()
+        // Several accounts, several pictures: removing only one lets another come forward.
+        if (jpeg == null) raws.forEach { ops += ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI).withSelection(where(it), null).build() }
+        else {
+            var exists = false
+            query(ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID), where(main)) { exists = true }
+            val b = if (exists) ContentProviderOperation.newUpdate(ContactsContract.Data.CONTENT_URI).withSelection(where(main), null)
+            else ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValue(ContactsContract.Data.RAW_CONTACT_ID, main).withValue(ContactsContract.Data.MIMETYPE, CommonDataKinds.Photo.CONTENT_ITEM_TYPE)
+            // The one to show, before those of the other accounts.
+            ops += b.withValue(CommonDataKinds.Photo.PHOTO, jpeg).withValue(ContactsContract.Data.IS_PRIMARY, 1).withValue(ContactsContract.Data.IS_SUPER_PRIMARY, 1).build()
         }
-        runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, arrayListOf(op.build())) }.isSuccess.also {
+        runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ops) }.onFailure { refused(it, "picture") }.isSuccess.also {
             cache.evictAll()
             io.github.joynix28.dialer.system.Avatars.forget()
         }
     }
 
+    /** Every entry shown as this person: leaving one would bring them back at once. */
     suspend fun delete(detail: ContactDetail): Boolean = withContext(Dispatchers.IO) {
-        runCatching { resolver.delete(detail.uri, null, null) }.getOrDefault(0) > 0
+        detail.ids.map { id ->
+            val uri = if (id == detail.id) detail.uri else ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
+            runCatching { resolver.delete(uri, null, null) }.getOrDefault(0) > 0
+        }.any { it }
     }
 
     suspend fun star(id: Long, starred: Boolean) = update(id, ContactsContract.Contacts.STARRED, if (starred) 1 else 0)
@@ -578,8 +661,9 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
     suspend fun ringtone(id: Long, uri: String?) = update(id, ContactsContract.Contacts.CUSTOM_RINGTONE, uri)
 
     private suspend fun update(id: Long, column: String, value: Any?): Boolean = withContext(Dispatchers.IO) {
-        val op = ContentProviderOperation.newUpdate(ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)).withValue(column, value).build()
-        runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, arrayListOf(op)) }.isSuccess.also { cache.evictAll() }
+        val ids = all.value.orEmpty().firstOrNull { id in it.ids }?.ids ?: listOf(id)
+        val ops = ids.map { ContentProviderOperation.newUpdate(ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, it)).withValue(column, value).build() }
+        runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ArrayList(ops)) }.isSuccess.also { cache.evictAll() }
     }
 
     companion object {

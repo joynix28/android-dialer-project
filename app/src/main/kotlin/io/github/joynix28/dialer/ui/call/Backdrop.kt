@@ -65,6 +65,10 @@ import io.github.joynix28.dialer.system.CallPicture
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.pushed
+import io.github.joynix28.dialer.ui.components.rememberPress
+import io.github.joynix28.dialer.ui.components.springy
+import io.github.joynix28.dialer.ui.components.watch
 import io.github.joynix28.dialer.ui.theme.GlassState
 import io.github.joynix28.dialer.ui.theme.PersonTone
 import io.github.joynix28.dialer.ui.theme.glass
@@ -182,14 +186,12 @@ fun Modifier.callGlass(corner: Dp, tint: Color = Color.White, veil: Float = 0.13
 /** Small round button with its name under it. The lens swells under the finger, like a drop. */
 @Composable
 fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Color = Color.White, veil: Float = 0.13f, size: Dp = 60.dp, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "press")
+    val p = rememberPress()
     // The name belongs to the button: it can be touched, and is read with it.
     Column(
-        modifier.widthIn(min = 72.dp, max = 104.dp).clickable(source, indication = null, role = Role.Button, onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        modifier.widthIn(min = 72.dp, max = 104.dp).watch(p).clickable(null, indication = null, role = Role.Button, onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(size).graphicsLayer { val k = 1f + 0.1f * press; scaleX = k; scaleY = k }.callGlass(size / 2, tint, veil) { press.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).pushed(p, -0.1f).callGlass(size / 2, tint, veil) { p.amount.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
             AppIcon(icon, null, Modifier.size(size * 0.45f), Color.White)
         }
         Text(
@@ -200,7 +202,7 @@ fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Co
 
 @Composable
 fun GlassChip(icon: Int, text: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) = Row(
-    modifier.callGlass(24.dp, veil = if (on) 0.92f else 0.13f).clip(CircleShape).clickableRow(onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 16.dp),
+    modifier.springy(-0.05f).callGlass(24.dp, veil = if (on) 0.92f else 0.13f).clip(CircleShape).clickableRow(onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 16.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
 ) {
     val ink = if (on) Color(0xFF14161B) else Color.White

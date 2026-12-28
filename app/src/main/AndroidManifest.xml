@@ -231,6 +231,13 @@
         </activity-alias>
 
         <activity
+            android:name=".ui.ShizukuCheckActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Joynix.Clear" />
+
+        <activity
             android:name=".ui.PlaceCallActivity"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -315,9 +322,6 @@
             android:name=".system.ShizukuJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-        <receiver
-            android:name=".system.ShizukuTestReceiver"
-            android:exported="false" />
         <service
             android:name=".ai.SummaryService"
             android:exported="false"
@@ -374,7 +378,7 @@
         <service
             android:name=".system.DeadTile"
             android:exported="true"
-            android:icon="@drawable/ic_skull"
+            android:icon="@drawable/ic_offline"
             android:label="@string/dead_mode"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

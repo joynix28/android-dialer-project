@@ -92,7 +92,7 @@ def contacts():
     tap("Enregistrer", exact=True, wait=3); shot("contact-changed")
     if "Atelier" not in sh("content query --uri content://com.android.contacts/data --projection data1 --where \"mimetype='vnd.android.cursor.item/organization'\""):
         problems.append("changing a contact did not work")
-    settings("Importer et exporter"); time.sleep(1); shot("transfer")
+    settings("Contacts : copier, importer, exporter"); time.sleep(1); shot("transfer")
     tap("Importer un fichier", exact=True, wait=3)
     if not tap("contacts.vcf", must=False, tries=2, wait=5):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=5)
@@ -111,6 +111,18 @@ def contacts():
         problems.append(f"export: {cards} people in the file instead of {people}")
 
 
+def copies():
+    """Google contacts written a second time, in the phone itself."""
+    settings("Contacts : copier, importer, exporter"); time.sleep(2); shot("copy-before")
+    before = sh("content query --uri content://com.android.contacts/raw_contacts --projection account_type").count("Row:")
+    if not tap("Copier", exact=True, wait=2, must=False):
+        print("  nothing to copy"); return
+    tap("Copier", exact=True, wait=8, must=False, lowest=True); shot("copy-after")
+    rows = sh("content query --uri content://com.android.contacts/raw_contacts --projection account_type:display_name")
+    print(f"  rows: {before} before, {rows.count('Row:')} after; in the phone: {rows.count('account_type=NULL')}")
+    launch(); tab("Contacts", must=False); time.sleep(2); shot("copy-list"); print("  Zelda is shown", len(run.every("Zelda")), "time(s)")
+
+
 def shizuku():
     adb("install", "-r", SHIZUKU, timeout=180)
     lib = re.sub(r"base\.apk$", "", sh("pm path moe.shizuku.privileged.api").strip().split("\n")[0].replace("package:", "")) + "lib/x86_64/libshizuku.so"
@@ -120,10 +132,10 @@ def shizuku():
     print("  server:", sh("ps -A -o USER,NAME | grep shizuku").strip())
     for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
         sh(f"appops set {PKG} {op} deny")
-    sh(f"am force-stop {PKG}"); settings("Vérifier l'installation"); shot("health")
+    sh(f"am force-stop {PKG}"); settings("Autorisations et réglages"); shot("health")
     reach("Tester", wait=3, must=False); shot("shizuku-question")
     tap("Allow all the time", must=False, wait=3) or tap("Autoriser", must=False, wait=3); time.sleep(3); shot("shizuku-allowed")
-    settings("Vérifier l'installation", must=False); time.sleep(2); shot("health-quick")
+    settings("Autorisations et réglages", must=False); time.sleep(2); shot("health-quick")
     if tap("Autoriser en un geste", wait=8):
         shot("health-granted")
         for op in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "ACCESS_RESTRICTED_SETTINGS"):
@@ -180,6 +192,7 @@ def assistant():
     settle(); back(2)
     gsm("call 0199004518"); time.sleep(6); shot("ringing-assistant")
     tap("Assistant", exact=True, wait=1.5); shot("assistant-0")
+    tap("L'assistant seul", exact=True, must=False, wait=1)
     for i in range(1, 7):
         time.sleep(1.5); shot(f"assistant-{i}")
         print("   mode:", " ".join(re.findall(r"- (?:Requested|Actual) mode = \w+|mMode\w* *[=:] *\w+", sh("dumpsys audio | grep -i mode | head -30")))[:300])
@@ -191,7 +204,7 @@ def assistant():
 
 def report():
     settings(); sh("input swipe 540 1900 540 500 900"); time.sleep(1); sh("input swipe 540 1900 540 500 900"); time.sleep(1)
-    tap("Tests", must=False); time.sleep(3)
+    tap("Tester ce téléphone", must=False); time.sleep(3)
     text = sh(f"run-as {PKG} cat files/journal.txt 2>/dev/null || cat /data/data/{PKG}/files/journal.txt")
     print("---- journal ----\n" + text)
     open(f"{OUT}/journal.txt", "w").write(text)
@@ -213,7 +226,7 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    for part in (shizuku, ai, summary, assistant, contacts, report):
+    for part in (shizuku, ai, summary, assistant, contacts, copies, report):
         print("==", part.__name__, flush=True)
         try:
             part()

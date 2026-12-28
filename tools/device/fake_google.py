@@ -57,9 +57,9 @@ class Google(http.server.BaseHTTPRequestHandler):
         body = json.loads(raw)
         parts = [p for c in body.get("contents", []) for p in c.get("parts", [])]
         text = " ".join(p.get("text", "") for p in parts)
-        sound = next((p["inline_data"] for p in parts if "inline_data" in p), None)
+        sound = next((p.get("inline_data") or p.get("inlineData") for p in parts if "inline_data" in p or "inlineData" in p), None)
         config = body.get("generationConfig", {})
-        note(path=self.path, kb=len(raw) // 1024, mime=sound and sound["mime_type"], sound=sound and len(base64.b64decode(sound["data"])), config=config, text=text[:160])
+        note(path=self.path, kb=len(raw) // 1024, mime=sound and (sound.get("mime_type") or sound.get("mimeType")), sound=sound and len(base64.b64decode(sound["data"])), config=config, text=text[:160])
         if "AUDIO" in config.get("responseModalities", []):
             pcm = b"".join(struct.pack("<h", int(9000 * math.sin(i * 0.1))) for i in range(24000))
             answer = {"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000", "data": base64.b64encode(pcm).decode()}}
@@ -67,7 +67,7 @@ class Google(http.server.BaseHTTPRequestHandler):
             time.sleep(4)
             answer = {"text": json.dumps(SUMMARY)}
         elif "json" in config.get("responseMimeType", ""):
-            answer = {"text": json.dumps({"say": "Très bien, je transmets. Au revoir.", "end": True, "urgent": False, "reason": "confirme un rendez-vous"})}
+            answer = {"text": json.dumps({"heard": "Bonjour, c'est un test.", "say": "Très bien, je transmets. Au revoir.", "end": True, "urgent": False, "reason": "confirme un rendez-vous"})}
         else:
             answer = {"text": "ok"}
         self.reply(200, {"candidates": [{"content": {"parts": [answer]}, "finishReason": "STOP"}]})

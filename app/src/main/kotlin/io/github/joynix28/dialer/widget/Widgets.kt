@@ -29,18 +29,20 @@ import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.system.Tiles
 import io.github.joynix28.dialer.ui.MainActivity
 import io.github.joynix28.dialer.ui.PlaceCallActivity
+import io.github.joynix28.dialer.ui.ShizukuCheckActivity
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDate
-import java.time.ZoneId
 
 private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
 private fun call(ctx: Context, code: Int, number: String): PendingIntent = PendingIntent.getActivity(ctx, code, PlaceCallActivity.intent(ctx, number), FLAGS)
 private fun open(ctx: Context, code: Int, target: String): PendingIntent = PendingIntent.getActivity(ctx, code, MainActivity.intent(ctx, target), FLAGS)
+private fun check(ctx: Context): PendingIntent = PendingIntent.getActivity(ctx, 707, ShizukuCheckActivity.intent(ctx), FLAGS)
 private fun act(ctx: Context, code: Int, what: String): PendingIntent = PendingIntent.getBroadcast(ctx, code, Intent(ctx, WidgetActions::class.java).setAction(what), FLAGS)
 
 /** What only concerns the home screen of this phone. */
@@ -141,7 +143,7 @@ class DeadWidget : BaseWidget() {
         val on = Graph.settings.deadNow
         val until = Graph.settings.deadUntil.value.toLongOrNull()
         val text = if (on && until != null) ctx.getString(R.string.dead_until_short, Labels.time(ctx, until)) else if (on) ctx.getString(R.string.dead_on_text) else ctx.getString(if (w >= 125) R.string.dead_off_text else R.string.off)
-        return single(ctx, skin, w, h, R.drawable.ic_skull, ctx.getString(R.string.dead_mode), text, on, Skin.RED, act(ctx, 700, WidgetActions.DEAD), ctx.getString(R.string.w_choices) to open(ctx, 701, MainActivity.TARGET_DEAD))
+        return single(ctx, skin, w, h, R.drawable.ic_offline, ctx.getString(R.string.dead_mode), text, on, Skin.RED, act(ctx, 700, WidgetActions.DEAD), ctx.getString(R.string.w_choices) to open(ctx, 701, MainActivity.TARGET_DEAD))
     }
 }
 
@@ -184,7 +186,7 @@ class KeypadWidget : BaseWidget() {
         single(ctx, skin, w, h, R.drawable.ic_dialpad, ctx.getString(R.string.keypad), null, true, touch = open(ctx, 601, MainActivity.TARGET_KEYPAD))
 }
 
-/** Does Shizuku answer? A touch asks again, the button does what is needed. */
+/** Does Shizuku answer? One touch checks, and opens it when it does not, see ShizukuCheckActivity. */
 class ShizukuWidget : BaseWidget() {
     override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
         val st = ShizukuWatch.state(ctx, if (id < 0) 0 else 1_200)
@@ -192,14 +194,14 @@ class ShizukuWidget : BaseWidget() {
         val ready = st == ShizukuWatch.State.READY
         val fix = when (st) {
             ShizukuWatch.State.READY -> null
-            ShizukuWatch.State.STOPPED -> ctx.getString(R.string.w_start) to (ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent())
-            ShizukuWatch.State.NOT_INSTALLED -> ctx.getString(R.string.w_install) to ShizukuWatch.installIntent()
-            ShizukuWatch.State.NOT_ALLOWED -> ctx.getString(R.string.allow) to MainActivity.intent(ctx, MainActivity.TARGET_SHIZUKU)
+            ShizukuWatch.State.STOPPED -> ctx.getString(R.string.w_start)
+            ShizukuWatch.State.NOT_INSTALLED -> ctx.getString(R.string.w_install)
+            ShizukuWatch.State.NOT_ALLOWED -> ctx.getString(R.string.allow)
         }
         val text = ctx.getString(st.brief) + if (w >= 125) ", " + ctx.getString(R.string.w_checked_at, now) else ""
         return single(
-            ctx, skin, w, h, R.drawable.ic_bolt, ctx.getString(R.string.shizuku), text, true, if (ready) Skin.GREEN else Skin.RED, act(ctx, 707, WidgetActions.SHIZUKU),
-            fix?.let { it.first to PendingIntent.getActivity(ctx, 708, it.second, FLAGS) },
+            ctx, skin, w, h, if (ready) R.drawable.ic_bolt else R.drawable.ic_warning, ctx.getString(R.string.shizuku), text, true, if (ready) Skin.GREEN else Skin.RED, check(ctx),
+            fix?.let { it to check(ctx) },
         )
     }
 }
@@ -226,11 +228,11 @@ class PanelWidget : BaseWidget() {
         val s = Graph.settings
         val shizuku = ShizukuWatch.state(ctx, if (id < 0) 0 else 800) == ShizukuWatch.State.READY
         val cells = listOf(
-            Cell(R.drawable.ic_skull, R.string.dead_mode, s.deadNow, Skin.RED, act(ctx, 700, WidgetActions.DEAD)),
+            Cell(R.drawable.ic_offline, R.string.dead_mode, s.deadNow, Skin.RED, act(ctx, 700, WidgetActions.DEAD)),
             Cell(R.drawable.ic_busy, R.string.w_busy_short, s.busyMode.value, null, act(ctx, 702, WidgetActions.BUSY)),
             Cell(R.drawable.ic_shield, R.string.protection, s.spamEnabled.value, null, act(ctx, 705, WidgetActions.PROTECTION)),
             Cell(R.drawable.ic_record, R.string.w_record_short, RecordWidget.recording(), null, if (s.recordConsentSeen.value) act(ctx, 703, WidgetActions.RECORD) else open(ctx, 704, MainActivity.TARGET_RECORDING_SET)),
-            Cell(R.drawable.ic_bolt, R.string.shizuku, shizuku, Skin.GREEN, act(ctx, 707, WidgetActions.SHIZUKU)),
+            Cell(R.drawable.ic_bolt, R.string.shizuku, true, if (shizuku) Skin.GREEN else Skin.RED, check(ctx)),
             Cell(R.drawable.ic_dialpad, R.string.keypad, false, null, open(ctx, 601, MainActivity.TARGET_KEYPAD)),
             Cell(R.drawable.ic_tab_contacts, R.string.tab_contacts, false, null, open(ctx, 711, MainActivity.TARGET_CONTACTS)),
             Cell(R.drawable.ic_notes, R.string.w_listen, false, null, open(ctx, 712, MainActivity.TARGET_RECORDINGS)),
@@ -448,13 +450,6 @@ class WidgetActions : BroadcastReceiver() {
             a == BUSY -> s.busyMode.value = !s.busyMode.value
             a == PROTECTION -> s.spamEnabled.value = !s.spamEnabled.value
             a == RECORD -> if (s.recordConsentSeen.value) s.recordMode.value = if (RecordWidget.recording()) RecordMode.MANUAL else RecordMode.ALL
-            a == SHIZUKU -> {
-                val pending = goAsync()
-                Graph.scope.launch(Dispatchers.IO) {
-                    try { ShizukuWatch.check(context); Widgets.refresh(context) } finally { pending.finish() }
-                }
-                return
-            }
         }
         Widgets.refresh(context)
         Tiles.refresh(context)
@@ -465,16 +460,15 @@ class WidgetActions : BroadcastReceiver() {
         const val BUSY = "w.busy"
         const val PROTECTION = "w.protection"
         const val RECORD = "w.record"
-        const val SHIZUKU = "w.shizuku"
         const val KEY = "w.key."
     }
 }
 
 /** Every widget, for the page that shows them. [w] and [h] in dp: the size of its picture there. */
 enum class WidgetKind(val type: Class<out BaseWidget>, val make: () -> BaseWidget, @StringRes val title: Int, @StringRes val text: Int, val w: Int, val h: Int) {
-    PANEL(PanelWidget::class.java, ::PanelWidget, R.string.w_panel, R.string.w_panel_text, 320, 172),
     DEAD(DeadWidget::class.java, ::DeadWidget, R.string.dead_mode, R.string.w_dead_text, 96, 104),
-    SHIZUKU(ShizukuWidget::class.java, ::ShizukuWidget, R.string.shizuku, R.string.w_shizuku_text, 260, 76),
+    SHIZUKU(ShizukuWidget::class.java, ::ShizukuWidget, R.string.shizuku, R.string.w_shizuku_text, 96, 104),
+    PANEL(PanelWidget::class.java, ::PanelWidget, R.string.w_panel, R.string.w_panel_text, 320, 172),
     DIALER(DialerWidget::class.java, ::DialerWidget, R.string.w_dialer, R.string.w_dialer_text, 280, 290),
     FAVOURITES(FavouritesWidget::class.java, ::FavouritesWidget, R.string.tab_favourites, R.string.widget_favourites_text, 320, 104),
     PERSON(PersonWidget::class.java, ::PersonWidget, R.string.w_person, R.string.w_person_text, 96, 104),
@@ -497,6 +491,8 @@ object Widgets {
             if (ids.isNotEmpty()) ctx.sendBroadcast(Intent(ctx, k.type).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
         }
     }
+
+    fun count(ctx: Context, k: WidgetKind): Int = runCatching { AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, k.type)).size }.getOrDefault(0)
 
     /** Asks the home screen to place it. False: this one does not know how, the user does it by hand. */
     fun place(ctx: Context, k: WidgetKind): Boolean = runCatching {

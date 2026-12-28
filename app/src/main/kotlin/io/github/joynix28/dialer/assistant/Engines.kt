@@ -5,9 +5,13 @@ import android.util.Base64
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.Prompts
 import io.github.joynix28.dialer.core.Journal
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -19,17 +23,21 @@ import java.io.IOException
  * Gemini Live: the sound goes both ways on one connection, the model answers within a second and
  * notices when it is interrupted.
  */
-internal class LiveEngine(private val key: String, private val prompt: String) {
+internal class LiveEngine(private val key: String, private val prompt: String, private val voice: String, private val pace: Int) {
 
-    private fun setup(model: String) = JSONObject().put(
+    /** @param tuned with the pace the user chose; a model that does not know these words closes the connection. */
+    private fun setup(model: String, tuned: Boolean) = JSONObject().put(
         "setup",
         JSONObject().put("model", "models/$model")
-            .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")).put("temperature", 0.4))
+            .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")).put("temperature", 0.7)
+                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt))))
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray()
-                .put(tool("end_call", "Hang up. Call it after having said goodbye.", null))
+                .put(tool("end_call", "Hang up. Only after the caller said goodbye or that there is nothing else, or after refusing a sales call.", "why"))
                 .put(tool("report_urgent", "Alert the owner at once: danger, accident, health, or something that cannot wait.", "reason")))))
-            .put("inputAudioTranscription", JSONObject()).put("outputAudioTranscription", JSONObject()),
+            .put("inputAudioTranscription", JSONObject()).put("outputAudioTranscription", JSONObject()).also {
+            if (tuned) it.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("endOfSpeechSensitivity", "END_SENSITIVITY_LOW").put("prefixPaddingMs", 200).put("silenceDurationMs", pace)))
+        },
     )
 
     private fun tool(name: String, text: String, arg: String?) = JSONObject().put("name", name).put("description", text).also { t ->
@@ -40,13 +48,13 @@ internal class LiveEngine(private val key: String, private val prompt: String) {
     suspend fun run(frames: ReceiveChannel<ShortArray>, stage: Stage): Boolean = withContext(Dispatchers.IO) {
         var ws: WebSocket? = null
         var why: Throwable? = null
-        for (m in MODELS) {
+        for ((m, tuned) in MODELS.flatMap { listOf(it to true, it to false) }.sortedByDescending { it == good }) {
             try {
                 val w = WebSocket.connect("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent", mapOf("x-goog-api-key" to key))
-                w.send(setup(m).toString())
+                w.send(setup(m, tuned).toString())
                 w.patience(8_000)
                 val first = try { w.read() } catch (e: IOException) { w.close(); throw e }
-                if (first != null && JSONObject(first).has("setupComplete")) { w.patience(0); ws = w; break }
+                if (first != null && JSONObject(first).has("setupComplete")) { w.patience(0); ws = w; good = m to tuned; break }
                 w.close()
                 why = IOException(first?.take(200))
             } catch (e: IOException) { why = e }
@@ -54,6 +62,7 @@ internal class LiveEngine(private val key: String, private val prompt: String) {
         }
         val w = ws ?: throw why ?: IOException("live")
         var lost = false
+        val ear = SpeechCutter(Bridge.RATE, pace)
         try {
             coroutineScope {
                 val reader = launch { runInterruptible { while (true) { val t = w.read() ?: break; message(JSONObject(t), w, stage) } } }
@@ -61,6 +70,9 @@ internal class LiveEngine(private val key: String, private val prompt: String) {
                     // 100 ms at a time: a good balance between delay and overhead.
                     val pack = ArrayList<ShortArray>(5)
                     for (f in frames) {
+                        // The service never says that it is thinking: the end of a sentence does.
+                        val before = ear.speaking
+                        if (ear.add(f) != null) stage.thinking() else if (ear.speaking && !before) stage.hearing()
                         pack += f
                         if (pack.size < 5) continue
                         val all = ShortArray(pack.sumOf { it.size }).also { o -> var i = 0; pack.forEach { p -> p.copyInto(o, i); i += p.size } }
@@ -96,53 +108,94 @@ internal class LiveEngine(private val key: String, private val prompt: String) {
             val answers = JSONArray()
             for (i in 0 until calls.length()) {
                 val f = calls.optJSONObject(i) ?: continue
+                var result = "ok"
                 when (f.optString("name")) {
-                    "end_call" -> stage.end()
+                    "end_call" -> if (stage.mayEnd("sales" in f.optJSONObject("args")?.optString("why").orEmpty().lowercase())) stage.end() else result = "Not yet: the caller has not said goodbye. Ask whether there is anything else, then wait for the answer."
                     "report_urgent" -> stage.urgent(f.optJSONObject("args")?.optString("reason").orEmpty())
                 }
-                answers.put(JSONObject().put("id", f.optString("id")).put("name", f.optString("name")).put("response", JSONObject().put("result", "ok")))
+                answers.put(JSONObject().put("id", f.optString("id")).put("name", f.optString("name")).put("response", JSONObject().put("result", result)))
             }
             w.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", answers)).toString())
         }
     }
 
-    private companion object { val MODELS = listOf("gemini-3.8-live", "gemini-3.1-flash-live-preview") }
+    private companion object {
+        val MODELS = listOf("gemini-3.8-live", "gemini-3.1-flash-live-preview")
+        /** The door that opened last: tried first, the others cost the caller a silence. */
+        @Volatile var good: Pair<String, Boolean>? = null
+    }
 }
 
-/** Sentence by sentence, with any service: speech to text, a short answer, then the phone's own voice. */
-internal class StepEngine(private val client: AiClient, prompt: String, past: List<Pair<String, String>>, private val language: String) {
+/**
+ * Sentence by sentence, with any service: listen, think, then the phone's own voice.
+ *
+ * It keeps listening while it thinks. A caller who goes on after a pause cancels the answer being
+ * prepared, and both halves of the sentence are answered together: this is what lets the pause be short.
+ */
+internal class StepEngine(private val client: AiClient, prompt: String, past: List<Pair<String, String>>, private val language: String, private val pace: Int) {
     private val history = ArrayList(listOf("system" to prompt + "\n" + Prompts.STEP_SHAPE) + past)
     private var failures = 0
+    /** Said by the caller and not answered yet. */
+    private var open = ShortArray(0)
+    @Volatile private var over = false
 
-    suspend fun run(frames: ReceiveChannel<ShortArray>, stage: Stage) {
-        val cutter = SpeechCutter(Bridge.RATE)
+    suspend fun run(frames: ReceiveChannel<ShortArray>, stage: Stage) = coroutineScope {
+        val cutter = SpeechCutter(Bridge.RATE, pace)
+        var work: Job? = null
         for (f in frames) {
+            val before = cutter.speaking
             val said = cutter.add(f)
-            // Half a second of voice over ours: the caller wants to speak.
-            if (cutter.speaking && stage.speaking) stage.interrupted()
-            if (said == null) continue
-            stage.thinking()
-            val done = runCatching { answer(said, stage) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-            if (done.getOrDefault(false)) return
-            if (done.isFailure && ++failures >= 3) throw done.exceptionOrNull()!!
-            if (done.isSuccess) failures = 0
+            if (over) { if (work?.isActive == true) continue else break }
+            if (cutter.speaking) {
+                if (!before) stage.hearing()
+                // A third of a second of voice: they really mean to speak.
+                if (cutter.voiceMs >= 320 && work?.isActive == true && !over) { work.cancel(); work = null }
+                if (cutter.voiceMs >= 320 && stage.speaking && !over) stage.interrupted()
+                continue
+            }
+            if (said != null) synchronized(this@StepEngine) { open += said }
+            // A cough stopped the thinking: start again with what is still open.
+            if (before && work?.isActive != true) {
+                val sound = synchronized(this@StepEngine) { open }
+                if (sound.isEmpty()) continue
+                stage.thinking()
+                work = launch { turn(sound, stage) }
+            }
         }
+        // The goodbye is still being said.
+        if (over) work?.join() else work?.cancel()
     }
 
-    /** @return true when the conversation is over. */
-    private suspend fun answer(said: ShortArray, stage: Stage): Boolean {
-        val text = client.transcribe(Pcm.wav(said, Bridge.RATE), language.takeIf { history.size < 4 })
-        // Speech recognisers fill silence with film credits: too short to be a sentence, too long for its sound.
-        if (text.count { it.isLetter() } < 2 || text.length > said.size / (Bridge.RATE / 1000) / 12) return false
-        stage.heard(text, true)
-        history += "user" to text
-        val raw = client.chat(history, true)
-        val o = JSONObject(raw.substring(raw.indexOf('{').coerceAtLeast(0), raw.lastIndexOf('}') + 1))
-        val say = o.optString("say").trim()
+    private suspend fun turn(sound: ShortArray, stage: Stage) {
+        val r = try {
+            client.reply(history.toList(), Pcm.wav(sound, Bridge.RATE), language.takeIf { history.size < 4 }) { text ->
+                // Speech recognisers fill silence with film credits: too short to be a sentence, too long for its sound.
+                text.count { it.isLetter() } >= 2 && text.length <= sound.size / (Bridge.RATE / 1000) / 12
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            Journal.add("assistant", "no answer: ${e.message}")
+            if (++failures >= 3) throw e
+            synchronized(this) { open = ShortArray(0) }
+            stage.repeat()
+            return
+        }
+        currentCoroutineContext().ensureActive()
+        // From here on the words are answered.
+        synchronized(this) { open = ShortArray(0) }
+        failures = 0
+        if (r.heard.isBlank()) { stage.idle(); return }
+        stage.heard(r.heard, true)
+        history += "user" to r.heard
+        if (r.urgent) stage.urgent(r.reason.ifBlank { r.heard })
+        val leave = r.end && stage.mayEnd(r.sales)
+        val say = if (r.end && !leave) listOf(Farewell.without(r.say), stage.anythingElse).filter { it.isNotBlank() }.joinToString(" ") else r.say
+        if (leave) over = true
+        if (say.isBlank()) { if (leave) stage.end() else stage.idle(); return }
         history += "assistant" to say
-        if (o.optBoolean("urgent")) stage.urgent(o.optString("reason").ifBlank { text })
-        if (say.isNotEmpty()) { stage.told(say, true); stage.voice(say)?.let { stage.play(it.first, it.second) } }
-        if (o.optBoolean("end")) { stage.end(); return true }
-        return false
+        stage.told(say, true)
+        // The first sentence is heard while the next ones are being made.
+        for (s in Farewell.sentences(say)) stage.voice(s)?.let { currentCoroutineContext().ensureActive(); stage.play(it.first, it.second) }
+        if (leave) stage.end()
     }
 }
