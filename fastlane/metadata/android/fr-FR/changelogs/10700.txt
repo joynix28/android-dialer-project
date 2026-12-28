@@ -1,2 +1,4 @@
-- Icône de l'appli au choix : six logos, dix couleurs, ou votre propre image.
+- Mises à jour depuis l'appli : vérification chaque jour, installation d'un bouton.
+- Icône au choix : douze logos, dix couleurs.
+- Atelier d'icônes : 1 400 symboles, emojis, votre image, toutes les couleurs.
 - Téléphones rootés : le root peut remplacer Shizuku (expérimental).

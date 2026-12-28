@@ -36,6 +36,9 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 - A widget is one class in `widget/Widgets.kt`, one `res/xml/widget_*.xml`, one receiver and one line of `WidgetKind`.
   Its colours come from `widget/Skin.kt`, not from its layout.
 - Icons are written by `tools/icons/phosphor.py`: add a line there, do not draw them by hand.
+- The launcher icons and their manifest entries are written by `tools/icons/launcher.py`, the symbols of the icon studio by `tools/icons/symbols.py`. Android takes no fabricated overlay from the shell: `RootIcon` is for root only.
+- `Updates` reads the GitHub releases: an APK named `telephone-<version>.apk` under the tag `v<version>`, `-betaN` for the beta app. Changing either breaks the updates of everybody.
+- `[maj]` in a commit message builds an older version and tests the update on the emulator.
 - A tab may stand ready beside the one on screen: use `LocalTabShown` before taking the back key or marking things as seen.
 - A button answers when the finger lands, not when it leaves: `ui/components/Press` (`springy`, `watch`). Compose alone waits a tenth
   of a second inside a pager.

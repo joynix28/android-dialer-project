@@ -1,2 +1,4 @@
-- App icon of your choice: six logos, ten colours, or your own picture.
+- Updates from the app: looked for each day, installed with one button.
+- App icon of your choice: twelve logos, ten colours.
+- Icon studio: 1,400 symbols, emoji, your picture, every colour.
 - Rooted phones: root can take the place of Shizuku (experimental).

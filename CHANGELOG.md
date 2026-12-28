@@ -6,8 +6,9 @@
 
 **Français**
 
-- **Icône de l'appli au choix** : six logos (pastille, combiné, ondes, bulle, clavier, cadran) dans dix couleurs. Réglages → Personnaliser → Icône.
-- **Votre image ou votre couleur** : l'appli place une deuxième icône sur l'écran d'accueil, avec le nom de votre choix. Android ne permet pas de changer l'icône officielle par une image. Si vous changez d'image, l'icône change toute seule.
+- **Mises à jour depuis l'appli** : elle regarde chaque jour si une nouvelle version est sortie et vous prévient. Un bouton la télécharge et l'installe, sans rien perdre. Elle peut aussi le faire toute seule en Wi-Fi, ou ne rien chercher. Réglages → Mises à jour. Le fichier doit porter la signature de l'auteur, sinon rien n'est installé.
+- **Icône de l'appli au choix** : douze logos (pastille, combiné, ondes, bulle, clavier, cadran, cœur, étoile, chat, fantôme, fusée, couronne) dans dix couleurs. Réglages → Personnaliser → Icône.
+- **Atelier d'icônes** : plus de 1 400 symboles à chercher par leur nom, les emojis, vos lettres ou votre image, avec toutes les couleurs, des motifs et la taille que vous voulez. L'icône se place sur l'écran d'accueil à côté de l'officielle et change quand vous la modifiez : Android ne laisse pas une appli prendre une image libre comme icône officielle, même avec Shizuku. Avec le root et Android 14, l'atelier peut remplacer la vraie icône (expérimental).
 - **Téléphones rootés : Shizuku n'est plus obligatoire.** Réglages → Shizuku → « Utiliser le root au lieu de Shizuku ». Expérimental : essayé sur un téléphone simulé, pas encore sur un vrai. Désactivé au départ.
 
 ### Quel Android pour quoi
@@ -19,7 +20,10 @@
 | Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
 | Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
 | Couleurs du fond d'écran | Android 12 (API 31) | Rien |
-| Icône de l'appli : 6 logos, 10 couleurs, ou votre image | Android 9 (API 28) | Rien. Votre image : un écran d'accueil qui accepte les raccourcis |
+| Icône : 12 logos, 10 couleurs | Android 9 (API 28) | Rien |
+| Atelier d'icônes | Android 9 (API 28) | Un écran d'accueil qui accepte les raccourcis |
+| Remplacer la vraie icône par la vôtre (expérimental) | Android 14 (API 34) | Un téléphone rooté |
+| Mise à jour depuis l'appli | Android 9 (API 28), sans question dès Android 12 (API 31) | Autoriser l'appli à installer ses mises à jour |
 | Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
 | Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
 | Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
@@ -35,8 +39,9 @@
 
 **English**
 
-- **Your choice of app icon**: six logos (disc, handset, waves, bubble, keypad, dial) in ten colours. Settings → Personalise → App icon.
-- **Your picture or your colour**: the app puts a second icon on the home screen, with the name you like. Android does not allow a picture as the official icon. Change the picture, and the icon changes by itself.
+- **Updates from the app**: it looks for a new version each day and tells you. One button downloads and installs it, and nothing is lost. It can also do it by itself on Wi-Fi, or not look at all. Settings → Updates. The file must bear the author's signature, otherwise nothing is installed.
+- **Your choice of app icon**: twelve logos (disc, handset, waves, bubble, keypad, dial, heart, star, cat, ghost, rocket, crown) in ten colours. Settings → Personalise → App icon.
+- **Icon studio**: more than 1,400 symbols to search by name, emoji, your letters or your picture, with every colour, patterns and the size you want. The icon goes on the home screen beside the official one and changes when you change it: Android does not let an app take a free picture as its official icon, not even with Shizuku. With root and Android 14, the studio can replace the real icon (experimental).
 - **Rooted phones: Shizuku is no longer required.** Settings → Shizuku → "Use root instead of Shizuku". Experimental: tried on a simulated phone, not yet on a real one. Off at first.
 
 ### Which Android for what
@@ -48,7 +53,10 @@
 | Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
 | Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
 | Wallpaper colours | Android 12 (API 31) | Nothing |
-| App icon: 6 logos, 10 colours, or your picture | Android 9 (API 28) | Nothing. Your picture: a home screen that accepts shortcuts |
+| Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
+| Icon studio | Android 9 (API 28) | A home screen that accepts shortcuts |
+| Your own icon in place of the real one (experimental) | Android 14 (API 34) | A rooted phone |
+| Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
 | Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
 | Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
 | Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |

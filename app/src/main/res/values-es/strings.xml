@@ -858,7 +858,7 @@
     <string name="price_normal">Precio de una llamada normal</string>
     <string name="price_surcharged">Con recargo, hasta %1$s por minuto o %2$s por llamada</string>
     <string name="privacy">Privacidad</string>
-    <string name="privacy_text">Sin cuenta, sin publicidad, sin seguimiento. Internet solo se usa para las listas antispam y el servicio de IA, si eliges uno.</string>
+    <string name="privacy_text">Sin cuenta, sin publicidad, sin seguimiento. Internet solo se usa para las listas antispam, las actualizaciones, las voces que descargas y el servicio de IA, si eliges uno.</string>
     <string name="private_caller">Llamada privada</string>
     <string name="protection">Protección</string>
     <string name="proximity">Pantalla apagada en la oreja</string>
