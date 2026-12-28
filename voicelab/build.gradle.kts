@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
-// Only the beta of the app depends on this module, see NOTICE for where the engine comes from.
+// The changed voice, see NOTICE for where the engine comes from.
 android {
     namespace = "io.github.joynix28.voicelab"
     compileSdk = 37

@@ -13,7 +13,7 @@ val keystore = Properties().apply {
 }
 
 // The CI publishes it as soon as it is new, like versionName below.
-val betaVersion = "1.6.0-beta3"
+val betaVersion = "1.6.0-beta4"
 
 android {
     namespace = "io.github.joynix28.dialer"
@@ -24,9 +24,9 @@ android {
         applicationId = "io.github.joynix28.phone"
         minSdk = 28
         targetSdk = 36
-        // 1.5.0 is 10500: written here, not given by the CI, so that anybody building this version gets the same.
-        versionCode = 10500
-        versionName = "1.5.0"
+        // 1.6.0 is 10600: written here, not given by the CI, so that anybody building this version gets the same.
+        versionCode = 10600
+        versionName = "1.6.0"
     }
 
     signingConfigs {
@@ -46,18 +46,12 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug")
         }
-        // Installs beside the other one, with what is still being tried: see src/beta.
+        // Installs beside the other one: what is new comes here first. The same code, another name, see src/beta.
         create("beta") {
             initWith(getByName("release"))
             applicationIdSuffix = ".beta"
             matchingFallbacks += "release"
         }
-    }
-
-    // What the beta adds, or nothing at all in the others.
-    sourceSets {
-        getByName("release").kotlin.directories += "src/stable/kotlin"
-        getByName("debug").kotlin.directories += "src/stable/kotlin"
     }
 
     buildFeatures {
@@ -101,7 +95,7 @@ androidComponents {
 }
 
 dependencies {
-    "betaImplementation"(project(":voicelab"))
+    implementation(project(":voicelab"))
     implementation(project(":aidl"))
     implementation(project(":userservice"))
 

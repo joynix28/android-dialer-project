@@ -232,7 +232,9 @@ private fun current(d: Dest): String? {
     return when (d) {
         Dest.SET_CALLS -> {
             val how by s.answerStyle.flow.collectAsStateWithLifecycle()
-            stringResource(R.string.answer_with) + " : " + stringResource(if (how == AnswerStyle.SLIDE) R.string.answer_slide else R.string.answer_buttons).lowercase()
+            stringResource(if (how == AnswerStyle.SLIDE) R.string.answer_slide else R.string.answer_buttons)
+                // German writes its nouns with a capital, everywhere.
+                .let { w -> stringResource(R.string.x_is, stringResource(R.string.answer_with), if (ctx.resources.configuration.locales[0].language == "de") w else w.lowercase()) }
         }
         Dest.SET_RING -> {
             val own by s.ringContacts.flow.collectAsStateWithLifecycle()
@@ -241,7 +243,7 @@ private fun current(d: Dest): String? {
         }
         Dest.SET_REPLIES -> {
             val own by s.quickReplies.flow.collectAsStateWithLifecycle()
-            own.firstOrNull()?.let { "« $it »" }
+            own.firstOrNull()?.let { stringResource(R.string.quoted, it) }
         }
         else -> null
     }
@@ -267,7 +269,7 @@ private fun Tile(title: Int, text: String, icon: Int, color: Color, on: Boolean,
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(lerp(color, Color.White.copy(alpha = 0.22f), lit)), contentAlignment = Alignment.Center) { AppIcon(icon, tint = Color.White, modifier = Modifier.size(24.dp)) }
                 Box(Modifier.weight(1f))
                 // Said as an action: the name alone already belongs to the tile.
-                val name = stringResource(if (on) R.string.turn_off else R.string.turn_on) + " : " + stringResource(title)
+                val name = stringResource(R.string.x_is, stringResource(if (on) R.string.turn_off else R.string.turn_on), stringResource(title))
                 Switch(
                     on, onSwitch, Modifier.semantics { contentDescription = name },
                     colors = SwitchDefaults.colors(checkedTrackColor = Color.White.copy(alpha = 0.95f), checkedThumbColor = color, checkedBorderColor = Color.Transparent),

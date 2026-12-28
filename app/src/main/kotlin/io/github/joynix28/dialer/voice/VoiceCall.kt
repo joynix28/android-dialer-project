@@ -11,10 +11,12 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.assistant.Bridge
 import io.github.joynix28.dialer.assistant.EchoGate
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.recording.CallTap
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.RouteKind
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,8 +41,8 @@ import kotlinx.coroutines.withContext
 internal object VoiceCall {
     enum class State { OFF, WAITING, OPENING, ON, NO_SHIZUKU, NO_WAY, NO_MIC, BROKEN }
     enum class Heard { ALONE, BOTH, NOTHING }
-    /** @param pure the true microphone is off the line for certain. @param sure the other person confirmed it. @param late in milliseconds. */
-    data class Now(val state: State = State.OFF, val pure: Boolean = false, val sure: Boolean = false, val late: Int = 0, val step: Int = 0)
+    /** @param pure the true microphone is off the line for certain. @param sure the other person confirmed it. @param late in milliseconds. @param slow the phone barely keeps up. */
+    data class Now(val state: State = State.OFF, val pure: Boolean = false, val sure: Boolean = false, val late: Int = 0, val step: Int = 0, val slow: Boolean = false)
 
     private val _now = MutableStateFlow(Now())
     val now: StateFlow<Now> = _now
@@ -191,7 +193,8 @@ internal object VoiceCall {
                 if (!p.muted) mute(ctx, false)
                 val e = withContext(Dispatchers.IO) {
                     // The mute reaches the driver a moment after it is asked for.
-                    if (p.muted) { delay(300); Ears.find(service, tip?.second.orEmpty())?.let { x -> if (x.name == "shell-2" && Ears.echoes(b, x)) { x.close(); null } else x } } else runCatching { Ears.ordinary() }.getOrNull()?.let { x -> if (Ears.hears(x)) x else { x.close(); null } }
+                    if (p.muted) delay(300)
+                    listenIn(service, b, p, tip?.second.orEmpty())
                 }
                 if (e == null) { if (p.muted) deaf = true; Journal.add("voice", "way ${p.way}: nobody hears, ${b.info()}"); withContext(Dispatchers.IO) { b.close() }; continue }
                 plan = p; ear = e.name; mic = e; bridge = b
@@ -206,16 +209,37 @@ internal object VoiceCall {
             val there = EchoGate(60)
             b.shape = { f -> there.own(f); if (there.echoing) for (i in f.indices) f[i] = (f[i] / 12).toShort() }
             b.aloud = !voices.native.value
-            launch(Dispatchers.IO) { b.listen { here.reference(it) } }
+            val lost = AtomicBoolean(false)
+            CallTap.open()
+            launch(Dispatchers.IO) { b.listen { here.reference(it); CallTap.heard(it) }; lost.set(true) }
             // Earpiece, loudspeaker or headset: as chosen on the call screen.
             launch { CallManager.ui.map { it.audio.route }.distinctUntilChanged().collectLatest { b.output = device() } }
             _now.value = Now(State.ON, plan.muted, good?.first == plan.way, step = out.size)
-            try { runInterruptible(Dispatchers.IO) { talk(b, mic!!, changer, here, there, voices) { late -> _now.value = _now.value.copy(late = late) } } }
+            try {
+                var tries = 0
+                while (true) {
+                    val t0 = SystemClock.elapsedRealtime()
+                    runInterruptible(Dispatchers.IO) { talk(b, mic!!, changer, here, there, voices, lost) { late, slow -> _now.value = _now.value.copy(late = late, slow = slow) } }
+                    if (SystemClock.elapsedRealtime() - t0 > 10_000) tries = 0
+                    if (lost.get() || ++tries > 3) break
+                    // Another app or another route took this microphone away. The true one stays shut, another ear is found.
+                    Journal.add("voice", "$ear stopped, looking for another")
+                    mic?.close()
+                    mic = withContext(Dispatchers.IO) { listenIn(service, b, plan, "") } ?: break
+                    ear = mic!!.name
+                }
+                if (lost.get()) Journal.add("voice", "the line was closed from outside, ${b.info()}")
+            }
             // First of all, and here: the listener above only ends once the line is given back.
-            finally { withContext(NonCancellable + Dispatchers.IO) { release(ctx, b) } }
-            if (isActive) _now.value = Now(State.NO_MIC)
+            finally { CallTap.close(); withContext(NonCancellable + Dispatchers.IO) { release(ctx, b) } }
+            if (isActive) _now.value = Now(if (lost.get()) State.BROKEN else State.NO_MIC)
         } finally { withContext(NonCancellable + Dispatchers.IO) { mic?.close(); changer.close() } }
     }
+
+    /** Blocking. */
+    private fun listenIn(service: IRecorderService, b: Bridge, p: Plan, first: String): Ear? =
+        if (p.muted) Ears.find(service, first)?.let { x -> if (x.name == "shell-2" && Ears.echoes(b, x)) { x.close(); null } else x }
+        else runCatching { Ears.ordinary() }.getOrNull()?.let { x -> if (Ears.hears(x)) x else { x.close(); null } }
 
     private fun device(): Int? = when (CallManager.ui.value.audio.route?.kind) {
         RouteKind.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
@@ -223,7 +247,7 @@ internal object VoiceCall {
         else -> null
     }
 
-    private fun talk(b: Bridge, mic: Ear, changer: Changer, here: EchoGate, there: EchoGate, voices: Voices, tell: (Int) -> Unit) {
+    private fun talk(b: Bridge, mic: Ear, changer: Changer, here: EchoGate, there: EchoGate, voices: Voices, lost: AtomicBoolean, tell: (Int, Boolean) -> Unit) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         // Forty milliseconds: the engine works in less than half of that, and shorter blocks save little.
         val x = ShortArray(640)
@@ -235,7 +259,8 @@ internal object VoiceCall {
         // Played by the phone itself, the loudspeaker is heard before the copy of the call that tells the echo
         // apart gets here: the microphone waits for it. At the ear there is nothing to wait for.
         val late = ArrayDeque<ShortArray>()
-        while (!Thread.currentThread().isInterrupted) {
+        var behind = 0
+        while (!Thread.currentThread().isInterrupted && !lost.get()) {
             if (mic.read(x) < 1) return
             val t0 = SystemClock.elapsedRealtimeNanos()
             var spoken = false
@@ -257,8 +282,14 @@ internal object VoiceCall {
             val ahead = b.until - SystemClock.elapsedRealtime()
             if (ahead > 400) b.flush()
             val whole = ready.size / Bridge.FRAME * Bridge.FRAME
-            for (k in 0 until whole / Bridge.FRAME) { val f = ShortArray(Bridge.FRAME) { ready.removeFirst() }; there.reference(f); b.say(f) }
-            if (++blocks % 25 == 0) { tell(40 + 45 + (spent / 25 / 1_000_000).toInt() + ahead.coerceIn(0, 400).toInt()); spent = 0 }
+            for (k in 0 until whole / Bridge.FRAME) { val f = ShortArray(Bridge.FRAME) { ready.removeFirst() }; there.reference(f); CallTap.said(f); b.say(f) }
+            if (++blocks % 25 == 0) {
+                val work = (spent / 25 / 1_000_000).toInt()
+                // Forty milliseconds of speech have to be ready in less than that.
+                behind = if (work > 34) behind + 1 else 0
+                tell(40 + 45 + work + ahead.coerceIn(0, 400).toInt(), behind >= 3)
+                spent = 0
+            }
         }
     }
 

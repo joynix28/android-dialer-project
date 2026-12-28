@@ -69,7 +69,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The beta's own part: the user's voice, changed during a call. */
+/** The user's voice, changed during a call. Off until asked for, and everything is fetched only then. */
 object Lab {
     @Volatile private var made: Voices? = null
     internal fun voices(ctx: Context): Voices = made ?: synchronized(this) { made ?: Voices(ctx.applicationContext).also { made = it } }
@@ -78,12 +78,16 @@ object Lab {
     suspend fun follow(ctx: Context) = VoiceCall.follow(ctx)
     fun recover(ctx: Context) = VoiceCall.recover(ctx)
 
+    /** The engine is made for processors of 64 bits; older ones would be too slow anyway. */
+    private val possible = android.os.Process.is64Bit()
+
     @Composable
-    fun Row(nav: Navigator) = NavRow(stringResource(R.string.lab_title), stringResource(R.string.lab_short), R.drawable.ic_voice) { nav.open(Dest.VOICE_LAB) }
+    fun Row(nav: Navigator) = if (!possible) Unit else NavRow(stringResource(R.string.lab_title), stringResource(R.string.lab_short), R.drawable.ic_voice) { nav.open(Dest.VOICE_LAB) }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun Chip(call: UiCall) {
+        if (!possible) return
         val ctx = LocalContext.current
         val v = voices(ctx)
         val shown by v.on.collectAsStateWithLifecycle()
@@ -131,7 +135,7 @@ object Lab {
         VoiceCall.State.OFF -> stringResource(R.string.lab_off)
         VoiceCall.State.WAITING -> stringResource(R.string.lab_waiting)
         VoiceCall.State.OPENING -> stringResource(if (n.step == 0) R.string.lab_opening else R.string.lab_other)
-        VoiceCall.State.ON -> stringResource(if (n.sure || n.pure) R.string.lab_pure else R.string.lab_on) + if (n.late > 0) " " + stringResource(R.string.lab_late, n.late) else ""
+        VoiceCall.State.ON -> listOfNotNull(stringResource(if (n.sure || n.pure) R.string.lab_pure else R.string.lab_on), if (n.late > 0) stringResource(R.string.lab_late, n.late) else null, if (n.slow) stringResource(R.string.lab_slow) else null).joinToString(" ")
         VoiceCall.State.NO_SHIZUKU -> stringResource(R.string.lab_no_shizuku)
         VoiceCall.State.NO_WAY -> stringResource(R.string.lab_no_way)
         VoiceCall.State.NO_MIC -> stringResource(R.string.lab_no_mic)
@@ -164,7 +168,7 @@ object Lab {
         val shizuku = rememberShizuku()
         // 0 nothing, 1 listening, 2 working, 3 playing.
         var trial by remember { mutableStateOf(0) }
-        fun test() { if (trial == 0) scope.launch { runCatching { hear(v) { trial = it } }.onFailure { messages.show(ctx.getString(R.string.lab_broken)) }; trial = 0 } }
+        fun test() { if (trial == 0) scope.launch { runCatching { hear(v) { trial = it } }.onFailure { messages.show(ctx.getString(R.string.lab_trial_broken)) }; trial = 0 } }
         val ask = rememberPermissionRequest { ok -> if (ok) test() }
         Page(stringResource(R.string.lab_title), onBack = nav::back) { p ->
             GroupColumn(p) {
@@ -177,7 +181,7 @@ object Lab {
                         Text(stringResource(R.string.lab_fetch_text), style = MaterialTheme.typography.bodyLarge)
                         progress?.let { x -> LinearProgressIndicator({ x }, Modifier.fillMaxWidth()) }
                         // Goes on when the page is left: the app's own scope.
-                        Button(enabled = progress == null, onClick = { Graph.scope.launch { v.fetch()?.let { why -> messages.show(ctx.getString(R.string.lab_fetch_failed, why)) } } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(if (progress == null) R.string.lab_fetch else R.string.lab_fetching)) }
+                        Button(enabled = progress == null, onClick = { Graph.scope.launch { if (v.fetch() != null) messages.show(ctx.getString(R.string.lab_fetch_failed)) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(if (progress == null) R.string.lab_fetch else R.string.lab_fetching)) }
                     }
                 }
                 if (ready) {

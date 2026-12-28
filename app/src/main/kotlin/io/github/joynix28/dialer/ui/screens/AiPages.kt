@@ -234,7 +234,7 @@ fun AssistantPage(nav: Navigator) {
                 ) { Graph.assistant.tryAgain(); messages.show(ctx.getString(R.string.assistant_again)) }
             }
             Group(stringResource(R.string.assistant_says)) {
-                Text("« " + Graph.assistant.greeting() + " »", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                Text(stringResource(R.string.quoted, Graph.assistant.greeting()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 NavRow(stringResource(R.string.assistant_name), name.ifBlank { stringResource(R.string.none) }, R.drawable.ic_person) { edit = 1 }
                 NavRow(stringResource(R.string.assistant_ask), question.ifBlank { stringResource(R.string.assistant_question) }, R.drawable.ic_message) { edit = 2 }
                 InfoRow(stringResource(R.string.assistant_fixed), stringResource(R.string.assistant_fixed_text), R.drawable.ic_lock)

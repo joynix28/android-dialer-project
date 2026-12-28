@@ -45,7 +45,10 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 - `telecom/LouderVoice` only ever touches the sound received. The original goes down only once the copy is known to carry sound, and comes back at the first doubt.
 - The signing key lives in the Actions cache (`signing-good`), read twice a week so that GitHub keeps it. A cache belongs to its branch, or to all when it is on the default one: `main` must stay the default. The workflow refuses to publish with any other key. Safer still: the `SIGNING_*` secrets.
 - Two branches. `main`: the app; a new `versionName` publishes it. `beta`: the same code, from which a new `betaVersion` publishes the beta. Work goes to `main` first, then `git merge main` in `beta`.
-- `src/beta` is what only the beta has (voice changing, module `:voicelab`), `src/stable` the empty version of the same doors (`voice/Lab`). The beta is another app (`.beta`) with its own version, `betaVersion`, and its own notes, `CHANGELOG-BETA.md`. The engine in `:voicelab` is not ours: keep `voicelab/NOTICE`, and never commit or ship its voices.
+- The beta is the same code under another name (`.beta`, `src/beta` holds only that), with its own version, `betaVersion`, and its own notes, `CHANGELOG-BETA.md`. What is risky is published there first.
+- `voice/` changes the user's voice in a call; off until asked for. The microphone of the call is shut first, given back whatever happens (`VoiceCall.recover`), and `recording/CallTap` gives recordings what really goes over the line. The engine in `:voicelab` is not ours: keep `voicelab/NOTICE`, and never commit or ship its voices.
+- No punctuation glued to a translation in the code: `x_is` for "name: value", `quoted` for quotes. `tools/device/langs.py` ("[langues]" in the message of a commit) walks through the seven languages.
+- `[essai]` in the message of a commit: built and tested, not published.
 - What needs Shizuku says so (`ui/components/ShizukuParts`): greyed, with what is missed. Never a dead end, never a condition to go on.
 - A clock or a poll in a page runs in `WhileSeen`, never in a bare `LaunchedEffect`: a page left open in the background must cost nothing.
 - Lists show twins once (`Twins`, in `data/Origins`): anything that changes a contact goes through `Contact.ids`, not `id` alone.

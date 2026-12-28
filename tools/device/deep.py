@@ -233,7 +233,7 @@ def report():
 
 
 def beta():
-    """The other app, beside this one: it starts, its voices arrive, one of them works on this machine."""
+    """The other app, beside this one: it starts, its voices arrive, and the same tour of the changed voice."""
     apk = os.path.join(os.path.dirname(APK), "telephone-beta.apk")
     if not os.path.exists(apk):
         print("  no beta in this build"); return
@@ -245,42 +245,56 @@ def beta():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
+    # In the other app Shizuku asks again.
+    settings("Shizuku", must=False); tap("Autoriser", exact=True, must=False, wait=3); tap("Allow all the time", must=False, wait=3); shot("beta-shizuku")
+    voice("beta")
+
+
+def voice(name="voice"):
+    """The changed voice: off at first, fetched when asked, tried alone, then in a call, with a recording beside it."""
     # The tab at the bottom has the same name as the page: its description has not.
-    settings(); run.reach("Répondre avec :", exact=False, must=False); reach("Voix modifiée (bêta)", wait=2); shot("beta-page")
-    tap("Télécharger les voix", wait=2); shot("beta-fetching")
+    settings(); run.reach("Répondre avec :", exact=False, must=False); reach("Voix modifiée", wait=2); shot(f"{name}-page")
+    tap("Télécharger les voix", wait=2); shot(f"{name}-fetching")
     for _ in range(40):
         if find("Essayer avec ma voix"):
             break
         time.sleep(3)
-    shot("beta-voices")
+    shot(f"{name}-voices")
     if not find("Essayer avec ma voix"):
-        problems.append("the voices of the beta did not arrive"); return
-    tap("Sébastien", exact=True); tap("Essayer avec ma voix", wait=7); shot("beta-working"); time.sleep(20); shot("beta-after")
+        problems.append("the voices did not arrive"); return
+    tap("Sébastien", exact=True); tap("Essayer avec ma voix", wait=7); shot(f"{name}-working"); time.sleep(20); shot(f"{name}-after")
     see("Essayer avec ma voix")
     print("  voice:", sh("logcat -d -v time | grep -iE 'voicelab|UnsatisfiedLink|libvoicelab' | tail -5").strip()[-700:])
     # In a call. There is no real microphone here: what matters is that every step answers and the line comes back.
-    settings("L'aide pour enregistrer et pour l'assistant", must=False) or settings("Shizuku", must=False); tap("Autoriser", exact=True, must=False, wait=3); tap("Allow all the time", must=False, wait=3); shot("beta-shizuku")
-    settings(); run.reach("Répondre avec :", exact=False, must=False); reach("Voix modifiée (bêta)", wait=2); tap("Afficher le bouton pendant les appels", wait=1); shot("beta-on")
+    settings(); run.reach("Répondre avec :", exact=False, must=False); reach("Voix modifiée", wait=2); tap("Afficher le bouton pendant les appels", wait=1); shot(f"{name}-on")
     settle(); launch(); back()
     gsm("call 0639981242"); time.sleep(6); slide(must=False)
     if not active():
         gsm("accept 0639981242")
-    time.sleep(3); shot("beta-call"); tap("Ma voix", exact=True, wait=2); shot("beta-sheet"); tap("Changer ma voix maintenant", wait=14); shot("beta-changing"); time.sleep(12); shot("beta-changed")
+    time.sleep(3); shot(f"{name}-call"); tap("Ma voix", exact=True, wait=2); shot(f"{name}-sheet"); tap("Changer ma voix maintenant", wait=14); shot(f"{name}-changing"); time.sleep(12); shot(f"{name}-changed")
+    # A recording beside it: neither may stop the other, and it holds what went over the line.
+    back(); before = sh(f"ls /data/data/{run.PKG}/files -R | grep -c -E 'm4a|wav'").strip()
+    if tap("Enregistrer", exact=True, must=False, wait=3):
+        tap("J'ai compris", exact=True, must=False, tries=1)
+        time.sleep(9); shot(f"{name}-recording"); see("Sébastien")
+        print("  recorder:", sh("logcat -d -v time | grep -E 'Callrec' | grep -iE 'AUDIBLE|SILENT|INIT_FAIL|opened|ear' | tail -8").strip()[-900:])
+        tap("Enregistrer", exact=True, must=False, wait=3)
+        print("  files:", before, ">", sh(f"ls /data/data/{run.PKG}/files -R | grep -c -E 'm4a|wav'").strip())
     print("  mode in the call:", sh("dumpsys audio | grep -m2 -i 'mode = \\|muted'").strip()[:200])
-    gsm("cancel 0639981242"); time.sleep(4); shot("beta-over")
+    gsm("cancel 0639981242"); time.sleep(4); shot(f"{name}-over")
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
     # Before anybody answers: the voice is got ready, listened to, and in place at the first word.
     settle(); back()
     # The machine at the other end answers by itself after a few seconds: no time to read the screen between two touches.
     w, h = (int(x) for x in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
-    print(" ", sh(f"am start -a android.intent.action.CALL -d tel:0639981243; sleep 2.5; input tap {int(w * .46)} {int(h * .548)}; sleep 1.2; input tap {w // 2} {int(h * .686)}; sleep 0.8").strip()[-100:]); shot("beta-early")
+    print(" ", sh(f"am start -a android.intent.action.CALL -d tel:0639981243; sleep 2.5; input tap {int(w * .46)} {int(h * .548)}; sleep 1.2; input tap {w // 2} {int(h * .686)}; sleep 0.8").strip()[-100:]); shot(f"{name}-early")
     print("  while it rings:", sh("dumpsys telecom | grep -m1 -o 'state=[A-Z]*'").strip(), "|", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
-    time.sleep(12); shot("beta-answered")
+    time.sleep(12); shot(f"{name}-answered")
     # Often answered before the second touch on a slow machine: said, not counted as a fault.
     print("  ready before the answer:", bool(find("Reprendre ma voix")))
-    tap("Je n'entends plus l'autre", must=False, wait=2) or tap("J'entends l'autre en double", must=False, wait=2); shot("beta-other")
-    back(); tap("Muet", must=False, wait=2); shot("beta-mute")
-    gsm("cancel 0639981243"); time.sleep(4); shot("beta-over-2")
+    tap("Je n'entends plus l'autre", must=False, wait=2) or tap("J'entends l'autre en double", must=False, wait=2); shot(f"{name}-other")
+    back(); tap("Muet", must=False, wait=2); shot(f"{name}-mute")
+    gsm("cancel 0639981243"); time.sleep(4); shot(f"{name}-over-2")
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
     text = sh(f"cat /data/data/{run.PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if " voice" in l or "way " in l or "boost" in l)[-3500:])
     print("  library:", sh(f"dumpsys package {run.PKG} | grep -i primaryCpuAbi").strip(), "| dead:", run.PKG not in sh("ps -A -o NAME"))
@@ -302,9 +316,9 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    parts = (shizuku, ai, summary, assistant, contacts, copies, relay, report, beta)
+    parts = (shizuku, voice, ai, summary, assistant, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in (shizuku, beta) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
+    for part in (shizuku, voice, beta) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
         print("==", part.__name__, flush=True)
         try:
             part()

@@ -77,6 +77,8 @@ class LocalMicClient(private val ctx: Context) : RecorderClient {
         override fun boostPeak(): Int = -1
         override fun stopBoost() = Unit
         override fun boostInfo(): String? = null
+        override fun startEar(source: Int, sampleRate: Int, pcmFd: ParcelFileDescriptor): Int { runCatching { pcmFd.close() }; return 0 }
+        override fun stopEar() = Unit
         override fun setUp(what: String): String = "no shizuku"
         override fun restrictedSettings(): String = ""
         override fun getImsSetting(subId: Int, what: Int): Int = -1

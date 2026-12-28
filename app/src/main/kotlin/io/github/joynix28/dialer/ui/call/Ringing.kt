@@ -168,7 +168,7 @@ fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modif
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AppIcon(R.drawable.ic_warning, tint = Color.White)
-            Text(stringResource(R.string.assistant_failed) + " : " + stringResource(refused.text), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.x_is, stringResource(R.string.assistant_failed), stringResource(refused.text)), style = MaterialTheme.typography.bodyMedium)
         }
         val shown by Graph.settings.ringButtons.flow.collectAsStateWithLifecycle()
         fun has(b: RingButton) = b.name in shown

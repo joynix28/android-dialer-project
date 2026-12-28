@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Every language of the app, one after the other: the main pages and a call, with a picture of each.
+
+A word that belongs to the translation of another language is a fault. What stands in Latin letters in
+Arabic is listed, to be read by somebody: names and brands are right there, sentences are not.
+
+Usage: langs.py <apk> <output folder> [en es de it pt ar fr]
+"""
+import os, re, sys, time
+import xml.etree.ElementTree as ET
+import run
+from run import OUT, PKG, active, adb, back, gsm, launch, problems, sh, shot, tree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LANGS = sys.argv[3:] or ["en", "es", "de", "it", "pt", "ar", "fr"]
+ROWS = ["protection", "my_rules", "recordings", "assistant", "set_look", "widgets", "ease", "set_calls", "set_ring", "set_replies", "keypad", "network", "twins", "contacts_io", "set_backup", "shizuku", "health", "tests", "about"]
+
+
+def words(lang):
+    root = ET.parse(f"{HERE}/../../app/src/main/res/values{'' if lang == 'en' else '-' + lang}/strings.xml").getroot()
+    return {x.get("name"): "".join(x.itertext()).replace("\\'", "'").replace('\\"', '"').replace("\\n", "\n") for x in root if x.tag == "string"}
+
+
+ALL = {l: words(l) for l in ("en", "fr", "es", "de", "it", "pt", "ar")}
+clean = lambda t: re.sub(r"[\u00a0\u202f\u200e\u200f\u2066-\u2069]", " ", t).strip()
+
+
+def look(lang, where):
+    """Reads the screen. @return its texts with their places."""
+    own = {clean(v) for v in ALL[lang].values()}
+    seen = []
+    for n in tree():
+        if n.get("package") != PKG:
+            continue
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+        for a in ("text", "content-desc"):
+            t = clean(n.get(a, ""))
+            if not t:
+                continue
+            seen.append((t, (x1 + x2) // 2, (y1 + y2) // 2))
+            # Contacts of this test are French.
+            if t in own or len(t) < 4 or t in ("Bureau", "Papa", "Mamie"):
+                continue
+            for other, w in ALL.items():
+                key = next((k for k, v in w.items() if clean(v) == t), None) if other != lang else None
+                # The name of a language is always written in that language, and the voices have first names.
+                if key:
+                    foreign.setdefault((lang, t), f"{where}: « {t} » is {other} ({key})")
+                    break
+            else:
+                if lang == "ar" and re.search(r"[A-Za-z]{4,}", t):
+                    latin.setdefault(t, where)
+    return seen
+
+
+foreign, latin = {}, {}
+
+
+def touch(lang, key, seen, lowest=False, wait=1.5):
+    want = clean(ALL[lang][key])
+    hits = [(x, y) for t, x, y in seen if t == want]
+    if not hits:
+        return False
+    x, y = max(hits, key=lambda p: p[1]) if lowest else hits[0]
+    sh(f"input tap {x} {y}"); time.sleep(wait)
+    return True
+
+
+def row(lang, key):
+    """Down the settings until this row is above the bar."""
+    for _ in range(9):
+        seen = look(lang, "settings")
+        want = clean(ALL[lang][key])
+        hit = next(((x, y) for t, x, y in seen if t == want and y < 2050), None)
+        if hit:
+            sh(f"input tap {hit[0]} {hit[1]}"); time.sleep(1.6)
+            return True
+        sh("input swipe 540 1650 540 950 700"); time.sleep(0.7)
+    return False
+
+
+def tour(lang):
+    print("==", lang, flush=True)
+    sh(f"am force-stop {PKG}; cmd locale set-app-locales {PKG} --user 0 --locales {lang}"); time.sleep(1)
+    launch(); time.sleep(2)
+    back() if not touch(lang, "tab_calls", look(lang, "start"), True) else None
+    if not run.front():
+        launch()
+    for k in ("tab_contacts", "tab_favourites", "tab_calls", "settings"):
+        if not touch(lang, k, look(lang, k), True):
+            back(); launch()
+            if not touch(lang, k, look(lang, k), True):
+                problems.append(f"{lang}: the tab {k} was not found"); shot(f"{lang}-no-{k}"); continue
+        look(lang, k); shot(f"{lang}-{k}")
+    missing = []
+    for k in ROWS:
+        launch(); seen = look(lang, "settings")
+        # Twice: to the tab, then to its top.
+        touch(lang, "settings", seen, True, 0.8); touch(lang, "settings", seen, True, 0.8)
+        if not row(lang, k):
+            missing.append(k); continue
+        look(lang, k); shot(f"{lang}-{k}")
+        sh("input swipe 540 1800 540 500 500"); time.sleep(0.8); look(lang, k + ", lower"); shot(f"{lang}-{k}-2")
+        if k == "set_calls":
+            for _ in range(6):
+                if touch(lang, "lab_title", look(lang, k)):
+                    look(lang, "voice"); shot(f"{lang}-voice"); back(); break
+                sh("input swipe 540 1650 540 950 700"); time.sleep(0.7)
+            else:
+                missing.append("lab_title")
+        back()
+    if missing:
+        problems.append(f"{lang}: pages not reached: {', '.join(missing)}")
+    launch(); sh("input keyevent 3"); time.sleep(1)
+    gsm("call 0639981240"); time.sleep(6); look(lang, "ringing"); shot(f"{lang}-ringing")
+    gsm("accept 0639981240"); time.sleep(3)
+    launch() if not active() else None
+    look(lang, "in a call"); shot(f"{lang}-call")
+    gsm("cancel 0639981240"); time.sleep(4); look(lang, "after the call"); shot(f"{lang}-after")
+
+
+run.prepare()
+sh(f"cmd role add-role-holder --user 0 android.app.role.DIALER {PKG}")
+launch()
+for _ in range(9):
+    if not (run.tap("Suivant", must=False, tries=1) or run.tap("Plus tard", must=False, tries=1) or run.tap("Continuer sans Shizuku", must=False, tries=1)):
+        break
+run.tap("Démarrer", must=False); launch()
+for l in LANGS:
+    try:
+        tour(l)
+    except Exception as e:
+        problems.append(f"{l}: {e!r}"); shot(f"{l}-error")
+problems += sorted(foreign.values())
+print("\nLatin letters in Arabic, to be read:\n" + "\n".join(f"  {w}: {t}" for t, w in latin.items()))
+log = adb("logcat", "-d", "-v", "time", timeout=120)
+open(f"{OUT}/logcat.txt", "w").write(log)
+for b in [b for b in log.split("FATAL EXCEPTION")[1:] if PKG in b[:600]][:5]:
+    problems.append("crash" + b[:1800])
+text = "\n\n".join(problems) or "No problem found."
+open(f"{OUT}/report.txt", "w").write(text); print("\n==== report ====\n" + text)
+sys.exit(1 if problems else 0)

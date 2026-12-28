@@ -151,6 +151,13 @@ interface IRecorderService {
     @nullable
     String boostInfo() = 74;
 
+    // --- The microphone behind a changed voice: beside a recording, never in its place
+
+    /** @param pcmFd write-end of a pipe, mono, 16-bit little endian. @return 1 when it runs, else 0. */
+    int startEar(int source, int sampleRate, in ParcelFileDescriptor pcmFd) = 80;
+
+    void stopEar() = 81;
+
     /** @param what 0 calling over Wi-Fi, 1 calling over 4G. @return 0, 1, or -1 when the phone does not say. */
     int getImsSetting(int subId, int what) = 50;
 

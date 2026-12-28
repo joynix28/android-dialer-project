@@ -14,6 +14,7 @@ import dev.lyo.callrec.settings.RecordingFormat
 import dev.lyo.callrec.storage.RecordingFile
 import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.recording.CallTap
 import java.io.FileInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,7 +154,8 @@ class RecorderController(
             _state.value = RecordingState.Failed(tr(R.string.rec_err_rom))
             return
         }
-        val mutateCache = bypassHealth == 2 /* Full */
+        // What a changed voice puts in the file says nothing about this phone's captures.
+        val mutateCache = bypassHealth == 2 /* Full */ && !CallTap.on
         cacheMutable = mutateCache
 
         val caps = capabilities.current() ?: Capabilities(android.os.Build.FINGERPRINT, null)
@@ -631,6 +633,7 @@ class RecorderController(
             while (true) {
                 val n = input.read(buf)
                 if (n <= 0) break
+                CallTap.replace(buf, n, CallTap.BOTH, channels)
                 encoder.writePcm(buf, 0, n)
                 meter.update(buf, 0, n)
             }
@@ -650,6 +653,7 @@ class RecorderController(
             while (true) {
                 val n = input.read(buf)
                 if (n <= 0) break
+                CallTap.replace(buf, n, side)
                 sink.write(side, buf, n)
                 meter.update(buf, 0, n)
             }

@@ -1,4 +1,4 @@
-Voice conversion used by the beta of Téléphone only.
+Voice conversion used by Téléphone when its user asks for a changed voice.
 
 The engine in src/main/cpp/beatrice comes from Voracle 2.4.6, by way of VoiceMaude (joynix28):
   Voracle, Copyright 2026 Foxy (fox3000foxy) and contributors, Apache License 2.0

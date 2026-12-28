@@ -55,7 +55,7 @@ internal object Ears {
     private fun shell(service: IRecorderService, source: Int) = "shell-$source".let { n ->
         n to {
             val p = ParcelFileDescriptor.createPipe()
-            val ok = runCatching { service.startSingleRecord(source, RATE, AudioFormat.CHANNEL_IN_MONO, p[1]) }.getOrDefault(0)
+            val ok = runCatching { service.startEar(source, RATE, p[1]) }.getOrDefault(0)
             p[1].close()
             if (ok != 1) { p[0].close(); error("refused") }
             val i = FileInputStream(p[0].fileDescriptor)
@@ -71,7 +71,7 @@ internal object Ears {
                 }
                 for (s in x.indices) x[s] = ((b[s * 2 + 1].toInt() shl 8) or (b[s * 2].toInt() and 0xFF)).toShort()
                 x.size
-            }) { runCatching { service.stop() }; p[0].close() }
+            }) { runCatching { service.stopEar() }; p[0].close() }
         }
     }
 

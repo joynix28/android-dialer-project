@@ -63,7 +63,7 @@ class AdbRecorderService(
         if (upDup == null || dnDup == null) {
             runCatching { upDup?.close() }
             runCatching { dnDup?.close() }
-            lastError = "duplication des tubes impossible"
+            lastError = "the pipes could not be copied"
             return 0
         }
         return startInternal(
@@ -85,6 +85,8 @@ class AdbRecorderService(
     override fun boostPeak(): Int = -1
     override fun stopBoost() = Unit
     override fun boostInfo(): String? = null
+    override fun startEar(source: Int, sampleRate: Int, pcmFd: ParcelFileDescriptor): Int { runCatching { pcmFd.close() }; return 0 }
+    override fun stopEar() = Unit
     override fun setUp(what: String): String = "no shizuku"
     override fun restrictedSettings(): String = ""
     override fun getImsSetting(subId: Int, what: Int): Int = -1
@@ -98,7 +100,7 @@ class AdbRecorderService(
     ): Int {
         val dup = dupOrNull(pcmFd)
         if (dup == null) {
-            lastError = "duplication du tube impossible"
+            lastError = "the pipe could not be copied"
             return 0
         }
         return startInternal(
@@ -170,7 +172,7 @@ class AdbRecorderService(
     ): Int {
         synchronized(activeLock) {
             if (activeSocket != null) {
-                lastError = "enregistrement déjà actif"
+                lastError = "already recording"
                 outputs.values.forEach { runCatching { it.close() } }
                 return 0
             }
@@ -179,7 +181,7 @@ class AdbRecorderService(
         val socket = try {
             openAuthedSocket(timeoutMs = 5_000)
         } catch (t: Throwable) {
-            lastError = "connexion au démon ADB impossible : ${t.message}"
+            lastError = "no connection to the ADB daemon: ${t.message}"
             outputs.values.forEach { runCatching { it.close() } }
             throw RemoteException(lastError)
         }
@@ -190,7 +192,7 @@ class AdbRecorderService(
             writeLine(writer, command)
             val response = readLine(input) ?: throw IOException("réponse vide du démon")
             if (response.startsWith("ERR")) {
-                lastError = response.removePrefix("ERR").trim().ifBlank { "démon ADB en erreur" }
+                lastError = response.removePrefix("ERR").trim().ifBlank { "the ADB daemon failed" }
                 runCatching { socket.close() }
                 outputs.values.forEach { runCatching { it.close() } }
                 return 0
@@ -215,7 +217,7 @@ class AdbRecorderService(
             pumpThread = thread
             return value
         } catch (t: Throwable) {
-            lastError = "démarrage ADB impossible : ${t.message}"
+            lastError = "ADB start failed: ${t.message}"
             runCatching { socket.close() }
             outputs.values.forEach { runCatching { it.close() } }
             synchronized(activeLock) {
@@ -248,7 +250,7 @@ class AdbRecorderService(
             }
         } catch (t: Throwable) {
             if (activeSocket === socket) {
-                lastError = "flux ADB interrompu : ${t.message}"
+                lastError = "ADB stream cut: ${t.message}"
                 L.w("ADB", "pump ended: ${t.message}")
             }
         } finally {

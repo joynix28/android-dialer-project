@@ -201,6 +201,23 @@ class RecorderService : IRecorderService.Stub() {
     override fun stopBoost() { verifyCaller(); booster.stop() }
     override fun boostInfo(): String? { verifyCaller(); return booster.info }
 
+    private val earLock = Any()
+    private var ear: AudioRecorderJob? = null
+
+    override fun startEar(source: Int, sampleRate: Int, pcmFd: ParcelFileDescriptor): Int {
+        try { verifyCaller() } catch (t: Throwable) { runCatching { pcmFd.close() }; throw t }
+        synchronized(earLock) {
+            ear?.stop(); ear = null
+            val job = AudioRecorderJob("ear", source, sampleRate, AudioFormat.CHANNEL_IN_MONO, pcmFd, captureContext)
+            if (!job.init()) { runCatching { pcmFd.close() }; return 0 }
+            ear = job
+            job.start()
+        }
+        return 1
+    }
+
+    override fun stopEar() { verifyCaller(); synchronized(earLock) { ear?.stop(); ear = null } }
+
     override fun getState(): Int = state.get()
 
     override fun getLastError(): String? = lastError.get()
@@ -257,6 +274,7 @@ class RecorderService : IRecorderService.Stub() {
     @Suppress("unused")
     fun onDestroy() {
         runCatching { stop() }
+        runCatching { stopEar() }
         runCatching { bridge.stop() }
         runCatching { booster.stop() }
     }
