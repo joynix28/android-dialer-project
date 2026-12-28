@@ -156,7 +156,7 @@ fun Modifier.glassDrop(state: GlassState, tint: Color, rest: Float, moving: Floa
         if (b.width < 2f || b.height < 2f) return@drawBehind
         val f = force().coerceIn(0f, 1f)
         if (lens != null && f > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            layer.renderEffect = lens.effect(Size(b.width, b.height), b.height / 2, 0f, tint.copy(alpha = rest + (moving - rest) * f), density, dark, f * 0.8f, f).asComposeRenderEffect()
+            layer.renderEffect = lens.effect(Size(b.width, b.height), b.height / 2, 0f, tint.copy(alpha = rest + (moving - rest) * f), density, dark, f * 0.6f, f, gentle = true).asComposeRenderEffect()
             layer.record(size = IntSize(ceil(b.width).toInt(), ceil(b.height).toInt())) {
                 translate(-b.left, -b.top) { scale(1f + 0.07f * f, 1f + 0.07f * f, b.center) { picture() } }
             }
@@ -196,18 +196,21 @@ private class Lens private constructor(private val shader: RuntimeShader) {
     private var look: Look? = null
     private var effect: RenderEffect? = null
 
-    /** @param force 0 a flat pane that only takes the tint, 1 a full lens. */
-    fun effect(size: Size, corner: Float, blur: Float, tint: Color, density: Float, dark: Boolean, press: Float, force: Float = 1f): RenderEffect {
+    /**
+     * @param force 0 a flat pane that only takes the tint, 1 a full lens.
+     * @param gentle bends so little that no word under it is ever folded over itself.
+     */
+    fun effect(size: Size, corner: Float, blur: Float, tint: Color, density: Float, dark: Boolean, press: Float, force: Float = 1f, gentle: Boolean = false): RenderEffect {
         val now = Look(size, corner, blur, tint, density, dark, press, force)
         effect?.takeIf { now == look }?.let { return it }
         val half = size.minDimension / 2
         // A big panel gets a rim of 26 dp, a small button one that leaves its centre flat.
-        val rim = minOf(26 * density, half * 0.62f)
+        val rim = if (gentle) half * 0.42f else minOf(26 * density, half * 0.62f)
         shader.setFloatUniform("size", size.width, size.height)
         shader.setFloatUniform("corner", minOf(corner, half))
         shader.setFloatUniform("rim", rim)
-        shader.setFloatUniform("bend", rim * 1.25f * force)
-        shader.setFloatUniform("split", 0.10f)
+        shader.setFloatUniform("bend", rim * (if (gentle) 0.5f else 1.25f) * force)
+        shader.setFloatUniform("split", if (gentle) 0.05f else 0.10f)
         shader.setFloatUniform("tint", tint.red, tint.green, tint.blue, tint.alpha)
         shader.setFloatUniform("light", (if (dark) 0.62f else 0.9f) * (0.25f + 0.75f * force))
         shader.setFloatUniform("shade", (if (dark) 0.05f else 0.16f) * force)

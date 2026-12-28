@@ -250,7 +250,8 @@ private fun Tile(title: Int, text: String, icon: Int, color: Color, on: Boolean,
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(lerp(color, Color.White.copy(alpha = 0.22f), lit)), contentAlignment = Alignment.Center) { AppIcon(icon, tint = Color.White, modifier = Modifier.size(24.dp)) }
                 Box(Modifier.weight(1f))
-                val name = stringResource(title)
+                // Said as an action: the name alone already belongs to the tile.
+                val name = stringResource(if (on) R.string.turn_off else R.string.turn_on) + " : " + stringResource(title)
                 Switch(
                     on, onSwitch, Modifier.semantics { contentDescription = name },
                     colors = SwitchDefaults.colors(checkedTrackColor = Color.White.copy(alpha = 0.95f), checkedThumbColor = color, checkedBorderColor = Color.Transparent),
