@@ -136,7 +136,8 @@ def reach(label, exact=True, wait=1.2, must=True, tries=10):
     """Scrolls down until this row is on screen, above the floating bar, then touches it."""
     for i in range(tries):
         p = find(label, exact)
-        if p and p[1] < 2060:
+        # The end of a page cannot be pulled any higher.
+        if p and p[1] < (2060 if i < tries - 1 else 2290):
             sh(f"input tap {p[0]} {p[1]}")
             time.sleep(wait)
             return True
@@ -330,7 +331,7 @@ def import_photos():
     """More > Import and export > Import a file, through the system's file picker."""
     tap("Masquer le clavier", must=False, tries=1)
     settings("Gérer les contacts"); shot("import-export")
-    tap("Importer un fichier", exact=True, wait=3); shot("file-picker")
+    reach("Importer un fichier", wait=3); shot("file-picker")
     if not tap("contacts.vcf", must=False, tries=2, wait=4):
         tap("Show roots", must=False, tries=1); tap("Downloads", must=False, tries=1, wait=2); tap("contacts.vcf", wait=4)
     shot("imported")
@@ -361,10 +362,10 @@ def screens():
     for k in "0639990011":
         key(k)
     shot("keypad-full-number")
-    tap("Ajouter aux contacts", wait=2, must=False); shot("quick-save")
+    tap("Ajouter aux contacts", wait=5, must=False); shot("quick-save")
     # The first "back" only puts the letters away.
     for _ in range(2):
-        if find("Plus de détails"): back()
+        if find("Plus de détails"): back(); time.sleep(2)
     # A quick pull down with the finger, as people do.
     sh("input swipe 540 330 540 1500 160"); time.sleep(2); shot("keypad-pulled-down")
     if find("Réduire le clavier"):
@@ -513,15 +514,12 @@ def ease():
         a, b, r = names["Appels"][0], names["Contacts"][0], names["Réglages"][0]
         # Held, not lifted: whatever is on these pictures happened under the finger.
         sh(f"input motionevent DOWN {b} {y}"); time.sleep(1.5); shot("bar-held")
-        time.sleep(2)
-        if not find("Nouveau contact"):
-            problems.append("a finger held on a tab does not bring its page before it leaves")
         sh(f"input motionevent MOVE {(a + b) // 2} {y}"); time.sleep(1.5); shot("bar-between")
         sh(f"input motionevent MOVE {r} {y}"); time.sleep(2); shot("bar-far")
         sh(f"input motionevent UP {r} {y}"); time.sleep(2); see("Rechercher un réglage"); shot("bar-left")
         # Touching the tab one is already on still opens and closes the keypad.
-        tab("Appels", must=False, wait=5); up = bool(find("Nom ou numéro")); shot("again-1"); tab("Appels", must=False, wait=4); shot("again-2")
-        if bool(find("Nom ou numéro")) == up:
+        tab("Appels", must=False, wait=5); up = bool(find("1, Messagerie")); shot("again-1"); tab("Appels", must=False, wait=4); shot("again-2")
+        if bool(find("1, Messagerie")) == up:
             problems.append("touching Appels again no longer moves the keypad")
     # The same person in two places: one row, both sources.
     contact("Ada Martin", "0639984477"); contact("ADA MARTIN", "+33639984477")

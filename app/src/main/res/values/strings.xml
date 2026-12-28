@@ -306,7 +306,7 @@
     <string name="copy_phone">Copy Google contacts to the phone</string>
     <string name="copy_phone_go">Copy</string>
     <string name="copy_phone_none">All of them are already on the phone</string>
-    <string name="copy_phone_refused">This phone only accepts new contacts in an online account. In Android\'s Contacts settings, choose the phone as the place for new contacts, then try again.</string>
+    <string name="copy_phone_refused">This phone only accepts new contacts in an online account. Start Shizuku and try again: the app then does it by itself.</string>
     <string name="copy_phone_text">All your Google accounts at once. The copies stay on this phone even without the account, and each person still appears once.</string>
     <string name="created_by">Created by joynix28</string>
     <string name="data_network">Data</string>

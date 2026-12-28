@@ -306,7 +306,7 @@
     <string name="copy_phone">Google-Kontakte aufs Telefon kopieren</string>
     <string name="copy_phone_go">Kopieren</string>
     <string name="copy_phone_none">Alle sind schon auf dem Telefon</string>
-    <string name="copy_phone_refused">Dieses Telefon nimmt neue Kontakte nur in einem Online-Konto an. Wählen Sie in den Kontakte-Einstellungen von Android das Telefon als Speicherort und versuchen Sie es erneut.</string>
+    <string name="copy_phone_refused">Dieses Telefon nimmt neue Kontakte nur in einem Online-Konto an. Starten Sie Shizuku und versuchen Sie es erneut: Die App erledigt es dann selbst.</string>
     <string name="copy_phone_text">Alle Google-Konten auf einmal. Die Kopien bleiben auch ohne das Konto auf diesem Telefon, und jede Person erscheint weiterhin nur einmal.</string>
     <string name="created_by">Erstellt von joynix28</string>
     <string name="data_network">Daten</string>

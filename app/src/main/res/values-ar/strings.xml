@@ -306,7 +306,7 @@
     <string name="copy_phone">نسخ جهات Google إلى الهاتف</string>
     <string name="copy_phone_go">نسخ</string>
     <string name="copy_phone_none">كلها موجودة على الهاتف بالفعل</string>
-    <string name="copy_phone_refused">لا يقبل هذا الهاتف جهات اتصال جديدة إلا في حساب عبر الإنترنت. من إعدادات جهات الاتصال في أندرويد، اختر الهاتف مكانًا للجهات الجديدة ثم أعد المحاولة.</string>
+    <string name="copy_phone_refused">لا يقبل هذا الهاتف جهات اتصال جديدة إلا في حساب عبر الإنترنت. شغّل Shizuku ثم أعد المحاولة: يتكفل التطبيق بالباقي.</string>
     <string name="copy_phone_text">كل حسابات Google دفعة واحدة. تبقى النسخ على هذا الهاتف حتى دون الحساب، ويظهر كل شخص مرة واحدة فقط.</string>
     <string name="created_by">من إنشاء joynix28</string>
     <string name="data_network">البيانات</string>
