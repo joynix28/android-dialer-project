@@ -41,4 +41,6 @@
     <string name="lab_no_way">Plus de méthode à essayer : ce téléphone ne laisse entrer aucune autre voix, ou pas sans la vraie.</string>
     <string name="lab_report">Copier le rapport</string>
     <string name="lab_report_text">Ce qui a été essayé et ce qui a répondu. Aucun numéro, aucun nom.</string>
+    <string name="lab_old">Pas dans les appels sur ce téléphone</string>
+    <string name="lab_old_text">Android n\'ouvre le son des appels qu\'à partir de la version 13. Vous pouvez quand même essayer les voix ici.</string>
 </resources>

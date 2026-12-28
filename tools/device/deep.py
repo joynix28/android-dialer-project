@@ -246,7 +246,7 @@ def beta():
             break
     tap("Démarrer", must=False)
     # The tab at the bottom has the same name as the page: its description has not.
-    settings('Décrocher, fenêtre flottante, vibrations, réponses'); reach("Voix modifiée (bêta)", wait=2); shot("beta-page")
+    settings(); run.reach("Répondre avec :", exact=False, must=False); reach("Voix modifiée (bêta)", wait=2); shot("beta-page")
     tap("Télécharger les voix", wait=2); shot("beta-fetching")
     for _ in range(40):
         if find("Essayer avec ma voix"):
@@ -260,7 +260,7 @@ def beta():
     print("  voice:", sh("logcat -d -v time | grep -iE 'voicelab|UnsatisfiedLink|libvoicelab' | tail -5").strip()[-700:])
     # In a call. There is no real microphone here: what matters is that every step answers and the line comes back.
     settings("L'aide pour enregistrer et pour l'assistant", must=False) or settings("Shizuku", must=False); tap("Autoriser", exact=True, must=False, wait=3); tap("Allow all the time", must=False, wait=3); shot("beta-shizuku")
-    settings('Décrocher, fenêtre flottante, vibrations, réponses'); reach("Voix modifiée (bêta)", wait=2); tap("Afficher le bouton pendant les appels", wait=1); shot("beta-on")
+    settings(); run.reach("Répondre avec :", exact=False, must=False); reach("Voix modifiée (bêta)", wait=2); tap("Afficher le bouton pendant les appels", wait=1); shot("beta-on")
     settle(); launch(); back()
     gsm("call 0639981242"); time.sleep(6); slide(must=False)
     if not active():

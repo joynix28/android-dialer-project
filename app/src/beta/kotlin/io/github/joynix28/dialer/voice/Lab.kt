@@ -151,9 +151,11 @@ object Lab {
         val ask = rememberPermissionRequest { ok -> if (ok) test() }
         Page(stringResource(R.string.lab_title), onBack = nav::back) { p ->
             GroupColumn(p) {
-                ShizukuGap(shizuku, R.string.lab_no_shizuku) { nav.open(Dest.SHIZUKU) }
+                // Android only opens the sound of calls from version 13 on. Below, the voices can still be tried.
+                val able = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+                if (!able) Group { InfoRow(stringResource(R.string.lab_old), stringResource(R.string.lab_old_text), R.drawable.ic_info) } else ShizukuGap(shizuku, R.string.lab_no_shizuku) { nav.open(Dest.SHIZUKU) }
                 Group {
-                    if (ready) SwitchRow(stringResource(R.string.lab_button), on, stringResource(R.string.lab_button_text), R.drawable.ic_voice, enabled = shizuku == ShizukuWatch.State.READY || on) { v.switch(it) }
+                    if (ready) SwitchRow(stringResource(R.string.lab_button), on, stringResource(R.string.lab_button_text), R.drawable.ic_voice, enabled = able && (shizuku == ShizukuWatch.State.READY || on)) { v.switch(it) }
                     else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.lab_fetch_text), style = MaterialTheme.typography.bodyLarge)
                         progress?.let { x -> LinearProgressIndicator({ x }, Modifier.fillMaxWidth()) }

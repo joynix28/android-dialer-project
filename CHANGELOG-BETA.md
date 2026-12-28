@@ -1,5 +1,12 @@
 # Versions de la bêta / Beta versions
 
+## 1.6.0-beta1
+
+À installer par-dessus la bêta 3 / Installs over beta 3.
+
+- Tout ce qu'il y a dans la 1.5.0, donc Android 9 et plus récents. La voix modifiée dans un appel demande toujours Android 13 et Shizuku ; avant, on peut essayer les voix sur soi.
+- Everything in 1.5.0, so Android 9 and later. Changing the voice in a call still needs Android 13 and Shizuku; before that, the voices can be tried on yourself.
+
 ## 1.5.0-beta3
 
 À installer par-dessus la beta2 / Installs over beta2.

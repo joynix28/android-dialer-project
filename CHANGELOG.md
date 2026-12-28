@@ -1,5 +1,14 @@
 # Versions
 
+## 1.5.0
+
+À installer par-dessus la version précédente, sans rien perdre / Installs over the previous version and keeps everything.
+
+- **Android 9 et plus récents** (Android 10 avant). Les téléphones anciens ont une version simple et légère de l'affichage, les récents gardent tout le verre liquide. Une seule APK pour tous les processeurs.
+- Le projet s'appelle Yet Another Dialer (YAD). L'appli reste « Téléphone ».
+- **Android 9 and later** (it was 10). Older phones get a plain, light display, recent ones keep all the liquid glass. One APK for every processor.
+- The project is called Yet Another Dialer (YAD). The app stays "Phone".
+
 ## 1.4.2
 
 À installer par-dessus la 1.4.1 ou la 1.3.0, sans rien perdre / Installs over 1.4.1 or 1.3.0 and keeps everything.

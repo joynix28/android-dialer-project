@@ -41,4 +41,6 @@
     <string name="lab_no_way">No method left: this phone lets no other voice in, or none without the true one.</string>
     <string name="lab_report">Copy the report</string>
     <string name="lab_report_text">What was tried and what answered. No number, no name.</string>
+    <string name="lab_old">Not in calls on this phone</string>
+    <string name="lab_old_text">Android opens the sound of calls from version 13 on. You can still try the voices here.</string>
 </resources>

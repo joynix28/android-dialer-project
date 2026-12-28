@@ -35,7 +35,7 @@ abstract class ToggleTile(private val title: Int) : TileService() {
         t.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         t.label = getString(title)
         val state = getString(if (on) R.string.on else R.string.off)
-        t.subtitle = state
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) t.subtitle = state
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t.stateDescription = state
         t.updateTile()
     }
@@ -87,7 +87,7 @@ class ShizukuTile : TileService() {
         val t = qsTile ?: return
         t.state = if (state == ShizukuWatch.State.READY) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         t.label = getString(R.string.shizuku)
-        t.subtitle = getString(state.brief)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) t.subtitle = getString(state.brief)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t.stateDescription = getString(state.text)
         t.updateTile()
     }
