@@ -20,12 +20,14 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Graph.scope.launch(Dispatchers.IO) {
             try {
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updates.replaced(context)
                 Reminders.restore(context)
                 ListUpdateJob.schedule(context)
                 Graph.recorder.warmUp()
                 ShizukuWatch.schedule(context)
                 ShizukuWatch.soon(context, if (intent.action == Intent.ACTION_BOOT_COMPLETED) 4 else 1)
                 DeadMode.refresh(context)
+                RootIcon.again(context)
             } finally {
                 pending.finish()
             }

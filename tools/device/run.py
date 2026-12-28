@@ -482,7 +482,7 @@ def outgoing():
 
 
 def icons():
-    """The icon of the app: another logo in another colour, then one of the user's own beside it."""
+    """The icon of the app: another logo in another colour, then one of the user's own beside it, then in its place as root."""
     def page():
         settings("Personnaliser"); time.sleep(1)
         for _ in range(4):
@@ -493,30 +493,71 @@ def icons():
             problems.append("personalisation: « Icône » not found"); return False
         sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.5); return True
 
-    def open_ones():
-        said = sh(f"dumpsys package {PKG}"); on = said[said.find("enabledComponents:"):]
-        return re.findall(r"dialer\.(Icon\w+)", on[:on.find("Permission") if "Permission" in on else 3000])
+    def starts():
+        return sh(f"cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}").strip().split("\n")[-1]
+
+    def drawer(name):
+        sh("input keyevent 3"); time.sleep(2); sh("input swipe 540 1700 540 400 250"); time.sleep(3); shot(name); sh("input keyevent 3"); time.sleep(1)
 
     if not page(): return
-    shot("icon-page"); tap("Combiné", exact=True); shot("icon-handset")
-    tap("Bleu", exact=True) ; shot("icon-blue"); tap("Utiliser cette icône", exact=True, wait=4); shot("icon-used")
-    print("  entry points touched:", open_ones()); print("  starts:", sh(f"cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}").strip()[-80:])
-    if "IconHandsetBlue" not in sh(f"cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}"):
-        problems.append("the icon chosen is not the one that opens the app")
-    sh("input keyevent 3"); time.sleep(2); sh("input swipe 540 1700 540 400 250"); time.sleep(3); shot("icon-drawer"); sh("input keyevent 3"); time.sleep(1)
-    # A picture of ours, as if it came from the gallery.
-    adb("push", f"{HERE}/photos/ines.jpg", "/sdcard/Pictures/logo.jpg"); sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/logo.jpg"); sh("content call --uri content://media/ --method scan_volume --arg external_primary"); time.sleep(3)
+    shot("icon-page"); tap("Combiné", exact=True); tap("Bleu", exact=True); shot("icon-blue"); tap("Utiliser cette icône", exact=True, wait=4); shot("icon-used"); print("  starts:", starts())
+    if "IconHandsetBlue" not in starts():
+        problems.append("the icon chosen is not the one that opens the app: " + starts())
+    drawer("icon-drawer")
     if not page(): return
-    tap("Votre couleur", exact=True, wait=2); shot("icon-own-colour"); tap("Enregistrer", exact=True, wait=1.5); shot("icon-own-colour-2")
-    tap("Ajouter à l'écran d'accueil", exact=True, wait=3); shot("icon-question")
-    tap("Add to home screen", must=False, tries=2, wait=3) or tap("Ajouter", must=False, tries=1, wait=3); sh("input keyevent 3"); time.sleep(3); shot("icon-home")
-    print("  pinned:", len(re.findall(r"id=own_icon", sh("dumpsys shortcut"))))
-    if not page(): return
-    tap("Mon image", exact=True, wait=2); shot("icon-sheet"); tap("Galerie", must=False, wait=4) or tap("Choisir", must=False, wait=4); shot("icon-gallery")
-    n = [x for x in tree() if "photo" in (x.get("content-desc", "") + x.get("resource-id", "")).lower() and x.get("clickable") == "true"]
-    if n:
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n[0].get("bounds"))); sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}"); time.sleep(4); shot("icon-crop"); tap("Enregistrer", exact=True, must=False, wait=3)
-    shot("icon-picture"); tap("Ajouter à l'écran d'accueil", exact=True, must=False, wait=3); shot("icon-picture-sent"); sh("input keyevent 3"); time.sleep(3); shot("icon-home-2")
+    tap("Atelier d'icônes", wait=3); shot("studio-ideas"); tap("fusée", must=False, tries=1); tap("rocket", exact=True, must=False, tries=1, wait=2); shot("studio-rocket")
+    tap("Symboles", exact=True, wait=3); shot("studio-symbols"); tap("Chat, étoile", wait=1.5); sh("input text etoile"); time.sleep(2); shot("studio-search")
+    tap("star", exact=True, wait=1.5); sh("input keyevent 4"); time.sleep(1); shot("studio-star")
+    tap("Emoji", exact=True, wait=2); shot("studio-emoji"); tap("🦊", exact=True, wait=2); shot("studio-fox")
+    tap("Couleurs", exact=True, wait=2); shot("studio-colours"); reach("Couleur du haut", wait=2); shot("studio-colour"); tap("Enregistrer", exact=True, wait=1.5)
+    reach("Rayures", wait=1.5); shot("studio-stripes"); sh("input swipe 540 1700 540 500 400"); time.sleep(1); shot("studio-end")
+    tap("Ajouter à l'écran d'accueil", exact=True, wait=4); shot("icon-question")
+    tap("Add to home screen", must=False, tries=2, wait=3) or tap("Ajouter automatiquement", must=False, tries=1, wait=3); sh("input keyevent 3"); time.sleep(3); shot("icon-home")
+    n = len(re.findall(r"id=own_icon", sh("dumpsys shortcut"))); print("  pinned:", n)
+    if not n: problems.append("the icon of one's own was not placed")
+    launch(); page(); tap("Atelier d'icônes", wait=3); tap("Au hasard", must=False, wait=2); shot("studio-random"); tap("Ajouter à l'écran d'accueil", exact=True, wait=3); shot("studio-changed"); sh("input keyevent 3"); time.sleep(3); shot("icon-home-2")
+    # In the place of the icon of the app. This machine's su does not serve apps: the app draws and asks, then the same words are said as root.
+    launch(); page(); tap("Atelier d'icônes", wait=3); tap("Couleurs", exact=True, wait=2); reach("Remplacer la vraie icône", exact=False, wait=5, must=False); shot("icon-root-asked")
+    text = open(f"{HERE}/../../app/src/main/kotlin/io/github/joynix28/dialer/system/RootIcon.kt").read()
+    words = [w for w in re.findall(r'"((?:cp|chmod|chcon|cmd|rm|echo) [^"]*)"', text)]
+    line = " && ".join(words).replace("$TEMP", "/data/local/tmp/yad_own_icon.png").replace("$picture", f"/data/user/0/{PKG}/files/official_icon.png").replace("$pkg", PKG).replace("$user", "0")
+    said = sh(line + " 2>&1").strip(); print("  as root:", said); print("  overlay:", sh("cmd overlay list | grep own_icon").strip())
+    if "in-place" not in said: problems.append("the overlay was refused: " + said[-300:])
+    sh(f"pm enable {PKG}/io.github.joynix28.dialer.IconOwn; pm disable {PKG}/io.github.joynix28.dialer.IconHandsetBlue"); time.sleep(4); print("  starts:", starts()); drawer("icon-drawer-root")
+    sh(f"pm enable {PKG}/io.github.joynix28.dialer.IconHandsetBlue; pm disable {PKG}/io.github.joynix28.dialer.IconOwn")
+
+
+def update():
+    """An older version, built from the same code, finds the published one, fetches it and puts it in its own place, with everything it held."""
+    old = os.path.join(os.path.dirname(APK), "telephone-old.apk")
+    if not os.path.exists(old):
+        problems.append("no older version to start from"); return
+    print(adb("uninstall", PKG).strip(), adb("push", old, "/data/local/tmp/old.apk").strip()[-60:]); print(" ", sh("pm install -r -g /data/local/tmp/old.apk", timeout=240).strip())
+    version = lambda: re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}"))[1]
+    print("  before:", version()); sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR; cmd role add-role-holder --user 0 android.app.role.DIALER {PKG}; logcat -c")
+    launch()
+    for _ in range(8):
+        if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
+            break
+    tap("Démarrer", must=False)
+    settings("Mises à jour", wait=6); shot("update-page"); see("est disponible")
+    tap("Autoriser les mises à jour", wait=3, must=False); shot("update-allow"); sh(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow"); launch()
+    settings("Mises à jour", wait=3); reach("Chaque jour", wait=2); shot("update-mode"); tap("Installer toute seule", exact=True, wait=2, must=False); shot("update-mode-2")
+    kept = sh(f"cat /data/data/{PKG}/shared_prefs/*.xml | sort | md5sum; ls /data/data/{PKG}/shared_prefs /data/data/{PKG}/files /data/data/{PKG}/databases"); print("  holds:", kept.replace("\n", " ")[:600])
+    chosen = sh(f"grep -rh update_mode /data/data/{PKG}/shared_prefs/").strip(); print("  chosen:", chosen[-120:])
+    settings("Mises à jour", wait=3); tap("Mettre à jour (", wait=3); shot("update-fetching")
+    was = version(); now = was
+    for i in range(80):
+        time.sleep(2); now = version()
+        if now != was: break
+        if i in (6, 20, 40): shot("update-wait")
+        tap("Update", exact=True, must=False, tries=1, wait=1) if not front() else None
+    print("  after:", now); time.sleep(6); shot("update-after")
+    print("  journal:", " | ".join(l for l in sh(f"cat /data/data/{PKG}/files/journal.txt").splitlines() if "update" in l)[-600:])
+    if now == was: problems.append("still " + was)
+    again = sh(f"grep -rh update_mode /data/data/{PKG}/shared_prefs/").strip()
+    if chosen != again or not chosen: problems.append(f"the settings changed: {chosen!r} then {again!r}")
+    sh("cmd statusbar expand-notifications"); time.sleep(2); shot("update-notice"); sh("cmd statusbar collapse"); launch(); shot("update-opened")
 
 
 def looks():

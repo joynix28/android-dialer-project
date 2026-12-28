@@ -96,6 +96,16 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
 
+      # What the test of the updates starts from.
+      - name: Build an older version
+        if: github.event_name != 'pull_request' && contains(github.event.head_commit.message, '[maj]')
+        run: |
+          set -euo pipefail
+          out=app/build/outputs/apk/release/app-release.apk
+          mkdir -p dist; cp "$out" now.apk
+          ./gradlew :app:assembleRelease -PtrialVersion=1.0.0
+          mv "$out" dist/telephone-old.apk; mv now.apk "$out"
+
       # The beta has its own identity and its own releases. Built only when its version is new, and
       # never in the way of the other one.
       - name: Build the beta

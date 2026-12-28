@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only thing of this app that the system may replace: the picture of the icon, asked for by the app itself on a rooted phone. -->
+<resources>
+    <overlayable name="OwnIcon">
+        <policy type="public">
+            <item type="drawable" name="launcher_own" />
+        </policy>
+    </overlayable>
+</resources>

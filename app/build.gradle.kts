@@ -27,6 +27,8 @@ android {
         // 1.7.0 is 10700: written here, not given by the CI, so that anybody building this version gets the same.
         versionCode = 10700
         versionName = "1.7.0"
+        // An older one out of the same code, for the test of the updates.
+        (findProperty("trialVersion") as String?)?.let { versionName = it; versionCode = 10000 }
     }
 
     signingConfigs {

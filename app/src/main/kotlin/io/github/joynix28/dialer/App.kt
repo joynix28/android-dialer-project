@@ -69,6 +69,7 @@ class App : Application() {
             Shortcuts.publish(this@App)
             if (Graph.settings.deadMode.value) DeadMode.refresh(this@App)
             runCatching { RecordingCleanup.run(this@App) }
+            runCatching { io.github.joynix28.dialer.system.Updates.daily(this@App) }
             merge(Graph.db.summaries, Graph.db.filtered).drop(2).collectLatest { delay(400); Widgets.refresh(this@App) }
         }
     }

@@ -3,7 +3,8 @@
 """Writes the app icons that can be chosen: every logo in every colour, and their entry points in the manifest.
 
 Android only lets an app show icons that were in it from the start, hence so many files. Drawn for this app;
-the handset is from Material Symbols (Apache 2.0). With --preview <file.svg>, also draws them all on one sheet.
+the handset is from Material Symbols (Apache 2.0),
+the six last logos from Phosphor Icons (MIT), taken from the symbols the app holds. With --preview <file.svg>, also draws them all on one sheet.
 """
 import math, os, re, sys
 
@@ -44,6 +45,13 @@ LOGOS = {
     "keypad": "".join(circle(54 + 14.5 * c, 54 + 14.5 * r, 5) for r in (-1, 0, 1) for c in (-1, 0, 1)),
     "dial": circle(54, 54, 25) + "".join(circle(54 + 16.5 * math.cos(math.radians(a)), 54 + 16.5 * math.sin(math.radians(a)), 3.7) for a in range(-150, 151, 33)) + circle(54, 54, 7),
 }
+# From the library of symbols, 256 units wide.
+ENDS = ("</activity-alias>\n", 'android:targetActivity=".ui.MainActivity" />\n')
+SYMBOLS = {"heart": "heart", "star": "star", "cat": "cat", "ghost": "ghost", "rocket": "rocket", "crown": "crown"}
+for line in open(os.path.join(RES, "../assets/symbols.txt")):
+    name, _, _, path = line.rstrip("\n").split("|")
+    if name in SYMBOLS: LOGOS[name] = (path, 44 / 256)
+LOGOS = {k: LOGOS[k] for k in ["disc", "handset", "waves", "bubble", "keypad", "dial", *SYMBOLS]}
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<!-- SPDX-License-Identifier: GPL-3.0-or-later. Written by tools/icons/launcher.py -->\n'
 VECTOR = '<vector xmlns:android="http://schemas.android.com/apk/res/android"%s\n    android:width="108dp"\n    android:height="108dp"\n    android:viewportWidth="108"\n    android:viewportHeight="108">\n%s</vector>\n'
 
@@ -61,7 +69,9 @@ def main():
               f'android:startColor="{a}" android:endColor="{b}" />\n        </aapt:attr>\n    </path>\n' + rings))
     for l, d in LOGOS.items():
         for ink, end in (("#FFFFFF", ""), (INK, "_ink")):
-            write(f"drawable/launcher_logo_{l}{end}.xml", VECTOR % ("", f'    <path android:fillColor="{ink}" android:fillType="evenOdd" android:pathData="{d}" />\n'))
+            if isinstance(d, str): body = f'    <path android:fillColor="{ink}" android:fillType="evenOdd" android:pathData="{d}" />\n'
+            else: body = f'    <group android:scaleX="{d[1]:.5f}" android:scaleY="{d[1]:.5f}" android:translateX="{54 - 128 * d[1]:.2f}" android:translateY="{54 - 128 * d[1]:.2f}">\n        <path android:fillColor="{ink}" android:pathData="{d[0]}" />\n    </group>\n'
+            write(f"drawable/launcher_logo_{l}{end}.xml", VECTOR % ("", body))
     out = []
     for l in LOGOS:
         for c in COLOURS:
@@ -86,9 +96,28 @@ def main():
             </intent-filter>
         </activity-alias>
 ''')
+    # The picture of the user, which only a rooted phone can put there, see system/RootIcon.kt.
+    out.append('''        <activity-alias
+            android:name="io.github.joynix28.dialer.IconOwn"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_own"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Opens nothing. Switched on and off so that the home screen reads the icons again. -->
+        <activity-alias
+            android:name="io.github.joynix28.dialer.IconNudge"
+            android:enabled="false"
+            android:exported="false"
+            android:targetActivity=".ui.MainActivity" />
+''')
     m = open(MANIFEST).read()
-    first, last = m.index("        <activity-alias"), m.rindex("</activity-alias>\n") + len("</activity-alias>\n")
-    between = re.sub(r"        <activity-alias.*?</activity-alias>\n", "", m[first:last], flags=re.S).strip()
+    first, last = m.index("        <activity-alias"), max(m.rindex(e) + len(e) for e in ENDS if e in m)
+    between = re.sub(r"        (<!-- Opens nothing.*? -->\s*)?<activity-alias[^>]*?(/>|>.*?</activity-alias>)\n", "", m[first:last], flags=re.S).strip()
     assert not between, between[:200]
     open(MANIFEST, "w").write(m[:first] + "".join(out) + m[last:])
     print(len(out), "icons")
@@ -98,7 +127,8 @@ def main():
             for x, (c, (a, b)) in enumerate(COLOURS.items()):
                 s.append(f'<defs><linearGradient id="g{c}" x1="0.2" y1="0.1" x2="0.8" y2="0.9"><stop stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs>'
                          f'<svg x="{x * 80 + 4}" y="{y * 80 + 4}" width="72" height="72" viewBox="18 18 72 72"><rect x="18" y="18" width="72" height="72" rx="18" fill="url(#g{c})"/>'
-                         f'<path fill-rule="evenodd" fill="{INK if c == "snow" else "#fff"}" d="{d}"/></svg>')
+                         + (f'<path fill-rule="evenodd" fill="{INK if c == "snow" else "#fff"}" d="{d}"/></svg>' if isinstance(d, str) else
+                            f'<path fill="{INK if c == "snow" else "#fff"}" transform="translate({54 - 128 * d[1]},{54 - 128 * d[1]}) scale({d[1]})" d="{d[0]}"/></svg>'))
         open(sys.argv[sys.argv.index("--preview") + 1], "w").write("".join(s) + "</svg>")
 
 

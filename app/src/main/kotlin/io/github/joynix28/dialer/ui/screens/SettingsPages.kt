@@ -227,6 +227,7 @@ fun AboutPage(nav: Navigator) {
         GroupColumn(p) {
             Group {
                 InfoRow(stringResource(R.string.app_name), stringResource(R.string.version_n, BuildConfig.VERSION_NAME), R.drawable.ic_call)
+                NavRow(stringResource(R.string.updates), stringResource(R.string.updates_text), R.drawable.ic_download) { nav.open(Dest.UPDATES) }
                 // Attribution required by the additional term in NOTICE: forks must keep this line.
                 NavRow(stringResource(R.string.created_by), "github.com/joynix28", R.drawable.ic_favorite) { web("https://github.com/joynix28") }
                 NavRow(stringResource(R.string.source_code), PROJECT_URL.removePrefix("https://"), R.drawable.ic_code) { web(PROJECT_URL) }

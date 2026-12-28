@@ -9,6 +9,7 @@ import android.content.ComponentName
 import android.content.Context
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.recording.RecordingCleanup
+import io.github.joynix28.dialer.system.Updates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -20,6 +21,7 @@ class ListUpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         job = Graph.scope.launch(Dispatchers.IO) {
             val retry = !runCatching { Sources.refresh() }.getOrDefault(false)
+            runCatching { Updates.daily(applicationContext) }
             runCatching { RecordingCleanup.run(applicationContext) }
             jobFinished(params, retry)
         }

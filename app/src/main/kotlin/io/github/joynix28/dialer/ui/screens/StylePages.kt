@@ -100,7 +100,6 @@ import io.github.joynix28.dialer.core.StartTab
 import io.github.joynix28.dialer.core.ThemeMode
 import io.github.joynix28.dialer.system.CallPicture
 import io.github.joynix28.dialer.system.Launcher
-import io.github.joynix28.dialer.system.OwnIcon
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.call.CallPreview
@@ -148,7 +147,7 @@ fun LookPage(nav: Navigator) {
     val c = MaterialTheme.colorScheme
     Page(stringResource(R.string.set_look), onBack = nav::back, large = false) { p ->
         Column(Modifier.fillMaxSize().padding(top = p.calculateTopPadding())) {
-            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(208.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(26.dp)).clearAndSetSemantics { }) {
+            if (part != Part.ICON) Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(208.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(26.dp)).clearAndSetSemantics { }) {
                 when (part) { Part.CALL -> CallPreview(); Part.KEYS -> Keys(); else -> HomePreview() }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,7 +171,7 @@ fun LookPage(nav: Navigator) {
                         Part.LISTS -> Lists()
                         Part.KEYS -> KeysPart(nav)
                         Part.CALL -> CallPart(nav)
-                        Part.ICON -> IconPart()
+                        Part.ICON -> IconPart(nav)
                     }
                 }
             }
@@ -387,12 +386,14 @@ private fun Accents() {
 private val rainbow = Brush.sweepGradient(listOf(0xFFE5484D, 0xFFE2A21D, 0xFF3FA34D, 0xFF1D8FE0, 0xFF7A52E0, 0xFFD63E9C, 0xFFE5484D).map { Color(it) })
 
 @Composable
-private fun ColourDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+internal fun ColourDialog(initial: Int, onDismiss: () -> Unit, darkest: Float = 0.35f, onPick: (Int) -> Unit) {
     val first = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
     var hue by remember { mutableFloatStateOf(first[0]) }
     var full by remember { mutableFloatStateOf(first[1]) }
-    var bright by remember { mutableFloatStateOf(first[2].coerceIn(0.35f, 1f)) }
+    var bright by remember { mutableFloatStateOf(first[2].coerceIn(darkest, 1f)) }
     val argb = android.graphics.Color.HSVToColor(floatArrayOf(hue, full, bright))
+    // What is being typed; the sliders write it otherwise.
+    var typed by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(stringResource(R.string.accent_own)) },
         text = {
@@ -402,13 +403,20 @@ private fun ColourDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> U
                     Text(stringResource(label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                     Box(contentAlignment = Alignment.Center) {
                         Box(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape).background(Brush.horizontalGradient(colours)))
-                        Slider(value, onChange, valueRange = range, colors = androidx.compose.material3.SliderDefaults.colors(activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent, thumbColor = Color(argb)))
+                        Slider(value, { typed = null; onChange(it) }, valueRange = range, colors = androidx.compose.material3.SliderDefaults.colors(activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent, thumbColor = Color(argb)))
                     }
                 }
                 fun at(h: Float, s: Float, v: Float) = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
                 bar(R.string.colour_hue, hue, 0f..359f, (0..6).map { at(it * 60f % 360f, 0.8f, 0.9f) }) { hue = it }
                 bar(R.string.colour_strength, full, 0f..1f, listOf(at(hue, 0f, bright), at(hue, 1f, bright))) { full = it }
-                bar(R.string.colour_light, bright, 0.35f..1f, listOf(at(hue, full, 0.35f), at(hue, full, 1f))) { bright = it }
+                bar(R.string.colour_light, bright, darkest..1f, listOf(at(hue, full, darkest), at(hue, full, 1f))) { bright = it }
+                androidx.compose.material3.OutlinedTextField(
+                    typed ?: "#%06X".format(java.util.Locale.ROOT, argb and 0xFFFFFF), { t ->
+                        val hex = t.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
+                        typed = "#$hex"
+                        if (hex.length == 6) { val v = FloatArray(3).also { android.graphics.Color.colorToHSV(0xFF000000.toInt() or hex.toInt(16), it) }; hue = v[0].coerceAtMost(359f); full = v[1]; bright = v[2].coerceIn(darkest, 1f) }
+                    }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(stringResource(R.string.colour_code)) },
+                )
             }
         },
         confirmButton = { TextButton(onClick = { onDismiss(); onPick(argb) }) { Text(stringResource(R.string.save)) } },
@@ -586,79 +594,51 @@ private fun ColumnScope.CallPart(nav: Navigator) {
     Group { NavRow(stringResource(R.string.set_calls), stringResource(R.string.set_calls_text), R.drawable.ic_call) { nav.open(Dest.SET_CALLS) } }
 }
 
-/** A logo and a colour. The sixty made for it become the icon of the app; a free colour or a picture become an icon beside it, see OwnIcon. */
+/** A logo and a colour: those made for it become the icon of the app. Anything else is made in the studio. */
 @Composable
-private fun ColumnScope.IconPart() {
+private fun ColumnScope.IconPart(nav: Navigator) {
     val ctx = LocalContext.current
     val s = Graph.settings
-    val scope = rememberCoroutineScope()
     val messages = LocalMessages.current
     val nowLogo by s.launcherLogo.flow.collectAsStateWithLifecycle()
     val nowColour by s.launcherIcon.flow.collectAsStateWithLifecycle()
-    val version by s.iconPicture.flow.collectAsStateWithLifecycle()
-    val free by s.iconColour.flow.collectAsStateWithLifecycle()
-    // Null: the user's own.
-    var logo by remember { mutableStateOf<LauncherLogo?>(nowLogo) }
-    var colour by remember { mutableStateOf<LauncherIcon?>(nowColour) }
-    var name by remember { mutableStateOf(s.iconName.value) }
-    var asking by remember { mutableStateOf(false) }
-    var mixing by remember { mutableStateOf(false) }
-    val picture by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, version) { value = withContext(Dispatchers.IO) { OwnIcon.picture(ctx)?.asImageBitmap() } }
+    val official by s.iconOfficial.flow.collectAsStateWithLifecycle()
+    var logo by remember { mutableStateOf(nowLogo) }
+    var colour by remember { mutableStateOf(nowColour) }
 
     @Composable
-    fun art(l: LauncherLogo?, c: LauncherIcon?, side: Dp) = Box(Modifier.size(side).clip(PersonShape(AvatarShape.SQUIRCLE)).background(shine(Color(free))), contentAlignment = Alignment.Center) {
+    fun art(l: LauncherLogo, c: LauncherIcon, side: Dp) = Box(Modifier.size(side).clip(PersonShape(AvatarShape.SQUIRCLE)), contentAlignment = Alignment.Center) {
         // An adaptive icon shows the middle two thirds of its art.
-        if (c != null) Image(painterResource(Launcher.back(c)), null, Modifier.fillMaxSize().scaleArt())
-        val p = picture
-        if (l != null) Image(
-            painterResource(Launcher.logo(l, c == LauncherIcon.SNOW)), null, Modifier.fillMaxSize().scaleArt(),
-            colorFilter = if (c == null && OwnIcon.ink(free)) androidx.compose.ui.graphics.ColorFilter.tint(lerp(Color(free), Color.Black, 0.72f)) else null,
-        ) else if (p != null) Image(p, null, Modifier.fillMaxSize()) else AppIcon(R.drawable.ic_picture, tint = Color.White)
+        Image(painterResource(Launcher.back(c)), null, Modifier.fillMaxSize().graphicsScale(1.5f))
+        Image(painterResource(Launcher.logo(l, c == LauncherIcon.SNOW)), null, Modifier.fillMaxSize().graphicsScale(1.5f))
     }
 
-    val own = logo == null || colour == null
+    Group { NavRow(stringResource(R.string.icon_studio), stringResource(R.string.icon_studio_text), R.drawable.ic_palette) { nav.open(Dest.ICON_STUDIO) } }
     Group(stringResource(R.string.st_icon)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             art(logo, colour, 84.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    enabled = if (own) logo != null || picture != null else logo != nowLogo || colour != nowColour, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    onClick = {
-                        val l = logo; val c = colour
-                        if (l != null && c != null) { if (Launcher.set(ctx, l, c)) messages.show(ctx.getString(R.string.icon_changed)) }
-                        else scope.launch {
-                            s.iconName.value = name.trim()
-                            val done = withContext(Dispatchers.IO) { OwnIcon.place(ctx, l, if (c == null) free else Launcher.tint(c), name.trim()) }
-                            messages.show(ctx.getString(when (done) { OwnIcon.Done.ASKED -> R.string.icon_own_asked; OwnIcon.Done.CHANGED -> R.string.icon_own_changed; OwnIcon.Done.IMPOSSIBLE -> R.string.icon_own_no }))
-                        }
-                    },
-                ) { Text(stringResource(if (own) R.string.icon_own_add else R.string.icon_use), textAlign = TextAlign.Center) }
-            }
+            Button(
+                enabled = official || logo != nowLogo || colour != nowColour, modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                onClick = { if (Launcher.set(ctx, logo, colour)) messages.show(ctx.getString(R.string.icon_changed)) },
+            ) { Text(stringResource(R.string.icon_use), textAlign = TextAlign.Center) }
         }
-        if (own) androidx.compose.material3.OutlinedTextField(
-            name, { name = it.take(24) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, label = { Text(stringResource(R.string.icon_own_name)) }, placeholder = { Text(stringResource(R.string.app_name)) },
-        )
-        Text(stringResource(if (own) R.string.icon_own_text else R.string.icon_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp))
+        Text(stringResource(R.string.icon_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
     }
     Group(stringResource(R.string.icon_logo)) {
-        Pictures<LauncherLogo?>(
-            listOf(null to R.string.scene_picture, LauncherLogo.DISC to R.string.logo_disc, LauncherLogo.HANDSET to R.string.logo_handset, LauncherLogo.WAVES to R.string.logo_waves, LauncherLogo.BUBBLE to R.string.logo_bubble, LauncherLogo.KEYPAD to R.string.keypad, LauncherLogo.DIAL to R.string.logo_dial),
-            logo, { l -> if (l == null && (picture == null || logo == null)) asking = true; if (l != null || picture != null) logo = l }, 84.dp,
+        Pictures(
+            listOf(LauncherLogo.DISC to R.string.logo_disc, LauncherLogo.HANDSET to R.string.logo_handset, LauncherLogo.WAVES to R.string.logo_waves, LauncherLogo.BUBBLE to R.string.logo_bubble, LauncherLogo.KEYPAD to R.string.keypad, LauncherLogo.DIAL to R.string.logo_dial,
+                LauncherLogo.HEART to R.string.logo_heart, LauncherLogo.STAR to R.string.logo_star, LauncherLogo.CAT to R.string.logo_cat, LauncherLogo.GHOST to R.string.logo_ghost, LauncherLogo.ROCKET to R.string.logo_rocket, LauncherLogo.CROWN to R.string.logo_crown),
+            logo, { logo = it }, 84.dp,
         ) { l -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { art(l, colour, 66.dp) } }
-        if (picture != null) NavRow(stringResource(R.string.icon_picture_change), null, R.drawable.ic_picture, chevron = false) { asking = true }
     }
     Group(stringResource(R.string.icon_colour)) {
-        Pictures<LauncherIcon?>(
-            listOf(null to R.string.accent_own, LauncherIcon.GREEN to R.string.accent_green, LauncherIcon.BLUE to R.string.accent_blue, LauncherIcon.TEAL to R.string.ps_ocean, LauncherIcon.VIOLET to R.string.accent_violet, LauncherIcon.PINK to R.string.accent_pink,
+        Pictures(
+            listOf(LauncherIcon.GREEN to R.string.accent_green, LauncherIcon.BLUE to R.string.accent_blue, LauncherIcon.TEAL to R.string.ps_ocean, LauncherIcon.VIOLET to R.string.accent_violet, LauncherIcon.PINK to R.string.accent_pink,
                 LauncherIcon.RED to R.string.accent_red, LauncherIcon.SUNSET to R.string.ps_sunset, LauncherIcon.GOLD to R.string.accent_gold, LauncherIcon.NIGHT to R.string.ps_night, LauncherIcon.SNOW to R.string.icon_snow),
-            colour, { c -> if (c == null) mixing = true; colour = c }, 84.dp,
-        ) { c -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { art(logo ?: LauncherLogo.DISC, c, 66.dp) } }
+            colour, { colour = it }, 84.dp,
+        ) { c -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { art(logo, c, 66.dp) } }
     }
-    if (mixing) ColourDialog(free, { mixing = false }) { s.iconColour.value = it }
-    if (asking) PhotoSheet(false, { asking = false }, clear = true) { png -> if (png != null) scope.launch { if (withContext(Dispatchers.IO) { OwnIcon.save(ctx, png) }) logo = null else messages.show(ctx.getString(R.string.save_failed)) } }
 }
-
-private fun Modifier.scaleArt() = this.then(Modifier.graphicsScale(1.5f))
 
 // --- Choosing
 
@@ -670,7 +650,7 @@ private fun <T> Segs(setting: Setting<T>, vararg options: Pair<T, Int>) {
 
 /** Choices one has to see: a line of small pictures with their names. */
 @Composable
-private fun <T> Pictures(options: List<Pair<T, Int>>, value: T, onPick: (T) -> Unit, height: Dp, picture: @Composable (T) -> Unit) {
+internal fun <T> Pictures(options: List<Pair<T, Int>>, value: T, onPick: (T) -> Unit, height: Dp, picture: @Composable (T) -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (v, label) ->

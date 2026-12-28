@@ -90,8 +90,10 @@ enum class Louder { OFF, LITTLE, MORE }
 enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE }
 enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
 /** Names are those of the entry points in the manifest, see tools/icons/launcher.py. */
+/** What is done each day about new versions. */
+enum class UpdateMode { TELL, SELF, OFF }
 enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW, PINK, TEAL, GOLD, RED }
-enum class LauncherLogo { DISC, HANDSET, WAVES, BUBBLE, KEYPAD, DIAL }
+enum class LauncherLogo { DISC, HANDSET, WAVES, BUBBLE, KEYPAD, DIAL, HEART, STAR, CAT, GHOST, ROCKET, CROWN }
 
 enum class AiProvider { NONE, GEMINI, GROQ, MISTRAL, CLOUDFLARE }
 /** Calls the assistant takes without being asked. */
@@ -150,7 +152,14 @@ class Settings(context: Context) {
     val launcherLogo = enum("launcher_logo", LauncherLogo.DISC)
     /** The icon made by the user: the version of the picture, 0 for none; the colour; what stands under it. */
     val iconPicture = int("icon_picture", 0)
-    val iconColour = int("icon_colour", 0xFF6A3AD0.toInt())
+    val updateMode = enum("update_mode", UpdateMode.TELL)
+    /** When the list of versions was last read, and the version last told. */
+    val updateLooked = text("update_looked", "")
+    val updateTold = text("update_told", "")
+    /** What the user made in the studio, see system/OwnIcon.kt. */
+    val iconDesign = text("icon_design", "")
+    /** It took the place of the icon of the app itself: rooted phones only. */
+    val iconOfficial = bool("icon_official", false)
     val iconName = text("icon_name", "")
     val widgetLook = enum("widget_look", WidgetLook.AUTO)
     /** Percent. */

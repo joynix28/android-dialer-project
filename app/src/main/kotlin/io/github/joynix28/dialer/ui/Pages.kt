@@ -16,6 +16,7 @@ import io.github.joynix28.dialer.ui.screens.EditContactPage
 import io.github.joynix28.dialer.ui.screens.FilteredPage
 import io.github.joynix28.dialer.ui.screens.HealthPage
 import io.github.joynix28.dialer.ui.screens.HistoryPage
+import io.github.joynix28.dialer.ui.screens.IconStudio
 import io.github.joynix28.dialer.ui.screens.KeypadSettingsPage
 import io.github.joynix28.dialer.ui.screens.ListsPage
 import io.github.joynix28.dialer.ui.screens.LookPage
@@ -34,6 +35,7 @@ import io.github.joynix28.dialer.ui.screens.SummaryPage
 import io.github.joynix28.dialer.ui.screens.TestsPage
 import io.github.joynix28.dialer.ui.screens.TransferPage
 import io.github.joynix28.dialer.ui.screens.TwinsPage
+import io.github.joynix28.dialer.ui.screens.UpdatePage
 import io.github.joynix28.dialer.ui.screens.WidgetsPage
 
 @Composable
@@ -68,6 +70,8 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.SUMMARY -> SummaryPage(route.arg, nav)
     Dest.TESTS -> TestsPage(nav)
     Dest.DEAD -> DeadPage(nav)
+    Dest.UPDATES -> UpdatePage(nav)
+    Dest.ICON_STUDIO -> IconStudio(nav)
     Dest.WIDGETS -> WidgetsPage(nav)
     Dest.TWINS -> TwinsPage(nav)
     Dest.SHIZUKU -> ShizukuPage(nav)

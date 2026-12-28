@@ -50,6 +50,7 @@ object Notices {
     private const val ID_ASSISTANT = 7
     const val ID_WORKING = 8
     private const val ID_DEAD = 9
+    private const val ID_UPDATE = 10
     private const val ID_SUMMARY = 0x20000
     private const val ID_REMINDER = 0x10000
 
@@ -161,6 +162,18 @@ object Notices {
         if (until != null) b.setTimeoutAfter((until - System.currentTimeMillis()).coerceAtLeast(1))
         show(ctx, ID_DEAD, b)
     }
+
+    fun update(ctx: Context, version: String) = show(
+        ctx, ID_UPDATE,
+        NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_download).setContentTitle(ctx.getString(R.string.update_there, version)).setContentText(ctx.getString(R.string.update_touch))
+            .setAutoCancel(true).setContentIntent(open(ctx, 54, MainActivity.TARGET_UPDATES)),
+    )
+
+    fun updated(ctx: Context, version: String) = show(
+        ctx, ID_UPDATE,
+        NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_verified).setContentTitle(ctx.getString(R.string.update_done, version)).setContentText(ctx.getString(R.string.update_keeps))
+            .setAutoCancel(true).setContentIntent(open(ctx, 54, MainActivity.TARGET_UPDATES)),
+    )
 
     fun hideShizuku(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_SHIZUKU)
 

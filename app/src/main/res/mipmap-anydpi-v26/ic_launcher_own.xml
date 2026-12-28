@@ -1,0 +1,5 @@
+<!-- Its background is replaced as a whole by the picture of the user, on rooted phones, see system/RootIcon.kt. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/launcher_own" />
+    <foreground android:drawable="@android:color/transparent" />
+</adaptive-icon>

@@ -59,6 +59,7 @@ import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.Updates
 import io.github.joynix28.dialer.telecom.Placer
 import io.github.joynix28.dialer.telecom.Ringer
 import io.github.joynix28.dialer.ui.Dest
@@ -129,6 +130,7 @@ private val system = listOf(
     Section(Dest.SHIZUKU, R.string.shizuku, R.string.shizuku_short, R.drawable.ic_bolt, Hue.widgets),
     Section(Dest.HEALTH, R.string.health, R.string.health_text, R.drawable.ic_heartbeat, Hue.health),
     Section(Dest.TESTS, R.string.tests, R.string.tests_text, R.drawable.ic_checklist, Hue.tests),
+    Section(Dest.UPDATES, R.string.updates, R.string.updates_text, R.drawable.ic_download, Hue.backup),
     Section(Dest.ABOUT, R.string.about, R.string.about_text, R.drawable.ic_info, Hue.about),
 )
 
@@ -177,6 +179,8 @@ private fun Menu(nav: Navigator) {
     val week = remember(filtered) { filtered.count { it.dateMillis > System.currentTimeMillis() - WEEK_MS } }
     val missing = rememberMissing()
     if (missing.isNotEmpty()) SetupCard(missing.size) { nav.open(Dest.HEALTH) }
+    val update by Updates.state.collectAsStateWithLifecycle()
+    (update as? Updates.State.Found)?.let { u -> Card(R.drawable.ic_download, stringResource(R.string.update_there, u.release.version), stringResource(R.string.update_touch)) { nav.open(Dest.UPDATES) } }
     val sent by s.glassHintSeen.flow.collectAsStateWithLifecycle()
     if (!sent) GlassCard { s.glassHintSeen.value = true }
 
@@ -331,6 +335,8 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto, R.string.assistant_pace, R.string.assistant_beep),
     Dest.DEAD to listOf(R.string.dead_mode, R.string.dead_reply, R.string.dead_tile),
     Dest.WIDGETS to listOf(R.string.widgets, R.string.w_opacity, R.string.w_panel, R.string.w_dialer, R.string.w_person),
+    Dest.UPDATES to listOf(R.string.updates, R.string.update_self, R.string.update_new),
+    Dest.ICON_STUDIO to listOf(R.string.icon_studio, R.string.icon_symbols, R.string.scene_picture),
     Dest.PROTECTION to listOf(R.string.protection, R.string.quiet_hours, R.string.busy_mode),
     Dest.LISTS to listOf(R.string.sources),
     Dest.RULES to listOf(R.string.my_rules, R.string.kw_block),
@@ -384,15 +390,18 @@ fun rememberAiReady(): Boolean {
 }
 
 @Composable
-private fun SetupCard(count: Int, onClick: () -> Unit) {
+private fun SetupCard(count: Int, onClick: () -> Unit) = Card(R.drawable.ic_verified, pluralStringResource(R.plurals.setup_left, count, count), stringResource(R.string.setup_left_text), onClick)
+
+@Composable
+private fun Card(@DrawableRes icon: Int, title: String, text: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.extraLarge, color = c.primaryContainer, contentColor = c.onPrimaryContainer) {
         Row(Modifier.fillMaxWidth().clickableRow(onClick = onClick).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(R.drawable.ic_verified, modifier = Modifier.size(28.dp))
+            AppIcon(icon, modifier = Modifier.size(28.dp))
             HSpace(16.dp)
             Column(Modifier.weight(1f)) {
-                Text(pluralStringResource(R.plurals.setup_left, count, count), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.setup_left_text), style = MaterialTheme.typography.bodyMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(text, style = MaterialTheme.typography.bodyMedium)
             }
             AppIcon(R.drawable.ic_chevron_right)
         }

@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
             TARGET_AI -> ShellRequest.Open(null, Dest.SET_AI)
             TARGET_RECORDING_SET -> ShellRequest.Open(null, Dest.SET_RECORDING)
             TARGET_DEAD -> ShellRequest.Open(null, Dest.DEAD)
+            TARGET_UPDATES -> ShellRequest.Open(null, Dest.UPDATES)
             TARGET_SHIZUKU -> ShellRequest.Open(null, Dest.SHIZUKU)
             TARGET_PROTECTION -> ShellRequest.Open(null, Dest.PROTECTION)
             TARGET_RECORDINGS -> ShellRequest.Open(null, Dest.RECORDINGS)
@@ -150,6 +151,7 @@ class MainActivity : ComponentActivity() {
         const val TARGET_AI = "ai"
         const val TARGET_RECORDING_SET = "recording"
         const val TARGET_DEAD = "dead"
+        const val TARGET_UPDATES = "updates"
         const val TARGET_SHIZUKU = "shizuku"
         const val TARGET_PROTECTION = "protection"
         const val TARGET_RECORDINGS = "recordings"
@@ -158,7 +160,7 @@ class MainActivity : ComponentActivity() {
         private const val TARGET_SUMMARY = "summary"
 
         val keys = kotlinx.coroutines.flow.MutableSharedFlow<Char>(extraBufferCapacity = 32)
-        private val shown = kotlinx.coroutines.flow.MutableStateFlow(false)
+        internal val shown = kotlinx.coroutines.flow.MutableStateFlow(false)
         /** On screen: no floating window is needed, the bar at the top leads back to the call. */
         val visible: kotlinx.coroutines.flow.StateFlow<Boolean> = shown
 
