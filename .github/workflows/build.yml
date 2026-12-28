@@ -298,10 +298,10 @@ jobs:
           gh release upload joynix-phone-latest old-test.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   # Every language: the main pages, a call, and no word left in another language. Asked for with
-  # "[langues]" in the message of a commit: it takes long.
+  # "[langues]" in the message of a commit, or "[langues ar pt]" for some of them: ten minutes each.
   langs:
     needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'main' && contains(github.event.head_commit.message, '[langues]')
+    if: github.event_name != 'pull_request' && github.ref_name == 'main' && contains(github.event.head_commit.message, '[langues')
     runs-on: ubuntu-latest
     timeout-minutes: 100
     continue-on-error: true
@@ -332,6 +332,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
           script: python3 tools/device/langs.py dist/telephone.apk langs-test
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
       - name: Keep the pictures and the log
         if: always()
         env:

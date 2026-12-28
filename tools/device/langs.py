@@ -13,7 +13,8 @@ import run
 from run import OUT, PKG, active, adb, back, gsm, launch, problems, sh, shot, tree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LANGS = sys.argv[3:] or ["en", "es", "de", "it", "pt", "ar", "fr"]
+ASKED = re.findall(r"\[langues ([a-z ]+)\]", os.environ.get("MESSAGE", ""))
+LANGS = sys.argv[3:] or (ASKED[0].split() if ASKED else None) or ["en", "es", "de", "it", "pt", "ar", "fr"]
 ROWS = ["protection", "my_rules", "recordings", "assistant", "set_look", "widgets", "ease", "set_calls", "set_ring", "set_replies", "keypad", "network", "twins", "contacts_io", "set_backup", "shizuku", "health", "tests", "about"]
 
 
@@ -118,6 +119,8 @@ def tour(lang):
     launch() if not active() else None
     look(lang, "in a call"); shot(f"{lang}-call")
     gsm("cancel 0639981240"); time.sleep(4); look(lang, "after the call"); shot(f"{lang}-after")
+    # Said at once: the tour may be cut short.
+    print("\n".join(v for (l, _), v in foreign.items() if l == lang) or "  no word of another language", flush=True)
 
 
 run.prepare()
