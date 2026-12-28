@@ -53,6 +53,7 @@ import io.github.joynix28.dialer.ai.Door
 import io.github.joynix28.dialer.ai.Doors
 import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.core.AiProvider
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Check
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
@@ -61,6 +62,7 @@ import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.WhileSeen
+import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.open
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
@@ -76,6 +78,7 @@ internal fun AiServices() {
     val first by s.aiProvider.flow.collectAsStateWithLifecycle()
     val counts by Graph.keys.counts.collectAsStateWithLifecycle()
     val said by Doors.said.collectAsStateWithLifecycle()
+    val offline = rememberOffline()
     val tried by s.aiTried.flow.collectAsStateWithLifecycle()
     // Resting times run down while the page is open.
     var tick by remember { mutableIntStateOf(0) }
@@ -85,12 +88,12 @@ internal fun AiServices() {
     val used = remember(counts, first) { Doors.services(first).filter { AiClient.count(it, counts) > 0 } }
 
     fun test(d: Door) {
-        if (busy[d] == true) return
+        if (busy[d] == true || Net.missing()) return
         busy[d] = true
         scope.launch { runCatching { Doors.test(d) }; s.aiTried.value = (s.aiTried.value + "$d").distinct(); busy.remove(d) }
     }
     // A key nobody has tried yet: the answer should be there before the question.
-    LaunchedEffect(counts) { Doors.all().forEach { d -> if ("$d" !in s.aiTried.value) test(d) } }
+    LaunchedEffect(counts, offline) { if (!offline) Doors.all().forEach { d -> if ("$d" !in s.aiTried.value) test(d) } }
 
     if (used.isNotEmpty()) Group(stringResource(R.string.ai_services)) {
         used.forEachIndexed { n, p ->
@@ -178,7 +181,7 @@ private fun AddKey(none: Boolean, counts: Map<Keys.Name, Int>, onAdded: (AiProvi
     val whole = typed.isNotBlank() && (p != AiProvider.CLOUDFLARE || account.isNotBlank())
 
     fun save() {
-        if (!whole) return
+        if (!whole || Net.missing()) return
         if (!Graph.settings.aiConsentSeen.value) { consent = true; return }
         val k = Graph.keys
         val r = if (p == AiProvider.CLOUDFLARE) {

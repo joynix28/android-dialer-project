@@ -11,13 +11,14 @@ import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.Contacts
 import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Sims
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.joynix28.dialer.system.Net
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalTime
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Feeds [SpamEngine] with what this phone knows, and applies block/allow requests. */
 class SpamGuard(
@@ -138,16 +139,14 @@ class SpamGuard(
 
     /** Blocking. @param key sent as a bearer token, only to services the user has an account on. */
     fun fetch(url: String, key: String? = null): String {
-        val u = URL(url)
-        if (u.protocol != "https") throw IOException("https")
-        val c = u.openConnection() as HttpURLConnection
-        try {
+        if (URL(url).protocol != "https") throw IOException("https")
+        return Net.use(url) { c ->
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.setRequestProperty("Accept", "text/plain, text/csv, application/json")
             if (key != null) c.setRequestProperty("Authorization", "Bearer $key")
             if (c.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${c.responseCode}")
-            return c.inputStream.bufferedReader().use { r ->
+            c.inputStream.bufferedReader().use { r ->
                 val sb = StringBuilder()
                 val buf = CharArray(16 * 1024)
                 while (true) {
@@ -158,8 +157,6 @@ class SpamGuard(
                 }
                 sb.toString()
             }
-        } finally {
-            c.disconnect()
         }
     }
 

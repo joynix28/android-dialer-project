@@ -310,6 +310,8 @@ class Settings(context: Context) {
     val assistantVoice = enum("assistant_voice", AssistantVoice.KORE)
 
     // --- State that is not worth a backup
+    /** The app talks to nobody, see system/Net.kt. */
+    val noInternet = bool("no_internet", false)
     val onboardingDone = bool("onboarding_done", false)
     val aiConsentSeen = bool("ai_consent_seen", false)
     /** Shizuku worked once on this phone: from then on, its absence is worth a reminder. */
@@ -360,6 +362,8 @@ class Settings(context: Context) {
     private companion object {
         /** Consent and first-run flags must be given again on a new phone. */
         val notExported = setOf(
+            // A backup never opens the door to the internet by itself.
+            "no_internet",
             "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Addresses that only mean something on this phone.
             "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",

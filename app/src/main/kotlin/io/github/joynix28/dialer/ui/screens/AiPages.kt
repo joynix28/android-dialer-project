@@ -57,6 +57,7 @@ import io.github.joynix28.dialer.core.AssistantVoice
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.LocalCaller
@@ -74,12 +75,14 @@ import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.OfflineCard
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.RadioRow
 import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.Tag
 import io.github.joynix28.dialer.ui.components.TextDialog
+import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.copy
@@ -118,22 +121,25 @@ fun AiPage(nav: Navigator) {
     val summaries by Graph.db.summaries.collectAsStateWithLifecycle(emptyList())
     val said by Doors.said.collectAsStateWithLifecycle()
     var legal by remember { mutableStateOf(false) }
-    val ready = AiClient.ready(counts)
+    val offline = rememberOffline()
+    val ready = AiClient.keyed(counts) && !offline
     // One service that answers is enough for everything to work.
     val doors = remember(counts) { Doors.all() }
     val down = ready && doors.all { said[it]?.why != null }
 
     Page(stringResource(R.string.set_ai), onBack = nav::back) { p ->
         GroupColumn(p) {
+            OfflineCard()
             FeatureCard(
                 R.drawable.ic_ai, Hue.ai, stringResource(R.string.ai_auto),
                 when {
+                    offline -> stringResource(R.string.net_stopped_text)
                     !ready -> stringResource(R.string.ai_need_key)
                     down -> said[doors.first()]?.why?.let { why(ctx, it) }.orEmpty()
                     !auto -> stringResource(R.string.ai_auto_text)
                     else -> stringResource(R.string.ai_ready_text)
                 },
-                ready && auto && !down, { s.aiAutoSummary.value = it }, enabled = ready,
+                ready && auto && !down, { if (!Net.missing()) s.aiAutoSummary.value = it }, enabled = ready || offline,
             )
             AiServices()
             Group(stringResource(R.string.ai_uses)) {
@@ -194,7 +200,8 @@ fun AssistantPage(nav: Navigator) {
     var consent by rememberSaveable { mutableStateOf(false) }
     var voice by remember { mutableStateOf<Boolean?>(null) }
     var speaking by remember { mutableStateOf(false) }
-    val ready = AiClient.ready(counts)
+    val offline = rememberOffline()
+    val ready = AiClient.keyed(counts) && !offline
     val proven = provenOn == android.os.Build.FINGERPRINT
     val refused = refusedOn == android.os.Build.FINGERPRINT
     val voiceId by s.assistantVoice.flow.collectAsStateWithLifecycle()
@@ -203,6 +210,7 @@ fun AssistantPage(nav: Navigator) {
 
     Page(stringResource(R.string.assistant), onBack = nav::back) { p ->
         GroupColumn(p) {
+            OfflineCard()
             if (possible) ShizukuGap(shizuku, R.string.gap_assistant) { nav.open(Dest.SHIZUKU) }
             FeatureCard(
                 R.drawable.ic_assistant, Hue.assistant, stringResource(R.string.assistant_on),
@@ -210,16 +218,17 @@ fun AssistantPage(nav: Navigator) {
                     when {
                         !possible -> R.string.assistant_needs_13
                         refused -> R.string.assistant_withdrawn
+                        offline -> R.string.net_stopped_text
                         !ready -> R.string.assistant_needs_ai
                         stopped && on -> R.string.assistant_paused
                         !on -> R.string.assistant_intro
                         else -> R.string.assistant_silent
                     },
                 ),
-                on && ready && !refused && !stopped, { v -> if (v && !s.aiConsentSeen.value) consent = true else s.assistant.value = v }, enabled = possible && ready && !refused && !stopped,
+                on && ready && !refused && !stopped, { v -> if (v && Net.missing()) Unit else if (v && !s.aiConsentSeen.value) consent = true else s.assistant.value = v }, enabled = offline || possible && ready && !refused && !stopped,
             )
             Group(stringResource(R.string.assistant_needs)) {
-                CheckLine(if (ready) Check.YES else Check.NO, stringResource(R.string.ai_your_key), stringResource(if (ready) R.string.ai_key_saved else R.string.assistant_needs_ai), if (ready) null else stringResource(R.string.open)) { nav.open(Dest.SET_AI) }
+                CheckLine(if (ready) Check.YES else Check.NO, stringResource(R.string.ai_your_key), stringResource(if (offline) R.string.net_stopped else if (ready) R.string.ai_key_saved else R.string.assistant_needs_ai), if (ready) null else stringResource(R.string.open)) { nav.open(Dest.SET_AI) }
                 CheckLine(
                     when (shizuku) { null -> Check.WAIT; ShizukuWatch.State.READY -> Check.YES; else -> Check.NO }, stringResource(R.string.shizuku), shizuku?.let { stringResource(it.text) },
                     if (shizuku == null || shizuku == ShizukuWatch.State.READY) null else stringResource(R.string.open),

@@ -44,6 +44,8 @@ internal object Doors {
     fun fine(d: Door) { rota.fine(d); _said.update { it + (d to Said(null, SystemClock.elapsedRealtime())) } }
 
     fun failed(d: Door, e: AiException) {
+        // Says nothing about the key.
+        if (e.kind == AiException.Kind.OFFLINE) return
         rota.trouble(
             d,
             when (e.kind) {

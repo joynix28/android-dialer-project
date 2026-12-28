@@ -55,9 +55,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Setting
-import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.data.FilteredCall
 import io.github.joynix28.dialer.spam.ListUpdateJob
 import io.github.joynix28.dialer.spam.RuleType
@@ -65,6 +65,7 @@ import io.github.joynix28.dialer.spam.Sources
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamPacks
 import io.github.joynix28.dialer.spam.SpamRule
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
@@ -76,26 +77,27 @@ import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconAction
+import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.OfflineCard
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.RowDivider
-import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
-import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.TimeDialog
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.CallColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ProtectionPage(nav: Navigator) {
@@ -305,8 +307,9 @@ fun ListsPage(nav: Navigator) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
     var delete by remember { mutableStateOf<Long?>(null) }
 
-    fun work(block: suspend () -> Int) {
-        if (busy) return
+    /** @param net false for a file already on the phone. */
+    fun work(net: Boolean = true, block: suspend () -> Int) {
+        if (busy || net && Net.missing()) return
         busy = true
         scope.launch {
             val n = runCatching { block() }.getOrNull()
@@ -315,7 +318,7 @@ fun ListsPage(nav: Navigator) {
         }
     }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) work {
+        if (uri != null) work(net = false) {
             val name = withContext(Dispatchers.IO) {
                 ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
             } ?: "liste"
@@ -336,27 +339,32 @@ fun ListsPage(nav: Navigator) {
     Page(
         stringResource(R.string.sources), onBack = nav::back,
         actions = { if (busy) CircularProgressIndicator(Modifier.padding(end = 18.dp).size(22.dp), strokeWidth = 2.5.dp) else IconAction(R.drawable.ic_sync, R.string.refresh) {
+            if (Net.missing()) return@IconAction
             busy = true
             scope.launch { val ok = Sources.refresh(); busy = false; messages.show(ctx.getString(if (ok) R.string.sources_done else R.string.list_failed)) }
         } },
     ) { p ->
         GroupColumn(p) {
+            OfflineCard()
             Text(stringResource(R.string.sources_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
             Group(stringResource(R.string.sources_ready)) {
                 if (french) {
                     val on by Graph.settings.arcepUpdates.flow.collectAsStateWithLifecycle()
                     SwitchRow(stringResource(R.string.source_arcep), on, date(arcep.toLongOrNull()) ?: stringResource(R.string.source_arcep_text), R.drawable.ic_verified) { v ->
+                        if (v && Net.missing()) return@SwitchRow
                         Graph.settings.arcepUpdates.value = v
                         if (v) work { Sources.arcep() } else { Graph.settings.arcepPrefixes.value = emptyList(); SpamPacks.fresh = emptyList() }
                     }
                 }
                 val block by Graph.settings.phoneBlock.flow.collectAsStateWithLifecycle()
                 SwitchRow("PhoneBlock", block, count(Sources.PHONEBLOCK) ?: stringResource(R.string.source_phoneblock_text), R.drawable.ic_group) { v ->
+                    if (v && Net.missing()) return@SwitchRow
                     if (v && Keys.Name.PHONEBLOCK !in known) askKey = true
                     else { Graph.settings.phoneBlock.value = v; scope.launch { Graph.db.enableList(Sources.PHONEBLOCK, v) }; if (v) work { Sources.phoneBlock() } }
                 }
                 val us by Graph.settings.usList.flow.collectAsStateWithLifecycle()
                 SwitchRow(stringResource(R.string.source_us), us, count(Sources.US) ?: stringResource(R.string.source_us_text), R.drawable.ic_globe) { v ->
+                    if (v && Net.missing()) return@SwitchRow
                     Graph.settings.usList.value = v
                     scope.launch { Graph.db.enableList(Sources.US, v) }
                     if (v) work { Sources.us() }
@@ -385,7 +393,7 @@ fun ListsPage(nav: Navigator) {
                 NavRow(stringResource(R.string.list_from_file), stringResource(R.string.list_from_file_text), R.drawable.ic_folder, chevron = false, enabled = !busy) {
                     file.launch(arrayOf("text/*", "application/json", "application/octet-stream"))
                 }
-                NavRow(stringResource(R.string.list_from_url), stringResource(R.string.list_from_url_text), R.drawable.ic_link, chevron = false, enabled = !busy) { askUrl = true }
+                NavRow(stringResource(R.string.list_from_url), stringResource(R.string.list_from_url_text), R.drawable.ic_link, chevron = false, enabled = !busy) { if (!Net.missing()) askUrl = true }
             }
         }
     }

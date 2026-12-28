@@ -5,6 +5,8 @@ import android.util.Base64
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.Prompts
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.system.Net
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,7 +19,6 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
 
 /**
  * Gemini Live: the sound goes both ways on one connection, the model answers within a second and
@@ -50,6 +51,7 @@ internal class LiveEngine(private val key: String, private val prompt: String, p
         var why: Throwable? = null
         for ((m, tuned) in MODELS.flatMap { listOf(it to true, it to false) }.sortedByDescending { it == good }) {
             try {
+                Net.check()
                 val w = WebSocket.connect("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent", mapOf("x-goog-api-key" to key))
                 w.send(setup(m, tuned).toString())
                 w.patience(8_000)
@@ -62,6 +64,7 @@ internal class LiveEngine(private val key: String, private val prompt: String, p
         }
         val w = ws ?: throw why ?: IOException("live")
         var lost = false
+        val done = try { Net.watch { w.close() } } catch (e: IOException) { w.close(); throw e }
         val ear = SpeechCutter(Bridge.RATE, pace)
         try {
             coroutineScope {
@@ -86,7 +89,7 @@ internal class LiveEngine(private val key: String, private val prompt: String, p
                 }
                 reader.cancel()
             }
-        } catch (e: IOException) { lost = true; Journal.add("assistant", "live connection lost: ${e.message}") } finally { w.close() }
+        } catch (e: IOException) { lost = true; Journal.add("assistant", "live connection lost: ${e.message}") } finally { done(); w.close() }
         !lost
     }
 

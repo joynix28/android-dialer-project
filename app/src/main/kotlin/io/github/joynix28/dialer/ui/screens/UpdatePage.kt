@@ -30,6 +30,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.UpdateMode
 import io.github.joynix28.dialer.core.Versions
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.Updates
 import io.github.joynix28.dialer.system.Updates.State
 import io.github.joynix28.dialer.ui.Navigator
@@ -38,11 +39,13 @@ import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.OfflineCard
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.open
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Which version this is, whether there is a newer one, and one button to have it. */
 @Composable
@@ -52,15 +55,18 @@ fun UpdatePage(nav: Navigator) {
     val scope = rememberCoroutineScope()
     val messages = LocalMessages.current
     val state by Updates.state.collectAsStateWithLifecycle()
+    val mode by s.updateMode.flow.collectAsStateWithLifecycle()
     val resumed = rememberResumeCount()
     val allowed = remember(resumed) { Updates.allowed(ctx) }
     val store = remember { Updates.byStore(ctx) }
     val french = LocalConfiguration.current.locales[0].language == "fr"
-    LaunchedEffect(Unit) { if (!store && (state is State.Unknown || state is State.Latest)) Updates.look() }
+    val offline = rememberOffline()
+    LaunchedEffect(offline) { if (!store && !offline && (state is State.Unknown || state is State.Latest)) Updates.look() }
 
     Page(stringResource(R.string.updates), onBack = nav::back) { p ->
         GroupColumn(p) {
-            Group {
+            OfflineCard()
+            if (!offline) Group {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val r = when (val v = state) { is State.Found -> v.release; is State.Fetching -> v.release; is State.Installing -> v.release; is State.Failed -> v.release; else -> null }
                     val v = state
@@ -97,11 +103,11 @@ fun UpdatePage(nav: Navigator) {
             }
             if (!store) Group {
                 ChoiceRow(
-                    stringResource(R.string.update_mode), s.updateMode, listOf(UpdateMode.TELL to stringResource(R.string.update_tell), UpdateMode.SELF to stringResource(R.string.update_self), UpdateMode.OFF to stringResource(R.string.update_never)), icon = R.drawable.ic_schedule,
-                )
+                    stringResource(R.string.update_mode), if (offline) UpdateMode.OFF else mode, listOf(UpdateMode.TELL to stringResource(R.string.update_tell), UpdateMode.SELF to stringResource(R.string.update_self), UpdateMode.OFF to stringResource(R.string.update_never)), icon = R.drawable.ic_schedule,
+                ) { if (it == UpdateMode.OFF || !Net.missing()) s.updateMode.value = it }
                 Text(stringResource(R.string.update_mode_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp))
             }
-            Updates.release?.page?.let { Versions.notes(it, french) }?.takeIf { it.isNotBlank() }?.let { n ->
+            if (!offline) Updates.release?.page?.let { Versions.notes(it, french) }?.takeIf { it.isNotBlank() }?.let { n ->
                 Group(stringResource(R.string.update_new)) { Text(n, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) }
             }
             Group { NavRow(stringResource(R.string.update_all), null, R.drawable.ic_history) { ctx.open(Intent(Intent.ACTION_VIEW, Uri.parse("$PROJECT_URL/releases"))) } }

@@ -52,6 +52,7 @@ import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.system.MobileData
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.Haptics
 import io.github.joynix28.dialer.telecom.Ringer
@@ -120,7 +121,7 @@ fun TestsPage(nav: Navigator) {
                 var data by remember { mutableStateOf<MobileData.Answer?>(null) }
                 val words = when (data) { null -> R.string.data_test; MobileData.Answer.WORKS -> R.string.data_works; MobileData.Answer.NO_SIGNAL -> R.string.data_none; MobileData.Answer.CLOSED -> R.string.data_closed }
                 test("data", R.string.data_title, stringResource(if (running == "data") R.string.data_testing else words), R.drawable.ic_cell_tower) {
-                    scope.launch { data = MobileData.test(ctx); if (running == "data") running = null }
+                    if (Net.missing()) running = null else scope.launch { data = MobileData.test(ctx); if (running == "data") running = null }
                 }
                 if (data == MobileData.Answer.CLOSED) NavRow(stringResource(R.string.data_open), null, R.drawable.ic_settings) { Device.openFirst(ctx, MobileData.pages(ctx).reversed()) }
                 ShizukuTest()

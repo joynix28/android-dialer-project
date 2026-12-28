@@ -59,6 +59,7 @@ import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.Updates
 import io.github.joynix28.dialer.telecom.Placer
 import io.github.joynix28.dialer.telecom.Ringer
@@ -69,12 +70,14 @@ import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconTile
+import io.github.joynix28.dialer.ui.components.NoInternetRow
 import io.github.joynix28.dialer.ui.components.OnToTop
 import io.github.joynix28.dialer.ui.components.RowDivider
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.TabHeader
 import io.github.joynix28.dialer.ui.components.TileRow
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.components.shine
@@ -176,6 +179,7 @@ private fun Menu(nav: Navigator) {
     val until by s.deadUntil.flow.collectAsStateWithLifecycle()
     val dead = rememberDead()
     val ai = rememberAiReady()
+    val offline = rememberOffline()
     val week = remember(filtered) { filtered.count { it.dateMillis > System.currentTimeMillis() - WEEK_MS } }
     val missing = rememberMissing()
     if (missing.isNotEmpty()) SetupCard(missing.size) { nav.open(Dest.HEALTH) }
@@ -209,8 +213,8 @@ private fun Menu(nav: Navigator) {
         },
         { m ->
             Tile(
-                R.string.ai_tile, stringResource(if (!ai) R.string.ai_tile_key else if (auto) R.string.ai_tile_on else R.string.off), R.drawable.ic_ai, Hue.ai, ai && auto, m,
-                { if (ai) s.aiAutoSummary.value = it else nav.open(Dest.SET_AI) },
+                R.string.ai_tile, stringResource(if (offline) R.string.net_stopped else if (!ai) R.string.ai_tile_key else if (auto) R.string.ai_tile_on else R.string.off), R.drawable.ic_ai, Hue.ai, ai && auto, m,
+                { if (!Net.missing()) { if (ai) s.aiAutoSummary.value = it else nav.open(Dest.SET_AI) } },
             ) { nav.open(Dest.SET_AI) }
         },
     )
@@ -225,7 +229,7 @@ private fun Menu(nav: Navigator) {
     LookCard(nav)
     Group(stringResource(R.string.set_group_calls)) { calling.forEach { x -> TileRow(stringResource(x.title), current(x.dest) ?: stringResource(x.text), x.icon, x.color) { nav.open(x.dest) } } }
     Group(stringResource(R.string.set_group_data)) { data.forEach { x -> SectionRow(x, nav) } }
-    Group(stringResource(R.string.application)) { system.forEach { x -> SectionRow(x, nav) } }
+    Group(stringResource(R.string.application)) { system.forEach { x -> SectionRow(x, nav) }; RowDivider(); NoInternetRow() }
 }
 
 /** What is chosen now, when a few words can say it. */
@@ -348,7 +352,7 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.HEALTH to listOf(R.string.health, R.string.h_battery, R.string.h_autostart, R.string.h_accessibility),
     Dest.TESTS to listOf(R.string.test_mic, R.string.test_proximity, R.string.test_ring),
     Dest.SET_BACKUP to listOf(R.string.backup, R.string.restore),
-    Dest.ABOUT to listOf(R.string.about, R.string.licence, R.string.report_bug),
+    Dest.ABOUT to listOf(R.string.about, R.string.net_off, R.string.privacy, R.string.licence, R.string.report_bug),
 ).flatMap { (d, l) -> l.map { it to d } }
 
 @Composable
@@ -386,7 +390,7 @@ fun rememberMissing(): List<Health.Item> {
 @Composable
 fun rememberAiReady(): Boolean {
     val counts by Graph.keys.counts.collectAsStateWithLifecycle()
-    return AiClient.ready(counts)
+    return AiClient.keyed(counts) && !rememberOffline()
 }
 
 @Composable

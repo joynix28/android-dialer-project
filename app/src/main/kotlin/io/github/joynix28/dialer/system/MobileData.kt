@@ -15,8 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.coroutines.resume
 
 /** Everything here works on mobile data as on Wi-Fi, unless Android or the maker holds this app back. */
@@ -42,9 +40,7 @@ object MobileData {
                 }
             } ?: return@withContext Answer.NO_SIGNAL
             val said = runCatching {
-                val c = n.openConnection(URL("https://github.com/robots.txt")) as HttpURLConnection
-                c.connectTimeout = 10_000; c.readTimeout = 10_000
-                try { c.responseCode } finally { c.disconnect() }
+                Net.use("https://github.com/robots.txt", n) { c -> c.connectTimeout = 10_000; c.readTimeout = 10_000; c.responseCode }
             }
             Journal.add("network", "mobile data: ${said.getOrNull() ?: said.exceptionOrNull()?.javaClass?.simpleName}, saver ${heldBack(ctx)}")
             if (said.isSuccess) Answer.WORKS else Answer.CLOSED

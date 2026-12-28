@@ -37,6 +37,7 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
   Its colours come from `widget/Skin.kt`, not from its layout.
 - Icons are written by `tools/icons/phosphor.py`: add a line there, do not draw them by hand.
 - The launcher icons and their manifest entries are written by `tools/icons/launcher.py`, the symbols of the icon studio by `tools/icons/symbols.py`. Android takes no fabricated overlay from the shell, so a picture of the user goes on the home screen as a pinned shortcut, see `OwnIcon`.
+- Every connection goes through `system/Net.kt` (`Net.use`, `Net.open`, `Net.check` before a WebSocket); `NetTest` fails otherwise. What the user starts asks `Net.missing()` first, what runs by itself looks at `Net.closed`. `[net]` in a commit message counts the packets on the emulator.
 - `Updates` reads the GitHub releases: an APK named `telephone-<version>.apk` under the tag `v<version>`, `-betaN` for the beta app. Changing either breaks the updates of everybody.
 - `[maj]` in a commit message builds an older version and tests the update on the emulator.
 - A tab may stand ready beside the one on screen: use `LocalTabShown` before taking the back key or marking things as seen.

@@ -39,6 +39,7 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 - 🎨 **Deep customisation**: styles, colours, fonts, keypad, call screen, app icon (1,400 symbols, emoji or your picture, every colour)
 - 🧩 **15 widgets**, one of them a whole keypad on the home screen
 - 🌍 **Multilingual**: English, French, Spanish, German, Italian, Portuguese, Arabic
+- ✈️ **100% without the internet if you like**: one switch, and the app talks to nobody
 - 🔓 **Open source** (GPL-3.0) and **free**: no account, no ads, no tracking
 
 Everything works **on Wi-Fi and on 4G/5G**. The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root; on a rooted phone, root can take its place. Both are optional: everything else works without them.
@@ -64,6 +65,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Wallpaper colours | Android 12 (API 31) | Nothing |
 | Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
 | Icon studio | Android 9 (API 28) | A home screen that accepts shortcuts |
+| Doing without the internet | Android 9 (API 28) | Nothing |
 | Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
 | Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
 | Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
@@ -87,6 +89,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 - Contacts, call log, notes and recordings stay on the phone. No server of ours.
 - A call only goes to an AI once you entered your key and agreed.
 - The voice is changed on the phone, nothing is sent.
+- **"Do not use the internet"** (first launch or settings): the app sends and receives nothing any more. Can be undone at any time.
 - For updates, the app reads the list of versions on GitHub each day and says nothing about you. It can be turned off in the settings.
 
 <details>

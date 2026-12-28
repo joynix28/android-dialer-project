@@ -84,6 +84,7 @@ import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.NoInternetRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.Perks
 import io.github.joynix28.dialer.ui.components.SwitchRow
@@ -257,7 +258,7 @@ private fun CheckRow(c: Health.Check, onFix: () -> Unit) {
 
 // --- First launch
 
-private enum class Step { WELCOME, DEFAULT, PERMISSIONS, SYSTEM, BACKGROUND, EXTRAS, SHIZUKU, DONE }
+private enum class Step { WELCOME, DEFAULT, PERMISSIONS, SYSTEM, BACKGROUND, INTERNET, EXTRAS, SHIZUKU, DONE }
 
 /** Short steps, each skippable: nothing here is needed to look around. */
 @Composable
@@ -302,6 +303,7 @@ fun Onboarding(onDone: () -> Unit) {
                             Step.PERMISSIONS -> R.string.ob_permissions to R.string.ob_permissions_text
                             Step.SYSTEM -> R.string.ob_system to R.string.ob_system_text
                             Step.BACKGROUND -> R.string.ob_background to R.string.ob_background_text
+                            Step.INTERNET -> R.string.net_title to R.string.net_step_text
                             Step.EXTRAS -> R.string.ob_extras to R.string.ob_extras_text
                             Step.SHIZUKU -> R.string.ob_shizuku to if (shizuku == ShizukuWatch.State.READY) R.string.ob_shizuku_ready else R.string.ob_shizuku_text
                             Step.DONE -> R.string.ob_done to R.string.ob_done_text
@@ -318,6 +320,7 @@ fun Onboarding(onDone: () -> Unit) {
                         if (items.isNotEmpty()) Group {
                             checks.filter { it.item in items }.forEach { k -> CheckRow(k) { fix(k.item) } }
                         }
+                        if (s == Step.INTERNET) Group { NoInternetRow() }
                         if (s == Step.SHIZUKU) Group(stringResource(if (shizuku == ShizukuWatch.State.READY) R.string.perks_on else R.string.perks_off)) { Perks(shizuku == ShizukuWatch.State.READY) }
                     }
                 }
@@ -337,7 +340,7 @@ fun Onboarding(onDone: () -> Unit) {
             hero(Modifier.weight(0.8f).fillMaxHeight())
             body(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding())
         } else Column(Modifier.fillMaxSize()) {
-            hero(Modifier.fillMaxWidth().weight(if (step == Step.SYSTEM || step == Step.BACKGROUND || step == Step.EXTRAS || step == Step.SHIZUKU) 0.42f else 0.8f))
+            hero(Modifier.fillMaxWidth().weight(if (step == Step.SYSTEM || step == Step.BACKGROUND || step == Step.INTERNET || step == Step.EXTRAS || step == Step.SHIZUKU) 0.42f else 0.8f))
             // The coloured part already covers the status bar.
             body(Modifier.weight(1f).widthIn(max = 640.dp).align(Alignment.CenterHorizontally).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
             LightStatusBarIcons()
@@ -354,6 +357,7 @@ private fun Hero(step: Step, modifier: Modifier) {
         Step.PERMISSIONS -> R.drawable.ic_shield
         Step.SYSTEM -> R.drawable.ic_notifications
         Step.BACKGROUND -> R.drawable.ic_battery
+        Step.INTERNET -> R.drawable.ic_globe
         Step.EXTRAS -> R.drawable.ic_tune
         Step.SHIZUKU -> R.drawable.ic_bolt
         Step.DONE -> R.drawable.ic_check

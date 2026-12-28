@@ -29,8 +29,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -85,7 +83,7 @@ object Updates {
     private fun busy() = _state.value.let { it is State.Looking || it is State.Fetching || it is State.Installing }
 
     suspend fun look() {
-        if (busy()) return
+        if (busy() || Net.closed) return
         val before = _state.value
         _state.value = State.Looking
         _state.value = withContext(Dispatchers.IO) {
@@ -102,7 +100,7 @@ object Updates {
     /** Once a day at most, from the daily job or when the app starts. */
     suspend fun daily(ctx: Context) {
         val s = Graph.settings
-        if (s.updateMode.value == UpdateMode.OFF || byStore(ctx)) return
+        if (s.updateMode.value == UpdateMode.OFF || byStore(ctx) || Net.closed) return
         if (System.currentTimeMillis() - (s.updateLooked.value.toLongOrNull() ?: 0) in 0 until DAY) return
         look()
         val r = (_state.value as? State.Found)?.release ?: run { if (_state.value is State.Failed) _state.value = State.Unknown; return }
@@ -117,7 +115,7 @@ object Updates {
     fun free(ctx: Context): Boolean = CallManager.ui.value.calls.isEmpty() && ctx.getSystemService(android.media.AudioManager::class.java).mode == android.media.AudioManager.MODE_NORMAL
 
     fun start(ctx: Context, r: Release) {
-        if (busy()) return
+        if (busy() || Net.missing()) return
         val app = ctx.applicationContext
         work = Graph.scope.launch(Dispatchers.IO) { install(app, r) }
     }
@@ -141,8 +139,7 @@ object Updates {
     }
 
     private suspend fun download(r: Release, f: File) {
-        val c = URL(r.url).openConnection() as HttpURLConnection
-        try {
+        Net.use(r.url) { c ->
             c.connectTimeout = 15_000; c.readTimeout = 30_000
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
             val all = c.contentLengthLong.takeIf { it > 0 } ?: r.size
@@ -158,7 +155,7 @@ object Updates {
                 }
             } }
             if (all > 0 && got != all) throw IOException("$got of $all bytes")
-        } finally { c.disconnect() }
+        }
     }
 
     /** @return null when it is this app, newer, signed by the same hand. */

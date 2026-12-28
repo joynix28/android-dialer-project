@@ -295,7 +295,7 @@ def voice(name="voice"):
     tap("Je n'entends plus l'autre", must=False, wait=2) or tap("J'entends l'autre en double", must=False, wait=2); shot(f"{name}-other")
     back(); tap("Muet", must=False, wait=2); shot(f"{name}-mute")
     # A call made from here is not in the modem's list: hung up like a person does.
-    gsm("cancel 0639981243"); sh("input keyevent 6"); time.sleep(4); shot(f"{name}-over-2")
+    gsm("cancel 0639981243"); sh("input keyevent 6; sleep 1; input keyevent 224; wm dismiss-keyguard"); time.sleep(4); shot(f"{name}-over-2")
     print("  mode after:", sh("dumpsys audio | grep -m1 'Actual mode'").strip()[:120], "| mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:120])
     text = sh(f"cat /data/data/{run.PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if " voice" in l or "way " in l or "boost" in l)[-3500:])
     print("  library:", sh(f"dumpsys package {run.PKG} | grep -i primaryCpuAbi").strip(), "| dead:", run.PKG not in sh("ps -A -o NAME"))
@@ -309,7 +309,7 @@ def slip():
     where = f"/sdcard/Android/data/{run.PKG}/files/recordings"
     spot = None
     for seconds, kept in ((0, 0), (12, 1)):
-        settle(); sh("input keyevent 6"); launch(); back(); sh("input keyevent 3"); time.sleep(1)
+        settle(); sh("input keyevent 6; sleep 1; input keyevent 224; wm dismiss-keyguard"); launch(); back(); sh("input keyevent 3"); time.sleep(1)
         before = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
         gsm("call 0639981244"); time.sleep(6); slide(must=False)
         if not active():
@@ -317,7 +317,7 @@ def slip():
         if spot is None:
             # Where the button is: learnt in a call that does not count, reading the screen takes longer than the delay.
             time.sleep(3); spot = find("Enregistrer", exact=True); shot("slip-learn")
-            gsm("cancel 0639981244"); sh("input keyevent 6"); time.sleep(5)
+            gsm("cancel 0639981244"); sh("input keyevent 6; sleep 1; input keyevent 224; wm dismiss-keyguard"); time.sleep(5)
             before = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
             gsm("call 0639981244"); time.sleep(6); gsm("accept 0639981244")
         if not spot:
@@ -327,7 +327,7 @@ def slip():
             if active(): break
             time.sleep(0.5)
         time.sleep(5 + seconds); sh(f"input tap {spot[0]} {spot[1]}"); time.sleep(3); shot(f"slip-{seconds}"); time.sleep(5)
-        gsm("cancel 0639981244"); sh("input keyevent 6"); time.sleep(3)
+        gsm("cancel 0639981244"); sh("input keyevent 6; sleep 1; input keyevent 224; wm dismiss-keyguard"); time.sleep(3)
         after = int(sh(f"ls {where} 2>/dev/null | wc -l").strip() or 0)
         print(f"  stopped after about {5 + seconds} s: files {before} > {after}")
         if after - before != kept:
@@ -352,7 +352,7 @@ def root_link():
     tap("Enregistrer", exact=True, must=False, wait=3)
     if find("Ma voix", exact=True):
         tap("Ma voix", exact=True, wait=2); tap("Changer ma voix maintenant", wait=14, must=False); shot("root-voice")
-    gsm("cancel 0639981245"); sh("input keyevent 6"); time.sleep(4)
+    gsm("cancel 0639981245"); sh("input keyevent 6; sleep 1; input keyevent 224; wm dismiss-keyguard"); time.sleep(4)
     print("  journal:\n" + "\n".join(l for l in sh(f"cat /data/data/{run.PKG}/files/journal.txt").splitlines() if " root" in l or "way " in l or " voice" in l)[-1500:])
     held.stdin.close(); time.sleep(4); print("  ends with the app:", not sh("ps -A -o NAME | grep ':root'").strip())
 
@@ -397,7 +397,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(f for w, f in (("[icons]", run.icons), ("[maj]", run.update)) if w in os.environ.get("MESSAGE", "")) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(f for w, f in (("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", "")) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

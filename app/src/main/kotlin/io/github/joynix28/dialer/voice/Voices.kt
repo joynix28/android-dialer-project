@@ -4,10 +4,9 @@ package io.github.joynix28.dialer.voice
 import android.content.Context
 import android.os.Build
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.system.Net
 import java.io.File
 import java.io.FilterInputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
@@ -80,9 +79,8 @@ internal class Voices(private val ctx: Context) {
         val part = File(ctx.cacheDir, "voices.zip")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
-            val c = URL(PACK).openConnection() as HttpURLConnection
+            Net.use(PACK) { c ->
             c.connectTimeout = 15_000; c.readTimeout = 30_000
-            try {
                 if (c.responseCode != 200) error("HTTP ${c.responseCode}")
                 DigestInputStream(c.inputStream, digest).use { i ->
                     part.outputStream().use { o ->
@@ -91,7 +89,7 @@ internal class Voices(private val ctx: Context) {
                         while (isActive) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n); got += n; if (got > SIZE) error("too large"); _progress.value = got.toFloat() / SIZE }
                     }
                 }
-            } finally { c.disconnect() }
+            }
             if (digest.digest().joinToString("") { "%02x".format(it) } != SHA) error("not the expected file")
             folder.mkdirs()
             ZipInputStream(part.inputStream().buffered()).use { z ->

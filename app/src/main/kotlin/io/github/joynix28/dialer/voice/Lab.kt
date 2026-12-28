@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
@@ -55,6 +56,7 @@ import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.OfflineCard
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
@@ -177,13 +179,14 @@ object Lab {
                 // Android only opens the sound of calls from version 13 on. Below, the voices can still be tried.
                 val able = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
                 if (!able) Group { InfoRow(stringResource(R.string.lab_old), stringResource(R.string.lab_old_text), R.drawable.ic_info) } else ShizukuGap(shizuku, R.string.lab_no_shizuku) { nav.open(Dest.SHIZUKU) }
+                if (!ready) OfflineCard()
                 Group {
                     if (ready) SwitchRow(stringResource(R.string.lab_button), on, stringResource(R.string.lab_button_text), R.drawable.ic_voice, enabled = able && (shizuku == ShizukuWatch.State.READY || on)) { v.switch(it) }
                     else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.lab_fetch_text), style = MaterialTheme.typography.bodyLarge)
                         progress?.let { x -> LinearProgressIndicator({ x }, Modifier.fillMaxWidth()) }
                         // Goes on when the page is left: the app's own scope.
-                        Button(enabled = progress == null, onClick = { Graph.scope.launch { if (v.fetch() != null) messages.show(ctx.getString(R.string.lab_fetch_failed)) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(if (progress == null) R.string.lab_fetch else R.string.lab_fetching)) }
+                        Button(enabled = progress == null, onClick = { if (!Net.missing()) Graph.scope.launch { if (v.fetch() != null) messages.show(ctx.getString(R.string.lab_fetch_failed)) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(if (progress == null) R.string.lab_fetch else R.string.lab_fetching)) }
                     }
                 }
                 if (ready) {

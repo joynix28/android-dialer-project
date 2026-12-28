@@ -23,6 +23,7 @@ import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.recording.RecordingFiles
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.Notices
 import java.io.File
 import java.time.Instant
@@ -74,7 +75,7 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
     /** Starts at once. Safe from any thread. */
     fun request(r: Recording) {
         _latest.value = r.callId
-        if (!ready()) { fail(r.callId, AiException(AiException.Kind.NONE)); return }
+        if (!ready()) { fail(r.callId, AiException(if (Net.closed) AiException.Kind.OFFLINE else AiException.Kind.NONE)); return }
         set(r.callId, State.Working(SystemClock.elapsedRealtime()))
         Journal.add("summary", "asked, ${r.durationMs / 1000} s of call, ${settings.aiProvider.value}")
         SummaryService.start(ctx, r.callId, r.name)
@@ -203,6 +204,7 @@ class SummaryJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val id = params.extras.getString(CALL) ?: return false
         val tries = params.extras.getInt(TRIES)
+        if (Net.closed) return false
         job = Graph.scope.launch {
             // The first try may have succeeded in the meantime.
             if (withContext(Dispatchers.IO) { Graph.db.summaryNow(id) } == null) Graph.summaries.run(id, last = tries >= 3)

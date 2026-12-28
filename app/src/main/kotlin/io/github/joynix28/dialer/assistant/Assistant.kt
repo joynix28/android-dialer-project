@@ -107,7 +107,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     val ui: StateFlow<AssistantUi> = _ui
 
     /** Switched on, with a service to think with, on a phone that did not refuse. */
-    val offered: StateFlow<Boolean> = combine(settings.assistant.flow, Graph.keys.counts, settings.assistantRefused.flow) { on, k, no -> on && AiClient.ready(k) && possible(no) }
+    val offered: StateFlow<Boolean> = combine(settings.assistant.flow, Graph.keys.counts, settings.assistantRefused.flow, settings.noInternet.flow) { on, k, no, off -> on && !off && AiClient.ready(k) && possible(no) }
         .stateIn(scope, SharingStarted.Eagerly, settings.assistant.value && AiClient.ready(Graph.keys.counts.value) && possible(settings.assistantRefused.value))
 
     private val voice by lazy { Voice(ctx) }

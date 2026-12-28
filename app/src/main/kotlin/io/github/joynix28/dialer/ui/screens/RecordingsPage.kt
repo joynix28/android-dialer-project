@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
-import androidx.compose.runtime.produceState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import io.github.joynix28.dialer.ui.components.CardItem
-import io.github.joynix28.dialer.ai.AiClient
-import io.github.joynix28.dialer.ai.Summaries
-import io.github.joynix28.dialer.data.SummaryRow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -33,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,17 +48,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lyo.callrec.recorder.Strategy
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.ai.AiClient
+import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.data.Recording
+import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.recording.Player
 import io.github.joynix28.dialer.recording.PlayerUi
 import io.github.joynix28.dialer.recording.RecordingFiles
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.LocalCaller
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
+import io.github.joynix28.dialer.ui.components.CardItem
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.HSpace
@@ -72,8 +73,8 @@ import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.open
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -104,6 +105,7 @@ fun RecordingsPage(nav: Navigator) {
     var consent by remember { mutableStateOf<Recording?>(null) }
     fun summarise(r: Recording) {
         when {
+            Net.missing() -> Unit
             !AiClient.ready(Graph.keys.counts.value) -> nav.open(Dest.SET_AI)
             !Graph.settings.aiConsentSeen.value -> consent = r
             else -> Graph.summaries.request(r)

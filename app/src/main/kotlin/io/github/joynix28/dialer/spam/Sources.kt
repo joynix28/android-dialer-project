@@ -7,9 +7,10 @@ import android.net.Uri
 import android.provider.Settings as SystemSettings
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.ai.Keys
+import io.github.joynix28.dialer.system.Net
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 /** Public sources of unwanted numbers. Each can be switched off; none learns who calls. */
 object Sources {
@@ -38,6 +39,7 @@ object Sources {
 
     /** Refreshes what is switched on. @return false when something should be tried again. */
     suspend fun refresh(): Boolean {
+        if (Net.closed) return true
         val s = Graph.settings
         var ok = true
         if (s.arcepUpdates.value) ok = runCatching { arcep() }.isSuccess && ok

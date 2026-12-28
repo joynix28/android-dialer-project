@@ -39,6 +39,7 @@ Appels, enregistrement, résumé par IA, antispam et verre liquide. Sans compte,
 - 🎨 **Personnalisation poussée** : styles, couleurs, polices, clavier, écran d'appel, icône de l'appli (1 400 symboles, emojis ou votre image, toutes les couleurs)
 - 🧩 **15 widgets**, dont un clavier entier sur l'écran d'accueil
 - 🌍 **Multilingue** : français, anglais, espagnol, allemand, italien, portugais, arabe
+- ✈️ **100 % sans Internet si vous voulez** : un interrupteur, et l'appli ne parle plus à personne
 - 🔓 **Open source** (GPL-3.0) et **gratuit** : pas de compte, pas de pub, pas de suivi
 
 Tout marche **en Wi-Fi comme en 4G/5G**. La **clé API** se crée chez le service de votre choix (Gemini, Groq, Mistral, Cloudflare) et se colle dans l'appli. **[Shizuku](https://shizuku.rikka.app)** est une appli gratuite, sans root ; sur un téléphone rooté, le root peut la remplacer. Les deux sont facultatifs : sans eux, tout le reste marche.
@@ -64,6 +65,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 | Couleurs du fond d'écran | Android 12 (API 31) | Rien |
 | Icône : 12 logos, 10 couleurs | Android 9 (API 28) | Rien |
 | Atelier d'icônes | Android 9 (API 28) | Un écran d'accueil qui accepte les raccourcis |
+| Ne pas utiliser Internet | Android 9 (API 28) | Rien |
 | Mise à jour depuis l'appli | Android 9 (API 28), sans question dès Android 12 (API 31) | Autoriser l'appli à installer ses mises à jour |
 | Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
 | Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
@@ -87,6 +89,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 - Contacts, journal, notes et enregistrements restent sur le téléphone. Aucun serveur à nous.
 - Un appel ne part vers une IA que si vous avez mis votre clé et accepté.
 - La voix est modifiée sur le téléphone, rien n'est envoyé.
+- **« Ne pas utiliser Internet »** (premier lancement ou réglages) : l'appli n'envoie et ne reçoit plus rien. Réversible à tout moment.
 - Pour les mises à jour, l'appli lit chaque jour la liste des versions sur GitHub, sans rien dire de vous. Cela se coupe dans les réglages.
 
 <details>

@@ -22,6 +22,7 @@ import android.speech.tts.TextToSpeech
 import android.telecom.TelecomManager
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.system.Net
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,6 +114,7 @@ class RingEffects(private val ctx: Context) {
                         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
                     )
+                    Net.keepHome(engine)
                     engine.speak(ctx.getString(R.string.speak_caller_text, who), TextToSpeech.QUEUE_FLUSH, null, "caller")
                 }
             }

@@ -5,15 +5,15 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
-import org.json.JSONObject
+import io.github.joynix28.dialer.system.Net
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
-import java.net.URL
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import org.json.JSONObject
 
 /** What went wrong, in words the user can act on. [detail] is the service's own sentence. */
 class AiException(val kind: Kind, val detail: String = "") : IOException(kind.name + " " + detail) {
@@ -21,7 +21,7 @@ class AiException(val kind: Kind, val detail: String = "") : IOException(kind.na
         /** Nothing was entered. */
         NONE(R.string.ai_err_none),
         KEY(R.string.ai_err_key), QUOTA(R.string.ai_err_quota), SIZE(R.string.ai_err_size), NETWORK(R.string.ai_err_network), SLOW(R.string.ai_err_slow),
-        REGION(R.string.ai_err_region), /** Too many people at once: it passes. */ BUSY(R.string.ai_err_busy), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer), SILENCE(R.string.ai_err_silence), FILE(R.string.ai_err_file),
+        REGION(R.string.ai_err_region), /** Too many people at once: it passes. */ BUSY(R.string.ai_err_busy), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer), /** The user does without the internet. */ OFFLINE(R.string.net_stopped_text), SILENCE(R.string.ai_err_silence), FILE(R.string.ai_err_file),
     }
 
     /** Worth asking again in a few minutes. */
@@ -29,6 +29,7 @@ class AiException(val kind: Kind, val detail: String = "") : IOException(kind.na
 
     companion object {
         fun of(t: Throwable): AiException = t as? AiException ?: when (t) {
+            is Net.Closed -> AiException(Kind.OFFLINE)
             is SocketTimeoutException -> AiException(Kind.SLOW)
             is IOException -> AiException(Kind.NETWORK, t.message.orEmpty())
             else -> AiException(Kind.ANSWER, t.message.orEmpty())
@@ -53,7 +54,8 @@ internal object Http {
         val t0 = SystemClock.elapsedRealtime()
         // Host and last word only: some addresses hold an account.
         val what = method + " " + url.substringAfter("//").substringBefore('/') + " …" + url.substringBefore('?').takeLastWhile { it != '/' }
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = Net.open(url)
+        val done = Net.watch { c.disconnect() }
         try {
             c.requestMethod = method
             c.connectTimeout = 12_000
@@ -74,7 +76,7 @@ internal object Http {
             if (e !is AiException) Journal.add("http", "$what failed after ${SystemClock.elapsedRealtime() - t0} ms: ${e.javaClass.simpleName} ${e.message.orEmpty()}")
             throw e
         } finally {
-            c.disconnect()
+            done(); c.disconnect()
         }
     }
 

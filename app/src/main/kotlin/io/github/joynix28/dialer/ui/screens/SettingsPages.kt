@@ -75,6 +75,7 @@ import io.github.joynix28.dialer.ui.components.InfoRow
 import io.github.joynix28.dialer.ui.components.KeypadGrid
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
+import io.github.joynix28.dialer.ui.components.NoInternetRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
@@ -232,6 +233,7 @@ fun AboutPage(nav: Navigator) {
                 NavRow(stringResource(R.string.created_by), "github.com/joynix28", R.drawable.ic_favorite) { web("https://github.com/joynix28") }
                 NavRow(stringResource(R.string.source_code), PROJECT_URL.removePrefix("https://"), R.drawable.ic_code) { web(PROJECT_URL) }
                 NavRow(stringResource(R.string.report_bug), null, R.drawable.ic_bug_report) { web("$PROJECT_URL/issues") }
+                NoInternetRow()
                 InfoRow(stringResource(R.string.privacy), stringResource(R.string.privacy_text), R.drawable.ic_lock)
             }
             Group(stringResource(R.string.licence)) {

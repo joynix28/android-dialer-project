@@ -5,13 +5,14 @@ import android.util.Base64
 import android.util.Base64OutputStream
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.AiProvider
+import io.github.joynix28.dialer.system.Net
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /** What the app needs from a service, whichever the user chose. */
 interface AiClient {
@@ -58,7 +59,8 @@ interface AiClient {
         }
 
         /** Any service will do. */
-        fun ready(counts: Map<Keys.Name, Int>): Boolean = AiProvider.entries.any { count(it, counts) > 0 }
+        fun ready(counts: Map<Keys.Name, Int>): Boolean = !Net.closed && keyed(counts)
+        fun keyed(counts: Map<Keys.Name, Int>): Boolean = AiProvider.entries.any { count(it, counts) > 0 }
     }
 }
 

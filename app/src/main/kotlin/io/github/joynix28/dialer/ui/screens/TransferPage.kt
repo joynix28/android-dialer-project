@@ -45,6 +45,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.NameOrder
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.ChoiceRow
@@ -98,7 +99,8 @@ fun TransferPage(file: String, nav: Navigator) {
         return many(R.plurals.imported_n, r.added) + if (r.added < r.total) ". " + ctx.getString(R.string.contact_refused, Graph.contacts.refusal) else ""
     }
     fun bring() {
-        if (bringing) return
+        // Android does it, but because this app asked.
+        if (bringing || Net.missing()) return
         bringing = true
         result = ""
         scope.launch {

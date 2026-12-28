@@ -31,6 +31,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.MessagesHost
+import io.github.joynix28.dialer.ui.components.OfflineDialog
 import io.github.joynix28.dialer.ui.components.rememberMessages
 import io.github.joynix28.dialer.ui.screens.Onboarding
 import io.github.joynix28.dialer.ui.theme.JoynixTheme
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
                             val ready by Graph.settings.onboardingDone.flow.collectAsStateWithLifecycle()
                             if (ready) CallHost { AppShell(request) { request = null } }
                             else Onboarding { Graph.settings.onboardingDone.value = true }
+                            if (ready) OfflineDialog()
                             MessagesHost(messages, Modifier.align(Alignment.BottomCenter))
                         }
                     }

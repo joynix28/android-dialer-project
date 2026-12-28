@@ -118,7 +118,7 @@ object Health {
         }
         put(Item.BATTERY, Device.batteryUnrestricted(ctx), Status.OPTIONAL)
         // Said only when it is a problem.
-        if (MobileData.heldBack(ctx)) add(Check(Item.DATA, Status.MISSING))
+        if (!Net.closed && MobileData.heldBack(ctx)) add(Check(Item.DATA, Status.MISSING))
         if (Device.autostartIntent(ctx) != null) add(Check(Item.AUTOSTART, when (Device.xiaomiAutostart(ctx)) { true -> Status.OK; false -> Status.OPTIONAL; null -> Status.UNKNOWN }))
         if (Graph.settings.floating.value == FloatingMode.BUBBLE) put(Item.OVERLAY, Settings.canDrawOverlays(ctx))
         put(Item.ACCESSIBILITY, MicAccessService.isEnabled(ctx), Status.OPTIONAL)
