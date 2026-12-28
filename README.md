@@ -36,6 +36,8 @@ Verre liquide, antispam français, enregistrement, résumé par IA et mode hors 
 
 **🎨 À ton goût.** Huit styles complets, n'importe quelle couleur, polices, formes, clavier, écran d'appel avec ta photo, icône de l'appli, et quinze widgets dont un clavier entier sur l'écran d'accueil.
 
+**🎭 Ta voix, en version modifiée.** Quinze voix pour t'amuser ou protéger ta vie privée pendant un appel. Désactivé au départ, jamais pour les urgences, et jamais pour tromper quelqu'un.
+
 **🤖 Un assistant qui décroche** *(expérimental)*. Il se présente comme une machine, demande la raison de l'appel et écrit tout en direct. Tu écoutes ou tu prends l'appel quand tu veux.
 
 Et aussi : glisser pour répondre, rappels, messages rapides, sonneries par contact et par SIM, double SIM, conférence, appels Wi-Fi, bulle, notes, import de tous tes comptes Google, export `.vcf`, sauvegarde, tablettes et 7 langues.
@@ -75,12 +77,26 @@ Et aussi : glisser pour répondre, rappels, messages rapides, sonneries par cont
 
 Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autoriser les paramètres restreints.** Fais ensuite un appel de test dans chaque sens, téléphone verrouillé compris, et garde l'appli d'origine installée.
 
-| | Sans Shizuku | Avec [Shizuku](https://shizuku.rikka.app) |
+## Quel Android pour quoi
+
+| Fonction | À partir de | Ce qu'il faut |
 |---|---|---|
-| Appels, contacts, protection, mode hors ligne, widgets | ✅ | ✅ |
-| Enregistrement | par le micro | les deux voix, Android 12 et plus récent |
-| Appels Wi-Fi | ouvre le réglage d'Android | se règle dans l'appli |
-| Assistant qui décroche | ❌ | si le téléphone le permet |
+| Appels, contacts, antispam, mode hors ligne, 15 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
+| Enregistrer par le micro (surtout votre voix) | Android 9 (API 28) | Le réglage d'accessibilité de l'appli |
+| Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
+| Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
+| Couleurs du fond d'écran | Android 12 (API 31) | Rien |
+| Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
+| Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
+| Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |
+| Voix modifiée pendant un appel | Android 13 (API 33), 64 bits | Shizuku, 57 Mo de voix à télécharger une fois et un téléphone qui le permet |
+| Essayer les voix modifiées sur soi | Android 9 (API 28), 64 bits | Les voix téléchargées |
+
+**Shizuku** est une appli gratuite et facultative, sans root. Elle se lance sans ordinateur dès Android 11, et il faut la relancer après chaque redémarrage. Elle permet aussi d'accorder toutes les autorisations en un geste et de régler les appels Wi-Fi depuis l'appli. **Sur Android 9, 10 et 11**, Téléphone marche sans elle : les fonctions du tableau qui en ont besoin ne commencent qu'à Android 12.
+
+**Langues** : 7, traduites en entier. Français, anglais, espagnol, allemand, italien, portugais, et arabe avec affichage de droite à gauche. Le choix se fait dans l'appli sur toutes les versions, et aussi dans les réglages d'Android dès la version 13.
+
+**Vérifié sur** : Android 9 et 16 simulés, et un Xiaomi 15. Les autres téléphones devraient marcher, sans avoir été essayés.
 
 > **Enregistrer un appel** : préviens l'autre personne. En France, enregistrer des paroles privées sans consentement est un délit (article 226-1 du code pénal).
 

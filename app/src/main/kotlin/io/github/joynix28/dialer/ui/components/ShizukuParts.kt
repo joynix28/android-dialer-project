@@ -39,18 +39,19 @@ fun rememberShizuku(): ShizukuWatch.State? {
     return state
 }
 
-/** What it adds, and what is left without it. [quiet]: there, but not worth a line at first launch. */
-enum class Perk(@DrawableRes val icon: Int, @StringRes val title: Int, @StringRes val without: Int, val quiet: Boolean = false) {
-    VOICES(R.drawable.ic_record, R.string.perk_voices, R.string.perk_voices_without),
-    ASSISTANT(R.drawable.ic_assistant, R.string.perk_assistant, R.string.perk_assistant_without),
+/** What it adds, and what is left without it. [quiet]: there, but not worth a line at first launch. [since]: the first Android where it can work. */
+enum class Perk(@DrawableRes val icon: Int, @StringRes val title: Int, @StringRes val without: Int, val quiet: Boolean = false, val since: Int = 28) {
+    VOICES(R.drawable.ic_record, R.string.perk_voices, R.string.perk_voices_without, since = 31),
+    ASSISTANT(R.drawable.ic_assistant, R.string.perk_assistant, R.string.perk_assistant_without, since = 33),
     SETUP(R.drawable.ic_verified, R.string.perk_setup, R.string.perk_setup_without),
     WIFI(R.drawable.ic_wifi_call, R.string.perk_wifi, R.string.perk_wifi_without),
-    LOUDER(R.drawable.ic_volume_up, R.string.louder, R.string.perk_louder_without, true),
+    LOUDER(R.drawable.ic_volume_up, R.string.louder, R.string.perk_louder_without, true, 31),
+    VOICE(R.drawable.ic_voice, R.string.lab_title, R.string.perk_assistant_without, true, 33),
 }
 
 /** One line for each: ticked when it is there, grey with what is missed when it is not. */
 @Composable
-fun Perks(ready: Boolean, quiet: Boolean = false) = Perk.entries.filter { quiet || !it.quiet }.forEach { p ->
+fun Perks(ready: Boolean, quiet: Boolean = false) = Perk.entries.filter { (quiet || !it.quiet) && android.os.Build.VERSION.SDK_INT >= it.since }.forEach { p ->
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         AppIcon(p.icon, tint = if (ready) c.primary else c.onSurfaceVariant, modifier = Modifier.alpha(if (ready) 1f else 0.6f))

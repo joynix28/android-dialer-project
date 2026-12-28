@@ -36,6 +36,8 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 
 **🎨 Yours.** Eight complete styles, any colour, typefaces, shapes, keypad, call screen with your picture, app icon, and fifteen widgets, one of them a whole keypad on the home screen.
 
+**🎭 Your voice, changed.** Fifteen voices, for fun or for privacy during a call. Off at first, never in emergency calls, and never to deceive anybody.
+
 **🤖 An assistant that answers** *(experimental)*. It says it is a machine, asks why people call and writes everything down live. Listen in or take over whenever you like.
 
 Also: slide to answer, reminders, quick messages, ringtones by contact and SIM, dual SIM, conference, Wi-Fi calling, bubble, notes, import from every Google account, `.vcf` export, backup, tablets and 7 languages.
@@ -75,12 +77,26 @@ Also: slide to answer, reminders, quick messages, ringtones by contact and SIM, 
 
 A setting is greyed out? **App info → menu at the top right → Allow restricted settings.** Then make a test call each way, locked phone included, and keep the original phone app installed.
 
-| | Without Shizuku | With [Shizuku](https://shizuku.rikka.app) |
+## Which Android for what
+
+| Feature | From | What it takes |
 |---|---|---|
-| Calls, contacts, protection, offline mode, widgets | ✅ | ✅ |
-| Recording | by microphone | both voices, Android 12 and later |
-| Wi-Fi calling | opens Android's setting | switched in the app |
-| Assistant that answers | ❌ | if the phone allows it |
+| Calls, contacts, spam protection, offline mode, 15 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
+| Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
+| Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
+| Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
+| Wallpaper colours | Android 12 (API 31) | Nothing |
+| Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
+| Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
+| Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
+| Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
+| Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
+
+**Shizuku** is a free, optional app, without root. It starts without a computer from Android 11 on, and has to be started again after each reboot. It also grants every permission in one touch and switches Wi-Fi calling from the app. **On Android 9, 10 and 11**, Phone works without it: the features of the table that need it only begin with Android 12.
+
+**Languages**: 7, fully translated. English, French, Spanish, German, Italian, Portuguese, and Arabic laid out from right to left. Chosen in the app on every version, and in Android's settings too from version 13.
+
+**Checked on**: simulated Android 9 and 16, and a Xiaomi 15. Other phones should work, but have not been tried.
 
 > **Recording a call**: tell the other person, and check the law where you live.
 

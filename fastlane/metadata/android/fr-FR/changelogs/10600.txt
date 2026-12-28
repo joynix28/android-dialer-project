@@ -1,0 +1,4 @@
+- Voix modifiée pendant les appels : quinze voix, désactivée au départ (Réglages → Appels). Android 13 et Shizuku nécessaires.
+- Se prépare et s'écoute pendant que ça sonne.
+- Les enregistrements contiennent ce que l'autre a entendu.
+- Traductions revues dans les 7 langues.

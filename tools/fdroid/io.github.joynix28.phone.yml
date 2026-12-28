@@ -18,14 +18,15 @@ RepoType: git
 Repo: https://github.com/joynix28/yet-another-dialer.git
 
 Builds:
-  - versionName: 1.5.0
-    versionCode: 10500
+  - versionName: 1.6.0
+    versionCode: 10600
     commit: FULL-HASH-OF-THE-TAG
     subdir: app
     gradle:
       - yes
+    ndk: 27.0.12077973
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
-CurrentVersion: 1.5.0
-CurrentVersionCode: 10500
+CurrentVersion: 1.6.0
+CurrentVersionCode: 10600
