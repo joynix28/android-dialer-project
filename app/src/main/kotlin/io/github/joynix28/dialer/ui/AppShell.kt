@@ -93,6 +93,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -302,6 +303,10 @@ private fun Home(
     val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
     val glass = rememberGlassState(if (layout.rail) GlassLevel.OFF else level)
     val bar by Graph.settings.barSize.flow.collectAsStateWithLifecycle()
+    // And it comes to rest exactly on a page.
+    LaunchedEffect(pager) {
+        snapshotFlow { !pager.isScrollInProgress && pager.currentPageOffsetFraction.let { it != 0f && it.absoluteValue < 0.02f } }.collectLatest { if (it) { delay(120); pager.scrollToPage(pager.currentPage) } }
+    }
     // The neighbours are made ready once the first screen stands: a swipe then shows them at once.
     var ready by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(1_200); ready = true }
@@ -315,6 +320,7 @@ private fun Home(
                         pager, Modifier.fillMaxSize(), beyondViewportPageCount = if (ready) tabs.lastIndex else 0, key = { tabs[it].tab.name },
                         // The full-screen keypad owns every movement of the finger.
                         userScrollEnabled = !(dialling && keypad.full), flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = slide),
+                        pageNestedScrollConnection = Apart,
                     ) { i ->
                         val shift = remember(pager, i, rtl) { { (i - pager.currentPage - pager.currentPageOffsetFraction) * pager.layoutInfo.pageSize * if (rtl) 1f else -1f } }
                         CompositionLocalProvider(LocalTabShown provides (pager.settledPage == i && nav.depth == 0), LocalPageShift provides shift) {
@@ -336,6 +342,13 @@ private fun Home(
         }
     }
 }
+
+/**
+ * The pager and the lists inside it leave each other alone. Its own connection takes the whole movement
+ * of a list whenever it stands a millionth of a page away from its place, which happens after an
+ * animation: the list then no longer scrolls.
+ */
+private object Apart : NestedScrollConnection
 
 private val EDGE = 4.dp
 
