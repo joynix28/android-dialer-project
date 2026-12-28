@@ -245,7 +245,8 @@ def beta():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    settings("Appels"); reach("Voix modifiée (bêta)", wait=2); shot("beta-page")
+    # The tab at the bottom has the same name as the page: its description has not.
+    settings('Décrocher, fenêtre flottante, vibrations, réponses'); reach("Voix modifiée (bêta)", wait=2); shot("beta-page")
     tap("Télécharger les voix", wait=2); shot("beta-fetching")
     for _ in range(40):
         if find("Essayer avec ma voix"):
@@ -256,6 +257,7 @@ def beta():
         problems.append("the voices of the beta did not arrive"); return
     tap("Sébastien", exact=True); tap("Essayer avec ma voix", wait=7); shot("beta-working"); time.sleep(20); shot("beta-after")
     see("Essayer avec ma voix")
+    print("  voice:", sh("logcat -d -v time | grep -iE 'voicelab|UnsatisfiedLink|libvoicelab' | tail -5").strip()[-700:])
     print("  library:", sh(f"dumpsys package {run.PKG} | grep -i primaryCpuAbi").strip(), "| dead:", run.PKG not in sh("ps -A -o NAME"))
 
 
@@ -275,7 +277,9 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    for part in (shizuku, ai, summary, assistant, contacts, copies, relay, report, beta):
+    parts = (shizuku, ai, summary, assistant, contacts, copies, relay, report, beta)
+    # "[bêta]" in the message of a commit: only that part, to know sooner.
+    for part in (beta,) if "[bêta]" in os.environ.get("MESSAGE", "") else parts:
         print("==", part.__name__, flush=True)
         try:
             part()

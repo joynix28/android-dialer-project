@@ -661,7 +661,7 @@
     <string name="ob_background_text">These two switches keep the app alive after a restart and during the night</string>
     <string name="ob_default">Make it your phone app</string>
     <string name="ob_done">All set</string>
-    <string name="ob_done_text">You can come back to every setting from the More tab.</string>
+    <string name="ob_done_text">Everything can be changed later in the Settings tab.</string>
     <string name="ob_extras">To go further</string>
     <string name="ob_extras_text">Only for recording calls through the microphone. Everything else works without it.</string>
     <string name="ob_permissions">Give it what it needs</string>

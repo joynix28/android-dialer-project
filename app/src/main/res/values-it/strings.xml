@@ -661,7 +661,7 @@
     <string name="ob_background_text">Queste due opzioni tengono viva l\'app dopo un riavvio e di notte</string>
     <string name="ob_default">Rendila la tua app Telefono</string>
     <string name="ob_done">Tutto pronto</string>
-    <string name="ob_done_text">Trovi tutte le impostazioni nella scheda Altro.</string>
+    <string name="ob_done_text">Tutto si può cambiare dopo nella scheda Impostazioni.</string>
     <string name="ob_extras">Per andare oltre</string>
     <string name="ob_extras_text">Solo per registrare le chiamate dal microfono. Tutto il resto funziona senza.</string>
     <string name="ob_permissions">Dalle ciò che serve</string>

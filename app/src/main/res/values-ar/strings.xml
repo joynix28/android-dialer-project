@@ -661,7 +661,7 @@
     <string name="ob_background_text">يُبقي هذان الخياران التطبيق نشطًا بعد إعادة التشغيل وأثناء الليل</string>
     <string name="ob_default">اجعله تطبيق هاتفك</string>
     <string name="ob_done">كل شيء جاهز</string>
-    <string name="ob_done_text">تجد كل الإعدادات في تبويب «المزيد».</string>
+    <string name="ob_done_text">يمكن تغيير كل شيء لاحقًا من تبويب الإعدادات.</string>
     <string name="ob_extras">للمزيد</string>
     <string name="ob_extras_text">فقط لتسجيل المكالمات عبر الميكروفون. كل شيء آخر يعمل بدونه.</string>
     <string name="ob_permissions">امنحه ما يحتاجه</string>

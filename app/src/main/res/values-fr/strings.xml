@@ -661,7 +661,7 @@
     <string name="ob_background_text">Ces deux réglages gardent l\'application en vie après un redémarrage et pendant la nuit</string>
     <string name="ob_default">En faire votre appli Téléphone</string>
     <string name="ob_done">C\'est prêt</string>
-    <string name="ob_done_text">Tous les réglages se retrouvent dans l\'onglet Plus.</string>
+    <string name="ob_done_text">Tout se modifie ensuite dans l\'onglet Réglages.</string>
     <string name="ob_extras">Pour aller plus loin</string>
     <string name="ob_extras_text">Seulement pour enregistrer les appels par le micro. Tout le reste fonctionne sans.</string>
     <string name="ob_permissions">Lui donner le nécessaire</string>

@@ -661,7 +661,7 @@
     <string name="ob_background_text">Diese beiden Schalter halten die App nach einem Neustart und nachts wach</string>
     <string name="ob_default">Zur Telefon-App machen</string>
     <string name="ob_done">Alles bereit</string>
-    <string name="ob_done_text">Alle Einstellungen findest du im Tab „Mehr“.</string>
+    <string name="ob_done_text">Alles lässt sich später im Tab Einstellungen ändern.</string>
     <string name="ob_extras">Noch mehr</string>
     <string name="ob_extras_text">Nur für Aufnahmen über das Mikrofon. Alles andere funktioniert auch so.</string>
     <string name="ob_permissions">Gib ihr, was sie braucht</string>

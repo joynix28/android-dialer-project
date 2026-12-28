@@ -661,7 +661,7 @@
     <string name="ob_background_text">Estos dos ajustes mantienen viva la aplicación tras un reinicio y por la noche</string>
     <string name="ob_default">Hazla tu app de teléfono</string>
     <string name="ob_done">Todo listo</string>
-    <string name="ob_done_text">Todos los ajustes están en la pestaña Más.</string>
+    <string name="ob_done_text">Todo se puede cambiar después en la pestaña Ajustes.</string>
     <string name="ob_extras">Para ir más lejos</string>
     <string name="ob_extras_text">Solo para grabar llamadas con el micrófono. Todo lo demás funciona sin ello.</string>
     <string name="ob_permissions">Dale lo que necesita</string>

@@ -661,7 +661,7 @@
     <string name="ob_background_text">Estas duas opções mantêm a aplicação viva após um reinício e durante a noite</string>
     <string name="ob_default">Torná-la a sua app de telefone</string>
     <string name="ob_done">Tudo pronto</string>
-    <string name="ob_done_text">Todas as definições estão no separador Mais.</string>
+    <string name="ob_done_text">Tudo se pode mudar depois no separador Definições.</string>
     <string name="ob_extras">Para ir mais longe</string>
     <string name="ob_extras_text">Só para gravar chamadas pelo microfone. Tudo o resto funciona sem isto.</string>
     <string name="ob_permissions">Dar-lhe o necessário</string>
