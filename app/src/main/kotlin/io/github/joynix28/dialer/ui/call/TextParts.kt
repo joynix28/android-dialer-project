@@ -29,8 +29,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -103,7 +105,9 @@ fun TextTalk(ui: TextUi, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
     var more by rememberSaveable { mutableStateOf(false) }
     val ask = ui.asking && ui.lines.any { it.mine && it.told == TextUi.Told.SAID }
-    LaunchedEffect(ui.lines.size, ui.lines.lastOrNull()?.text?.length, ask) { if (ui.lines.isNotEmpty()) list.scrollToItem(ui.lines.lastIndex + if (ask) 1 else 0, Int.MAX_VALUE / 2) }
+    val length by rememberUpdatedState(ui.lines.sumOf { it.text.length })
+    // The end stays in sight when a line grows, and when the keyboard takes half of the room.
+    LaunchedEffect(list) { snapshotFlow { Triple(list.layoutInfo.viewportSize.height, list.layoutInfo.totalItemsCount, length) }.collect { (_, n, _) -> if (n > 0) list.scrollToItem(n - 1, Int.MAX_VALUE / 2) } }
     Column(modifier.padding(vertical = 10.dp).callGlass(28.dp, Color.Black, 0.24f)) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppIcon(if (ui.speaking) R.drawable.ic_volume_up else if (ui.hearing) R.drawable.ic_hearing else R.drawable.ic_mic_off, tint = Color.White, modifier = Modifier.size(22.dp))
