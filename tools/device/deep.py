@@ -194,7 +194,9 @@ def conversation():
     settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5); settings("Assistant"); shot("conversation-page")
     open("live", "w").close(); os.path.exists(LOG) and subprocess.run(["sudo", "truncate", "-s", "0", LOG])
     tap("Proposer l'assistant quand le téléphone sonne", wait=2); settle(); back(2)
-    gsm("call 0199004518"); time.sleep(5); tap("Assistant", exact=True, wait=3); tap("L'assistant seul", exact=True, must=False, wait=1)
+    gsm("call 0199004518"); time.sleep(5); tap("Assistant", exact=True, wait=5)
+    # The page never rests while somebody talks: touched where it is, twice in case it was still growing.
+    for _ in range(2): sh("input tap 540 990"); time.sleep(2)
     for i in range(6):
         time.sleep(3); shot(f"conversation-{i}")
     gsm("cancel 0199004518"); time.sleep(12); shot("conversation-end")

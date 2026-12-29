@@ -46,6 +46,16 @@ class TranscriptTest {
         assertEquals(listOf("A:Bonjour.", "C:C'est Paul.", "A:D'accord."), t.shown())
     }
 
+    /** A street behind the caller: no silence, only answers cut the sound. */
+    @Test fun noiseThatNeverStops() {
+        val t = Transcript()
+        t.told("Bonjour.", true, 0); t.guessed("Yo no", false, 3_000, true)
+        assertTrue(t.told("Pardon ?", true, 6_000)); t.written(t.spoken(500, 6_000), "J'ai pas compris.", 4_000)
+        t.guessed("Gracias", false, 9_000, true)
+        assertTrue(t.told("Oui ?", true, 12_000)); t.written(t.spoken(6_000, 12_000), "C'est grave ?", 4_000)
+        assertEquals(listOf("A:Bonjour.", "C:J'ai pas compris.", "A:Pardon ?", "C:C'est grave ?", "A:Oui ?"), t.shown())
+    }
+
     @Test fun twoSentencesOneTurnThenANewOne() {
         val t = Transcript()
         val a = t.spoken(1_000, 2_000); val b = t.spoken(2_800, 3_500)

@@ -34,6 +34,12 @@ internal class Scribe(private val scope: CoroutineScope, private val script: Tra
         ear.add(f)?.let { caught(it, voice, END_MS) }
     }
 
+    /** The assistant answers: what came before is a whole turn, even if a street or a fan never lets the line fall silent. */
+    @Synchronized fun answered() {
+        val voice = ear.voiceMs
+        if (on && voice >= 600) ear.flush()?.let { caught(it, voice, 0) }
+    }
+
     private fun caught(said: ShortArray, voiceMs: Int, silence: Int) {
         // A breath, a cough: not worth a request.
         if (voiceMs < 200) return

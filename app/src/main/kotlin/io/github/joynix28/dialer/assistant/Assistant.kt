@@ -497,7 +497,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         override fun play(pcm: ShortArray, rate: Int) { quiet(); bridge.value?.say(Pcm.resample(pcm, rate, Bridge.RATE)); phase(AssistantUi.Phase.SPEAKING) }
         override fun interrupted() { quiet(); bridge.value?.flush() }
         override fun heard(text: String, done: Boolean) { if (done) words.said(text, now()) else words.guessed(text, false, now(), scribe?.speaking == true); show(words); if (done) phase(AssistantUi.Phase.THINKING) else if (waiting == null) phase(AssistantUi.Phase.HEARING) }
-        override fun told(text: String, done: Boolean) { words.told(text, done, now()); show(words) }
+        override fun told(text: String, done: Boolean) { if (words.told(text, done, now())) scribe?.answered(); show(words) }
         override fun hearing() { quiet(); phase(AssistantUi.Phase.HEARING) }
         override fun idle() { quiet(); phase(AssistantUi.Phase.HEARING) }
         override val anythingElse: String get() = ctx.getString(R.string.assistant_anything)

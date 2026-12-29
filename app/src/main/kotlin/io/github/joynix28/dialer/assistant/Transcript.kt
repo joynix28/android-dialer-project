@@ -27,12 +27,14 @@ internal class Transcript {
 
     @Synchronized fun entries(): List<Entry> = list.filter { it.text.isNotBlank() }
 
-    @Synchronized fun told(text: String, done: Boolean, now: Long) {
+    /** @return true when the assistant begins to speak. */
+    @Synchronized fun told(text: String, done: Boolean, now: Long): Boolean {
         val last = list.lastOrNull()
-        if (last != null && last.assistant && !last.done) { last.guess += text; last.done = done; return }
-        if (text.isBlank()) return
+        if (last != null && last.assistant && !last.done) { last.guess += text; last.done = done; return false }
+        if (text.isBlank()) return false
         if (last != null) last.done = true
         list += Entry(ids++, true, now).also { it.guess = text.trimStart(); it.done = done }
+        return true
     }
 
     /** Words that need no second look: they come from a service that writes from the sound. */
@@ -60,10 +62,10 @@ internal class Transcript {
     /** The caller has just finished a sentence. @return the entry it belongs to: the same as before unless the assistant spoke in between. */
     @Synchronized fun spoken(start: Long, end: Long): Int {
         val i = list.indexOfLast { !it.assistant }
-        val answered = i >= 0 && list.subList(i + 1, list.size).any { it.assistant && it.from < start }
+        val answered = i >= 0 && list.subList(i + 1, list.size).any { it.assistant && it.from <= start }
         val e = if (i >= 0 && !answered) list[i] else Entry(ids++, false, start).also { n ->
             // An answer that began meanwhile comes after what it answers.
-            val before = list.indexOfFirst { it.assistant && it.from >= start }
+            val before = list.indexOfFirst { it.assistant && it.from > start }
             if (before < 0) { list.lastOrNull()?.done = true; list += n } else list.add(before, n)
         }
         e.sound = true; e.settled = false
