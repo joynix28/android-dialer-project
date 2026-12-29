@@ -248,6 +248,7 @@ object CallManager {
         _ui.value = CallsUi(list, silent?.let { audio.copy(muted = it) } ?: audio, canAdd, if (list.isEmpty()) ended else null)
         autoRecord(list)
         Graph.assistant.follow(list)
+        Graph.text.follow(list)
     }
 
     // --- Recording

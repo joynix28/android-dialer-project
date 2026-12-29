@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
@@ -93,43 +95,54 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
             )
         }
         val note = ui.problem?.let { stringResource(it.text) } ?: ui.urgent ?: if (ui.openMic) stringResource(R.string.assistant_open_mic) else null
-        if (note != null) Row(
-            Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CallColors.hangUp).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AppIcon(R.drawable.ic_warning, tint = Color.White)
-            Text(note, style = MaterialTheme.typography.bodyMedium)
-        }
-        // The first calls on a phone: only the person on the line can tell whether the voice arrives.
-        if (ui.asking && ui.phase != AssistantUi.Phase.CONNECTING && ui.phase != AssistantUi.Phase.FAILED) Column(
-            Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.16f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(R.string.assistant_heard), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.assistant_heard_text), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
-            Answer(R.string.assistant_heard_alone, Heard.ASSISTANT, Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Answer(R.string.assistant_heard_both, Heard.BOTH, Modifier.weight(1f))
-                Answer(R.string.assistant_heard_nothing, Heard.NOTHING, Modifier.weight(1f))
-            }
-        }
+        if (note != null) RedNote(note)
+        if (ui.asking && ui.phase != AssistantUi.Phase.CONNECTING && ui.phase != AssistantUi.Phase.FAILED) HeardQuestion(R.string.assistant_heard_alone, Graph.assistant::heard)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(ui.lines) { _, l ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = if (l.assistant) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Text(
-                        l.text, style = MaterialTheme.typography.bodyLarge, color = if (l.assistant) Color.White else Color(0xFF14161B),
-                        // Still a guess: paler, until it is written from the sound.
-                        modifier = Modifier.widthIn(max = 300.dp).alpha(if (l.sure) 1f else 0.62f).clip(RoundedCornerShape(20.dp, 20.dp, if (l.assistant) 6.dp else 20.dp, if (l.assistant) 20.dp else 6.dp))
-                            .background(if (l.assistant) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.94f)).padding(horizontal = 14.dp, vertical = 9.dp),
-                    )
-                }
+                // Still a guess: paler, until it is written from the sound.
+                Bubble(l.text, l.assistant, !l.sure)
             }
         }
     }
 }
 
 @Composable
-private fun Answer(label: Int, what: Heard, modifier: Modifier) = Box(
-    modifier.springy().clip(CircleShape).background(if (what == Heard.ASSISTANT) CallColors.answer else Color.White.copy(alpha = 0.22f)).clickableRow { Graph.assistant.heard(what) }.heightIn(min = 46.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center,
+fun RedNote(text: String, modifier: Modifier = Modifier) = Row(
+    modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CallColors.hangUp).padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive },
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    AppIcon(R.drawable.ic_warning, tint = Color.White)
+    Text(text, style = MaterialTheme.typography.bodyMedium)
+}
+
+/** What was said on this side of the line, at the end of the row, or on the other. */
+@Composable
+fun Bubble(text: String, mine: Boolean, pale: Boolean, onClick: (() -> Unit)? = null, under: @Composable () -> Unit = {}) = Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+    Text(
+        text, style = MaterialTheme.typography.bodyLarge, color = if (mine) Color.White else Color(0xFF14161B),
+        modifier = Modifier.widthIn(max = 300.dp).alpha(if (pale) 0.62f else 1f).clip(RoundedCornerShape(20.dp, 20.dp, if (mine) 6.dp else 20.dp, if (mine) 20.dp else 6.dp))
+            .background(if (mine) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.94f)).then(if (onClick == null) Modifier else Modifier.clickableRow(onClick = onClick)).padding(horizontal = 14.dp, vertical = 9.dp),
+    )
+    under()
+}
+
+/** The first calls on a phone: only the person on the line can tell whether the voice arrives. */
+@Composable
+fun HeardQuestion(alone: Int, onAnswer: (Heard) -> Unit) = Column(
+    Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.16f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    Text(stringResource(R.string.assistant_heard), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.assistant_heard_text), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+    Answer(alone, Heard.ASSISTANT, Modifier.fillMaxWidth(), onAnswer)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Answer(R.string.assistant_heard_both, Heard.BOTH, Modifier.weight(1f), onAnswer)
+        Answer(R.string.assistant_heard_nothing, Heard.NOTHING, Modifier.weight(1f), onAnswer)
+    }
+}
+
+@Composable
+private fun Answer(label: Int, what: Heard, modifier: Modifier, onAnswer: (Heard) -> Unit) = Box(
+    modifier.springy().clip(CircleShape).background(if (what == Heard.ASSISTANT) CallColors.answer else Color.White.copy(alpha = 0.22f)).clickableRow { onAnswer(what) }.heightIn(min = 46.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center,
 ) { Text(stringResource(label), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 
 /** A made-up call, to see how it goes before setting anything up. Nothing is dialled, nothing is sent. */
@@ -174,24 +187,28 @@ fun AssistantDemo(onClose: () -> Unit) {
     }
 }
 
+/** Words to be spoken on the line. */
+@Composable
+fun SpeakField(text: String, onText: (String) -> Unit, hint: Int, modifier: Modifier = Modifier, focus: FocusRequester = remember { FocusRequester() }, onSend: () -> Unit) = Row(
+    modifier.fillMaxWidth().callGlass(26.dp).heightIn(min = 52.dp).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
+        if (text.isEmpty()) Text(stringResource(hint), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+        BasicTextField(
+            text, onText, textStyle = LocalTextStyle.current.merge(MaterialTheme.typography.bodyLarge).copy(color = Color.White), cursorBrush = SolidColor(Color.White), maxLines = 4,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { onSend() }), modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        )
+    }
+    IconAction(R.drawable.ic_send, R.string.send, enabled = text.isNotBlank(), onClick = onSend)
+}
+
 /** Take the call at any moment: the largest button, always in the same place. */
 @Composable
 fun AssistantControls(ui: AssistantUi, call: UiCall) {
     var text by remember { mutableStateOf("") }
     fun send() { if (text.isNotBlank()) { Graph.assistant.say(text.trim()); text = "" } }
     Column(Modifier.imePadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (ui.phase != AssistantUi.Phase.FAILED) Row(
-            Modifier.fillMaxWidth().callGlass(26.dp).heightIn(min = 52.dp).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                if (text.isEmpty()) Text(stringResource(R.string.assistant_say), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                BasicTextField(
-                    text, { text = it }, textStyle = LocalTextStyle.current.merge(MaterialTheme.typography.bodyLarge).copy(color = Color.White), cursorBrush = SolidColor(Color.White), maxLines = 3,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            IconAction(R.drawable.ic_send, R.string.send, enabled = text.isNotBlank(), onClick = ::send)
-        }
+        if (ui.phase != AssistantUi.Phase.FAILED) SpeakField(text, { text = it }, R.string.assistant_say, onSend = ::send)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             RoundGlass(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.weight(1f), CallColors.hangUp, 0.82f, 64.dp) { CallManager.hangUp(call.id) }
             RoundGlass(R.drawable.ic_call, stringResource(R.string.assistant_take), Modifier.weight(1f), CallColors.answer, 0.86f, 84.dp) { Graph.assistant.takeOver() }

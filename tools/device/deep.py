@@ -193,11 +193,57 @@ def text_answers(journal):
     return sum("takes it by itself" in l for l in journal.splitlines())
 
 
+def saved(name):
+    """A switch of the app, as it is written down."""
+    return f'name="{name}" value="true"' in sh(f"cat /data/data/{PKG}/shared_prefs/*.xml")
+
+
+def journal(word):
+    return "\n".join(l for l in sh(f"cat /data/data/{PKG}/files/journal.txt").splitlines() if word in l)
+
+
+def typed():
+    """The user types, a voice says it. First with the phone alone, then answered in writing, with the AI writing the caller's words in English."""
+    settings("Parler en texte"); shot("text-page")
+    if not saved("text_call"): tap("Parler en texte", exact=True, wait=2, lowest=True)
+    shot("text-on")
+    for i in range(4):
+        sh("input swipe 540 1800 540 700 700"); time.sleep(1.5); shot(f"text-page-{i}")
+    settings("Langues de vos appels"); shot("languages"); reach("Anglais", wait=1.5); reach("Allemand", wait=1.5); shot("languages-ticked")
+    settle(); back(2); gsm("call 0199004520"); time.sleep(6); shot("text-ringing"); slide(must=False)
+    if not active(): gsm("accept 0199004520")
+    time.sleep(4); shot("text-button"); tap("Parler en texte", exact=True, wait=3); tap("Allow", must=False, tries=1); tap("Autoriser", must=False, tries=1); shot("text-opening"); time.sleep(6); shot("text-hello")
+    tap("La voix seule", exact=True, must=False, wait=1); time.sleep(3)
+    sh("input text 'Je%svous%sentends%stres%sbien.%sQue%svoulez-vous%s?'"); time.sleep(1); shot("text-typed"); sh("input keyevent 66"); time.sleep(1.5); shot("text-saying"); time.sleep(5); shot("text-said")
+    sh("input keyevent 4"); time.sleep(1.5); shot("text-buttons"); tap("Voix, transcription et langue", wait=2.5); shot("text-options"); sh("input keyevent 4"); time.sleep(1)
+    print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); tap("Ma voix", exact=True, wait=3); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
+    gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
+    j = journal(" text"); print("  journal:\n" + j[-2500:])
+    peaks = [int(x) for x in re.findall(r"out=\d+/(\d+)", j)]; print("  loudest on the line:", peaks)
+    if not peaks or max(peaks) < 500: problems.append(f"the typed words never reached the line: {peaks}")
+    if j.count(": whole") < 2: problems.append("the voice did not say the greeting and the sentence")
+    # Answered in writing: Groq writes, in English.
+    settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5)
+    settings("Parler en texte"); reach("Transcrire l'autre personne", wait=1.5); shot("text-writers"); tap("L'IA", exact=True, wait=2, lowest=True); shot("text-writer-ai")
+    open("english", "w").close(); os.path.exists(LOG) and subprocess.run(["sudo", "truncate", "-s", "0", LOG])
+    settle(); back(2); gsm("call 0199004521"); time.sleep(6); tap("Par écrit", exact=True, wait=9); shot("text-answered")
+    for i in range(3): time.sleep(5); shot(f"text-written-{i}")
+    sh("input text 'Yes,%sof%scourse.%sI%sam%slistening%sto%syou.'"); time.sleep(1); sh("input keyevent 66"); time.sleep(6); shot("text-english")
+    gsm("cancel 0199004521"); time.sleep(8); os.remove("english")
+    log = [json.loads(l) for l in open(LOG).read().splitlines()] if os.path.exists(LOG) else []
+    print("  asked:", [k.get("asked") for k in log if "asked" in k][:4]); j = journal(" text") + "\n" + journal("they speak"); print("  journal:\n" + j[-2500:])
+    if "they speak en now" not in j: problems.append("the change of language was not noticed")
+    if "said in en" not in j: problems.append("the voice did not follow the language")
+    tab("Récents", must=False); time.sleep(2); shot("text-recents")
+
+
 def conversation():
     """Gemini leads and guesses the caller's words in Spanish; Groq writes them again from the sound. Then the assistant answers by itself, the second time only."""
     settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5); settings("Assistant"); shot("conversation-page")
     open("live", "w").close(); os.path.exists(LOG) and subprocess.run(["sudo", "truncate", "-s", "0", LOG])
-    tap("Proposer l'assistant quand le téléphone sonne", wait=2); settle(); back(2)
+    # On already when the part before this one ran.
+    if not saved("assistant"): tap("Proposer l'assistant quand le téléphone sonne", wait=2)
+    settle(); back(2)
     gsm("call 0199004518"); time.sleep(5); tap("Assistant", exact=True, wait=5)
     # The page never rests while somebody talks: touched where it is, until the app says that it was.
     for i in range(16):
@@ -436,9 +482,9 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, contacts, copies, relay, report)
+    parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", "")) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", "")) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

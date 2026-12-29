@@ -3,10 +3,7 @@ package io.github.joynix28.dialer.assistant
 
 import android.app.NotificationManager
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioTrack
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.StringRes
@@ -30,6 +27,7 @@ import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.UiCall
 import java.time.LocalDateTime
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,7 +92,8 @@ internal interface Stage {
     suspend fun repeat()
     val anythingElse: String
     val speaking: Boolean
-    suspend fun voice(text: String): Pair<ShortArray, Int>?
+    /** @param language of these words, null: the one of the conversation. */
+    suspend fun voice(text: String, language: String? = null): Pair<ShortArray, Int>?
 }
 
 /**
@@ -127,25 +126,37 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     private var name: String? = null
     private var startedAt = 0L
 
-    val locale: java.util.Locale get() = ctx.resources.configuration.locales[0]
+    /** The language of the conversation, which may change on the way. */
+    private var tongue = Tongue("en")
+    private fun usual(): String = Tongues.known(ctx).first()
+    private fun locale(language: String): Locale = Tongues.locale(ctx, language)
+    /** A sentence of the app, in the language of the conversation. */
+    private fun words(id: Int): Pair<String, Locale> = Tongues.words(ctx, tongue.now).let { (c, l) -> c.getString(id) to locale(l) }
+    private suspend fun greet(language: String): Pair<ShortArray, Int>? = greeting(language).let { (t, l) -> voice.say(t, l, keep = true) }
 
     /** The first sentence is fixed: people have a right to know they talk to a machine that writes. */
-    fun greeting(): String {
+    fun greeting(): String = greeting(usual()).first
+
+    private fun greeting(language: String): Pair<String, Locale> {
+        val (c, l) = Tongues.words(ctx, language)
         val who = settings.assistantName.value.trim()
-        val fixed = if (who.isEmpty()) ctx.getString(R.string.assistant_hello) else ctx.getString(R.string.assistant_hello_name, who)
-        return fixed + " " + settings.assistantQuestion.value.trim().ifEmpty { ctx.getString(R.string.assistant_question) }
+        val fixed = if (who.isEmpty()) c.getString(R.string.assistant_hello) else c.getString(R.string.assistant_hello_name, who)
+        // The user's own question was written in one language only.
+        val own = settings.assistantQuestion.value.trim().takeIf { l == Tongues.words(ctx, usual()).second }.orEmpty()
+        return fixed + " " + own.ifEmpty { c.getString(R.string.assistant_question) } to locale(l)
     }
 
     /** While it rings: everything slow is done before the call is answered. */
     fun prepare() {
         if (!offered.value) return
-        scope.launch(Dispatchers.IO) { runCatching { service() }; runCatching { voice.say(greeting(), locale, keep = true) }; warm() }
+        scope.launch(Dispatchers.IO) { runCatching { service() }; runCatching { greet(usual()) }; warm() }
     }
 
     /** With a service that speaks by itself, the first sentence is kept in the same voice. */
     private fun warm() {
         if (settings.aiProvider.value == AiProvider.GEMINI && settings.assistant.value) scope.launch(Dispatchers.IO) {
-            for (t in listOf(greeting(), ctx.getString(R.string.assistant_wait))) runCatching { voice.keep(t, locale) }
+            val (c, l) = Tongues.words(ctx, usual())
+            for (t in listOf(greeting(), c.getString(R.string.assistant_wait))) runCatching { voice.keep(t, locale(l)) }
         }
     }
 
@@ -182,19 +193,13 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         !supported() -> AssistantUi.Problem.PHONE
         AiClient.current() == null -> AssistantUi.Problem.SERVICE
         service() == null -> AssistantUi.Problem.SHIZUKU
-        voice.say(greeting(), locale, keep = true) == null -> AssistantUi.Problem.VOICE
+        greet(usual()) == null -> AssistantUi.Problem.VOICE
         else -> null
     }
 
     /** Plays the greeting on this phone, as callers will hear it. @return false when no voice can say it. */
     suspend fun preview(): Boolean {
-        val (pcm, rate) = voice.say(greeting(), locale, keep = true) ?: return false
-        withContext(Dispatchers.IO) {
-            val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
-            try { t.write(pcm, 0, pcm.size); t.play(); delay(pcm.size * 1000L / rate + 200) } finally { t.release() }
-        }
+        Speech.play(greet(usual()) ?: return false)
         return true
     }
 
@@ -207,7 +212,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     /** Main thread. */
     fun take(callId: String) {
         val c = CallManager.ui.value.calls.firstOrNull { it.id == callId } ?: return
-        if (_ui.value.active || _ui.value.phase == AssistantUi.Phase.PREPARING) return
+        if (_ui.value.active || _ui.value.phase == AssistantUi.Phase.PREPARING || Graph.text.active) return
         number = c.number
         name = c.name
         startedAt = System.currentTimeMillis()
@@ -241,7 +246,9 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         hush(true)
         val service = service() ?: run { fail(AssistantUi.Problem.SHIZUKU); return@coroutineScope }
         val words = Transcript().also { script = it }
-        val tongue = Tongue(locale.language)
+        val known = Tongues.known(ctx)
+        val first = Tongues.greet(ctx, number, name != null).takeIf { it == known[0] || greet(it) != null } ?: known[0]
+        val tongue = Tongue(first, known, Tongues.strict).also { tongue = it }
         val pen = AiClient.writer(settings.assistantWriter.value)?.let { Scribe(scope, words, tongue, it) { show(words) } }
         scribe = pen
         said.clear()
@@ -250,9 +257,9 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
         val l = Line(callId)
         stage = l
-        val hello = greeting()
+        val hello = greeting(first).first
         l.told(hello, true)
-        val sound = voice.say(hello, locale, keep = true)
+        val sound = greet(first)
         sound?.let { l.play(it.first, it.second) }
 
         val frames = Channel<ShortArray>(1_500, BufferOverflow.DROP_OLDEST)
@@ -268,7 +275,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         }
         launch { watch(l) }
         val pace = settings.assistantPace.value.silenceMs
-        fun prompt(past: List<Pair<String, String>> = emptyList()) = Prompts.assistant(settings.assistantName.value.trim(), settings.assistantQuestion.value.trim(), hello, locale, name, LocalDateTime.now(), minutes(), past)
+        fun prompt(past: List<Pair<String, String>> = emptyList()) = Prompts.assistant(settings.assistantName.value.trim(), settings.assistantQuestion.value.trim(), hello, locale(tongue.now), name, LocalDateTime.now(), minutes(), past, (known - tongue.now).map(::locale))
         val lead = settings.assistantMind.value.takeIf { AiClient.count(it, Graph.keys.counts.value) > 0 } ?: settings.aiProvider.value
         val client = AiClient.current(lead) ?: throw IllegalStateException("no service")
         // Gemini listens and speaks by itself; if that door is closed, or closes on the way, the slower way still works.
@@ -282,7 +289,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         while (!done && turn < live.size && again++ < 6) {
             val key = Graph.keys.get(Keys.Name.GEMINI, live[turn].key) ?: break
             val t0 = SystemClock.elapsedRealtime()
-            done = runCatching { LiveEngine(key, prompt(if (again == 1) emptyList() else past()), settings.assistantVoice.value.id, pace, locale.toLanguageTag()).run(frames, l) }
+            done = runCatching { LiveEngine(key, prompt(if (again == 1) emptyList() else past()), settings.assistantVoice.value.id, pace, known.map { Tongues.full(ctx, it) }).run(frames, l) }
                 .onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}") }.getOrDefault(false)
             if (SystemClock.elapsedRealtime() - t0 < 30_000) turn++
         }
@@ -326,7 +333,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         val l = stage ?: return
         said[path] = what
         scope.launch {
-            val hello = voice.say(greeting(), locale, keep = true)
+            val hello = greet(tongue.now)
             l.interrupted()
             // One more second in this way, to write down what really leaves the phone: the voice, or a room that should be silent.
             if (what == Heard.NOTHING) hello?.let { l.play(it.first, it.second) }
@@ -394,9 +401,9 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
             // During the first calls people compare two phones: silence means nothing then.
             val patient = if (_ui.value.asking) 30_000L else 0L
             when {
-                now - t0 > limit -> { l.sayNow(ctx.getString(R.string.assistant_time_up)); l.end(); return }
-                calm > 14_000 + patient && asked == 0L -> { asked = now; l.sayNow(ctx.getString(R.string.assistant_still_there)) }
-                asked > 0L && now - asked > 12_000 && calm > 9_000 -> { l.sayNow(ctx.getString(R.string.assistant_goodbye)); l.end(); return }
+                now - t0 > limit -> { l.sayOwn(R.string.assistant_time_up); l.end(); return }
+                calm > 14_000 + patient && asked == 0L -> { asked = now; l.sayOwn(R.string.assistant_still_there) }
+                asked > 0L && now - asked > 12_000 && calm > 9_000 -> { l.sayOwn(R.string.assistant_goodbye); l.end(); return }
             }
         }
     }
@@ -500,8 +507,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         override fun told(text: String, done: Boolean) { if (words.told(text, done, now())) scribe?.answered(); show(words) }
         override fun hearing() { quiet(); phase(AssistantUi.Phase.HEARING) }
         override fun idle() { quiet(); phase(AssistantUi.Phase.HEARING) }
-        override val anythingElse: String get() = ctx.getString(R.string.assistant_anything)
-        override suspend fun repeat() { quiet(); sayNow(ctx.getString(R.string.assistant_repeat)) }
+        override val anythingElse: String get() = words(R.string.assistant_anything).first
+        override suspend fun repeat() { quiet(); sayOwn(R.string.assistant_repeat) }
 
         // --- While it thinks
 
@@ -519,7 +526,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
                 delay(250)
                 if (settings.assistantBeep.value) sound(Tones.thinking(Bridge.RATE))
                 delay(2_600)
-                voice.say(ctx.getString(R.string.assistant_wait), locale, keep = true)?.let { (pcm, rate) -> if (isActive) sound(Pcm.resample(pcm, rate, Bridge.RATE)) }
+                words(R.string.assistant_wait).let { (t, l) -> voice.say(t, l, keep = true) }?.let { (pcm, rate) -> if (isActive) sound(Pcm.resample(pcm, rate, Bridge.RATE)) }
                 delay(2_400)
                 repeat(5) { if (settings.assistantBeep.value) sound(Tones.still(Bridge.RATE)); delay(2_000) }
             }
@@ -532,9 +539,11 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
             val caller = _ui.value.lines.filter { !it.assistant && it.text.isNotBlank() }
             return farewell.mayEnd(caller.size, caller.lastOrNull()?.text.orEmpty(), sales)
         }
-        override suspend fun voice(text: String): Pair<ShortArray, Int>? = voice.say(text, locale)
+        override suspend fun voice(text: String, language: String?): Pair<ShortArray, Int>? = voice.say(text, locale(Tongue.code(language) ?: tongue.now))
 
         suspend fun sayNow(text: String) { told(text, true); voice(text)?.let { play(it.first, it.second) } }
+
+        suspend fun sayOwn(id: Int) { val (t, l) = words(id); told(t, true); voice.say(t, l, keep = true)?.let { play(it.first, it.second) } }
 
         override fun urgent(reason: String) {
             if (_ui.value.urgent != null) return

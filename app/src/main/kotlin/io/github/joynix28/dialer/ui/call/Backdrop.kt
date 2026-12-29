@@ -201,11 +201,11 @@ fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Co
 }
 
 @Composable
-fun GlassChip(icon: Int, text: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) = Row(
+fun GlassChip(icon: Int?, text: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) = Row(
     modifier.springy(-0.05f).callGlass(24.dp, veil = if (on) 0.92f else 0.13f).clip(CircleShape).clickableRow(onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 16.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
 ) {
     val ink = if (on) Color(0xFF14161B) else Color.White
-    AppIcon(icon, tint = ink, modifier = Modifier.size(20.dp))
+    if (icon != null) AppIcon(icon, tint = ink, modifier = Modifier.size(20.dp))
     Text(text, color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

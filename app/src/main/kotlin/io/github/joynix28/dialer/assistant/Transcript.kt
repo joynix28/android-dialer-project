@@ -5,8 +5,10 @@ package io.github.joynix28.dialer.assistant
  * What was said on the line, in order. The caller's words arrive twice: at once from the service that
  * talks, a guess that is often wrong and late, then written again from the sound itself. The second
  * takes the place of the first. Pure code; times in milliseconds of any clock.
+ *
+ * @param apart a silence of this length begins another line, even if nobody answered.
  */
-internal class Transcript {
+internal class Transcript(private val apart: Long = Long.MAX_VALUE) {
     class Entry(val id: Int, val assistant: Boolean, val from: Long) {
         var exact = ""
         /** Guessed since the last exact text. */
@@ -37,6 +39,27 @@ internal class Transcript {
         return true
     }
 
+    /** A sentence typed by the user, spoken in their place. @return its number. */
+    @Synchronized fun typed(text: String, now: Long): Int {
+        list.lastOrNull()?.done = true
+        val e = Entry(ids++, true, now).also { it.exact = text; it.done = true; it.settled = true }
+        list += e
+        return e.id
+    }
+
+    /** The other person begins a sentence that will be written while it is said. @return its number. */
+    @Synchronized fun opened(now: Long): Int {
+        list.lastOrNull()?.done = true
+        val e = Entry(ids++, false, now)
+        // Answered before it was written: it still came first.
+        val before = list.indexOfFirst { it.from > now }
+        if (before < 0) list += e else list.add(before, e)
+        return e.id
+    }
+
+    /** What is understood so far of a sentence that goes on. */
+    @Synchronized fun partly(id: Int, text: String) { list.firstOrNull { it.id == id && !it.settled }?.guess = text.trim() }
+
     /** Words that need no second look: they come from a service that writes from the sound. */
     @Synchronized fun said(text: String, now: Long) {
         if (text.isBlank()) return
@@ -63,7 +86,7 @@ internal class Transcript {
     @Synchronized fun spoken(start: Long, end: Long): Int {
         val i = list.indexOfLast { !it.assistant }
         val answered = i >= 0 && list.subList(i + 1, list.size).any { it.assistant && it.from <= start }
-        val e = if (i >= 0 && !answered) list[i] else Entry(ids++, false, start).also { n ->
+        val e = if (i >= 0 && !answered && !(apart != Long.MAX_VALUE && (start - heardAt > apart || start - list[i].from > LONG_MS))) list[i] else Entry(ids++, false, start).also { n ->
             // An answer that began meanwhile comes after what it answers.
             val before = list.indexOfFirst { it.assistant && it.from > start }
             if (before < 0) { list.lastOrNull()?.done = true; list += n } else list.add(before, n)
@@ -83,5 +106,5 @@ internal class Transcript {
         e.exact = text.trim(); e.guess = ""; e.done = true
     }
 
-    private companion object { const val LATE_MS = 3_500L }
+    private companion object { const val LATE_MS = 3_500L; const val LONG_MS = 20_000L }
 }

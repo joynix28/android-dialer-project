@@ -3,7 +3,6 @@ package io.github.joynix28.dialer.assistant
 
 import android.os.SystemClock
 import io.github.joynix28.dialer.ai.AiClient
-import io.github.joynix28.dialer.ai.Ear
 import io.github.joynix28.dialer.core.Journal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -62,8 +61,10 @@ internal class Scribe(private val scope: CoroutineScope, private val script: Tra
         val hint = script.entries().takeWhile { it.id != id }.lastOrNull { it.assistant }?.text.orEmpty().takeLast(200)
         for (attempt in 1..2) {
             try {
-                val w = client.transcribe(Pcm.wav(sound, Bridge.RATE), Ear(tongue.now, tongue.free(t.voiceMs), hint))
+                val w = client.transcribe(Pcm.wav(sound, Bridge.RATE), tongue.ear(t.voiceMs, hint))
+                val before = tongue.now
                 tongue.saw(w.language, t.voiceMs, w.sure)
+                if (tongue.now != before) Journal.add("assistant", "they speak ${tongue.now} now, not $before")
                 script.written(id, if (Recogniser.possible(w.text, ms, hint)) w.text else "", t.voiceMs)
                 synchronized(this) { if (t.sound === sound) turns.remove(id) }
                 changed()

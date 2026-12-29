@@ -119,6 +119,7 @@ private val calling = listOf(
     Section(Dest.SET_CALLS, R.string.set_calls, R.string.set_calls_text, R.drawable.ic_call, Hue.calls),
     Section(Dest.SET_RING, R.string.set_ring, R.string.set_ring_text, R.drawable.ic_music, Hue.ring),
     Section(Dest.SET_REPLIES, R.string.set_replies, R.string.set_replies_text, R.drawable.ic_message, Color(0xFF2CA24F)),
+    Section(Dest.LANGUAGES, R.string.languages, R.string.languages_short, R.drawable.ic_languages, Color(0xFF3F6BD8)),
     Section(Dest.SET_KEYPAD, R.string.keypad, R.string.set_keypad_text, R.drawable.ic_dialpad, Hue.keypad),
     Section(Dest.NETWORK, R.string.network, R.string.network_text, R.drawable.ic_sim_card, Hue.network),
 )
@@ -225,6 +226,8 @@ private fun Menu(nav: Navigator) {
         val shizuku = rememberShizuku()
         val off = shizuku != null && shizuku != io.github.joynix28.dialer.system.ShizukuWatch.State.READY
         TileRow(stringResource(R.string.assistant), stringResource(if (off) R.string.needs_shizuku else if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.assistant, faded = off) { nav.open(Dest.SET_ASSISTANT) }
+        val typed by s.textCall.flow.collectAsStateWithLifecycle()
+        TileRow(stringResource(R.string.text_call), stringResource(if (off) R.string.needs_shizuku else if (typed) R.string.text_on else R.string.text_short), R.drawable.ic_keyboard, Hue.assistant, faded = off) { nav.open(Dest.SET_TEXT) }
     }
     LookCard(nav)
     Group(stringResource(R.string.set_group_calls)) { calling.forEach { x -> TileRow(stringResource(x.title), current(x.dest) ?: stringResource(x.text), x.icon, x.color) { nav.open(x.dest) } } }
@@ -252,6 +255,11 @@ private fun current(d: Dest): String? {
         Dest.SET_REPLIES -> {
             val own by s.quickReplies.flow.collectAsStateWithLifecycle()
             own.firstOrNull()?.let { stringResource(R.string.quoted, it) }
+        }
+        Dest.LANGUAGES -> {
+            val ticked by s.languages.flow.collectAsStateWithLifecycle()
+            val first by s.languageFirst.flow.collectAsStateWithLifecycle()
+            remember(ticked, first) { io.github.joynix28.dialer.assistant.Tongues.let { t -> t.known(ctx).joinToString(", ") { l -> t.name(ctx, l) } } }
         }
         else -> null
     }
@@ -337,6 +345,8 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.SET_RECORDING to listOf(R.string.record_when, R.string.slip, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.adb_title),
     Dest.SET_AI to listOf(R.string.ai_auto, R.string.ai_your_key, R.string.ai_services, R.string.ai_add),
     Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto, R.string.assistant_pace, R.string.assistant_beep, R.string.assistant_count, R.string.assistant_moment, R.string.assistant_writer),
+    Dest.SET_TEXT to listOf(R.string.text_call, R.string.text_speaker, R.string.text_writer, R.string.text_hello, R.string.text_phrases),
+    Dest.LANGUAGES to listOf(R.string.languages, R.string.languages_first),
     Dest.DEAD to listOf(R.string.dead_mode, R.string.dead_reply, R.string.dead_tile),
     Dest.WIDGETS to listOf(R.string.widgets, R.string.w_opacity, R.string.w_panel, R.string.w_dialer, R.string.w_person),
     Dest.UPDATES to listOf(R.string.updates, R.string.update_self, R.string.update_new),
@@ -368,6 +378,7 @@ private fun Found(query: String, nav: Navigator) {
             val (icon, color) = when {
                 s != null -> s.icon to s.color
                 dest == Dest.SET_ASSISTANT -> R.drawable.ic_assistant to Hue.assistant
+                dest == Dest.SET_TEXT -> R.drawable.ic_keyboard to Hue.assistant
                 else -> R.drawable.ic_shield to Hue.protection
             }
             TileRow(title, s?.let { stringResource(it.title) }?.takeIf { it != title }, icon, color) { nav.open(dest) }

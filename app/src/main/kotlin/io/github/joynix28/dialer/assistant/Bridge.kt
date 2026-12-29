@@ -106,13 +106,18 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
     @Volatile private var moved = false
     /** Changes what the owner of the phone is about to hear. */
     @Volatile var shape: ((ShortArray) -> Unit)? = null
+    /** Everything that goes over the line, at its pace: the other person, and what is said to them. */
+    @Volatile var tap: ((ShortArray, ShortArray?) -> Unit)? = null
     private val mine = ArrayDeque<ShortArray>()
     private var speaker: AudioTrack? = null
 
     /** Paced by the caller's voice, which arrives 50 times a second. */
     @Synchronized
     private fun relay(heard: ShortArray) {
-        val said = synchronized(mine) { if (solo) { mine.clear(); null } else mine.removeFirstOrNull() }
+        val also = tap
+        val out = synchronized(mine) { if (solo && also == null) { mine.clear(); null } else mine.removeFirstOrNull() }
+        also?.invoke(heard, out)
+        val said = if (solo) null else out
         if (moved) { moved = false; speaker?.let { runCatching { it.pause(); it.release() } }; speaker = null }
         if (!aloud) { speaker?.let { runCatching { it.pause(); it.release() } }; speaker = null; return }
         val t = speaker ?: track()?.also { speaker = it } ?: return

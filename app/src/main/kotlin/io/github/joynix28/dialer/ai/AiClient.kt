@@ -17,15 +17,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * How to listen to a sentence.
- * @param language "fr": the one expected. @param free long enough for the service to find out by itself. @param hint what was said just before.
- */
-data class Ear(val language: String, val free: Boolean = false, val hint: String = "")
-
-/** @param language as the service names it, null when it does not say. @param sure mean log probability of the words. */
-class Written(val text: String, val language: String? = null, val sure: Double? = null)
-
 /** What the app needs from a service, whichever the user chose. */
 interface AiClient {
     /** The sound of a call, turned into a summary with its transcript. */
@@ -43,7 +34,7 @@ interface AiClient {
     suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, ear: Ear, usable: (String) -> Boolean): Reply {
         val w = transcribe(wav, ear)
         if (!usable(w.text)) return Reply("")
-        return Reply.parse(chat(history + ("user" to w.text), true), w.text).copy(language = w.language, sure = w.sure)
+        return Reply.parse(chat(history + ("user" to w.text), true), w.text).copy(language = w.language ?: ear.language, sure = w.sure)
     }
     /** Speaks one sentence with the service's voice, for phones without one. Null when it has none for this language. */
     suspend fun speak(text: String, voice: String = "Kore"): Pair<ByteArray, Int>? = null
@@ -79,11 +70,11 @@ interface AiClient {
 }
 
 /** One turn of the assistant. @param heard the caller's words, empty when there were none. */
-data class Reply(val heard: String, val say: String = "", val end: Boolean = false, val sales: Boolean = false, val urgent: Boolean = false, val reason: String = "", val language: String? = null, val sure: Double? = null) {
+data class Reply(val heard: String, val say: String = "", val end: Boolean = false, val sales: Boolean = false, val urgent: Boolean = false, val reason: String = "", val language: String? = null, val sure: Double? = null, /** The language of [say]. */ val speaks: String? = null) {
     companion object {
         fun parse(raw: String, heard: String?): Reply {
             val o = JSONObject(raw.substring(raw.indexOf('{').coerceAtLeast(0), raw.lastIndexOf('}') + 1))
-            return Reply(heard ?: o.optString("heard").trim(), o.optString("say").trim(), o.optBoolean("end"), o.optBoolean("sales"), o.optBoolean("urgent"), o.optString("reason").trim())
+            return Reply(heard ?: o.optString("heard").trim(), o.optString("say").trim(), o.optBoolean("end"), o.optBoolean("sales"), o.optBoolean("urgent"), o.optString("reason").trim(), o.optString("spoken").trim().ifEmpty { null }, null, o.optString("language").trim().ifEmpty { null })
         }
     }
 }
@@ -177,11 +168,14 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
     }
 
     override suspend fun transcribe(wav: ByteArray, ear: Ear): Written = io {
-        Written(generate(
+        val said = generate(
             JSONArray().put(JSONObject().put("inline_data", JSONObject().put("mime_type", "audio/wav").put("data", Base64.encodeToString(wav, Base64.NO_WRAP))))
                 .put(JSONObject().put("text", Prompts.write(ear))),
             null, false, 20_000, silent = true,
-        ).trim())
+        ).trim()
+        // "en: Hello", as asked when several languages are possible.
+        val tag = TAG.find(said)?.takeIf { ear.free && Tongue.code(it.groupValues[1]) != null }
+        if (tag == null) Written(said) else Written(said.substring(tag.value.length).trim(), tag.groupValues[1])
     }
 
     /** Listens and answers in one request: half the wait of writing the words down first. */
@@ -192,7 +186,7 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
         if (talk.firstOrNull()?.first == "assistant") turn("user", JSONObject().put("text", "(The phone rings. You answer.)"))
         talk.forEach { (r, t) -> turn(if (r == "assistant") "model" else "user", JSONObject().put("text", t)) }
         turn("user", JSONObject().put("inlineData", JSONObject().put("mimeType", "audio/wav").put("data", Base64.encodeToString(wav, Base64.NO_WRAP))))
-        val system = history.filter { it.first == "system" }.joinToString("\n") { it.second } + "\nThe caller's words come as sound. Add \"heard\" first in your object: exactly what they said, or empty if nobody speaks. " + Prompts.tongue(ear)
+        val system = history.filter { it.first == "system" }.joinToString("\n") { it.second } + "\nThe caller's words come as sound. Add \"heard\" first in your object: exactly what they said, or empty if nobody speaks; and \"spoken\": the two-letter code of the language they said it in. " + Prompts.tongue(ear)
         val config = JSONObject().put("temperature", 0.6).put("responseMimeType", "application/json")
         var last: AiException? = null
         for ((m, level) in QUICK.sortedByDescending { it.first == quick }) try {
@@ -245,6 +239,7 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
 
     companion object {
         const val BASE = "https://generativelanguage.googleapis.com/v1beta"
+        val TAG = Regex("^([a-z]{2}):\\s*")
         private const val INLINE_MAX = 13_000_000L
         private val KNOWN = listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
         /** For a conversation: those that answer first, with the least thinking each allows. */
@@ -270,8 +265,7 @@ abstract class TwoSteps : AiClient {
 
     override suspend fun transcribe(wav: ByteArray, ear: Ear): Written = io {
         val w = listen(wav, "speech.wav", "audio/wav", ear)
-        // Another language, and not even sure: most often the expected one, badly heard.
-        if (ear.free && w.sure != null && w.sure < -0.55 && Tongue.code(w.language).let { it != null && it != ear.language }) listen(wav, "speech.wav", "audio/wav", ear.copy(free = false)) else w
+        if (ear.doubts(w)) listen(wav, "speech.wav", "audio/wav", ear.copy(free = false)) else w
     }
 
     /** Whisper's own answer, wherever it runs: its doubts tell speech from noise. */

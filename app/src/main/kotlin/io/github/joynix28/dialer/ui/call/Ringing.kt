@@ -179,6 +179,7 @@ fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modif
             if (!call.hidden && has(RingButton.MESSAGE)) RoundGlass(R.drawable.ic_message, stringResource(R.string.message), Modifier.weight(1f)) { replies = true }
             if (!call.hidden && has(RingButton.REMIND)) RoundGlass(R.drawable.ic_schedule, stringResource(R.string.remind_me), Modifier.weight(1f)) { remind = true }
             if (assistant && has(RingButton.ASSISTANT)) RoundGlass(R.drawable.ic_assistant, stringResource(if (preparing) R.string.assistant_preparing else R.string.assistant), Modifier.weight(1f), veil = if (preparing) 0.4f else 0.13f) { view.felt(true); Graph.assistant.take(call.id) }
+            if (Graph.text.offered(call) && other == null && has(RingButton.TEXT)) TextAnswer(call, Modifier.weight(1f))
         }
         val left by Graph.settings.answerLeft.flow.collectAsStateWithLifecycle()
         val way = LocalLayoutDirection.current

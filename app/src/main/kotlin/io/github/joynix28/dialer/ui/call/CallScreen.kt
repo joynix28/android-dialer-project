@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -224,6 +226,7 @@ fun CallPreview() {
                 if (RingButton.SILENCE.name in shown) dot(R.drawable.ic_volume_off, pale, 34.dp)
                 if (RingButton.MESSAGE.name in shown) dot(R.drawable.ic_message, pale, 34.dp)
                 if (RingButton.REMIND.name in shown) dot(R.drawable.ic_schedule, pale, 34.dp)
+                if (RingButton.TEXT.name in shown && Graph.settings.textCall.value) dot(R.drawable.ic_keyboard, pale, 34.dp)
                 val green: @Composable () -> Unit = {
                     if (style == AnswerStyle.BUTTONS) dot(R.drawable.ic_call, CallColors.answer, 44.dp)
                     else Row(Modifier.width(112.dp).height(44.dp).callGlass(22.dp).padding(4.dp), horizontalArrangement = if (left) Arrangement.End else Arrangement.Start) {
@@ -258,25 +261,28 @@ private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnch
     }
     val helper by Graph.assistant.ui.collectAsStateWithLifecycle()
     val helped = helper.active && helper.callId == call.id && stage == Stage.TALKING
+    val typed by Graph.text.ui.collectAsStateWithLifecycle()
+    val typing = typed.active && typed.callId == call.id && stage == Stage.TALKING
     BackHandler { if (stage == Stage.ENDED) CallManager.dismissEnded() else if (stage != Stage.RINGING) onMinimise() }
-    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped, anchor, tall, wide, m) }
+    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped || typing, anchor, tall, wide, m) }
     val bottom: @Composable (Modifier) -> Unit = { m ->
         AnimatedContent(stage, m, label = "stage", transitionSpec = { fadeIn(tween(240, 60)) togetherWith fadeOut(tween(120)) }, contentAlignment = Alignment.BottomCenter) { s ->
             when (s) {
                 Stage.SIM -> SimChoice(call)
                 Stage.RINGING -> RingingControls(call, ui.background, tall)
-                Stage.TALKING -> if (helped) AssistantControls(helper, call) else TalkingControls(ui, call, tall)
+                Stage.TALKING -> if (helped) AssistantControls(helper, call) else if (typing) TextControls(typed, ui, call) else TalkingControls(ui, call, tall)
                 Stage.ENDED -> EndedControls(call)
             }
         }
     }
     Box(Modifier.fillMaxSize()) {
         if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            top(Modifier.weight(1f).fillMaxHeight())
+            if (typing) TextTalk(typed, Modifier.weight(1f).fillMaxHeight().padding(top = 44.dp, end = 12.dp)) else top(Modifier.weight(1f).fillMaxHeight())
             Box(Modifier.weight(1.15f)) { bottom(Modifier) }
         } else Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            top(if (helped) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth())
+            top(if (helped || typing) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth())
             if (helped) AssistantTalk(helper, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
+            if (typing) TextTalk(typed, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
             bottom(Modifier.padding(bottom = if (tall) 26.dp else 12.dp).widthIn(max = 460.dp).fillMaxWidth())
         }
         if (stage == Stage.TALKING) TopBar(call, onMinimise)
@@ -522,13 +528,20 @@ private fun ConferenceSheet(call: UiCall, onDismiss: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
     var keypad by rememberSaveable { mutableStateOf(false) }
     BackHandler(keypad) { keypad = false }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 14.dp else 10.dp)) {
         if (!keypad) SummaryChip(call)
-        if (!keypad) io.github.joynix28.dialer.voice.Lab.Chip(call)
+        if (!keypad) TextProblem()
+        val typed by Graph.settings.textCall.flow.collectAsStateWithLifecycle()
+        if (!keypad && !typed) io.github.joynix28.dialer.voice.Lab.Chip(call)
+        if (!keypad && typed) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            io.github.joynix28.dialer.voice.Lab.Chip(call)
+            TextChip(call)
+        }
         Column(
             Modifier.fillMaxWidth().callGlass(34.dp, veil = 0.1f).padding(horizontal = 6.dp, vertical = if (tall) 20.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 22.dp else 12.dp),

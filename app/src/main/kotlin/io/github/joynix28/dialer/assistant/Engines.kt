@@ -3,7 +3,6 @@ package io.github.joynix28.dialer.assistant
 
 import android.util.Base64
 import io.github.joynix28.dialer.ai.AiClient
-import io.github.joynix28.dialer.ai.Ear
 import io.github.joynix28.dialer.ai.Prompts
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.system.Net
@@ -25,7 +24,7 @@ import org.json.JSONObject
  * Gemini Live: the sound goes both ways on one connection, the model answers within a second and
  * notices when it is interrupted.
  */
-internal class LiveEngine(private val key: String, private val prompt: String, private val voice: String, private val pace: Int, private val language: String) {
+internal class LiveEngine(private val key: String, private val prompt: String, private val voice: String, private val pace: Int, private val languages: List<String>) {
 
     /** @param tuned with the pace the user chose; a model that does not know these words closes the connection. */
     private fun setup(model: String, tuned: Boolean) = JSONObject().put(
@@ -38,7 +37,7 @@ internal class LiveEngine(private val key: String, private val prompt: String, p
                 .put(tool("end_call", "Hang up. Only after the caller said goodbye or that there is nothing else, or after refusing a sales call.", "why"))
                 .put(tool("report_urgent", "Alert the owner at once: danger, accident, health, or something that cannot wait.", "reason")))))
             // Only a hint, and often ignored: see Scribe.
-            .put("inputAudioTranscription", JSONObject().also { if (tuned) it.put("languageCodes", JSONArray().put(language)) }).put("outputAudioTranscription", JSONObject()).also {
+            .put("inputAudioTranscription", JSONObject().also { if (tuned) it.put("languageCodes", JSONArray(languages)) }).put("outputAudioTranscription", JSONObject()).also {
             if (tuned) it.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("endOfSpeechSensitivity", "END_SENSITIVITY_LOW").put("prefixPaddingMs", 200).put("silenceDurationMs", pace)))
         },
     )
@@ -179,7 +178,7 @@ internal class StepEngine(private val client: AiClient, prompt: String, past: Li
         val ms = sound.size / (Bridge.RATE / 1000)
         val hint = history.lastOrNull { it.first == "assistant" }?.second.orEmpty().takeLast(200)
         val r = try {
-            client.reply(history.toList(), Pcm.wav(sound, Bridge.RATE), Ear(tongue.now, tongue.free(ms), hint)) { Recogniser.possible(it, ms, hint) }
+            client.reply(history.toList(), Pcm.wav(sound, Bridge.RATE), tongue.ear(ms, hint)) { Recogniser.possible(it, ms, hint) }
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             Journal.add("assistant", "no answer: ${e.message}")
@@ -204,7 +203,7 @@ internal class StepEngine(private val client: AiClient, prompt: String, past: Li
         history += "assistant" to say
         stage.told(say, true)
         // The first sentence is heard while the next ones are being made.
-        for (s in Farewell.sentences(say)) stage.voice(s)?.let { currentCoroutineContext().ensureActive(); stage.play(it.first, it.second) }
+        for (s in Farewell.sentences(say)) stage.voice(s, r.speaks)?.let { currentCoroutineContext().ensureActive(); stage.play(it.first, it.second) }
         if (leave) stage.end()
     }
 }

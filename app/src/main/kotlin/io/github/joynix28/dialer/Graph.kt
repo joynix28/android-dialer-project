@@ -7,6 +7,7 @@ import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.assistant.Assistant
+import io.github.joynix28.dialer.assistant.TextCall
 import io.github.joynix28.dialer.data.CallLogs
 import io.github.joynix28.dialer.data.Contacts
 import io.github.joynix28.dialer.data.Db
@@ -39,6 +40,7 @@ object Graph {
     val spam: SpamGuard by lazy { SpamGuard(app, settings, db, contacts, sims) }
     val summaries: Summaries by lazy { Summaries(app, settings, db) }
     val assistant: Assistant by lazy { Assistant(app, scope, settings) }
+    val text: TextCall by lazy { TextCall(app, scope, settings) }
     val recorder: Recorder by lazy { Recorder(app, scope, settings, db) }
 
     fun init(context: Context) {

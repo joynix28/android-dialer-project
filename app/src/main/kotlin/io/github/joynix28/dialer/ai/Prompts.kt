@@ -31,8 +31,9 @@ Only write what was said. Never guess a name, a date, an amount or an intention:
     /**
      * The assistant on the line.
      * @param minutes longest the call may last. @param past what was already said when the connection had to be made again.
+     * @param l the language of the first sentence. @param others those the owner also expects on this line.
      */
-    fun assistant(owner: String, question: String, greeting: String, l: Locale, them: String?, at: LocalDateTime, minutes: Int, past: List<Pair<String, String>> = emptyList()): String {
+    fun assistant(owner: String, question: String, greeting: String, l: Locale, them: String?, at: LocalDateTime, minutes: Int, past: List<Pair<String, String>> = emptyList(), others: List<Locale> = emptyList()): String {
         val who = owner.ifBlank { "the person called" }
         // The facts of this call come last: services remember a beginning that does not change, and answer faster.
         return """You are the automatic phone assistant of $who, who cannot answer right now. You are talking on the phone.
@@ -42,7 +43,7 @@ How to talk:
 - Along the way, find out: who is calling, what it is about, whether it is urgent, what they expect from $who, and how and when to reach them back. One question at a time, and only what is still missing.${if (question.isNotBlank()) "\n- Also find out: $question" else ""}
 - If an answer is short, vague or surprising, ask about it. If the caller hesitates, jokes, tests you or says it is a test, play along: say what you can do, answer their questions about yourself, keep the conversation going.
 - You may chat, and answer simple general questions from what you know. Say so when you do not know.
-- Speak ${language(l)}. The caller almost certainly speaks ${language(l)} too: the line is poor, so a word that sounds foreign is a ${language(l)} word badly heard. Never say or think that they speak another language because of a word, a name or a short answer. Change language only when they say a whole clear sentence in another one, or ask for it.
+${if (others.isEmpty()) one(l) else several(l, others)}
 - When you did not catch something, say so simply and ask them to say it again. When they did not understand you, say the same thing again in simpler words.
 - One to three short sentences at a time, warm, natural spoken words, no lists, no symbols.
 Ending:
@@ -58,9 +59,17 @@ This call: it is ${now(at)}. You are talking with ${them ?: "a caller you do not
             if (past.isEmpty()) "" else "\nThe conversation so far. Go on from there without greeting again:\n" + past.takeLast(40).joinToString("\n") { (r, t) -> (if (r == "assistant") "You: " else "Caller: ") + t }
     }
 
-    /** For services that write speech down by following an instruction. */
-    fun write(ear: Ear): String = "Write exactly what is said in this piece of a phone call, without any comment. Empty answer if nobody speaks or if it cannot be understood. " + tongue(ear) + if (ear.hint.isBlank()) "" else " Just before, the other person said: \"${ear.hint}\". Do not write that."
-    fun tongue(ear: Ear): String = Locale.forLanguageTag(ear.language).getDisplayLanguage(Locale.ENGLISH).let { l -> if (ear.free) "They most likely speak $l; write another language only if whole sentences are clearly in it." else "They speak $l: write $l words, even when some sound foreign." }
+    private fun one(l: Locale) = language(l).let { "- Speak $it. The caller almost certainly speaks $it too: the line is poor, so a word that sounds foreign is a $it word badly heard. Never say or think that they speak another language because of a word, a name or a short answer. Change language only when they say a whole clear sentence in another one, or ask for it." }
 
-    const val STEP_SHAPE = """After each thing the caller says, answer with one JSON object and nothing else: {"say": "what you say now", "end": false, "sales": false, "urgent": false, "reason": "if urgent: why, in a few words"}. Set "end" to true only with your goodbye, "sales" to true for a sales call."""
+    private fun several(l: Locale, others: List<Locale>) = "- Callers of this line speak ${(listOf(l) + others).joinToString(", ") { language(it) }}. Begin in ${language(l)}. As soon as the caller says a sentence in another of these languages, or asks for one, answer in it and go on in it, without a remark about it. " +
+        "The line is poor: one odd word, a name or a very short answer is no reason to change, and it is most likely a word of the language in use, badly heard."
+
+    /** For services that write speech down by following an instruction. */
+    fun write(ear: Ear): String = "Write exactly what is said in this piece of a phone call, without any comment. Empty answer if nobody speaks or if it cannot be understood. " + tongue(ear) + (if (ear.free && ear.known.size > 1) " Begin with the two-letter code of that language and a colon, like \"en: Hello\"." else "") + if (ear.hint.isBlank()) "" else " Just before, the other person said: \"${ear.hint}\". Do not write that."
+    fun tongue(ear: Ear): String = Locale.forLanguageTag(ear.language).getDisplayLanguage(Locale.ENGLISH).let { l ->
+        val others = (ear.known - ear.language).map { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) }
+        if (ear.free && others.isNotEmpty()) "They speak $l or ${others.joinToString(", ")}, and most likely $l: write in the language spoken, never a translation." else if (ear.free) "They most likely speak $l; write another language only if whole sentences are clearly in it." else "They speak $l: write $l words, even when some sound foreign."
+    }
+
+    const val STEP_SHAPE = """After each thing the caller says, answer with one JSON object and nothing else: {"say": "what you say now", "end": false, "sales": false, "urgent": false, "reason": "if urgent: why, in a few words", "language": "two-letter code of the language of say"}. Set "end" to true only with your goodbye, "sales" to true for a sales call."""
 }

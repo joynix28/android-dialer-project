@@ -129,6 +129,12 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
         Notices.summary(ctx, callId, r.name, r.number, s)
     }
 
+    /** A call held in writing: kept as it is, nothing is asked of any service. */
+    suspend fun fromTyped(callId: String, number: String, name: String?, startedAt: Long, durationMs: Long, turns: List<CallSummary.Turn>) {
+        val s = CallSummary(ctx.getString(R.string.text_kept), "", transcript = turns)
+        db.saveSummary(SummaryRow(0, callId, number, name, startedAt, durationMs, s.title, turns.firstOrNull { it.who == CallSummary.Who.OTHER }?.text.orEmpty().take(200), s.toJson().toString(), false))
+    }
+
     /** The assistant's own transcript: only text is sent. */
     suspend fun fromAssistant(callId: String, number: String, name: String?, startedAt: Long, durationMs: Long, turns: List<CallSummary.Turn>, important: Boolean): CallSummary {
         val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(startedAt), ZoneId.systemDefault())

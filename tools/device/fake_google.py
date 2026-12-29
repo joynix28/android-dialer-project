@@ -5,7 +5,7 @@
 Usage: fake_google.py <certificate> <private key> <log file>
 Keys holding "WRONG" are refused in Google's own words. While a file named "busy" is here, Google is
 overloaded and says so with its 503. While one named "live" is here, it also talks: it writes the
-caller's words in Spanish, as the real one does with a short sentence on a poor line. Every request is written down, without its sound.
+caller's words in Spanish, as the real one does with a short sentence on a poor line. With one named "english" the caller speaks English. Every request is written down, without its sound.
 """
 import base64, hashlib, http.server, json, math, os, re, ssl, struct, sys, time, subprocess
 
@@ -98,6 +98,8 @@ class Google(http.server.BaseHTTPRequestHandler):
             m = re.search(rb"\r\n\r\n(.{4000,})\r\n--", raw, re.S)
             asked = {k.decode(): v.decode() for k, v in re.findall(rb'name="(\w+)"\r\n\r\n(.*?)\r\n--', raw) if k != b"file"}
             note(path=self.path, service="groq", heard=len(m.group(1)) if m else 0, asked=asked)
+            if os.path.exists("english"):
+                return self.reply(200, {"text": " Hello, do you speak English?", "language": "english", "segments": [{"text": " Hello, do you speak English?", "avg_logprob": -0.1, "no_speech_prob": 0.02, "compression_ratio": 1.0}]})
             if "prompt" in asked:
                 return self.reply(200, {"text": " J'ai pas compris.", "language": "French", "segments": [{"text": " J'ai pas compris.", "avg_logprob": -0.2, "no_speech_prob": 0.02, "compression_ratio": 1.0}]})
             time.sleep(1); return self.reply(200, {"text": "Bonjour, c'est pour confirmer jeudi. Parfait, à jeudi."})

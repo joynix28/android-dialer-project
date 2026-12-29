@@ -588,7 +588,7 @@ private fun ColumnScope.CallPart(nav: Navigator) {
         SwitchRow(stringResource(R.string.answer_left), s.answerLeft, stringResource(R.string.answer_left_text), R.drawable.ic_swipe)
     }
     Group(stringResource(R.string.ring_buttons)) {
-        listOf(RingButton.MESSAGE to (R.string.message to R.drawable.ic_message), RingButton.REMIND to (R.string.remind_me to R.drawable.ic_schedule), RingButton.ASSISTANT to (R.string.assistant to R.drawable.ic_assistant), RingButton.SILENCE to (R.string.silence to R.drawable.ic_volume_off))
+        listOf(RingButton.MESSAGE to (R.string.message to R.drawable.ic_message), RingButton.TEXT to (R.string.text_call to R.drawable.ic_keyboard), RingButton.REMIND to (R.string.remind_me to R.drawable.ic_schedule), RingButton.ASSISTANT to (R.string.assistant to R.drawable.ic_assistant), RingButton.SILENCE to (R.string.silence to R.drawable.ic_volume_off))
             .forEach { (b, t) -> SwitchRow(stringResource(t.first), b.name in shown, null, t.second) { on -> s.ringButtons.value = RingButton.entries.map { it.name }.filter { n -> if (n == b.name) on else n in shown } } }
     }
     Group { NavRow(stringResource(R.string.set_calls), stringResource(R.string.set_calls_text), R.drawable.ic_call) { nav.open(Dest.SET_CALLS) } }

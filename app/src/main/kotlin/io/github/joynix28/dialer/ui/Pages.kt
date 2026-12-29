@@ -6,6 +6,8 @@ import io.github.joynix28.dialer.ui.screens.AboutPage
 import io.github.joynix28.dialer.ui.screens.AdbPage
 import io.github.joynix28.dialer.ui.screens.AiPage
 import io.github.joynix28.dialer.ui.screens.AssistantPage
+import io.github.joynix28.dialer.ui.screens.LanguagesPage
+import io.github.joynix28.dialer.ui.screens.TextPage
 import io.github.joynix28.dialer.ui.screens.BackupPage
 import io.github.joynix28.dialer.ui.screens.CallSettingsPage
 import io.github.joynix28.dialer.ui.screens.CodesPage
@@ -66,6 +68,8 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.SET_REPLIES -> RepliesPage(nav)
     Dest.SET_AI -> AiPage(nav)
     Dest.SET_ASSISTANT -> AssistantPage(nav)
+    Dest.SET_TEXT -> TextPage(nav)
+    Dest.LANGUAGES -> LanguagesPage(nav)
     Dest.DEMO -> io.github.joynix28.dialer.ui.call.AssistantDemo(nav::back)
     Dest.SUMMARY -> SummaryPage(route.arg, nav)
     Dest.TESTS -> TestsPage(nav)

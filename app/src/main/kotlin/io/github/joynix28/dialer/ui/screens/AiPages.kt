@@ -50,6 +50,7 @@ import io.github.joynix28.dialer.ai.CallSummary
 import io.github.joynix28.dialer.ai.Doors
 import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Summaries
+import io.github.joynix28.dialer.assistant.Tongues
 import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.core.AssistantAuto
 import io.github.joynix28.dialer.core.AssistantCount
@@ -255,6 +256,7 @@ fun AssistantPage(nav: Navigator) {
                 Text(stringResource(R.string.quoted, Graph.assistant.greeting()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 NavRow(stringResource(R.string.assistant_name), name.ifBlank { stringResource(R.string.none) }, R.drawable.ic_person) { edit = 1 }
                 NavRow(stringResource(R.string.assistant_ask), question.ifBlank { stringResource(R.string.assistant_question) }, R.drawable.ic_message) { edit = 2 }
+                NavRow(stringResource(R.string.languages), Tongues.known(ctx).joinToString(", ") { Tongues.name(ctx, it) }, R.drawable.ic_languages) { nav.open(Dest.LANGUAGES) }
                 InfoRow(stringResource(R.string.assistant_fixed), stringResource(R.string.assistant_fixed_text), R.drawable.ic_lock)
                 NavRow(stringResource(R.string.assistant_demo), stringResource(R.string.assistant_demo_text), R.drawable.ic_play_arrow) { nav.open(Dest.DEMO) }
             }
@@ -367,7 +369,7 @@ fun SummaryPage(callId: String, nav: Navigator) {
                             if (s.importance >= 2) Tag(stringResource(R.string.urgent), color = MaterialTheme.colorScheme.errorContainer, onColor = MaterialTheme.colorScheme.onErrorContainer)
                         }
                         if (s.title.isNotBlank()) Text(s.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                        Text(s.summary, style = MaterialTheme.typography.bodyLarge)
+                        if (s.summary.isNotBlank()) Text(s.summary, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }

@@ -87,7 +87,10 @@ enum class CallScene { PERSON, ACCENT, NIGHT, SUNSET, OCEAN, FOREST, PICTURE }
 enum class CallAvatar(val scale: Float) { NONE(0f), SMALL(0.7f), NORMAL(1f), LARGE(1.25f) }
 /** Buttons above the slider while the phone rings. */
 enum class Louder { OFF, LITTLE, MORE }
-enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE }
+enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE, TEXT }
+/** Who speaks the typed words, and who writes down what is heard. */
+enum class Speaker { PHONE, AI }
+enum class Writer { NONE, PHONE, AI }
 enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
 /** Names are those of the entry points in the manifest, see tools/icons/launcher.py. */
 /** What is done each day about new versions. */
@@ -318,6 +321,22 @@ class Settings(context: Context) {
     val assistantPace = enum("assistant_pace", AssistantPace.CALM)
     val assistantBeep = bool("assistant_beep", true)
     val assistantVoice = enum("assistant_voice", AssistantVoice.KORE)
+
+    /** Those the user expects in calls; empty: the ones of the app and of the phone. See core/Languages.kt. */
+    val languages = lines("languages", emptyList())
+    val languageFirst = text("language_first", "")
+
+    // --- Typed words, spoken in a call
+    val textCall = bool("text_call", false)
+    val textSpeaker = enum("text_speaker", Speaker.PHONE)
+    val textWriter = enum("text_writer", Writer.PHONE)
+    val textHello = bool("text_hello", true)
+    /** The user's own first sentence; empty: the app's. */
+    val textHelloOwn = text("text_hello_own", "")
+    val textLoud = bool("text_loud", false)
+    val textBeep = bool("text_beep", true)
+    val textKeep = bool("text_keep", true)
+    val textPhrases = lines("text_phrases", emptyList())
 
     // --- State that is not worth a backup
     /** The app talks to nobody, see system/Net.kt. */

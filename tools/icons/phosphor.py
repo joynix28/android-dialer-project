@@ -18,6 +18,8 @@ work briefcase regular
 ai sparkle fill
 arrow_back arrow-left bold
 assistant robot fill
+keyboard keyboard fill
+languages translate fill
 autostart rocket-launch regular
 backspace backspace regular
 battery battery-charging regular

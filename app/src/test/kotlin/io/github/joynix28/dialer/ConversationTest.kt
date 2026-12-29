@@ -60,7 +60,7 @@ class ConversationTest {
         override suspend fun repeat() { told += "repeat" }
         override val anythingElse = "Autre chose ?"
         override val speaking = false
-        override suspend fun voice(text: String) = ShortArray(160) to 16_000
+        override suspend fun voice(text: String, language: String?) = ShortArray(160) to 16_000
     }
 
     private suspend fun Channel<ShortArray>.sound(ms: Int, loud: Boolean) = repeat(ms / 20) {
