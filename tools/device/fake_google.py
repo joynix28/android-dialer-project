@@ -4,9 +4,10 @@
 
 Usage: fake_google.py <certificate> <private key> <log file>
 Keys holding "WRONG" are refused in Google's own words. While a file named "busy" is here, Google is
-overloaded and says so with its 503. Every request is written down, without its sound.
+overloaded and says so with its 503. While one named "live" is here, it also talks: it writes the
+caller's words in Spanish, as the real one does with a short sentence on a poor line. Every request is written down, without its sound.
 """
-import base64, http.server, json, math, os, re, ssl, struct, sys, time, subprocess
+import base64, hashlib, http.server, json, math, os, re, ssl, struct, sys, time, subprocess
 
 CERT, KEY, LOG = sys.argv[1:4]
 SUMMARY = {
@@ -46,15 +47,59 @@ class Google(http.server.BaseHTTPRequestHandler):
         if self.refused():
             return
         note(path=self.path)
-        if "/ws/" in self.path:
+        if "/ws/" in self.path and os.path.exists("live"):
+            self.live()
+        elif "/ws/" in self.path:
             self.reply(404, {"error": {"code": 404, "message": "no live service here"}})
         else:
             self.reply(200, {"models": [{"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]}]})
 
+    def live(self):
+        """Just enough of a WebSocket for one conversation."""
+        accept = base64.b64encode(hashlib.sha1((self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        self.wfile.write(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n".encode())
+
+        def send(o):
+            b = json.dumps(o).encode()
+            self.wfile.write(bytes([0x81]) + (bytes([len(b)]) if len(b) < 126 else bytes([126]) + struct.pack(">H", len(b)) if len(b) < 65536 else bytes([127]) + struct.pack(">Q", len(b))) + b)
+
+        def read():
+            a, n = self.rfile.read(2)
+            n &= 127
+            if n == 126: n = struct.unpack(">H", self.rfile.read(2))[0]
+            elif n == 127: n = struct.unpack(">Q", self.rfile.read(8))[0]
+            mask = self.rfile.read(4); d = self.rfile.read(n)
+            return a & 15, bytes(x ^ mask[i & 3] for i, x in enumerate(d))
+
+        packs, loudest = 0, 0
+        try:
+            while True:
+                op, data = read()
+                if op == 8: break
+                if op not in (0, 1, 2): continue
+                m = json.loads(data)
+                if "setup" in m:
+                    note(live="setup", ears=m["setup"].get("inputAudioTranscription")); send({"setupComplete": {}}); continue
+                pcm = base64.b64decode(m.get("realtimeInput", {}).get("audio", {}).get("data", ""))
+                if not pcm: continue
+                packs += 1; loudest = max(loudest, max(abs(x) for x in struct.unpack(f"<{len(pcm) // 2}h", pcm)))
+                if packs % 60 == 0:
+                    send({"serverContent": {"inputTranscription": {"text": "Yo no comprendo"}}})
+                    tone = b"".join(struct.pack("<h", int(9000 * math.sin(i * 0.1))) for i in range(24000))
+                    send({"serverContent": {"modelTurn": {"parts": [{"inlineData": {"mimeType": "audio/pcm;rate=24000", "data": base64.b64encode(tone).decode()}}]}, "outputTranscription": {"text": "Je répète, qui est à l'appareil ?"}}})
+                    send({"serverContent": {"turnComplete": True}})
+        except Exception as e:
+            note(live="ended", why=repr(e))
+        note(live="closed", packs=packs, loudest=loudest)
+        self.close_connection = True
+
     def groq(self, raw):
         if "transcriptions" in self.path:
             m = re.search(rb"\r\n\r\n(.{4000,})\r\n--", raw, re.S)
-            note(path=self.path, service="groq", heard=len(m.group(1)) if m else 0)
+            asked = {k.decode(): v.decode() for k, v in re.findall(rb'name="(\w+)"\r\n\r\n(.*?)\r\n--', raw) if k != b"file"}
+            note(path=self.path, service="groq", heard=len(m.group(1)) if m else 0, asked=asked)
+            if "prompt" in asked:
+                return self.reply(200, {"text": " J'ai pas compris.", "language": "French", "segments": [{"text": " J'ai pas compris.", "avg_logprob": -0.2, "no_speech_prob": 0.02, "compression_ratio": 1.0}]})
             time.sleep(1); return self.reply(200, {"text": "Bonjour, c'est pour confirmer jeudi. Parfait, à jeudi."})
         body = json.loads(raw); text = " ".join(str(m["content"]) for m in body["messages"])
         note(path=self.path, service="groq", text=text[:160])

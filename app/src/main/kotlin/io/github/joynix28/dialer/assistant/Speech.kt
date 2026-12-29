@@ -112,6 +112,9 @@ internal class SpeechCutter(private val rate: Int, private val endMs: Int = 720,
         return out
     }
 
+    /** The line was closed in the middle of a sentence. */
+    fun flush(): ShortArray? { val out = if (voiceMs < 200) null else join(now); reset(); return out }
+
     fun reset() { now.clear(); before.clear(); loud = 0; quiet = 0; voiceMs = 0 }
 
     private fun join(l: List<ShortArray>): ShortArray { val o = ShortArray(l.sumOf { it.size }); var i = 0; for (f in l) { f.copyInto(o, i); i += f.size }; return o }

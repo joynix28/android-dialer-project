@@ -17,6 +17,8 @@ import java.io.File
 /** Every key of every service the user entered, in the order they are asked. */
 internal object Doors {
     private val rota = Rota(SystemClock::elapsedRealtime)
+    /** Speech has its own free requests: a service that writes no more today still talks. */
+    private val ears = Rota(SystemClock::elapsedRealtime)
 
     /** What each key last said, for the settings page. A null exception: it works. */
     data class Said(val why: AiException?, val at: Long)
@@ -26,8 +28,12 @@ internal object Doors {
     /** The one asked first, then the others. */
     fun services(first: AiProvider = Graph.settings.aiProvider.value): List<AiProvider> = (listOf(first) + AiProvider.entries).distinct() - AiProvider.NONE
 
-    fun all(): List<Door> = services().flatMap { p -> List(AiClient.count(p, Graph.keys.counts.value)) { Door(p.name, it) } }
-    fun next(): List<Door> = rota.order(all())
+    /** Those made for writing speech down come first, unless the user chose. */
+    fun writers(first: AiProvider): List<AiProvider> = (listOf(first, AiProvider.GROQ, AiProvider.MISTRAL, AiProvider.CLOUDFLARE, AiProvider.GEMINI)).distinct() - AiProvider.NONE
+
+    fun all(of: List<AiProvider> = services()): List<Door> = of.flatMap { p -> List(AiClient.count(p, Graph.keys.counts.value)) { Door(p.name, it) } }
+    fun next(first: AiProvider = AiProvider.NONE, write: Boolean = false): List<Door> =
+        if (write) ears.order(all(writers(first))) else rota.order(all(if (first == AiProvider.NONE) services() else services(first)))
     fun rest(d: Door): Long = rota.rest(d)
 
     fun client(d: Door, others: Boolean = false): AiClient? {
@@ -41,12 +47,12 @@ internal object Doors {
         }
     }
 
-    fun fine(d: Door) { rota.fine(d); _said.update { it + (d to Said(null, SystemClock.elapsedRealtime())) } }
+    fun fine(d: Door, write: Boolean = false) { if (write) { ears.fine(d); return }; rota.fine(d); _said.update { it + (d to Said(null, SystemClock.elapsedRealtime())) } }
 
-    fun failed(d: Door, e: AiException) {
+    fun failed(d: Door, e: AiException, write: Boolean = false) {
         // Says nothing about the key.
         if (e.kind == AiException.Kind.OFFLINE) return
-        rota.trouble(
+        (if (write) ears else rota).trouble(
             d,
             when (e.kind) {
                 AiException.Kind.BUSY, AiException.Kind.SLOW -> Trouble.CROWDED
@@ -56,10 +62,11 @@ internal object Doors {
                 else -> Trouble.OTHER
             },
         )
+        if (write) return
         _said.update { it + (d to Said(e, SystemClock.elapsedRealtime())) }
     }
 
-    fun forget(p: AiProvider) { rota.forget(p.name); _said.update { m -> m.filterKeys { it.service != p.name } } }
+    fun forget(p: AiProvider) { rota.forget(p.name); ears.forget(p.name); _said.update { m -> m.filterKeys { it.service != p.name } } }
 
     /** Asks this very key, resting or not. @return the model that answered. */
     suspend fun test(d: Door): String = try {
@@ -71,12 +78,12 @@ internal object Doors {
  * All of the user's services as one. When one is crowded, out of quota or down, the same request goes to
  * the next: the caller on the line and the person waiting for a summary never see it.
  */
-internal class Relay : AiClient {
+internal class Relay(private val first: AiProvider = AiProvider.NONE, private val ears: Boolean = false) : AiClient {
     private suspend fun <T> walk(fast: Boolean, block: suspend (AiClient) -> T): T {
         val seen = ArrayList<AiException>()
         // Those met during this walk: their other keys share the crowd.
         val closed = HashSet<String>()
-        val doors = Doors.next()
+        val doors = Doors.next(first, ears)
         for ((i, d) in doors.withIndex()) {
             if (d.service in closed) continue
             val more = doors.drop(i + 1).any { it.service !in closed }
@@ -92,14 +99,14 @@ internal class Relay : AiClient {
             try {
                 val r = if (share == null) block(client) else withContext(Deadline.after(share.toLong())) { block(client) }
                 if (seen.isNotEmpty()) Journal.add("ai", "$d answered instead")
-                Doors.fine(d)
+                Doors.fine(d, ears)
                 return r
             } catch (e: CancellationException) { throw e } catch (t: Throwable) {
                 val e = AiException.of(t)
                 Journal.add("ai", "$d: ${e.kind}" + if (more) ", asking the next one" else "")
                 // Nobody would hear more in it.
                 if (e.kind == AiException.Kind.SILENCE || e.kind == AiException.Kind.FILE) throw e
-                Doors.failed(d, e)
+                Doors.failed(d, e, ears)
                 seen += e
                 if (e.kind == AiException.Kind.BUSY || e.kind == AiException.Kind.REGION || e.kind == AiException.Kind.SLOW) closed += d.service
             }
@@ -117,9 +124,9 @@ internal class Relay : AiClient {
         walk(false) { it.summarise(audio, mime, prompt) }
     }
 
-    override suspend fun transcribe(wav: ByteArray, language: String?): String = walk(false) { it.transcribe(wav, language) }
+    override suspend fun transcribe(wav: ByteArray, ear: Ear): Written = walk(true) { it.transcribe(wav, ear) }
     override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = walk(false) { it.chat(messages, json) }
-    override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, language: String?, usable: (String) -> Boolean): Reply = walk(true) { it.reply(history, wav, language, usable) }
+    override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, ear: Ear, usable: (String) -> Boolean): Reply = walk(true) { it.reply(history, wav, ear, usable) }
     override suspend fun test(): String = walk(false) { it.test() }
 
     override suspend fun speak(text: String, voice: String): Pair<ByteArray, Int>? {

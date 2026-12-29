@@ -3,6 +3,7 @@ package io.github.joynix28.dialer.assistant
 
 import android.util.Base64
 import io.github.joynix28.dialer.ai.AiClient
+import io.github.joynix28.dialer.ai.Ear
 import io.github.joynix28.dialer.ai.Prompts
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.system.Net
@@ -24,7 +25,7 @@ import org.json.JSONObject
  * Gemini Live: the sound goes both ways on one connection, the model answers within a second and
  * notices when it is interrupted.
  */
-internal class LiveEngine(private val key: String, private val prompt: String, private val voice: String, private val pace: Int) {
+internal class LiveEngine(private val key: String, private val prompt: String, private val voice: String, private val pace: Int, private val language: String) {
 
     /** @param tuned with the pace the user chose; a model that does not know these words closes the connection. */
     private fun setup(model: String, tuned: Boolean) = JSONObject().put(
@@ -36,7 +37,8 @@ internal class LiveEngine(private val key: String, private val prompt: String, p
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray()
                 .put(tool("end_call", "Hang up. Only after the caller said goodbye or that there is nothing else, or after refusing a sales call.", "why"))
                 .put(tool("report_urgent", "Alert the owner at once: danger, accident, health, or something that cannot wait.", "reason")))))
-            .put("inputAudioTranscription", JSONObject()).put("outputAudioTranscription", JSONObject()).also {
+            // Only a hint, and often ignored: see Scribe.
+            .put("inputAudioTranscription", JSONObject().also { if (tuned) it.put("languageCodes", JSONArray().put(language)) }).put("outputAudioTranscription", JSONObject()).also {
             if (tuned) it.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("endOfSpeechSensitivity", "END_SENSITIVITY_LOW").put("prefixPaddingMs", 200).put("silenceDurationMs", pace)))
         },
     )
@@ -135,7 +137,7 @@ internal class LiveEngine(private val key: String, private val prompt: String, p
  * It keeps listening while it thinks. A caller who goes on after a pause cancels the answer being
  * prepared, and both halves of the sentence are answered together: this is what lets the pause be short.
  */
-internal class StepEngine(private val client: AiClient, prompt: String, past: List<Pair<String, String>>, private val language: String, private val pace: Int) {
+internal class StepEngine(private val client: AiClient, prompt: String, past: List<Pair<String, String>>, private val tongue: Tongue, private val pace: Int) {
     private val history = ArrayList(listOf("system" to prompt + "\n" + Prompts.STEP_SHAPE) + past)
     private var failures = 0
     /** Said by the caller and not answered yet. */
@@ -174,11 +176,10 @@ internal class StepEngine(private val client: AiClient, prompt: String, past: Li
     }
 
     private suspend fun turn(sound: ShortArray, stage: Stage) {
+        val ms = sound.size / (Bridge.RATE / 1000)
+        val hint = history.lastOrNull { it.first == "assistant" }?.second.orEmpty().takeLast(200)
         val r = try {
-            client.reply(history.toList(), Pcm.wav(sound, Bridge.RATE), language.takeIf { history.size < 4 }) { text ->
-                // Speech recognisers fill silence with film credits: too short to be a sentence, too long for its sound.
-                text.count { it.isLetter() } >= 2 && text.length <= sound.size / (Bridge.RATE / 1000) / 12
-            }
+            client.reply(history.toList(), Pcm.wav(sound, Bridge.RATE), Ear(tongue.now, tongue.free(ms), hint)) { Recogniser.possible(it, ms, hint) }
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             Journal.add("assistant", "no answer: ${e.message}")
@@ -192,6 +193,7 @@ internal class StepEngine(private val client: AiClient, prompt: String, past: Li
         synchronized(this) { open = ShortArray(0) }
         failures = 0
         if (r.heard.isBlank()) { stage.idle(); return }
+        tongue.saw(r.language, ms, r.sure)
         stage.heard(r.heard, true)
         history += "user" to r.heard
         if (r.urgent) stage.urgent(r.reason.ifBlank { r.heard })

@@ -4,6 +4,9 @@ package io.github.joynix28.dialer.ai
 import android.util.Base64
 import android.util.Base64OutputStream
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.assistant.Piece
+import io.github.joynix28.dialer.assistant.Recogniser
+import io.github.joynix28.dialer.assistant.Tongue
 import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.system.Net
 import java.io.File
@@ -14,12 +17,21 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * How to listen to a sentence.
+ * @param language "fr": the one expected. @param free long enough for the service to find out by itself. @param hint what was said just before.
+ */
+data class Ear(val language: String, val free: Boolean = false, val hint: String = "")
+
+/** @param language as the service names it, null when it does not say. @param sure mean log probability of the words. */
+class Written(val text: String, val language: String? = null, val sure: Double? = null)
+
 /** What the app needs from a service, whichever the user chose. */
 interface AiClient {
     /** The sound of a call, turned into a summary with its transcript. */
     suspend fun summarise(audio: File, mime: String, prompt: String): CallSummary
-    /** A few seconds of speech. @param language "fr", or null to let the service recognise it. */
-    suspend fun transcribe(wav: ByteArray, language: String?): String
+    /** A few seconds of speech. */
+    suspend fun transcribe(wav: ByteArray, ear: Ear): Written
     /** @param messages pairs of role ("system", "user", "assistant") and text. @param json the answer must be one JSON object. */
     suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String
     /** A real question, as short as can be: listing models would also work with a key that may not use them. @return model used. */
@@ -28,17 +40,19 @@ interface AiClient {
      * The caller has just spoken: what the assistant says next. Somebody is waiting on the line, so speed comes first.
      * @param history as in [chat], without these last words. @param usable false when the transcript cannot be what was said.
      */
-    suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, language: String?, usable: (String) -> Boolean): Reply {
-        val text = transcribe(wav, language)
-        if (!usable(text)) return Reply("")
-        return Reply.parse(chat(history + ("user" to text), true), text)
+    suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, ear: Ear, usable: (String) -> Boolean): Reply {
+        val w = transcribe(wav, ear)
+        if (!usable(w.text)) return Reply("")
+        return Reply.parse(chat(history + ("user" to w.text), true), w.text).copy(language = w.language, sure = w.sure)
     }
     /** Speaks one sentence with the service's voice, for phones without one. Null when it has none for this language. */
     suspend fun speak(text: String, voice: String = "Kore"): Pair<ByteArray, Int>? = null
 
     companion object {
-        /** All the services with a key, as one: see [Relay]. Null when there is none. */
-        fun current(): AiClient? = if (ready(Graph.keys.counts.value)) Relay() else null
+        /** All the services with a key, as one: see [Relay]. Null when there is none. @param first asked before the others, NONE for the one of the settings. */
+        fun current(first: AiProvider = AiProvider.NONE): AiClient? = if (ready(Graph.keys.counts.value)) Relay(first) else null
+        /** The same, in the order of those who write speech down best. */
+        fun writer(first: AiProvider = AiProvider.NONE): AiClient? = if (ready(Graph.keys.counts.value)) Relay(first, ears = true) else null
 
         /** Whose key this looks like, null when it could be anybody's. */
         fun owner(key: String): AiProvider? = key.trim().let {
@@ -65,7 +79,7 @@ interface AiClient {
 }
 
 /** One turn of the assistant. @param heard the caller's words, empty when there were none. */
-data class Reply(val heard: String, val say: String = "", val end: Boolean = false, val sales: Boolean = false, val urgent: Boolean = false, val reason: String = "") {
+data class Reply(val heard: String, val say: String = "", val end: Boolean = false, val sales: Boolean = false, val urgent: Boolean = false, val reason: String = "", val language: String? = null, val sure: Double? = null) {
     companion object {
         fun parse(raw: String, heard: String?): Reply {
             val o = JSONObject(raw.substring(raw.indexOf('{').coerceAtLeast(0), raw.lastIndexOf('}') + 1))
@@ -162,23 +176,23 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
         return file.getString("name") to file.getString("uri")
     }
 
-    override suspend fun transcribe(wav: ByteArray, language: String?): String = io {
-        generate(
+    override suspend fun transcribe(wav: ByteArray, ear: Ear): Written = io {
+        Written(generate(
             JSONArray().put(JSONObject().put("inline_data", JSONObject().put("mime_type", "audio/wav").put("data", Base64.encodeToString(wav, Base64.NO_WRAP))))
-                .put(JSONObject().put("text", "Write exactly what is said, in the language spoken, without any comment. Empty answer if nobody speaks.")),
+                .put(JSONObject().put("text", Prompts.write(ear))),
             null, false, 20_000, silent = true,
-        ).trim()
+        ).trim())
     }
 
     /** Listens and answers in one request: half the wait of writing the words down first. */
-    override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, language: String?, usable: (String) -> Boolean): Reply = io {
+    override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, ear: Ear, usable: (String) -> Boolean): Reply = io {
         val turns = JSONArray()
         fun turn(role: String, part: JSONObject) = turns.put(JSONObject().put("role", role).put("parts", JSONArray().put(part)))
         val talk = history.filter { it.first != "system" && it.second.isNotBlank() }
         if (talk.firstOrNull()?.first == "assistant") turn("user", JSONObject().put("text", "(The phone rings. You answer.)"))
         talk.forEach { (r, t) -> turn(if (r == "assistant") "model" else "user", JSONObject().put("text", t)) }
         turn("user", JSONObject().put("inlineData", JSONObject().put("mimeType", "audio/wav").put("data", Base64.encodeToString(wav, Base64.NO_WRAP))))
-        val system = history.filter { it.first == "system" }.joinToString("\n") { it.second } + "\nThe caller's words come as sound. Add \"heard\" first in your object: exactly what they said, or empty if nobody speaks."
+        val system = history.filter { it.first == "system" }.joinToString("\n") { it.second } + "\nThe caller's words come as sound. Add \"heard\" first in your object: exactly what they said, or empty if nobody speaks. " + Prompts.tongue(ear)
         val config = JSONObject().put("temperature", 0.6).put("responseMimeType", "application/json")
         var last: AiException? = null
         for ((m, level) in QUICK.sortedByDescending { it.first == quick }) try {
@@ -245,22 +259,34 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
 
 /** Services that speak the OpenAI dialect: speech to text first, then a text model. */
 abstract class TwoSteps : AiClient {
-    protected abstract suspend fun listen(audio: ByteArray, name: String, mime: String, language: String?): String
+    protected abstract suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written
 
     override suspend fun summarise(audio: File, mime: String, prompt: String): CallSummary = io {
         if (audio.length() > 25_000_000) throw AiException(AiException.Kind.SIZE)
-        val text = listen(audio.readBytes(), if (mime == "audio/wav") "call.wav" else "call.m4a", if (mime == "audio/mp4") "audio/m4a" else mime, null)
+        val text = listen(audio.readBytes(), if (mime == "audio/wav") "call.wav" else "call.m4a", if (mime == "audio/mp4") "audio/m4a" else mime, null).text
         if (text.isBlank()) throw AiException(AiException.Kind.SILENCE)
         CallSummary.parse(chat(listOf("system" to prompt, "user" to "Raw transcript, voices not separated:\n$text"), true))
     }
 
-    override suspend fun transcribe(wav: ByteArray, language: String?): String = io { listen(wav, "speech.wav", "audio/wav", language) }
+    override suspend fun transcribe(wav: ByteArray, ear: Ear): Written = io {
+        val w = listen(wav, "speech.wav", "audio/wav", ear)
+        // Another language, and not even sure: most often the expected one, badly heard.
+        if (ear.free && w.sure != null && w.sure < -0.55 && Tongue.code(w.language).let { it != null && it != ear.language }) listen(wav, "speech.wav", "audio/wav", ear.copy(free = false)) else w
+    }
+
+    /** Whisper's own answer, wherever it runs: its doubts tell speech from noise. */
+    protected fun written(r: JSONObject, language: String?): Written {
+        val s = r.optJSONArray("segments")
+        val p = (0 until (s?.length() ?: 0)).mapNotNull { s?.optJSONObject(it) }.map { Piece(it.optString("text"), it.optDouble("avg_logprob", 0.0), it.optDouble("no_speech_prob", 0.0), it.optDouble("compression_ratio", 1.0)) }
+        return if (p.isEmpty()) Written(r.optString("text").trim(), language) else Written(Recogniser.clean(p), language, Recogniser.sure(p))
+    }
 
     protected suspend fun completion(url: String, headers: Map<String, String>, model: String, messages: List<Pair<String, String>>, json: Boolean): String {
         val body = JSONObject().put("model", model).put("temperature", 0.2)
             .put("messages", JSONArray(messages.map { (r, t) -> JSONObject().put("role", r).put("content", t) }))
         // These think before they answer, and somebody is waiting.
         if ("gpt-oss" in model) body.put("reasoning_effort", "low")
+        if ("qwen3" in model) body.put("reasoning_effort", "none").put("reasoning_format", "hidden")
         if (json) body.put("response_format", JSONObject().put("type", "json_object"))
         return Http.json(url, headers, body, patience(45_000)).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() }
             ?: throw AiException(AiException.Kind.ANSWER)
@@ -269,10 +295,22 @@ abstract class TwoSteps : AiClient {
 
 class Groq(key: String) : TwoSteps() {
     private val headers = mapOf("Authorization" to "Bearer $key")
-    private val models = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile")
+    private val models = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
+    /** The one that errs least, then the other: each has its own free requests, few of them. */
+    private val ears = listOf("whisper-large-v3", "whisper-large-v3-turbo")
 
-    override suspend fun listen(audio: ByteArray, name: String, mime: String, language: String?): String =
-        Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", "whisper-large-v3-turbo"); put("response_format", "json"); if (language != null) put("language", language) }, name, mime, audio, patience(60_000)).optString("text").trim()
+    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written {
+        var last: AiException? = null
+        for (m in ears) try {
+            val r = Http.form(
+                "$BASE/audio/transcriptions", headers,
+                buildMap { put("model", m); put("response_format", "verbose_json"); put("temperature", "0"); if (ear != null && !ear.free) put("language", ear.language); if (ear != null && ear.hint.isNotBlank()) put("prompt", ear.hint) },
+                name, mime, audio, patience(60_000),
+            )
+            return written(r, r.optString("language").ifBlank { null })
+        } catch (e: AiException) { last = e; if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK || e.kind == AiException.Kind.SLOW) throw e }
+        throw last ?: AiException(AiException.Kind.SERVICE)
+    }
 
     override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
         var last: AiException? = null
@@ -290,8 +328,9 @@ class Mistral(key: String) : TwoSteps() {
     private val headers = mapOf("Authorization" to "Bearer $key")
     private val models = listOf("mistral-small-latest", "ministral-8b-latest")
 
-    override suspend fun listen(audio: ByteArray, name: String, mime: String, language: String?): String =
-        Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", "voxtral-mini-latest"); if (language != null) put("language", language) }, name, mime, audio, patience(60_000)).optString("text").trim()
+    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written =
+        Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", "voxtral-mini-latest"); if (ear != null && !ear.free) put("language", ear.language) }, name, mime, audio, patience(60_000))
+            .let { Written(it.optString("text").trim(), it.optString("language").takeIf { l -> l.isNotBlank() && l != "null" }) }
 
     override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
         var last: AiException? = null
@@ -309,10 +348,12 @@ class Cloudflare(private val account: String, token: String) : TwoSteps() {
     private val base get() = "https://api.cloudflare.com/client/v4/accounts/$account/ai"
     private val models = listOf("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-20b")
 
-    override suspend fun listen(audio: ByteArray, name: String, mime: String, language: String?): String {
+    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written {
         val body = JSONObject().put("audio", Base64.encodeToString(audio, Base64.NO_WRAP))
-        if (language != null) body.put("language", language)
-        return Http.json("$base/run/@cf/openai/whisper-large-v3-turbo", headers, body, patience(60_000)).optJSONObject("result")?.optString("text").orEmpty().trim()
+        if (ear != null && !ear.free) body.put("language", ear.language)
+        if (ear != null && ear.hint.isNotBlank()) body.put("initial_prompt", ear.hint)
+        val r = Http.json("$base/run/@cf/openai/whisper-large-v3-turbo", headers, body, patience(60_000)).optJSONObject("result") ?: return Written("")
+        return written(r, r.optJSONObject("transcription_info")?.optString("language")?.ifBlank { null })
     }
 
     override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {

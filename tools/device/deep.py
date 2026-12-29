@@ -189,6 +189,33 @@ def summary():
     settings("Enregistrements", must=False); time.sleep(1); shot("recordings-summary")
 
 
+def conversation():
+    """Gemini leads and guesses the caller's words in Spanish; Groq writes them again from the sound. Then the assistant answers by itself, the second time only."""
+    settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5); settings("Assistant"); shot("conversation-page")
+    open("live", "w").close(); os.path.exists(LOG) and subprocess.run(["sudo", "truncate", "-s", "0", LOG])
+    tap("Proposer l'assistant quand le téléphone sonne", wait=2); settle(); back(2)
+    gsm("call 0199004518"); time.sleep(5); tap("Assistant", exact=True, wait=3); tap("L'assistant seul", exact=True, must=False, wait=1)
+    for i in range(6):
+        time.sleep(3); shot(f"conversation-{i}")
+    gsm("cancel 0199004518"); time.sleep(12); shot("conversation-end")
+    log = [json.loads(l) for l in open(LOG).read().splitlines()] if os.path.exists(LOG) else []
+    print("  live:", [k for k in log if "live" in k]); print("  written:", [k.get("asked") for k in log if "asked" in k][:4])
+    if not any(k.get("asked", {}).get("language") == "fr" for k in log):
+        problems.append("the words were not written again from the sound")
+    settings("Assistant"); reach("J'ai pas compris", exact=False, wait=3, must=False); shot("conversation-summary")
+
+    # By itself: unknown numbers, from their second call on.
+    settings("Assistant"); reach("Les appels de qui", wait=1.5); shot("auto-who"); tap("Tous les numéros inconnus", exact=True, wait=1.5)
+    reach("À quel appel", wait=1.5); shot("auto-count"); tap("À partir du deuxième", exact=True, wait=1.5); reach("Laisse d'abord sonner", wait=1.5); shot("auto-after"); sh("input keyevent 4"); time.sleep(1); shot("auto-page")
+    settle(); back(2)
+    for n in (1, 2):
+        gsm("call 0199004599"); time.sleep(9); shot(f"auto-call-{n}"); taken = active(); print(f"  call {n} taken:", bool(taken)); gsm("cancel 0199004599"); time.sleep(6)
+        if bool(taken) != (n == 2):
+            problems.append(f"call {n} of the same number: taken={bool(taken)}")
+    text = sh(f"cat /data/data/{PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if "assistant" in l)[-2500:])
+    os.remove("live")
+
+
 def relay():
     """Google is overloaded, as it often is: the next service answers and the user sees nothing of it."""
     settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5); settings("Résumé par IA", must=False); shot("ai-two"); see("Groq")
@@ -395,9 +422,9 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    parts = (shizuku, slip, voice, bench, ai, summary, assistant, contacts, copies, relay, report)
+    parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(f for w, f in (("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", "")) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", "")) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

@@ -139,6 +139,12 @@ class CallLogs(private val ctx: Context, scope: CoroutineScope, private val sett
             .any { PhoneNumbers.same(it.number, number, iso) }
     }
 
+    /** How many times [number] called in the last [windowMs]. The call now ringing is not in the log yet. Blocking. */
+    fun callsBefore(number: String, windowMs: Long): Int {
+        val iso = sims.countryIso
+        return load(200, "${Calls.DATE}>? AND ${Calls.TYPE}!=?", arrayOf((System.currentTimeMillis() - windowMs).toString(), Calls.OUTGOING_TYPE.toString())).count { PhoneNumbers.same(it.number, number, iso) }
+    }
+
     /** Clears the "new" flag, which also drives launcher badges. */
     suspend fun markSeen() = withContext(Dispatchers.IO) {
         if (ctx.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return@withContext

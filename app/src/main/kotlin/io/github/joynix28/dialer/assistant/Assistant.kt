@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.assistant
 
+import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -18,6 +19,7 @@ import io.github.joynix28.dialer.ai.Doors
 import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Prompts
 import io.github.joynix28.dialer.core.AiProvider
+import io.github.joynix28.dialer.core.AnswerRules
 import io.github.joynix28.dialer.core.AssistantAuto
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Settings
@@ -67,7 +69,8 @@ data class AssistantUi(
     enum class Problem(@StringRes val text: Int) {
         PHONE(R.string.assistant_no_phone), SHIZUKU(R.string.assistant_no_shizuku), SERVICE(R.string.assistant_no_service), VOICE(R.string.assistant_no_voice)
     }
-    data class Line(val assistant: Boolean, val text: String, val done: Boolean = true)
+    /** @param sure false while these are only the first guess at the caller's words. */
+    data class Line(val assistant: Boolean, val text: String, val done: Boolean = true, val sure: Boolean = true)
 }
 
 /** What an engine can do on the line. */
@@ -118,6 +121,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     private var path = Path.of(0)
     private var farewell = Farewell()
     private var stage: Line? = null
+    private var script = Transcript()
+    private var scribe: Scribe? = null
     private var number = ""
     private var name: String? = null
     private var startedAt = 0L
@@ -155,13 +160,21 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     /** Starts over: another version of the app, or of the phone, may do better. */
     fun tryAgain() { settings.assistantRefused.value = ""; settings.assistantProven.value = ""; settings.assistantOpenMic.value = false; settings.assistantWay.value = -1 }
 
-    fun takesAlone(c: UiCall): Boolean {
-        if (!offered.value || !proven() || settings.assistantOpenMic.value || c.emergency || c.hidden && settings.assistantAuto.value != AssistantAuto.UNKNOWN) return false
-        return when (settings.assistantAuto.value) {
-            AssistantAuto.NEVER -> false
-            AssistantAuto.SUSPICIOUS -> c.caller == null && c.verdict?.action == SpamAction.WARN
-            AssistantAuto.UNKNOWN -> c.caller == null
-        }
+    /** Does it answer this call without being asked? What decided is written in the journal. */
+    suspend fun takesAlone(c: UiCall): Boolean = withContext(Dispatchers.IO) {
+        val s = settings
+        val rules = AnswerRules(s.assistantAuto.value, s.assistantCount.value, s.assistantMoment.value, s.assistantFrom.value, s.assistantUntil.value, s.assistantSpares.value)
+        if (rules.who == AssistantAuto.NEVER || c.emergency || !s.assistant.value) return@withContext false
+        val why = when { !offered.value -> "no service, no phone or no internet"; !proven() -> "not proven on this phone"; s.assistantOpenMic.value -> "the microphone stays open"; else -> null }
+        if (why != null) { Journal.add("assistant", "left to ring: $why"); return@withContext false }
+        val earlier = if (!rules.counts || c.hidden || c.number.isBlank()) 0 else runCatching { Graph.callLogs.callsBefore(c.number, s.assistantWindow.value * 60_000L) }.getOrDefault(0)
+        val quiet = runCatching {
+            ctx.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+                ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
+        }.getOrDefault(false)
+        val now = LocalDateTime.now()
+        val f = AnswerRules.Facts(c.caller != null, c.caller?.starred == true, c.hidden, c.verdict?.action == SpamAction.WARN, earlier, quiet, now.hour * 60 + now.minute)
+        rules.takes(f).also { Journal.add("assistant", (if (it) "takes it by itself" else "left to ring") + ": ${rules.who} ${rules.count} ${rules.moment}, contact ${f.contact}, earlier $earlier, quiet $quiet") }
     }
 
     /** What is missing on this phone, null when nothing is. Used by the settings page and before every call. */
@@ -227,6 +240,10 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         withContext(Dispatchers.Main) { CallManager.setMuted(true) }
         hush(true)
         val service = service() ?: run { fail(AssistantUi.Problem.SHIZUKU); return@coroutineScope }
+        val words = Transcript().also { script = it }
+        val tongue = Tongue(locale.language)
+        val pen = AiClient.writer(settings.assistantWriter.value)?.let { Scribe(scope, words, tongue, it) { show(words) } }
+        scribe = pen
         said.clear()
         farewell = Farewell()
         if (!connect(service, settings.assistantWay.value.takeIf { it >= 0 })) { refuse(service); return@coroutineScope }
@@ -242,7 +259,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         launch(Dispatchers.IO) {
             var b = bridge.value
             while (b != null) {
-                b.listen { f -> l.level(f); frames.trySend(f) }
+                b.listen { f -> l.level(f); pen?.add(f); frames.trySend(f) }
                 val old = b
                 // Closed on purpose to try another way in: the next one follows at once.
                 b = withTimeoutOrNull(6_000) { bridge.first { it !== old } }
@@ -252,22 +269,26 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         launch { watch(l) }
         val pace = settings.assistantPace.value.silenceMs
         fun prompt(past: List<Pair<String, String>> = emptyList()) = Prompts.assistant(settings.assistantName.value.trim(), settings.assistantQuestion.value.trim(), hello, locale, name, LocalDateTime.now(), minutes(), past)
-        val client = AiClient.current() ?: throw IllegalStateException("no service")
+        val lead = settings.assistantMind.value.takeIf { AiClient.count(it, Graph.keys.counts.value) > 0 } ?: settings.aiProvider.value
+        val client = AiClient.current(lead) ?: throw IllegalStateException("no service")
         // Gemini listens and speaks by itself; if that door is closed, or closes on the way, the slower way still works.
         // A long conversation outlives its connection: the next one is told what was said.
         var done = false
         var again = 0
         // Its keys that are not resting. A second one is tried, not a third: somebody is on the line.
-        val live = if (settings.aiProvider.value != AiProvider.GEMINI) emptyList() else Doors.next().filter { it.service == AiProvider.GEMINI.name && Doors.rest(it) == 0L }.take(2)
+        val live = if (lead != AiProvider.GEMINI) emptyList() else Doors.next(lead).filter { it.service == AiProvider.GEMINI.name && Doors.rest(it) == 0L }.take(2)
         var turn = 0
+        pen?.on = live.isNotEmpty()
         while (!done && turn < live.size && again++ < 6) {
             val key = Graph.keys.get(Keys.Name.GEMINI, live[turn].key) ?: break
             val t0 = SystemClock.elapsedRealtime()
-            done = runCatching { LiveEngine(key, prompt(if (again == 1) emptyList() else past()), settings.assistantVoice.value.id, pace).run(frames, l) }
+            done = runCatching { LiveEngine(key, prompt(if (again == 1) emptyList() else past()), settings.assistantVoice.value.id, pace, locale.toLanguageTag()).run(frames, l) }
                 .onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}") }.getOrDefault(false)
             if (SystemClock.elapsedRealtime() - t0 < 30_000) turn++
         }
-        if (!done) StepEngine(client, prompt(), past(), locale.language, pace).run(frames, l)
+        // From here on the words are written from the sound anyway.
+        pen?.on = false
+        if (!done) StepEngine(client, prompt(), past(), tongue, pace).run(frames, l)
     }
 
     private fun minutes() = settings.assistantMinutes.value.coerceIn(1, 15)
@@ -401,6 +422,13 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         } else hush(false)
     }
 
+    /** Also after the end of the call, when nobody looks any more. */
+    private fun show(words: Transcript) {
+        if (words !== script) return
+        val l = words.entries().map { AssistantUi.Line(it.assistant, it.text, it.done, it.assistant || it.settled) }
+        _ui.update { if (it.callId == null) it else it.copy(lines = l) }
+    }
+
     private fun reset() { stopWork(); _ui.value = AssistantUi() }
 
     // --- Commands of the user
@@ -435,13 +463,17 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         val id = _ui.value.callId ?: return
         if (calls.any { it.id == id && it.phase.live }) return
         val u = _ui.value
+        val words = script
+        val pen = scribe
         reset()
-        val turns = u.lines.filter { it.text.isNotBlank() }.map { CallSummary.Turn(if (it.assistant) CallSummary.Who.ASSISTANT else CallSummary.Who.OTHER, it.text) }
-        if (turns.none { it.who == CallSummary.Who.OTHER }) return
         val who = name
         val from = number
         val at = startedAt
         scope.launch {
+            // The last words are still being written: a summary of guesses would be a guess.
+            pen?.finish()
+            val turns = words.entries().map { CallSummary.Turn(if (it.assistant) CallSummary.Who.ASSISTANT else CallSummary.Who.OTHER, it.text) }
+            if (turns.none { it.who == CallSummary.Who.OTHER }) return@launch
             val callId = "a" + java.lang.Long.toString(at, 36)
             val s = Graph.summaries.fromAssistant(callId, from, who, at, System.currentTimeMillis() - at, turns, u.urgent != null)
             Notices.summary(ctx, callId, who, from, s, assistant = true)
@@ -451,6 +483,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     // --- The line, as engines see it
 
     private inner class Line(private val callId: String) : Stage {
+        private val words = script
+        private fun now() = SystemClock.elapsedRealtime()
         @Volatile var lastVoice = SystemClock.elapsedRealtime()
         private var noise = 200f
 
@@ -462,8 +496,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         override val speaking: Boolean get() = (bridge.value?.until ?: 0L) > SystemClock.elapsedRealtime()
         override fun play(pcm: ShortArray, rate: Int) { quiet(); bridge.value?.say(Pcm.resample(pcm, rate, Bridge.RATE)); phase(AssistantUi.Phase.SPEAKING) }
         override fun interrupted() { quiet(); bridge.value?.flush() }
-        override fun heard(text: String, done: Boolean) { line(false, text, done); if (done) phase(AssistantUi.Phase.THINKING) else if (waiting == null) phase(AssistantUi.Phase.HEARING) }
-        override fun told(text: String, done: Boolean) = line(true, text, done)
+        override fun heard(text: String, done: Boolean) { if (done) words.said(text, now()) else words.guessed(text, false, now(), scribe?.speaking == true); show(words); if (done) phase(AssistantUi.Phase.THINKING) else if (waiting == null) phase(AssistantUi.Phase.HEARING) }
+        override fun told(text: String, done: Boolean) { words.told(text, done, now()); show(words) }
         override fun hearing() { quiet(); phase(AssistantUi.Phase.HEARING) }
         override fun idle() { quiet(); phase(AssistantUi.Phase.HEARING) }
         override val anythingElse: String get() = ctx.getString(R.string.assistant_anything)
@@ -520,14 +554,5 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         }
 
         private fun phase(p: AssistantUi.Phase) = _ui.update { if (it.active) it.copy(phase = p) else it }
-
-        /** Text arrives in pieces: an unfinished line grows until it is done. */
-        private fun line(assistant: Boolean, text: String, done: Boolean) = _ui.update { u ->
-            val l = u.lines.toMutableList()
-            val last = l.lastOrNull()
-            if (last != null && !last.done && last.assistant == assistant) l[l.lastIndex] = last.copy(text = last.text + text, done = done)
-            else { if (text.isBlank()) return@update u; if (last != null && !last.done) l[l.lastIndex] = last.copy(done = true); l += AssistantUi.Line(assistant, text.trimStart(), done) }
-            u.copy(lines = l)
-        }
     }
 }

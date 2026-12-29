@@ -96,8 +96,6 @@ enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW, PINK, TEAL, 
 enum class LauncherLogo { DISC, HANDSET, WAVES, BUBBLE, KEYPAD, DIAL, HEART, STAR, CAT, GHOST, ROCKET, CROWN }
 
 enum class AiProvider { NONE, GEMINI, GROQ, MISTRAL, CLOUDFLARE }
-/** Calls the assistant takes without being asked. */
-enum class AssistantAuto { NEVER, SUSPICIOUS, UNKNOWN }
 /** How long a silence means that the caller has finished. */
 enum class AssistantPace(val silenceMs: Int) { QUICK(450), CALM(750), PATIENT(1_300) }
 /** Voices of the service that speaks by itself. */
@@ -302,6 +300,18 @@ class Settings(context: Context) {
     val aiTried = lines("ai_tried", emptyList())
     val assistant = bool("assistant", false)
     val assistantAuto = enum("assistant_auto", AssistantAuto.NEVER)
+    /** Which of the calls of one person, counted over so many minutes. */
+    val assistantCount = enum("assistant_count", AssistantCount.ALWAYS)
+    val assistantWindow = int("assistant_window", 60)
+    val assistantMoment = enum("assistant_moment", AssistantMoment.ANY)
+    val assistantFrom = int("assistant_from", 22 * 60)
+    val assistantUntil = int("assistant_until", 7 * 60)
+    val assistantSpares = bool("assistant_spares", true)
+    /** Seconds of ringing left to the user first. */
+    val assistantAfter = int("assistant_after", 3)
+    /** Who leads the conversation and who writes it down; NONE: the app chooses. */
+    val assistantMind = enum("assistant_mind", AiProvider.NONE)
+    val assistantWriter = enum("assistant_writer", AiProvider.NONE)
     val assistantName = text("assistant_name", "")
     val assistantQuestion = text("assistant_question", "")
     val assistantMinutes = int("assistant_minutes", 5)

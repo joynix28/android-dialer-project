@@ -52,6 +52,8 @@ import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.core.AssistantAuto
+import io.github.joynix28.dialer.core.AssistantCount
+import io.github.joynix28.dialer.core.AssistantMoment
 import io.github.joynix28.dialer.core.AssistantPace
 import io.github.joynix28.dialer.core.AssistantVoice
 import io.github.joynix28.dialer.core.Labels
@@ -82,6 +84,7 @@ import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.Tag
 import io.github.joynix28.dialer.ui.components.TextDialog
+import io.github.joynix28.dialer.ui.components.TimeDialog
 import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.rememberShizuku
@@ -187,6 +190,12 @@ fun AssistantPage(nav: Navigator) {
     val on by s.assistant.flow.collectAsStateWithLifecycle()
     val provider by s.aiProvider.flow.collectAsStateWithLifecycle()
     val counts by Graph.keys.counts.collectAsStateWithLifecycle()
+    val auto by s.assistantAuto.flow.collectAsStateWithLifecycle()
+    val count by s.assistantCount.flow.collectAsStateWithLifecycle()
+    val moment by s.assistantMoment.flow.collectAsStateWithLifecycle()
+    val from by s.assistantFrom.flow.collectAsStateWithLifecycle()
+    val until by s.assistantUntil.flow.collectAsStateWithLifecycle()
+    val mind by s.assistantMind.flow.collectAsStateWithLifecycle()
     val provenOn by s.assistantProven.flow.collectAsStateWithLifecycle()
     val refusedOn by s.assistantRefused.flow.collectAsStateWithLifecycle()
     val name by s.assistantName.flow.collectAsStateWithLifecycle()
@@ -249,22 +258,50 @@ fun AssistantPage(nav: Navigator) {
                 InfoRow(stringResource(R.string.assistant_fixed), stringResource(R.string.assistant_fixed_text), R.drawable.ic_lock)
                 NavRow(stringResource(R.string.assistant_demo), stringResource(R.string.assistant_demo_text), R.drawable.ic_play_arrow) { nav.open(Dest.DEMO) }
             }
-            Group(stringResource(R.string.assistant_when)) {
+            Group(stringResource(R.string.assistant_auto)) {
                 ChoiceRow(
-                    stringResource(R.string.assistant_auto), s.assistantAuto,
-                    listOf(AssistantAuto.NEVER to stringResource(R.string.assistant_auto_never), AssistantAuto.SUSPICIOUS to stringResource(R.string.assistant_auto_suspicious), AssistantAuto.UNKNOWN to stringResource(R.string.assistant_auto_unknown)),
-                    stringResource(if (proven) R.string.assistant_auto_text else R.string.assistant_auto_locked), R.drawable.ic_autostart, enabled = proven,
+                    stringResource(R.string.assistant_auto_text), s.assistantAuto,
+                    listOf(
+                        AssistantAuto.NEVER to stringResource(R.string.assistant_auto_never), AssistantAuto.SUSPICIOUS to stringResource(R.string.assistant_auto_suspicious), AssistantAuto.UNKNOWN to stringResource(R.string.assistant_auto_unknown),
+                        AssistantAuto.CONTACTS to stringResource(R.string.assistant_auto_contacts), AssistantAuto.EVERYONE to stringResource(R.string.assistant_auto_everyone),
+                    ),
+                    if (proven) null else stringResource(R.string.assistant_auto_locked), R.drawable.ic_autostart, enabled = proven,
                 )
-                ChoiceRow(stringResource(R.string.assistant_minutes), s.assistantMinutes, listOf(2, 3, 5, 10, 15).map { it to Labels.delay(ctx, it) }, null, R.drawable.ic_schedule)
+                if (proven && auto != AssistantAuto.NEVER) {
+                    ChoiceRow(
+                        stringResource(R.string.assistant_count), s.assistantCount,
+                        listOf(AssistantCount.ALWAYS to R.string.assistant_count_always, AssistantCount.SECOND to R.string.assistant_count_second, AssistantCount.THIRD to R.string.assistant_count_third, AssistantCount.FIRST to R.string.assistant_count_first).map { it.first to stringResource(it.second) },
+                        stringResource(R.string.assistant_count_text), R.drawable.ic_call,
+                    )
+                    if (count != AssistantCount.ALWAYS) ChoiceRow(stringResource(R.string.assistant_window), s.assistantWindow, listOf(5, 15, 60, 180, 1440, 10080).map { it to Labels.delay(ctx, it) }, null, R.drawable.ic_history)
+                    ChoiceRow(
+                        stringResource(R.string.assistant_moment), s.assistantMoment,
+                        listOf(AssistantMoment.ANY to R.string.assistant_moment_any, AssistantMoment.SILENT to R.string.assistant_moment_silent, AssistantMoment.HOURS to R.string.assistant_moment_hours).map { it.first to stringResource(it.second) }, null, R.drawable.ic_schedule,
+                    )
+                    if (moment == AssistantMoment.HOURS) {
+                        NavRow(stringResource(R.string.from), Labels.minuteOfDay(ctx, from), chevron = false) { edit = 3 }
+                        NavRow(stringResource(R.string.until), Labels.minuteOfDay(ctx, until), chevron = false) { edit = 4 }
+                    }
+                    ChoiceRow(stringResource(R.string.assistant_after), s.assistantAfter, listOf(1, 3, 6, 10, 15, 20).map { it to Labels.seconds(ctx, it) }, stringResource(R.string.assistant_after_text), R.drawable.ic_notifications)
+                    if (auto == AssistantAuto.CONTACTS || auto == AssistantAuto.EVERYONE) SwitchRow(stringResource(R.string.assistant_spares), s.assistantSpares, stringResource(R.string.assistant_spares_text), R.drawable.ic_star)
+                }
+            }
+            val keyed = AiProvider.entries.filter { AiClient.count(it, counts) > 0 }
+            Group(stringResource(R.string.assistant_who)) {
+                val choices = listOf(AiProvider.NONE to stringResource(R.string.assistant_choose_app)) + keyed.map { it to name(it) }
+                ChoiceRow(stringResource(R.string.assistant_mind), s.assistantMind, choices, stringResource(R.string.assistant_mind_text), R.drawable.ic_assistant, enabled = keyed.isNotEmpty())
+                ChoiceRow(stringResource(R.string.assistant_writer), s.assistantWriter, choices, stringResource(R.string.assistant_writer_text), R.drawable.ic_notes, enabled = keyed.isNotEmpty())
+                if (keyed.isNotEmpty() && AiProvider.GROQ !in keyed) NavRow(stringResource(R.string.assistant_groq_tip), stringResource(R.string.assistant_groq_tip_text), R.drawable.ic_ai) { nav.open(Dest.SET_AI) }
             }
             Group(stringResource(R.string.assistant_manner)) {
+                ChoiceRow(stringResource(R.string.assistant_minutes), s.assistantMinutes, listOf(2, 3, 5, 10, 15).map { it to Labels.delay(ctx, it) }, null, R.drawable.ic_schedule)
                 ChoiceRow(
                     stringResource(R.string.assistant_pace), s.assistantPace,
                     listOf(AssistantPace.QUICK to stringResource(R.string.assistant_pace_quick), AssistantPace.CALM to stringResource(R.string.assistant_pace_calm), AssistantPace.PATIENT to stringResource(R.string.assistant_pace_patient)),
                     stringResource(R.string.assistant_pace_text), R.drawable.ic_schedule,
                 )
                 SwitchRow(stringResource(R.string.assistant_beep), s.assistantBeep, stringResource(R.string.assistant_beep_text), R.drawable.ic_music)
-                if (provider == AiProvider.GEMINI) ChoiceRow(
+                if ((mind.takeIf { it in keyed } ?: provider) == AiProvider.GEMINI) ChoiceRow(
                     stringResource(R.string.assistant_voice_choice), s.assistantVoice,
                     listOf(AssistantVoice.KORE to R.string.voice_1, AssistantVoice.AOEDE to R.string.voice_2, AssistantVoice.PUCK to R.string.voice_3, AssistantVoice.CHARON to R.string.voice_4).map { it.first to stringResource(it.second) },
                     stringResource(R.string.assistant_voice_choice_text), R.drawable.ic_voice,
@@ -281,6 +318,8 @@ fun AssistantPage(nav: Navigator) {
     if (consent) AiConsent({ consent = false }) { consent = false; s.aiConsentSeen.value = true; s.assistant.value = true }
     if (edit == 1) TextDialog(stringResource(R.string.assistant_name), name, stringResource(R.string.name), { edit = 0 }, stringResource(R.string.assistant_name_help)) { s.assistantName.value = it.trim().take(60) }
     if (edit == 2) TextDialog(stringResource(R.string.assistant_ask), question.ifBlank { stringResource(R.string.assistant_question) }, stringResource(R.string.message), { edit = 0 }, multiline = true) { s.assistantQuestion.value = it.trim().take(300) }
+    if (edit == 3) TimeDialog(stringResource(R.string.from), from, { edit = 0 }) { s.assistantFrom.value = it }
+    if (edit == 4) TimeDialog(stringResource(R.string.until), until, { edit = 0 }) { s.assistantUntil.value = it }
 }
 
 /** One call in a page: the few lines first, everything that was said under them. */

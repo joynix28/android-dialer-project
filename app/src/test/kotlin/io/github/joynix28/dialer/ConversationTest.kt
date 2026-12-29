@@ -3,6 +3,9 @@ package io.github.joynix28.dialer
 
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.CallSummary
+import io.github.joynix28.dialer.ai.Ear
+import io.github.joynix28.dialer.ai.Written
+import io.github.joynix28.dialer.assistant.Tongue
 import io.github.joynix28.dialer.ai.Reply
 import io.github.joynix28.dialer.assistant.Farewell
 import io.github.joynix28.dialer.assistant.Stage
@@ -28,10 +31,10 @@ class ConversationTest {
     private class Service(val slow: Long, val answers: MutableList<Reply>) : AiClient {
         val heard = CopyOnWriteArrayList<Int>()
         override suspend fun summarise(audio: File, mime: String, prompt: String): CallSummary = error("not here")
-        override suspend fun transcribe(wav: ByteArray, language: String?): String = error("not here")
+        override suspend fun transcribe(wav: ByteArray, ear: Ear): Written = error("not here")
         override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = error("not here")
         override suspend fun test(): String = ""
-        override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, language: String?, usable: (String) -> Boolean): Reply {
+        override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, ear: Ear, usable: (String) -> Boolean): Reply {
             heard += (wav.size - 44) / 32
             delay(slow)
             return answers.removeAt(0)
@@ -76,7 +79,7 @@ class ConversationTest {
         val frames = Channel<ShortArray>(4_000)
         withTimeout(20_000) {
             val talk = launch { repeat(3) { frames.sound(400, false); frames.sound(900, true); frames.sound(1_400, false) }; while (!line.ended) frames.sound(200, false); frames.close() }
-            StepEngine(s, "", emptyList(), "fr", 750).run(frames, line)
+            StepEngine(s, "", emptyList(), Tongue("fr"), 750).run(frames, line)
             talk.cancel()
         }
         assertEquals("C'est noté. Autre chose ?", line.told[0])
@@ -92,7 +95,7 @@ class ConversationTest {
         val frames = Channel<ShortArray>(4_000)
         withTimeout(20_000) {
             val talk = launch { frames.sound(300, false); frames.sound(1_000, true); frames.sound(800, false); frames.sound(1_200, true); frames.sound(12_000, false); frames.close() }
-            StepEngine(s, "", emptyList(), "fr", 500).run(frames, line)
+            StepEngine(s, "", emptyList(), Tongue("fr"), 500).run(frames, line)
             talk.cancel()
         }
         assertEquals(1, line.told.size)

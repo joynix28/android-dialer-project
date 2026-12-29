@@ -117,7 +117,8 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (l.assistant) Alignment.CenterEnd else Alignment.CenterStart) {
                     Text(
                         l.text, style = MaterialTheme.typography.bodyLarge, color = if (l.assistant) Color.White else Color(0xFF14161B),
-                        modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp, 20.dp, if (l.assistant) 6.dp else 20.dp, if (l.assistant) 20.dp else 6.dp))
+                        // Still a guess: paler, until it is written from the sound.
+                        modifier = Modifier.widthIn(max = 300.dp).alpha(if (l.sure) 1f else 0.62f).clip(RoundedCornerShape(20.dp, 20.dp, if (l.assistant) 6.dp else 20.dp, if (l.assistant) 20.dp else 6.dp))
                             .background(if (l.assistant) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.94f)).padding(horizontal = 14.dp, vertical = 9.dp),
                     )
                 }

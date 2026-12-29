@@ -209,6 +209,8 @@ object Labels {
         }
     }
 
+    fun seconds(ctx: Context, n: Int): String = android.icu.text.MeasureFormat.getInstance(ctx.resources.configuration.locales[0], android.icu.text.MeasureFormat.FormatWidth.SHORT).formatMeasures(android.icu.util.Measure(n, android.icu.util.MeasureUnit.SECOND))
+
     fun minuteOfDay(ctx: Context, m: Int): String {
         val t = java.time.LocalTime.of(m / 60 % 24, m % 60).atDate(java.time.LocalDate.now()).atZone(java.time.ZoneId.systemDefault())
         return time(ctx, t.toInstant().toEpochMilli())

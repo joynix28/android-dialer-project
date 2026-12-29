@@ -92,9 +92,12 @@ class InCall : InCallService() {
             notifier.quiet = true; notifier.refresh(); return }
         ring.start(ringing)
         Graph.assistant.prepare()
-        if (Graph.assistant.takesAlone(ringing)) {
-            // Three seconds for the user to pick up first.
-            main.postDelayed({ if (CallManager.ui.value.ringing?.id == ringing.id) Graph.assistant.take(ringing.id) }, 3_000)
+        val since = android.os.SystemClock.elapsedRealtime()
+        Graph.scope.launch {
+            if (!Graph.assistant.takesAlone(ringing)) return@launch
+            // Some time for the user to pick up first.
+            val left = Graph.settings.assistantAfter.value * 1_000L - (android.os.SystemClock.elapsedRealtime() - since)
+            main.postDelayed({ if (CallManager.ui.value.ringing?.id == ringing.id) Graph.assistant.take(ringing.id) }, left.coerceAtLeast(0))
         }
         val fullScreen = Graph.settings.incomingStyle.value == IncomingStyle.FULL_SCREEN
         notifier.quiet = CallActivity.visible.value && CallActivity.fullSize
