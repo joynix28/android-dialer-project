@@ -195,7 +195,7 @@ def text_answers(journal):
 
 def saved(name):
     """A switch of the app, as it is written down."""
-    return f'name="{name}" value="true"' in sh(f"cat /data/data/{PKG}/shared_prefs/*.xml")
+    return f'name="{name}">true<' in sh(f"cat /data/data/{PKG}/shared_prefs/*.xml")
 
 
 def journal(word):
@@ -227,7 +227,7 @@ def typed():
     # A few letters at a time: this slow machine throws away the keys it could not take within ten seconds.
     slowly("Je vous entends bien.", "text-typed"); shot("text-saying"); time.sleep(5); shot("text-said")
     # Android does not describe this page: touched where things are.
-    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 553"); time.sleep(4); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
+    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 590"); time.sleep(4); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
     print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); sh("input tap 210 2087"); time.sleep(6); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
     gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
     j = journal(" text"); print("  journal:\n" + j[-2500:])
@@ -246,7 +246,9 @@ def typed():
     print("  asked:", [k.get("asked") for k in log if "asked" in k][:4]); j = journal(" text") + "\n" + journal("they speak"); print("  journal:\n" + j[-2500:])
     if "they speak en now" not in j: problems.append("the change of language was not noticed")
     if "said in en" not in j: problems.append("the voice did not follow the language")
-    tab("Récents", must=False); time.sleep(2); shot("text-recents")
+    tab("Appels", must=False); time.sleep(2); tap("01 99 00 45 21", exact=True, must=False, wait=3); shot("text-history")
+    # As it was: what follows needs a recording.
+    settings(); tap("Enregistrement automatique", wait=2, lowest=True); tap("Tous les appels", exact=True, must=False, tries=2)
 
 
 def conversation():
@@ -496,7 +498,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", "")) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()
