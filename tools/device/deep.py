@@ -199,9 +199,12 @@ def conversation():
     open("live", "w").close(); os.path.exists(LOG) and subprocess.run(["sudo", "truncate", "-s", "0", LOG])
     tap("Proposer l'assistant quand le téléphone sonne", wait=2); settle(); back(2)
     gsm("call 0199004518"); time.sleep(5); tap("Assistant", exact=True, wait=5)
-    # The page never rests while somebody talks: touched where it is, twice in case it was still growing.
-    for _ in range(2): sh("input tap 540 990"); time.sleep(2)
-    for i in range(6):
+    # The page never rests while somebody talks: touched where it is, until the app says that it was.
+    for i in range(16):
+        sh(f"input tap 540 {(990, 950, 1030, 910)[i % 4]}"); time.sleep(1.5)
+        if "heard ASSISTANT" in sh(f"cat /data/data/{PKG}/files/journal.txt"): break
+    else: problems.append("the answer to the question was never taken")
+    for i in range(3):
         time.sleep(3); shot(f"conversation-{i}")
     gsm("cancel 0199004518"); time.sleep(12); shot("conversation-end")
     log = [json.loads(l) for l in open(LOG).read().splitlines()] if os.path.exists(LOG) else []
@@ -219,7 +222,7 @@ def conversation():
         adb("logcat", "-b", "radio", "-c"); gsm("call 0199004599"); time.sleep(9); shot(f"auto-call-{n}"); taken = active(); print(f"  call {n} taken:", bool(taken)); gsm("cancel 0199004599"); time.sleep(6)
         if n == 1 and taken: problems.append("the first call was taken")
         kept += n > 1 and bool(taken)
-        if n > 1 and not taken: print("  modem:", "\n".join(l[:200] for l in adb("logcat", "-b", "radio", "-d").splitlines() if re.search(r"> (ANSWER|HANGUP|UDUB|HANGUP_WAITING)|< (ANSWER|HANGUP|UDUB)|error|LAST_CALL", l))[-2500:])
+        if n > 1 and not taken: print("  modem:", "\n".join(l[:200] for l in adb("logcat", "-b", "radio", "-d").splitlines() if re.search(r"(?i)answer|hangup|accept|reject|callstatechanged|current_?calls|LAST_CALL", l))[-2500:])
     print("  taken by itself:", kept, "of 3")
     if text_answers(sh(f"cat /data/data/{PKG}/files/journal.txt")) < 3: problems.append("it did not decide to answer each time")
     if not kept: problems.append("no call was taken by itself")
