@@ -1343,8 +1343,8 @@
     <string name="text_hello">Se présenter au début</string>
     <string name="text_hello_1">Bonjour, je suis l\'assistant d\'appel automatique de votre interlocuteur.</string>
     <string name="text_hello_1_name">Bonjour, je suis l\'assistant d\'appel automatique de %s.</string>
-    <string name="text_hello_2">Cette personne vous entend et vous répond par écrit : je vous lis ses messages.</string>
-    <string name="text_hello_2_written">Vos paroles lui sont transcrites, et sa réponse arrive par écrit : je vous lis ses messages.</string>
+    <string name="text_hello_2">Cette personne vous entend, et je vous lis ses réponses.</string>
+    <string name="text_hello_2_written">Vos paroles lui sont transcrites, et je vous lis ses réponses.</string>
     <string name="text_hello_help">Videz le champ pour retrouver la phrase de l\'appli, traduite selon l\'appel.</string>
     <string name="text_hello_text">La personne sait pourquoi une voix automatique lui parle</string>
     <string name="text_hello_words">Ce qui est dit</string>

@@ -1343,8 +1343,8 @@
     <string name="text_hello">التعريف بنفسه في البداية</string>
     <string name="text_hello_1">مرحبًا، أنا مساعد المكالمات الآلي للشخص الذي تتحدث معه.</string>
     <string name="text_hello_1_name">مرحبًا، أنا مساعد المكالمات الآلي لـ %s.</string>
-    <string name="text_hello_2">إنه يسمعك ويجيبك كتابةً: وأنا أقرأ لك رسائله.</string>
-    <string name="text_hello_2_written">يُدوَّن كلامك له، ويجيبك كتابةً: وأنا أقرأ لك رسائله.</string>
+    <string name="text_hello_2">هذا الشخص يسمعك، وأنا أقرأ لك ردوده.</string>
+    <string name="text_hello_2_written">يُدوَّن كلامك له، وأنا أقرأ لك ردوده.</string>
     <string name="text_hello_help">أفرغ الحقل لاستعادة جملة التطبيق، مترجمة بحسب المكالمة.</string>
     <string name="text_hello_text">يعرف الشخص لماذا يحدثه صوت آلي</string>
     <string name="text_hello_words">ما يُقال</string>

@@ -1343,8 +1343,8 @@
     <string name="text_hello">Sich am Anfang vorstellen</string>
     <string name="text_hello_1">Guten Tag, ich bin der automatische Anrufassistent Ihres Gesprächspartners.</string>
     <string name="text_hello_1_name">Guten Tag, ich bin der automatische Anrufassistent von %s.</string>
-    <string name="text_hello_2">Man hört Sie und antwortet Ihnen schriftlich: Ich lese Ihnen die Nachrichten vor.</string>
-    <string name="text_hello_2_written">Ihre Worte werden mitgeschrieben, und die Antwort kommt schriftlich: Ich lese Ihnen die Nachrichten vor.</string>
+    <string name="text_hello_2">Diese Person hört Sie, und ich lese Ihnen die Antworten vor.</string>
+    <string name="text_hello_2_written">Ihre Worte werden mitgeschrieben, und ich lese Ihnen die Antworten vor.</string>
     <string name="text_hello_help">Leere das Feld, um den Satz der App zurückzubekommen, passend zum Anruf übersetzt.</string>
     <string name="text_hello_text">Die Person weiß, warum eine automatische Stimme mit ihr spricht</string>
     <string name="text_hello_words">Was gesagt wird</string>

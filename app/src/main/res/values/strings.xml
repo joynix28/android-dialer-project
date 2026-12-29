@@ -1343,8 +1343,8 @@
     <string name="text_hello">Introduce itself at the start</string>
     <string name="text_hello_1">Hello, I am the automatic call assistant of the person you are talking to.</string>
     <string name="text_hello_1_name">Hello, I am the automatic call assistant of %s.</string>
-    <string name="text_hello_2">They can hear you and answer in writing: I read their words to you.</string>
-    <string name="text_hello_2_written">What you say is written down for them, and they answer in writing: I read their words to you.</string>
+    <string name="text_hello_2">They can hear you, and I read you their answers.</string>
+    <string name="text_hello_2_written">Your words are written down for them, and I read you their answers.</string>
     <string name="text_hello_help">Clear the field to get the app\'s own sentence back, translated to suit the call.</string>
     <string name="text_hello_text">The person knows why an automatic voice talks to them</string>
     <string name="text_hello_words">What is said</string>

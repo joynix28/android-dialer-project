@@ -223,12 +223,12 @@ def typed():
     settle(); back(2); gsm("call 0199004520"); time.sleep(6); shot("text-ringing"); slide(must=False)
     if not active(): gsm("accept 0199004520")
     time.sleep(4); shot("text-button"); tap("Parler en texte", exact=True, wait=3); tap("Allow", must=False, tries=1); tap("Autoriser", must=False, tries=1); shot("text-opening"); time.sleep(6); shot("text-hello")
-    tap("La voix seule", exact=True, wait=2); time.sleep(2)
+    sh("input tap 540 1374"); time.sleep(6)
     # A few letters at a time: this slow machine throws away the keys it could not take within ten seconds.
     slowly("Je vous entends bien.", "text-typed"); shot("text-saying"); time.sleep(5); shot("text-said")
-    # While the recording moves, the page cannot be read: touched where things are.
-    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); tap("Voix, transcription et langue", must=False, wait=3) or sh("input tap 937 761"); time.sleep(2); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
-    print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); tap("Ma voix", exact=True, must=False, wait=4) or sh("input tap 216 2087"); time.sleep(2); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
+    # Android does not describe this page: touched where things are.
+    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 955 626"); time.sleep(4); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
+    print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); sh("input tap 210 2087"); time.sleep(6); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
     gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
     j = journal(" text"); print("  journal:\n" + j[-2500:])
     peaks = [int(x) for x in re.findall(r"out=\d+/(\d+)", j)]; print("  loudest on the line:", peaks)
