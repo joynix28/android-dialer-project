@@ -1335,6 +1335,7 @@
     <string name="text_call">Speak by text</string>
     <string name="text_cut">Stop the voice</string>
     <string name="text_during">During the call</string>
+    <string name="text_ear_silent">The phone\'s speech recognition does not answer. Let the AI write, or just listen.</string>
     <string name="text_first">First sentence</string>
     <string name="text_gap">The voice needs it to enter the call. Everything can be prepared now.</string>
     <string name="text_heard_alone">Only the voice</string>

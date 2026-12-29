@@ -1,0 +1,2 @@
+- Speak by text: type, a voice says it in the call, without your microphone. The phone's voice or the AI's, transcript with or without AI.
+- Several languages: the assistant, the voice and the transcripts follow the language of the person.

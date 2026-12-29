@@ -202,6 +202,12 @@ def journal(word):
     return "\n".join(l for l in sh(f"cat /data/data/{PKG}/files/journal.txt").splitlines() if word in l)
 
 
+def slowly(text, name):
+    for i in range(0, len(text), 3):
+        sh("input text '" + text[i:i + 3].replace(" ", "%s") + "'"); time.sleep(4)
+    shot(name); sh("input keyevent 66"); time.sleep(2)
+
+
 def typed():
     """The user types, a voice says it. First with the phone alone, then answered in writing, with the AI writing the caller's words in English."""
     settings("Parler en texte"); shot("text-page")
@@ -209,14 +215,18 @@ def typed():
     shot("text-on")
     for i in range(4):
         sh("input swipe 540 1800 540 700 700"); time.sleep(1.5); shot(f"text-page-{i}")
-    settings("Langues de vos appels"); shot("languages"); reach("Anglais", wait=1.5); reach("Allemand", wait=1.5); shot("languages-ticked")
+    settings("Langues de vos appels"); shot("languages"); reach("Allemand", wait=1.5); shot("languages-ticked")
+    # The words of a language, as the phone would fetch them.
+    settings("Parler en texte"); reach("Télécharger", must=False, wait=45); shot("text-words"); print("  ears:", [n.get("text") for n in run.tree() if "Internet" in n.get("text", "") or "télécharg" in n.get("text", "").lower()])
     settle(); back(2); gsm("call 0199004520"); time.sleep(6); shot("text-ringing"); slide(must=False)
     if not active(): gsm("accept 0199004520")
     time.sleep(4); shot("text-button"); tap("Parler en texte", exact=True, wait=3); tap("Allow", must=False, tries=1); tap("Autoriser", must=False, tries=1); shot("text-opening"); time.sleep(6); shot("text-hello")
     tap("La voix seule", exact=True, must=False, wait=1); time.sleep(3)
-    sh("input text 'Je%svous%sentends%stres%sbien.%sQue%svoulez-vous%s?'"); time.sleep(1); shot("text-typed"); sh("input keyevent 66"); time.sleep(1.5); shot("text-saying"); time.sleep(5); shot("text-said")
-    sh("input keyevent 4"); time.sleep(1.5); shot("text-buttons"); tap("Voix, transcription et langue", wait=2.5); shot("text-options"); sh("input keyevent 4"); time.sleep(1)
-    print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); tap("Ma voix", exact=True, wait=3); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
+    # A few letters at a time: this slow machine throws away the keys it could not take within ten seconds.
+    slowly("Je vous entends bien.", "text-typed"); shot("text-saying"); time.sleep(5); shot("text-said")
+    # While the recording moves, the page cannot be read: touched where things are.
+    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 937 761"); time.sleep(4); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
+    print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); sh("input tap 216 2087"); time.sleep(5); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
     gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
     j = journal(" text"); print("  journal:\n" + j[-2500:])
     peaks = [int(x) for x in re.findall(r"out=\d+/(\d+)", j)]; print("  loudest on the line:", peaks)
@@ -228,7 +238,7 @@ def typed():
     open("english", "w").close(); os.path.exists(LOG) and subprocess.run(["sudo", "truncate", "-s", "0", LOG])
     settle(); back(2); gsm("call 0199004521"); time.sleep(6); tap("Par écrit", exact=True, wait=9); shot("text-answered")
     for i in range(3): time.sleep(5); shot(f"text-written-{i}")
-    sh("input text 'Yes,%sof%scourse.%sI%sam%slistening%sto%syou.'"); time.sleep(1); sh("input keyevent 66"); time.sleep(6); shot("text-english")
+    slowly("Yes, I hear you.", "text-typed-2"); time.sleep(6); shot("text-english")
     gsm("cancel 0199004521"); time.sleep(8); os.remove("english")
     log = [json.loads(l) for l in open(LOG).read().splitlines()] if os.path.exists(LOG) else []
     print("  asked:", [k.get("asked") for k in log if "asked" in k][:4]); j = journal(" text") + "\n" + journal("they speak"); print("  journal:\n" + j[-2500:])

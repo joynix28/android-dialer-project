@@ -1335,6 +1335,7 @@
     <string name="text_call">Parler en texte</string>
     <string name="text_cut">Couper la voix</string>
     <string name="text_during">Pendant l\'appel</string>
+    <string name="text_ear_silent">La reconnaissance vocale du téléphone ne répond pas. Transcrivez avec l\'IA, ou écoutez simplement.</string>
     <string name="text_first">Première phrase</string>
     <string name="text_gap">La voix en a besoin pour entrer dans l\'appel. Vous pouvez déjà tout préparer.</string>
     <string name="text_heard_alone">La voix seule</string>

@@ -1335,6 +1335,7 @@
     <string name="text_call">Parlare per iscritto</string>
     <string name="text_cut">Ferma la voce</string>
     <string name="text_during">Durante la chiamata</string>
+    <string name="text_ear_silent">Il riconoscimento vocale del telefono non risponde. Trascrivi con l\'IA o ascolta soltanto.</string>
     <string name="text_first">Prima frase</string>
     <string name="text_gap">La voce ne ha bisogno per entrare nella chiamata. Puoi già preparare tutto.</string>
     <string name="text_heard_alone">Solo la voce</string>

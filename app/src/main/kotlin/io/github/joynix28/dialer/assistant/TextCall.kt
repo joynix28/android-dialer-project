@@ -355,7 +355,7 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
             while (!cut && (bridge.value?.until ?: 0L) - now() > 120) delay(60)
         }
         if (!ok && !cut) _ui.update { it.copy(problem = R.string.text_no_voice) } else if (ok) _ui.update { if (it.problem == R.string.text_no_voice) it.copy(problem = null) else it }
-        Journal.add("text", "said in $l by ${if (ai) "the service" else "the phone"}: ${if (ok && !cut) "whole" else if (cut) "cut" else "no voice"}, ${o.text.length} letters")
+        Journal.add("text", "said in $l, asked of ${if (ai) "the service" else "the phone"}: ${if (ok && !cut) "whole" else if (cut) "cut" else "no voice"}, ${o.text.length} letters")
         mark(o.id, if (ok && !cut) TextUi.Told.SAID else TextUi.Told.LOST)
     }
 
@@ -407,7 +407,7 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
             Writer.PHONE -> if (Build.VERSION.SDK_INT >= 33) {
                 if (PhoneEar.kind(ctx) == PhoneEar.Kind.NONE) _ui.update { it.copy(problem = R.string.text_no_ear) }
                 else ear = PhoneEar(ctx, scope, script, tongue, if (fixed) emptyList() else Tongues.known(ctx), { heardIn(); show() }) { why ->
-                    _ui.update { it.copy(problem = if (why == PhoneEar.Trouble.LANGUAGE) R.string.text_no_words else R.string.text_no_ear) }
+                    _ui.update { it.copy(problem = when (why) { PhoneEar.Trouble.LANGUAGE -> R.string.text_no_words; PhoneEar.Trouble.SILENT -> it.problem ?: R.string.text_ear_silent; PhoneEar.Trouble.ABSENT -> R.string.text_no_ear }) }
                 }.also { it.start() }
             }
         }

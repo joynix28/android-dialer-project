@@ -1335,6 +1335,7 @@
     <string name="text_call">التحدث كتابةً</string>
     <string name="text_cut">إيقاف الصوت</string>
     <string name="text_during">أثناء المكالمة</string>
+    <string name="text_ear_silent">تعرّف الهاتف على الكلام لا يستجيب. استخدم الذكاء الاصطناعي للتدوين أو استمع فقط.</string>
     <string name="text_first">الجملة الأولى</string>
     <string name="text_gap">يحتاجه الصوت للدخول إلى المكالمة. يمكنك تجهيز كل شيء الآن.</string>
     <string name="text_heard_alone">الصوت وحده</string>

@@ -129,6 +129,8 @@ fun TextPage(nav: Navigator) {
                 R.drawable.ic_keyboard, Hue.assistant, stringResource(R.string.text_call), stringResource(if (!possible) R.string.assistant_needs_13 else if (refused) R.string.text_no_phone else R.string.text_intro),
                 on && possible && !refused,
                 { v ->
+                    // A phone that cannot write speech down says it here, not during the first call.
+                    if (v && !on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && s.textWriter.value == Writer.PHONE && PhoneEar.kind(ctx) == PhoneEar.Kind.NONE) s.textWriter.value = Writer.NONE
                     s.textCall.value = v
                     // Somebody who chose their own buttons has to find this one too.
                     if (v && RingButton.TEXT.name !in s.ringButtons.value) s.ringButtons.value += RingButton.TEXT.name
@@ -154,7 +156,7 @@ fun TextPage(nav: Navigator) {
                 if (!AiClient.keyed(counts) || offline) NavRow(stringResource(if (offline) R.string.net_stopped else R.string.text_add_ai), stringResource(R.string.text_add_ai_text), R.drawable.ic_ai, enabled = !offline) { nav.open(Dest.SET_AI) }
                 NavRow(stringResource(R.string.languages), known.joinToString(", ") { Tongues.name(ctx, it) }, R.drawable.ic_languages) { nav.open(Dest.LANGUAGES) }
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && writer == Writer.PHONE) PhoneWords(known)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && writer != Writer.AI) PhoneWords(known)
             Group(stringResource(R.string.text_first)) {
                 SwitchRow(stringResource(R.string.text_hello), s.textHello, stringResource(R.string.text_hello_text), R.drawable.ic_message)
                 if (hello) {

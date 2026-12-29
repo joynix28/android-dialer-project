@@ -32,6 +32,7 @@ Appels, enregistrement, résumé par IA, antispam et verre liquide. Sans compte,
 - 🎙️ **Enregistrement d'appels** : les deux voix *(via Shizuku)*, ou le micro sans lui
 - ✨ **Résumé des conversations par IA** : l'essentiel, les choses à faire, les dates *(votre clé API ; Shizuku pour entendre les deux voix)*
 - 🤖 **Réponse par IA si vous êtes indisponible** : un assistant décroche et note tout, expérimental *(Shizuku + clé API)*
+- ⌨️ **Parler en texte** : vous écrivez, une voix le dit dans l'appel, sans votre micro ; transcription avec ou sans IA *(Shizuku)*
 - 🎭 **Voix modifiée pendant l'appel** : 15 voix *(Shizuku)*
 - 🛡️ **Antispam** : démarchage français reconnu d'office, listes publiques, vos propres règles
 - 🔕 **Mode silencieux** (« Mode hors ligne » dans l'appli) : refuse tous les appels pendant la durée choisie, sauf vos favoris si vous voulez. Les urgences passent toujours
@@ -71,6 +72,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 | Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
 | Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
 | Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |
+| Parler en texte (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
 | Voix modifiée pendant un appel | Android 13 (API 33), 64 bits | Shizuku, 57 Mo de voix à télécharger une fois et un téléphone qui le permet |
 | Essayer les voix modifiées sur soi | Android 9 (API 28), 64 bits | Les voix téléchargées |
 

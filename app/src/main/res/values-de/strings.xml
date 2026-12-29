@@ -1335,6 +1335,7 @@
     <string name="text_call">Per Text sprechen</string>
     <string name="text_cut">Stimme stoppen</string>
     <string name="text_during">Während des Anrufs</string>
+    <string name="text_ear_silent">Die Spracherkennung des Telefons antwortet nicht. Lass die KI mitschreiben oder hör einfach zu.</string>
     <string name="text_first">Erster Satz</string>
     <string name="text_gap">Die Stimme braucht es, um in den Anruf zu kommen. Vorbereiten geht schon jetzt.</string>
     <string name="text_heard_alone">Nur die Stimme</string>

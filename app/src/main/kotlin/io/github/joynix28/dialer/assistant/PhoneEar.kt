@@ -39,7 +39,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class PhoneEar(private val ctx: Context, private val scope: CoroutineScope, private val script: Transcript, private val tongue: Tongue, private val known: List<String>, private val changed: () -> Unit, private val failed: (Trouble) -> Unit) {
-    enum class Trouble { ABSENT, LANGUAGE }
+    enum class Trouble { ABSENT, LANGUAGE, SILENT }
     /** LOCAL works on the phone alone; OTHER is the recognition app the phone names, which may ask its own servers. */
     enum class Kind { NONE, LOCAL, OTHER }
     enum class Has { YES, TO_DOWNLOAD, COMING, NO, UNKNOWN }
@@ -53,7 +53,11 @@ internal class PhoneEar(private val ctx: Context, private val scope: CoroutineSc
     private var job: Job? = null
     val speaking: Boolean get() = cutter.speaking
 
-    fun start() { job = scope.launch { for (t in turns) runCatching { write(t) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Journal.add("text", "ear: ${it.javaClass.simpleName} ${it.message}") } } }
+    fun start() {
+        // Better said now than guessed from an empty screen.
+        scope.launch { val h = has(ctx, tongue.now); Journal.add("text", "ear: ${kind(ctx)}, ${tongue.now} $h"); if (h == Has.TO_DOWNLOAD || h == Has.COMING || h == Has.NO) failed(Trouble.LANGUAGE) }
+        job = scope.launch { for (t in turns) runCatching { write(t) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Journal.add("text", "ear: ${it.javaClass.simpleName} ${it.message}") } }
+    }
 
     /** 20 ms of the other person. */
     @Synchronized fun add(f: ShortArray) {
@@ -137,7 +141,7 @@ internal class PhoneEar(private val ctx: Context, private val scope: CoroutineSc
             when (e) {
                 0, SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Unit
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> { Journal.add("text", "ear: no ${tongue.now} ($e)"); failed(Trouble.LANGUAGE) }
-                else -> Journal.add("text", "ear: error $e")
+                else -> { Journal.add("text", "ear: error $e"); if (e == -1 && all.isBlank()) failed(Trouble.SILENT) }
             }
         } finally {
             over.set(true)

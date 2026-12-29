@@ -32,6 +32,7 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 - 🎙️ **Call recording**: both voices *(with Shizuku)*, or the microphone without it
 - ✨ **AI summary of conversations**: the essentials, what to do, the dates *(your API key; Shizuku to hear both voices)*
 - 🤖 **AI answers when you are not available**: an assistant picks up and writes everything down, experimental *(Shizuku + API key)*
+- ⌨️ **Speak by text**: you type, a voice says it in the call, without your microphone; transcript with or without AI *(Shizuku)*
 - 🎭 **Changed voice during a call**: 15 voices *(Shizuku)*
 - 🛡️ **Spam protection**: French telemarketing known from the start, public lists, your own rules
 - 🔕 **Silent mode** ("Offline mode" in the app): refuses every call for as long as you choose, except your favourites if you like. Emergencies always get through
@@ -71,6 +72,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
 | Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
 | Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
+| Speak by text (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
 | Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
 | Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
 

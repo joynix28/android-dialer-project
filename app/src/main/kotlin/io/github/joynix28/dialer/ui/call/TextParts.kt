@@ -102,7 +102,8 @@ fun TextProblem() {
 fun TextTalk(ui: TextUi, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
     var more by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(ui.lines.size, ui.lines.lastOrNull()?.text?.length) { if (ui.lines.isNotEmpty()) list.scrollToItem(ui.lines.lastIndex, Int.MAX_VALUE / 2) }
+    val ask = ui.asking && ui.lines.any { it.mine && it.told == TextUi.Told.SAID }
+    LaunchedEffect(ui.lines.size, ui.lines.lastOrNull()?.text?.length, ask) { if (ui.lines.isNotEmpty()) list.scrollToItem(ui.lines.lastIndex + if (ask) 1 else 0, Int.MAX_VALUE / 2) }
     Column(modifier.padding(vertical = 10.dp).callGlass(28.dp, Color.Black, 0.24f)) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppIcon(if (ui.speaking) R.drawable.ic_volume_up else if (ui.hearing) R.drawable.ic_hearing else R.drawable.ic_mic_off, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -123,7 +124,6 @@ fun TextTalk(ui: TextUi, modifier: Modifier = Modifier) {
         }
         val note = ui.problem?.let { stringResource(it) } ?: if (ui.openMic) stringResource(R.string.text_open_mic) else null
         if (note != null) RedNote(note)
-        if (ui.asking && ui.lines.any { it.mine && it.told == TextUi.Told.SAID }) HeardQuestion(R.string.text_heard_alone, Graph.text::heard)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(ui.lines, key = { it.id }) { l ->
                 val lost = l.told == TextUi.Told.LOST
@@ -131,6 +131,8 @@ fun TextTalk(ui: TextUi, modifier: Modifier = Modifier) {
                     if (lost) Text(stringResource(R.string.text_not_said), style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.padding(top = 3.dp, end = 6.dp))
                 }
             }
+            // Among the lines: above the keyboard there is not always room for both.
+            if (ask) item(key = -1) { HeardQuestion(R.string.text_heard_alone, Graph.text::heard) }
         }
     }
     if (more) TextOptions(ui) { more = false }
@@ -145,11 +147,11 @@ fun TextControls(ui: TextUi, calls: CallsUi, call: UiCall) {
     val ctx = LocalContext.current
     val phrases = own.ifEmpty { remember(ui.language) { phrases(Tongues.words(ctx, ui.language).first) } }
     fun send() { if (text.isNotBlank()) { Graph.text.say(text); text = "" } }
-    // The keyboard is what this screen is for.
-    LaunchedEffect(Unit) { delay(350); runCatching { focus.requestFocus() } }
+    // The keyboard is what this screen is for, except the first time: a question comes before it.
+    LaunchedEffect(ui.asking, ui.state) { if (ui.state == TextUi.State.ON && !ui.asking) { delay(350); runCatching { focus.requestFocus() } } }
     Column(Modifier.imePadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(phrases) { p -> GlassChip(null, p) { Graph.text.say(p) } } }
-        SpeakField(text, { if (it.length > text.length) Graph.text.typing(); text = it.take(600) }, R.string.text_hint, focus = focus, onSend = ::send)
+        SpeakField(text, { if (it.length > text.length) Graph.text.typing(); text = it.take(600); if ('\n' in it) { text = text.replace("\n", ""); send() } }, R.string.text_hint, focus = focus, onSend = ::send)
         // Under the keyboard there is only room for what is being said.
         if (!WindowInsets.isImeVisible) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             RoundGlass(R.drawable.ic_mic, stringResource(R.string.text_back), Modifier.weight(1f), size = 64.dp) { Graph.text.stop() }
