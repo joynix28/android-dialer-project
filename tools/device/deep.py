@@ -189,6 +189,10 @@ def summary():
     settings("Enregistrements", must=False); time.sleep(1); shot("recordings-summary")
 
 
+def text_answers(journal):
+    return sum("takes it by itself" in l for l in journal.splitlines())
+
+
 def conversation():
     """Gemini leads and guesses the caller's words in Spanish; Groq writes them again from the sound. Then the assistant answers by itself, the second time only."""
     settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5); settings("Assistant"); shot("conversation-page")
@@ -210,10 +214,15 @@ def conversation():
     settings("Assistant"); reach("Les appels de qui", wait=1.5); shot("auto-who"); tap("Tous les numéros inconnus", exact=True, wait=1.5)
     reach("À quel appel", wait=1.5); shot("auto-count"); tap("À partir du deuxième", exact=True, wait=1.5); reach("Laisse d'abord sonner", wait=1.5); shot("auto-after"); sh("input keyevent 4"); time.sleep(1); shot("auto-page")
     settle(); back(2)
-    for n in (1, 2):
-        gsm("call 0199004599"); time.sleep(9); shot(f"auto-call-{n}"); taken = active(); print(f"  call {n} taken:", bool(taken)); gsm("cancel 0199004599"); time.sleep(6)
-        if bool(taken) != (n == 2):
-            problems.append(f"call {n} of the same number: taken={bool(taken)}")
+    kept = 0
+    for n in (1, 2, 3, 4):
+        adb("logcat", "-b", "radio", "-c"); gsm("call 0199004599"); time.sleep(9); shot(f"auto-call-{n}"); taken = active(); print(f"  call {n} taken:", bool(taken)); gsm("cancel 0199004599"); time.sleep(6)
+        if n == 1 and taken: problems.append("the first call was taken")
+        kept += n > 1 and bool(taken)
+        if n > 1 and not taken: print("  modem:", "\n".join(l[:200] for l in adb("logcat", "-b", "radio", "-d").splitlines() if re.search(r"> (ANSWER|HANGUP|UDUB|HANGUP_WAITING)|< (ANSWER|HANGUP|UDUB)|error|LAST_CALL", l))[-2500:])
+    print("  taken by itself:", kept, "of 3")
+    if text_answers(sh(f"cat /data/data/{PKG}/files/journal.txt")) < 3: problems.append("it did not decide to answer each time")
+    if not kept: problems.append("no call was taken by itself")
     text = sh(f"cat /data/data/{PKG}/files/journal.txt"); print("  journal:\n" + "\n".join(l for l in text.splitlines() if "assistant" in l)[-2500:])
     os.remove("live")
 

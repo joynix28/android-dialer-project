@@ -95,6 +95,8 @@ class InCall : InCallService() {
         val since = android.os.SystemClock.elapsedRealtime()
         Graph.scope.launch {
             if (!Graph.assistant.takesAlone(ringing)) return@launch
+            // Everything slow while it rings: it then answers when it was told to, not two seconds later.
+            runCatching { Graph.assistant.missing() }
             // Some time for the user to pick up first.
             val left = Graph.settings.assistantAfter.value * 1_000L - (android.os.SystemClock.elapsedRealtime() - since)
             main.postDelayed({ if (CallManager.ui.value.ringing?.id == ringing.id) Graph.assistant.take(ringing.id) }, left.coerceAtLeast(0))
