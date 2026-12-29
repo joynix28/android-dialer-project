@@ -144,7 +144,7 @@ internal class PhoneEar(private val ctx: Context, private val scope: CoroutineSc
                 })
                 ear.startListening(intent(ctx, tongue.now, known).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0]))
             }
-            val e = withTimeoutOrNull(30_000) { writer.join(); withTimeoutOrNull(5_000) { done.await() } ?: MUTE } ?: MUTE
+            val e = withTimeoutOrNull(34_000) { writer.join(); withTimeoutOrNull(8_000) { done.await() } ?: MUTE } ?: MUTE
             when (e) {
                 0, SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Unit
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> { Journal.add("text", "ear: no ${tongue.now} ($e)"); failed(Trouble.LANGUAGE) }

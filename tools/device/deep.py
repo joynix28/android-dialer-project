@@ -227,7 +227,7 @@ def typed():
     # A few letters at a time: this slow machine throws away the keys it could not take within ten seconds.
     slowly("Je vous entends bien.", "text-typed"); shot("text-saying"); time.sleep(5); shot("text-said")
     # Android does not describe this page: touched where things are.
-    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 590"); time.sleep(4); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
+    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 610"); time.sleep(12); shot("text-options"); sh("input keyevent 4"); time.sleep(6); shot("text-options-closed")
     print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); sh("input tap 210 2087"); time.sleep(6); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
     gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
     j = journal(" text"); print("  journal:\n" + j[-2500:])
@@ -246,7 +246,7 @@ def typed():
     print("  asked:", [k.get("asked") for k in log if "asked" in k][:4]); j = journal(" text") + "\n" + journal("they speak"); print("  journal:\n" + j[-2500:])
     if "they speak en now" not in j: problems.append("the change of language was not noticed")
     if "said in en" not in j: problems.append("the voice did not follow the language")
-    tab("Appels", must=False); time.sleep(2); tap("01 99 00 45 21", exact=True, must=False, wait=3); shot("text-history")
+    tab("Appels", must=False); time.sleep(2); tap("01 99 00 45 21", exact=True, must=False, wait=3); tap("Historique", exact=True, must=False, wait=3); shot("text-history"); tap("Conversation écrite", must=False, tries=2, wait=3); shot("text-kept")
     # As it was: what follows needs a recording.
     settings(); tap("Enregistrement automatique", wait=2, lowest=True); tap("Tous les appels", exact=True, must=False, tries=2)
 
@@ -269,7 +269,7 @@ def conversation():
     gsm("cancel 0199004518"); time.sleep(12); shot("conversation-end")
     log = [json.loads(l) for l in open(LOG).read().splitlines()] if os.path.exists(LOG) else []
     print("  live:", [k for k in log if "live" in k]); print("  written:", [k.get("asked") for k in log if "asked" in k][:4])
-    if not any(k.get("asked", {}).get("language") == "fr" for k in log):
+    if not any("prompt" in k.get("asked", {}) for k in log):
         problems.append("the words were not written again from the sound")
     settings("Assistant"); reach("J'ai pas compris", exact=False, wait=3, must=False); shot("conversation-summary")
 
