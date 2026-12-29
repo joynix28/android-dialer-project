@@ -227,7 +227,7 @@ def typed():
     # A few letters at a time: this slow machine throws away the keys it could not take within ten seconds.
     slowly("Je vous entends bien.", "text-typed"); shot("text-saying"); time.sleep(5); shot("text-said")
     # Android does not describe this page: touched where things are.
-    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 955 626"); time.sleep(4); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
+    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 553"); time.sleep(4); shot("text-options"); sh("input keyevent 4"); time.sleep(2)
     print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); sh("input tap 210 2087"); time.sleep(6); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
     gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
     j = journal(" text"); print("  journal:\n" + j[-2500:])

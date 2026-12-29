@@ -51,12 +51,19 @@ internal class PhoneEar(private val ctx: Context, private val scope: CoroutineSc
     private val turns = Channel<Turn>(Channel.UNLIMITED)
     private var turn: Turn? = null
     private var job: Job? = null
+    /** It wrote something at least once in this call; how many times it found nothing. */
+    private var wrote = false
+    private var empty = 0
     val speaking: Boolean get() = cutter.speaking
 
     fun start() {
-        // Better said now than guessed from an empty screen.
-        scope.launch { val h = has(ctx, tongue.now); Journal.add("text", "ear: ${kind(ctx)}, ${tongue.now} $h"); if (h == Has.TO_DOWNLOAD || h == Has.COMING || h == Has.NO) failed(Trouble.LANGUAGE) }
-        job = scope.launch { for (t in turns) runCatching { write(t) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Journal.add("text", "ear: ${it.javaClass.simpleName} ${it.message}") } }
+        job = scope.launch {
+            // Better said now than guessed from an empty screen. Before the first sentence: some phones hold one conversation at a time.
+            val h = has(ctx, tongue.now)
+            Journal.add("text", "ear: ${kind(ctx)}, ${tongue.now} $h")
+            if (h == Has.TO_DOWNLOAD || h == Has.COMING || h == Has.NO) failed(Trouble.LANGUAGE)
+            for (t in turns) runCatching { write(t) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Journal.add("text", "ear: ${it.javaClass.simpleName} ${it.message}") }
+        }
     }
 
     /** 20 ms of the other person. */
@@ -137,11 +144,14 @@ internal class PhoneEar(private val ctx: Context, private val scope: CoroutineSc
                 })
                 ear.startListening(intent(ctx, tongue.now, known).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0]))
             }
-            val e = withTimeoutOrNull(30_000) { writer.join(); withTimeoutOrNull(5_000) { done.await() } ?: -1 } ?: -1
+            val e = withTimeoutOrNull(30_000) { writer.join(); withTimeoutOrNull(5_000) { done.await() } ?: MUTE } ?: MUTE
             when (e) {
                 0, SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Unit
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> { Journal.add("text", "ear: no ${tongue.now} ($e)"); failed(Trouble.LANGUAGE) }
-                else -> { Journal.add("text", "ear: error $e"); if (e == -1 && all.isBlank()) failed(Trouble.SILENT) }
+                else -> { Journal.add("text", "ear: error $e"); 
+                    // One noise without words means nothing; never a word is another matter.
+                    if (all.isBlank() && !wrote && (e == MUTE || ++empty >= 4)) failed(Trouble.SILENT)
+                }
             }
         } finally {
             over.set(true)
@@ -149,10 +159,13 @@ internal class PhoneEar(private val ctx: Context, private val scope: CoroutineSc
             runCatching { pipe[0].close() }
             writer.cancel()
         }
+        if (all.isNotBlank()) wrote = true
         all.toString().trim()
     }
 
     companion object {
+        /** No answer at all. The numbers near zero belong to Android and to its recognisers. */
+        private const val MUTE = -1_000
         /** Speech Recognition and Synthesis from Google: on most phones, and on the phone alone. */
         private val LOCAL = listOf("com.google.android.tts", "com.google.android.as")
 
