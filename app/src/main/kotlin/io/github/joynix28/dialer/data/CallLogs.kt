@@ -161,8 +161,10 @@ class CallLogs(private val ctx: Context, scope: CoroutineScope, private val sett
     suspend fun turnMissed(number: String, at: Long): Boolean = withContext(Dispatchers.IO) {
         if (ctx.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return@withContext false
         repeat(15) {
-            val row = load(6, "${Calls.DATE}>? AND ${Calls.TYPE}=?", arrayOf((at - 20_000).toString(), Calls.INCOMING_TYPE.toString()))
+            val row = load(6, "${Calls.DATE}>? AND ${Calls.TYPE} IN (?,?)", arrayOf((at - 20_000).toString(), Calls.INCOMING_TYPE.toString(), Calls.MISSED_TYPE.toString()))
                 .firstOrNull { if (number.isBlank()) it.hidden else PhoneNumbers.same(it.number, number, sims.countryIso) }
+            // They hung up before anybody had answered: Android says it by itself.
+            if (row?.kind == CallKind.MISSED) return@withContext true
             if (row != null) {
                 val v = ContentValues().apply { put(Calls.TYPE, Calls.MISSED_TYPE); put(Calls.DURATION, 0); put(Calls.NEW, 1); put(Calls.IS_READ, 0) }
                 return@withContext runCatching { resolver.update(Calls.CONTENT_URI, v, "${Calls._ID}=?", arrayOf(row.id.toString())) }.getOrDefault(0) > 0

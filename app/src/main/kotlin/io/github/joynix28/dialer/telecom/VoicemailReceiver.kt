@@ -14,6 +14,6 @@ class VoicemailReceiver : BroadcastReceiver() {
         if (intent.action != TelephonyManager.ACTION_SHOW_VOICEMAIL_NOTIFICATION) return
         @Suppress("DEPRECATION")
         val call = intent.getParcelableExtra<PendingIntent>(TelephonyManager.EXTRA_CALL_VOICEMAIL_INTENT)
-        Notices.voicemail(context, intent.getIntExtra(TelephonyManager.EXTRA_NOTIFICATION_COUNT, -1), intent.getStringExtra(TelephonyManager.EXTRA_VOICEMAIL_NUMBER), call)
+        Notices.voicemail(context.applicationContext, intent.getIntExtra(TelephonyManager.EXTRA_NOTIFICATION_COUNT, -1), intent.getStringExtra(TelephonyManager.EXTRA_VOICEMAIL_NUMBER), call)
     }
 }

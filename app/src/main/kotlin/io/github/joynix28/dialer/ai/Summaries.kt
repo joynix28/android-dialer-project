@@ -18,6 +18,7 @@ import android.os.SystemClock
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recording
@@ -165,6 +166,7 @@ class SummaryService : Service() {
     private var left = 0
     private var lock: PowerManager.WakeLock? = null
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

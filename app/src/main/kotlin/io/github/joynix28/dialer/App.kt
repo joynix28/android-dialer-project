@@ -4,7 +4,7 @@ package io.github.joynix28.dialer
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
-import android.os.LocaleList
+import android.content.res.Resources
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.Logbook
@@ -18,6 +18,7 @@ import io.github.joynix28.dialer.system.Tiles
 import io.github.joynix28.dialer.telecom.Hush
 import io.github.joynix28.dialer.telecom.LouderVoice
 import io.github.joynix28.dialer.widget.Widgets
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -28,15 +29,21 @@ import kotlinx.coroutines.launch
 class App : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(Locales.wrap(base))
+        Locales.look(this)
     }
 
-    private var spoken: LocaleList? = null
+    override fun getResources(): Resources = Locales.own(baseContext, super.getResources())
+
+    private var spoken: Locale? = null
 
     /** Android 13 and later change the language of an app without restarting it. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (newConfig.locales == spoken) return
-        spoken = newConfig.locales
+        Locales.look(this)
+        // What the app speaks: the configuration goes back to the language of the phone each time the last screen is closed.
+        val now = resources.configuration.locales[0]
+        if (now == spoken) return
+        spoken = now
         Notices.createChannels(this)
         Graph.scope.launch(Dispatchers.IO) { runCatching { io.github.joynix28.dialer.system.Witness.words(this@App) } }
         Graph.contacts.languageChanged()
@@ -47,7 +54,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        spoken = resources.configuration.locales
+        spoken = resources.configuration.locales[0]
         Graph.init(this)
         io.github.joynix28.dialer.system.Witness.open(this)
         Journal.open(filesDir)

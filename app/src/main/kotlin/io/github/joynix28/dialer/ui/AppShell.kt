@@ -137,6 +137,7 @@ import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.StartTab
 import io.github.joynix28.dialer.telecom.CallManager
+import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.call.CallActivity
 import io.github.joynix28.dialer.ui.components.AppIcon
@@ -317,6 +318,7 @@ private fun ReturnBar(call: UiCall?) {
     val ctx = LocalContext.current
     LightStatusBarIcons()
     val now by produceState(System.currentTimeMillis(), c.connectedAt) { while (true) { value = System.currentTimeMillis(); delay(1000) } }
+    val desk by Graph.desk.ui.collectAsStateWithLifecycle()
     Row(
         Modifier.fillMaxWidth().background(CallColors.answer).clickableRow { ctx.startActivity(CallActivity.intent(ctx)) }.windowInsetsPadding(WindowInsets.statusBars).heightIn(min = 44.dp).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -324,8 +326,9 @@ private fun ReturnBar(call: UiCall?) {
         AppIcon(R.drawable.ic_call, tint = CallColors.onCall, modifier = Modifier.size(20.dp))
         Text(Labels.callTitle(ctx, c), color = CallColors.onCall, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(
-            if (c.connectedAt > 0) Labels.clock((now - c.connectedAt) / 1000) else Labels.callStatus(ctx, c), color = CallColors.onCall,
-            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+            // Somebody who talks to the switchboard does not talk to the user: what they do says it better than a clock.
+            if (c.phase == CallPhase.DESK) Labels.desk(ctx, desk) else if (c.connectedAt > 0) Labels.clock((now - c.connectedAt) / 1000) else Labels.callStatus(ctx, c), color = CallColors.onCall,
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Text(stringResource(R.string.return_short), color = CallColors.onCall, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }

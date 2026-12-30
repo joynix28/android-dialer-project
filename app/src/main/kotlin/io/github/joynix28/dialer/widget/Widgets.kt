@@ -60,7 +60,7 @@ abstract class BaseWidget : AppWidgetProvider() {
     abstract suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews
 
     suspend fun draw(base: Context, id: Int, w: Int, h: Int): RemoteViews {
-        val ctx = Locales.wrap(base)
+        val ctx = Locales.own(base)
         val skin = Skin(ctx)
         val root = RemoteViews(ctx.packageName, R.layout.w_card)
         skin.back(root)
@@ -506,7 +506,7 @@ class WidgetActions : BroadcastReceiver() {
         if (!a.startsWith(KEY)) Logbook.add("widget", "touched: $a")
         when {
             a.startsWith(KEY) -> { a.lastOrNull()?.let { DialerWidget.press(context, it) }; return }
-            a == DEAD -> { DeadMode.toggle(context); return }
+            a == DEAD -> { DeadMode.toggle(context.applicationContext); return }
             a == BUSY -> s.busyMode.value = !s.busyMode.value
             a == PROTECTION -> s.spamEnabled.value = !s.spamEnabled.value
             // Never on without what it means having been read.

@@ -32,7 +32,8 @@ class Bubble(private val ctx: Context) {
 
     fun update(ui: CallsUi, screenVisible: Boolean) {
         val c = ui.primary
-        val want = c != null && !screenVisible && c.phase.live && c.phase != CallPhase.RINGING && c.phase != CallPhase.PICK_SIM &&
+        // Somebody who is with the switchboard is nobody's business yet: the notification is enough.
+        val want = c != null && !screenVisible && c.phase.live && c.phase != CallPhase.RINGING && c.phase != CallPhase.PICK_SIM && c.phase != CallPhase.DESK &&
             Graph.settings.floating.value == FloatingMode.BUBBLE && Settings.canDrawOverlays(ctx)
         if (!want) { hide(); return }
         if (view == null) show()

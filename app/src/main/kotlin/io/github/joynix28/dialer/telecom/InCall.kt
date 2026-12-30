@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.telecom
 
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
@@ -13,6 +14,7 @@ import android.telecom.CallEndpoint
 import android.telecom.InCallService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.IncomingStyle
+import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamReason
@@ -35,6 +37,8 @@ class InCall : InCallService() {
     private lateinit var proximity: ProximityLock
     private lateinit var bubble: Bubble
     private var lastPhase: CallPhase? = null
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
 
     override fun onCreate() {
         super.onCreate()

@@ -17,6 +17,7 @@ import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.assistant.Pcm
+import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.Settings
@@ -104,6 +105,7 @@ class MessagePlayer : Service() {
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs).setOnAudioFocusChangeListener { if (it < 0) pause() }.build()
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

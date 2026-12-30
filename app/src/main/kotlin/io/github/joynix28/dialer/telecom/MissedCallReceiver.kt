@@ -19,17 +19,19 @@ class MissedCallReceiver : BroadcastReceiver() {
         val count = intent.getIntExtra(TelecomManager.EXTRA_NOTIFICATION_COUNT, 0)
         val number = intent.getStringExtra(TelecomManager.EXTRA_NOTIFICATION_PHONE_NUMBER)
         val pending = goAsync()
+        // The app itself, not what a receiver is given: only the app keeps the language chosen for it.
+        val ctx = context.applicationContext
         Graph.scope.launch(Dispatchers.IO) {
             try {
                 if (count == 0) {
                     // Only our own notification: telling Telecom would make it send this broadcast again, forever.
-                    Notices.hideMissed(context)
+                    Notices.hideMissed(ctx)
                 } else {
                     // The call log row is sometimes written just after this broadcast.
                     delay(400)
-                    Notices.missed(context, Graph.callLogs.missed(), count, number)
+                    Notices.missed(ctx, Graph.callLogs.missed(), count, number)
                 }
-                Widgets.refresh(context)
+                Widgets.refresh(ctx)
             } finally {
                 pending.finish()
             }

@@ -19,17 +19,18 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         Logbook.add("app", if (intent.action == Intent.ACTION_BOOT_COMPLETED) "the phone has started" else "the app was updated")
+        val ctx = context.applicationContext
         val pending = goAsync()
         Graph.scope.launch(Dispatchers.IO) {
             try {
-                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updates.replaced(context)
-                Reminders.restore(context)
-                ListUpdateJob.schedule(context)
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updates.replaced(ctx)
+                Reminders.restore(ctx)
+                ListUpdateJob.schedule(ctx)
                 Graph.recorder.warmUp()
-                runCatching { Rights.look(context, told = true) }
-                ShizukuWatch.schedule(context)
-                ShizukuWatch.soon(context, if (intent.action == Intent.ACTION_BOOT_COMPLETED) 4 else 1)
-                DeadMode.refresh(context)
+                runCatching { Rights.look(ctx, told = true) }
+                ShizukuWatch.schedule(ctx)
+                ShizukuWatch.soon(ctx, if (intent.action == Intent.ACTION_BOOT_COMPLETED) 4 else 1)
+                DeadMode.refresh(ctx)
             } finally {
                 pending.finish()
             }

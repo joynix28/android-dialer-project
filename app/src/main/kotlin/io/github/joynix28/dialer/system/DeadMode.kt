@@ -74,6 +74,7 @@ object DeadMode {
 
 class DeadModeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == DeadMode.OFF) DeadMode.set(context, false) else DeadMode.refresh(context)
+        val ctx = context.applicationContext
+        if (intent.action == DeadMode.OFF) DeadMode.set(ctx, false) else DeadMode.refresh(ctx)
     }
 }

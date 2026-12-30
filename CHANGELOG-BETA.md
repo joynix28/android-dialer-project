@@ -9,10 +9,11 @@
 La bêta est une deuxième appli, « Téléphone bêta », qui s'installe à côté de la normale. **En plus de la normale 1.10.0 : rien pour l'instant.**
 
 - **Mode standard** (Réglages, Standard) : l'appel est pris tout de suite à votre place, sans sonner ni s'afficher. L'appelant entend votre accueil et une musique, votre micro reste fermé, puis le téléphone sonne après le délai que vous avez choisi. Arrêté tant que vous ne l'activez pas.
-- **Répondeur** : si personne ne répond, ou si vous refusez l'appel, l'appelant entend votre annonce, un bip, et laisse un message. La touche # le termine, la touche 1 le recommence. Il arrive dans une notification et s'écoute sans ouvrir l'appli.
+- **Répondeur** : si personne ne répond, ou si vous refusez l'appel, l'appelant entend votre annonce, un bip, et laisse un message. La touche # le termine, la touche 1 le recommence. Il arrive dans une notification, s'écoute sans ouvrir l'appli, et se retrouve dans la liste d'appels.
 - **Chaque son se remplace** : un texte dit par la voix du téléphone ou celle de votre IA, un fichier audio, votre propre voix enregistrée dans l'appli, ou rien. Quatre musiques d'attente sont fournies.
 - **Qui et quand** : autant d'accueils que vous voulez, chacun avec ses personnes (tout le monde, hors contacts, contacts, numéros masqués, certains numéros, plages de numéros, et des exceptions), ses jours et ses heures, sa carte SIM et ses sons.
 - **Présent ou absent** : d'un geste, plus rien ne sonne et chacun peut laisser un message.
+- **En voiture** : relié à une voiture, le téléphone y sonne tout de suite, comme d'habitude. Réglable.
 - **Plusieurs langues** : un appelant étranger entend l'accueil dans sa langue, si elle fait partie des vôtres.
 - **Essayer comme un appelant** : tout le déroulé sur votre téléphone, message compris, sans passer d'appel.
 - **Trois widgets** (Standard, Messages vocaux, Présent ou absent) et un bouton dans les réglages rapides.
@@ -52,10 +53,11 @@ La bêta est une deuxième appli, « Téléphone bêta », qui s'installe à cô
 The beta is a second app, "Phone beta", installed beside the normal one. **On top of the normal 1.10.0: nothing for now.**
 
 - **Switchboard** (Settings, Switchboard): calls are answered at once in your place, without a ring or a screen. The caller hears your welcome and some music, your microphone stays shut, then the phone rings after the delay you chose. Off until you switch it on.
-- **Answering machine**: if nobody answers, or if you decline, the caller hears your announcement, a beep, and leaves a message. The # key ends it, the 1 key begins it again. It arrives in a notification and can be played without opening the app.
+- **Answering machine**: if nobody answers, or if you decline, the caller hears your announcement, a beep, and leaves a message. The # key ends it, the 1 key begins it again. It arrives in a notification, can be played without opening the app, and stands with its call in the call list.
 - **Every sound can be replaced**: words said by the voice of the phone or of your AI service, a sound file, your own voice recorded in the app, or nothing. Four pieces of music come with it.
 - **Who and when**: as many receptions as you like, each with its people (everybody, strangers, contacts, hidden numbers, certain numbers, ranges of numbers, and exceptions), its days and hours, its SIM card and its sounds.
 - **There or away**: in one touch nothing rings any more, and everybody may leave a message.
+- **In a car**: connected to a car, the phone rings there at once, as usual. Can be changed.
 - **Several languages**: a caller from abroad hears the welcome in their own language, if it is one of yours.
 - **Try it as a caller**: the whole course of a call on your phone, message included, without placing one.
 - **Three widgets** (Switchboard, Voice messages, There or away) and a button in the quick settings.

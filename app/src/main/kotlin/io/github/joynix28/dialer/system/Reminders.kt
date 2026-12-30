@@ -78,12 +78,13 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val number = intent.data?.schemeSpecificPart ?: return
-        Reminders.forget(context, number)
-        Widgets.refresh(context)
+        val ctx = context.applicationContext
+        Reminders.forget(ctx, number)
+        Widgets.refresh(ctx)
         val pending = goAsync()
         Graph.scope.launch(Dispatchers.IO) {
             try {
-                Notices.reminder(context, number, Graph.contacts.callerNow(number)?.name ?: Reminders.nameOf(intent))
+                Notices.reminder(ctx, number, Graph.contacts.callerNow(number)?.name ?: Reminders.nameOf(intent))
             } finally {
                 pending.finish()
             }

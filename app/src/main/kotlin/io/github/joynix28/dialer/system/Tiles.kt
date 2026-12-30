@@ -11,6 +11,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.ui.MainActivity
@@ -23,6 +24,8 @@ import kotlinx.coroutines.launch
 abstract class ToggleTile(private val title: Int) : TileService() {
     protected abstract fun isOn(): Boolean
     protected abstract fun toggle()
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
 
     override fun onStartListening() = render()
 
@@ -61,6 +64,8 @@ class DeadTile : ToggleTile(R.string.dead_mode) {
 /** Says whether Shizuku answers; a touch asks again. */
 class ShizukuTile : TileService() {
     private var scope: CoroutineScope? = null
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
 
     override fun onStartListening() {
         scope?.cancel()

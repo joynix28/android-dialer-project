@@ -89,25 +89,28 @@ class Ringer(private val ctx: Context) {
      * ringing call to Android, silent mode and Do Not Disturb are looked at here too. Not on the main thread.
      */
     fun startOver(call: UiCall) {
-        val my = ++turn
+        val my = synchronized(this) { ++turn }
         val s = Graph.settings
         val mode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
         val let = letThrough(call)
         Logbook.add("ring", "over an open line, ringer mode $mode, ${if (let) "" else "held back by Do Not Disturb, "}volume ${audio?.getStreamVolume(AudioManager.STREAM_RING)} of ${audio?.getStreamMaxVolume(AudioManager.STREAM_RING)}")
         if (!let) return
         val uri = if (mode == AudioManager.RINGER_MODE_NORMAL) sound(s, call)?.let { address(ctx, it) } else null
+        // From here, not from the main thread: the call screen is being drawn there, and the ring would wait for it.
+        synchronized(this) { if (turn == my && mode != AudioManager.RINGER_MODE_SILENT) vibrate(s.ringVibration.value, false, mode == AudioManager.RINGER_MODE_VIBRATE) }
         // The phone's own sound is open to everybody, a file of the user may not be.
         val p = if (uri == null) null else listOf(uri, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).distinct().firstNotNullOfOrNull(::open)
         if (uri != null && p == null) Logbook.bad("ring", "no ringtone could be opened")
-        main.post {
-            if (turn != my) { p?.release(); return@post }
+        if (p == null) return
+        val t0 = SystemClock.elapsedRealtime()
+        synchronized(this) {
+            if (turn != my) { p.release(); return }
             player = p
-            startedAt = SystemClock.elapsedRealtime()
-            runCatching { val v = if (s.ringRise.value) 0.08f else 1f; p?.setVolume(v, v); p?.start() }.onFailure { Logbook.bad("ring", "ringtone refused", it) }
-            if (p != null) main.postDelayed({ if (player === p) Logbook.add("ring", "the ringtone comes out of ${runCatching { p.routedDevice?.type }.getOrNull()}, ${if (runCatching { p.isPlaying }.getOrDefault(false)) "playing" else "not playing"}") }, 700)
-            if (s.ringRise.value) main.post(rise)
-            if (mode != AudioManager.RINGER_MODE_SILENT) vibrate(s.ringVibration.value, false, mode == AudioManager.RINGER_MODE_VIBRATE)
+            startedAt = t0
+            runCatching { val v = if (s.ringRise.value) 0.08f else 1f; p.setVolume(v, v); p.start() }.onFailure { Logbook.bad("ring", "ringtone refused", it) }
         }
+        if (s.ringRise.value) main.post(rise)
+        main.postDelayed({ if (player === p) Logbook.add("ring", "the ringtone comes out of ${runCatching { p.routedDevice?.type }.getOrNull()}, ${if (runCatching { p.isPlaying }.getOrDefault(false)) "playing" else "not playing"}") }, 1_200)
     }
 
     private fun open(uri: Uri): MediaPlayer? {
@@ -147,11 +150,13 @@ class Ringer(private val ctx: Context) {
     } != 0
 
     fun stop() {
-        turn++
         main.removeCallbacks(rise)
         main.removeCallbacks(again)
-        player?.let { runCatching { it.stop() }; it.release() }
-        player = null
+        synchronized(this) {
+            turn++
+            player?.let { runCatching { it.stop() }; it.release() }
+            player = null
+        }
         tone?.let { runCatching { it.stop() } }
         tone = null
         focus?.let { audio?.abandonAudioFocusRequest(it) }
