@@ -14,7 +14,7 @@
 - **Apparence** : vos propres styles à garder, à envoyer et à recevoir, force et deuxième couleur du fond, cartes, icônes, lignes d'appel, largeur de la barre, boutons d'appel, retour en arrière.
 - **IA** : Grok s'ajoute aux services, et Mistral passe à ses nouveaux modèles d'écoute.
 - **Corrigé** : le nom d'un contact ne passe plus sous les boutons quand la page défile.
-- **Sous le capot**  : un seul code pour les services d'IA, les téléchargements et le son, essais automatiques de chaque nouveauté sur téléphone simulé.
+- **Sous le capot** : un seul code pour les services d'IA, les téléchargements et le son, essais automatiques de chaque nouveauté sur téléphone simulé.
 
 ### Quel Android pour quoi
 
