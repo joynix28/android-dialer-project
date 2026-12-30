@@ -1,0 +1,37 @@
+name: Mark
+
+# Only on this branch: how well the mark goes through a telephone, on hours of real voices.
+on:
+  push:
+    branches: [protection]
+    paths: ["mark/**", "tools/mark/**", ".github/workflows/mark.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mark
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # This repository uses SHA-256 object names, which actions/checkout does not read yet.
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone -q --depth 1 --no-checkout "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" .
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-numpy gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-plugins-bad > /dev/null
+          command -v kotlinc || { curl -sSfL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v2.2.0/kotlin-compiler-2.2.0.zip && unzip -q k.zip -d "$HOME" && sudo ln -s "$HOME/kotlinc/bin/kotlinc" /usr/local/bin/kotlinc; }
+          /usr/bin/python3 -u tools/mark/measure.py
