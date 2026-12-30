@@ -198,7 +198,8 @@ fun DeskTry(plan: DeskPlan, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     LightStatusBarIcons()
     val glass = rememberGlassState(Graph.settings.glass.flow.collectAsStateWithLifecycle().value)
-    val tone = rememberTone(stringResource(R.string.desk))
+    // The same in every language: a red one would swallow the button that hangs up.
+    val tone = rememberTone("Standard")
     val shown = DeskUi("", ui.state?.let { x -> DeskUi.State.entries.firstOrNull { it.name == x.name } }, ui.since, plan)
     CompositionLocalProvider(LocalCallGlass provides glass, LocalContentColor provides Color.White) {
         BoxWithConstraints(Modifier.fillMaxSize()) {

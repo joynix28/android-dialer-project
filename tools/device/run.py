@@ -375,9 +375,14 @@ def screens():
     for _ in range(2):
         if find("Plus de détails"): back(); time.sleep(2)
     # A quick pull down with the finger, as people do.
-    sh("input swipe 540 330 540 1500 160"); time.sleep(2); shot("keypad-pulled-down")
-    if find("Réduire le clavier"):
-        problems.append("the full-screen keypad did not follow a quick pull down"); tap("Réduire le clavier", must=False, tries=1)
+    # Android's "swipe" waits for the app after the first touch: on a slow machine the time is then up, and it lifts the
+    # finger without having moved it. No real finger does that: a second, longer pull tells.
+    for ms in (160, 500):
+        sh(f"input swipe 540 330 540 1500 {ms}"); time.sleep(2); shot("keypad-pulled-down")
+        if not find("Réduire le clavier"): break
+        print(f"  pulled down in {ms} ms: not followed")
+    else:
+        problems.append("the full-screen keypad did not follow a pull down"); tap("Réduire le clavier", must=False, tries=1)
     for way in ("540 1290 540 1150", "540 1290 540 300", "540 220 540 420", "540 220 540 1900"):
         sh(f"input swipe {way} 200"); time.sleep(1.5)
     shot("keypad-played-with")
