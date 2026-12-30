@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -40,6 +41,7 @@ class Guard : Service() {
     private var shown: Job? = null
     /** For this call, whatever the settings say. */
     private val byHand = MutableStateFlow(0)
+    private val turns = MutableStateFlow(0)
     @Volatile private var deaf = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -50,28 +52,35 @@ class Guard : Service() {
         foreground(Shield.now.value)
         audio.addOnModeChangedListener(mainExecutor, listener)
         mode.value = audio.mode
-        shown = Shield.scope.launch(Dispatchers.Main) { Shield.now.collectLatest { foreground(it); TileService.requestListeningState(this@Guard, android.content.ComponentName(this@Guard, Tile::class.java)) } }
+        shown = Shield.scope.launch(Dispatchers.Main) { Shield.now.collectLatest { foreground(it); Button.refresh(this@Guard); TileService.requestListeningState(this@Guard, android.content.ComponentName(this@Guard, Tile::class.java)) } }
         // Our own redirection of a call is still that call.
-        work = Shield.scope.launch { combine(mode, byHand) { m, h -> kind(m) to h }.distinctUntilChanged().collectLatest { (k, h) -> runCatching { follow(k, h) }.onFailure { if (it is CancellationException) throw it; Journal.add("guard", "${it.javaClass.simpleName} ${it.message}", true); Shield.now.value = Now(Step.NO_WAY) } } }
+        work = Shield.scope.launch { combine(mode, byHand, turns) { m, h, t -> Triple(kind(m), h, t) }.distinctUntilChanged().collectLatest { (k, h) -> runCatching { follow(k, h) }.onFailure { if (it is CancellationException) throw it; Journal.add("guard", "${it.javaClass.simpleName} ${it.message}", true); Shield.now.value = Now(Step.NO_WAY) } } }
     }
 
     private enum class Kind { NONE, APP, CALL }
     private fun kind(m: Int) = when (m) { AudioManager.MODE_IN_COMMUNICATION, 6 -> Kind.APP; AudioManager.MODE_IN_CALL, 5 -> Kind.CALL; else -> Kind.NONE }
 
     private var began = 0L
+    @Volatile private var line: Line? = null
+    /** Said once a call, by itself. */
+    private var told = false
+
+    /** The first moment is when the other person says hello: a breath later. */
+    private fun tell(l: Line) { line = l; if (Shield.say.value && !told) Shield.scope.launch { Shield.now.first { it.step == Step.ON }; if (line !== l || told) return@launch; told = true; delay(1_200); l.say() } }
 
     private suspend fun follow(kind: Kind, hand: Int) {
         if (kind == Kind.NONE) {
             // The mode falls back for an instant when the sound of a call moves.
             if (byHand.value != 0) byHand.value = 0
-            if (began != 0L) { delay(1_500); val lasted = SystemClock.elapsedRealtime() - began; began = 0; if (Shield.wish.value == Wish.NEXT && lasted > 6_000) { Shield.want(this, Wish.NEVER); return } }
+            line = null; told = false
+            if (began != 0L) { delay(1_500); val lasted = SystemClock.elapsedRealtime() - began; began = 0; if (!Shield.auto.value && lasted > 6_000) { Shield.turn(this, false); return } }
             wait()
             return
         }
         if (began == 0L) began = SystemClock.elapsedRealtime()
         if (hand < 0) { Shield.now.value = Now(Step.LEFT_ALONE); return }
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { Shield.now.value = Now(Step.NO_WAY); return }
-        val s = Shell.get(this) ?: run { Shield.now.value = Now(Step.NO_SHIZUKU); return }
+        val s = Shell.get(this) ?: run { Shield.now.value = Now(Step.NO_LINK); return }
         if (kind == Kind.APP) app(s) else call(s, hand > 0)
     }
 
@@ -81,7 +90,7 @@ class Guard : Service() {
             val s = Shell.get(this)
             val ok = s != null && runCatching { s.armSwap(true) }.getOrDefault(false)
             if (s != null && !ok) Journal.add("app", "not armed: ${runCatching { s.swapInfo() }.getOrDefault("")}", true)
-            Shield.now.value = Now(if (s == null) Step.NO_SHIZUKU else Step.WAITING, sure = ok)
+            Shield.now.value = Now(if (s == null) Step.NO_LINK else Step.WAITING, sure = ok)
             delay(if (s == null) 20_000 else 60_000)
         }
     }
@@ -89,7 +98,7 @@ class Guard : Service() {
     private suspend fun app(s: IRecorderService) {
         Shield.now.value = Now(Step.OPENING)
         runCatching { s.armSwap(true) }
-        val line = Line(this, s)
+        val line = Line(this, s).also(::tell)
         while (true) {
             // The app opens its microphone when somebody answers, and again each time the sound moves.
             var who = ""
@@ -108,7 +117,7 @@ class Guard : Service() {
             // The phone does not say who is called: only when the user asks, who knows.
             -1 -> if (!asked) { Shield.now.value = Now(Step.LEFT_ALONE); return }
         }
-        val line = Line(this, s)
+        val line = Line(this, s).also(::tell)
         val out = HashSet<Int>()
         var rounds = 0
         while (line.inCall()) {
@@ -126,9 +135,11 @@ class Guard : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             PROTECT -> byHand.value = maxOf(byHand.value, 0) + 1
+            SAY -> line?.let { l -> Shield.scope.launch { l.say() } }
+            AGAIN -> turns.value++
             LEAVE -> byHand.value = -1
             DEAF -> { Shield.good = null; deaf = true }
-            STOP -> { Shield.want(this, Wish.NEVER); return START_NOT_STICKY }
+            STOP -> { Shield.turn(this, false); return START_NOT_STICKY }
         }
         return START_STICKY
     }
@@ -144,7 +155,7 @@ class Guard : Service() {
         val b = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_shield).setContentTitle(getString(title(n))).setContentText(text(this, n)).setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, Main::class.java), PendingIntent.FLAG_IMMUTABLE)).setColor(getColor(R.color.ground))
         when (n.step) {
-            Step.ON -> { if (n.app.isEmpty()) b.addAction(act(R.string.deaf, DEAF)); b.addAction(act(R.string.leave, LEAVE)) }
+            Step.ON -> { b.addAction(act(R.string.say_now, SAY)); if (n.app.isEmpty()) b.addAction(act(R.string.deaf, DEAF)); b.addAction(act(R.string.leave, LEAVE)) }
             Step.OPENING -> b.addAction(act(R.string.leave, LEAVE))
             Step.LEFT_ALONE, Step.NO_WAY -> b.addAction(act(R.string.protect_this, PROTECT))
             else -> b.addAction(act(R.string.stop, STOP))
@@ -157,25 +168,28 @@ class Guard : Service() {
         shown?.cancel()
         val w = work
         val ctx = applicationContext
-        Shield.scope.launch { w?.cancel(); w?.join(); Shell.close(ctx); Shield.now.value = Now() }
+        Shield.scope.launch { w?.cancel(); w?.join(); Shell.close(ctx); Shield.now.value = Now(); Button.refresh(ctx) }
         super.onDestroy()
     }
 
     companion object {
         private const val CHANNEL = "guard"
-        private const val PROTECT = "protect"; private const val LEAVE = "leave"; private const val DEAF = "deaf"; private const val STOP = "stop"
+        private const val PROTECT = "protect"; private const val LEAVE = "leave"; private const val DEAF = "deaf"; private const val STOP = "stop"; private const val AGAIN = "again"; private const val SAY = "say"
 
         fun start(ctx: Context) { runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java)) }.onFailure { Journal.add("guard", "${it.javaClass.simpleName} ${it.message}", true) } }
+        /** The link changed: from the beginning. */
+        fun again(ctx: Context) { if (Shield.on.value) runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java).setAction(AGAIN)) } }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, Guard::class.java)) }
+        fun say(ctx: Context) { runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java).setAction(SAY)) } }
         fun protect(ctx: Context) { runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java).setAction(PROTECT)) } }
 
         fun title(n: Now): Int = when (n.step) {
-            Step.OFF -> R.string.s_off; Step.NO_SHIZUKU -> R.string.s_no_shizuku; Step.WAITING -> R.string.s_waiting; Step.OPENING -> R.string.s_opening
+            Step.OFF -> R.string.s_off; Step.NO_LINK -> R.string.s_no_link; Step.WAITING -> R.string.s_waiting; Step.OPENING -> R.string.s_opening
             Step.ON -> R.string.s_on; Step.NO_WAY -> R.string.s_no_way; Step.LEFT_ALONE -> R.string.s_alone
         }
 
         fun text(ctx: Context, n: Now): String = when (n.step) {
-            Step.OFF -> ctx.getString(R.string.t_off); Step.NO_SHIZUKU -> ctx.getString(R.string.t_no_shizuku)
+            Step.OFF -> ctx.getString(R.string.t_off); Step.NO_LINK -> ctx.getString(R.string.t_no_link)
             Step.WAITING -> ctx.getString(if (n.sure) R.string.t_waiting else R.string.t_waiting_calls); Step.OPENING -> ctx.getString(R.string.t_opening)
             Step.ON -> if (n.app.isEmpty()) ctx.getString(if (n.sure) R.string.t_on_sure else R.string.t_on) else ctx.getString(R.string.t_on_app, runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(n.app, 0)).toString() } }.getOrDefault(n.app))
             Step.NO_WAY -> ctx.getString(if (n.app.isEmpty()) R.string.t_no_way else R.string.t_no_way_app); Step.LEFT_ALONE -> ctx.getString(R.string.t_alone)
@@ -184,16 +198,16 @@ class Guard : Service() {
 }
 
 class Boot : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) { if (Shield.wish.value != Wish.NEVER) Guard.start(context) }
+    override fun onReceive(context: Context, intent: Intent) { if (Shield.on.value) Guard.start(context) }
 }
 
 /** One touch: every call, or none. */
 class Tile : TileService() {
     override fun onStartListening() { show() }
-    override fun onClick() { Shield.want(this, if (Shield.wish.value == Wish.NEVER) Wish.ALWAYS else Wish.NEVER); show() }
+    override fun onClick() { Shield.turn(this, !Shield.on.value); show() }
     private fun show() {
         val t = qsTile ?: return
-        t.state = if (Shield.wish.value == Wish.NEVER) android.service.quicksettings.Tile.STATE_INACTIVE else android.service.quicksettings.Tile.STATE_ACTIVE
+        t.state = if (Shield.on.value) android.service.quicksettings.Tile.STATE_ACTIVE else android.service.quicksettings.Tile.STATE_INACTIVE
         t.subtitle = getString(Guard.title(Shield.now.value)); t.updateTile()
     }
 }

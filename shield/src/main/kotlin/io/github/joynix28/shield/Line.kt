@@ -135,6 +135,10 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         } finally { withContext(NonCancellable + Dispatchers.IO) { bridge?.close(); ear?.close(); unmute() } }
     }
 
+    /** Heard by the other person from the moment it is set. A new array each time: the same sentence may be said again. */
+    @Volatile private var said: ShortArray? = null
+    suspend fun say() { Spoken.sound(ctx)?.let { said = it.copyOf(); Journal.add("spoken", "${it.size / Bridge.RATE} s, ${Shield.tongue.value}") } }
+
     fun inCall() = audio.mode.let { it == AudioManager.MODE_IN_CALL || it == 5 /* MODE_CALL_REDIRECT, our own */ }
 
     private fun unmute() { runCatching { if (audio.isMicrophoneMute) audio.isMicrophoneMute = false } }
@@ -152,11 +156,16 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     /** Blocking, until interrupted or the microphone ends. Frames of 20 ms. */
     private fun mark(ear: Ear, gate: (ShortArray) -> Unit = {}, to: (ShortArray) -> Unit) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-        val marker = Marker()
+        // Said in place of the user, whole and loud; they speak right after.
+        var words = said; var at = 0
+        val marker = Marker(if (Shield.strong.value) 4f else 2.5f)
         while (!Thread.currentThread().isInterrupted) {
             val f = ShortArray(Bridge.FRAME)
             if (ear.read(f) < 1) { Journal.add("voice", "${ear.name} ended", true); return }
-            gate(f); marker.write(f); to(f)
+            gate(f)
+            if (words !== said) { words = said; at = 0 }
+            words?.let { w -> if (at < w.size) { for (i in f.indices) f[i] = if (at + i < w.size) w[at + i] else 0; at += f.size } }
+            marker.write(f); to(f)
         }
     }
 

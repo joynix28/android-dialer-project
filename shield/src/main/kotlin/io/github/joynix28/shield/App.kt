@@ -8,50 +8,81 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Journal.open(filesDir)
         Shield.open(this)
+        Shield.scope.launch { Renew.daily(this@App) }
     }
 }
 
-/** ALWAYS every call, NEXT the one that comes, then nothing. */
-enum class Wish { NEVER, NEXT, ALWAYS }
-
 enum class Step {
     /** Nothing asked for. */ OFF,
-    /** Shizuku does not answer. */ NO_SHIZUKU,
+    /** Nobody starts the privileged part. */ NO_LINK,
     WAITING, OPENING,
-    /** The voice that leaves is marked. */ ON,
-    /** This phone, or this app, does not let the voice be marked: it leaves as it is. */ NO_WAY,
-    /** An emergency call: left alone. */ LEFT_ALONE,
+    /** The voice that leaves carries the signal. */ ON,
+    /** This phone, or this app, does not let it in: the voice leaves as it is. */ NO_WAY,
+    /** An emergency call, or by choice. */ LEFT_ALONE,
 }
 
-/** @param app of the call, "" for an ordinary one. @param sure confirmed by Android or by the user. */
-data class Now(val step: Step = Step.OFF, val app: String = "", val sure: Boolean = false, val seconds: Int = 0)
+/** @param app of the call, "" for an ordinary one. @param sure confirmed. */
+data class Now(val step: Step = Step.OFF, val app: String = "", val sure: Boolean = false)
+
+enum class Theme { SYSTEM, LIGHT, DARK }
+enum class Tint(val light: Long, val dark: Long) { GREEN(0xFF128A48, 0xFF6EDB98), BLUE(0xFF0B6BB8, 0xFF8CC8FF), VIOLET(0xFF6B4FD0, 0xFFC9B8FF), ROSE(0xFFBE2F6E, 0xFFFFB0CB) }
 
 /** What the user wants, what is happening, and the scope all of it runs in. */
 object Shield {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val now = MutableStateFlow(Now())
-    val wish = MutableStateFlow(Wish.NEVER)
+    val on = MutableStateFlow(false)
+    /** Every call; else only the next one, then it goes off. */
+    val auto = MutableStateFlow(true)
+    val way = MutableStateFlow(Way.AUTO)
+    val strong = MutableStateFlow(false)
+    val theme = MutableStateFlow(Theme.SYSTEM)
+    val tint = MutableStateFlow(Tint.GREEN)
+    /** The refusal said aloud, see Spoken. */
+    val say = MutableStateFlow(false)
+    val law = MutableStateFlow(true)
+    val tongue = MutableStateFlow(Tongue.FR)
+    /** The user's own sentence, in place of ours. */
+    val own = MutableStateFlow("")
     private lateinit var store: android.content.SharedPreferences
 
     fun open(ctx: Context) {
         store = ctx.getSharedPreferences("shield", Context.MODE_PRIVATE)
-        wish.value = runCatching { Wish.valueOf(store.getString("wish", null) ?: "NEVER") }.getOrDefault(Wish.NEVER)
+        on.value = store.getBoolean("on", false); auto.value = store.getBoolean("auto", true); strong.value = store.getBoolean("strong", false)
+        say.value = store.getBoolean("say", false); law.value = store.getBoolean("law", true); own.value = store.getString("own", "").orEmpty()
+        val here = java.util.Locale.getDefault().language
+        tongue.value = of("tongue", Tongue.entries.firstOrNull { it.tag.substringBefore('-') == here } ?: Tongue.EN)
+        way.value = of("way", Way.AUTO); theme.value = of("theme", Theme.SYSTEM); tint.value = of("tint", Tint.GREEN)
     }
 
-    fun want(ctx: Context, w: Wish) {
-        store.edit().putString("wish", w.name).apply()
-        wish.value = w
-        if (w == Wish.NEVER) Guard.stop(ctx) else Guard.start(ctx)
-    }
+    private inline fun <reified E : Enum<E>> of(key: String, d: E): E = store.getString(key, null)?.let { v -> enumValues<E>().firstOrNull { it.name == v } } ?: d
 
-    /** The way into an ordinary call that the user found good, and through which microphone. */
+    fun turn(ctx: Context, v: Boolean) { store.edit().putBoolean("on", v).apply(); on.value = v; if (v) Guard.start(ctx) else Guard.stop(ctx); Button.refresh(ctx) }
+    fun auto(v: Boolean) { store.edit().putBoolean("auto", v).apply(); auto.value = v }
+    fun strong(v: Boolean) { store.edit().putBoolean("strong", v).apply(); strong.value = v }
+    fun say(v: Boolean) { store.edit().putBoolean("say", v).apply(); say.value = v }
+    fun law(v: Boolean) { store.edit().putBoolean("law", v).apply(); law.value = v }
+    fun tongue(v: Tongue) { store.edit().putString("tongue", v.name).apply(); tongue.value = v }
+    fun own(v: String) { store.edit().putString("own", v.take(300)).apply(); own.value = v.take(300) }
+    fun theme(v: Theme) { store.edit().putString("theme", v.name).apply(); theme.value = v }
+    fun tint(v: Tint) { store.edit().putString("tint", v.name).apply(); tint.value = v }
+    fun way(ctx: Context, v: Way) { store.edit().putString("way", v.name).apply(); way.value = v; scope.launch(Dispatchers.IO) { Shell.close(ctx); Guard.again(ctx) } }
+
+    /** Between this app and its privileged part. */
+    val word: String get() = store.getString("word", null) ?: (java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID()).also { store.edit().putString("word", it).commit() }
+
+    /** The way into an ordinary call that was good, and through which microphone. */
     var good: Pair<Int, String>?
         get() = store.getString("good", null)?.split('|')?.let { (it[0].toIntOrNull() ?: return null) to it.getOrElse(1) { "" } }
         set(v) { store.edit().putString("good", v?.let { "${it.first}|${it.second}" }).apply() }
+    var looked: Long
+        get() = store.getLong("looked", 0)
+        set(v) { store.edit().putLong("looked", v).apply() }
 }

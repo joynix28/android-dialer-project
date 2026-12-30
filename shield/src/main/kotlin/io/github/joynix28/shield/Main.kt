@@ -16,13 +16,20 @@ import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,15 +45,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.Button as WideButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -62,21 +72,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.assistant.Pcm
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.mark.Finder
 import io.github.joynix28.mark.Marker
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -88,11 +104,18 @@ class Main : ComponentActivity() {
         super.onCreate(state)
         enableEdgeToEdge()
         // For the tests, on an emulator only.
-        if (BuildConfig.DEBUG) intent.getStringExtra("wish")?.let { w -> Shield.want(this, Wish.valueOf(w)) }
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("on", false)) Shield.turn(this, true)
         setContent {
-            val dark = isSystemInDarkTheme()
-            MaterialTheme(if (dark) darkColorScheme(primary = Color(0xFF6EDB98), onPrimary = Color(0xFF00391A), background = Color(0xFF0D1210), surface = Color(0xFF171D19), surfaceVariant = Color(0xFF232B26), secondaryContainer = Color(0xFF1F4A31), onSecondaryContainer = Color(0xFFBDEFCF))
-            else lightColorScheme(primary = Color(0xFF128A48), background = Color(0xFFF3FAF5), surface = Color.White, surfaceVariant = Color(0xFFE6F1EA), secondaryContainer = Color(0xFFCDEFD9), onSecondaryContainer = Color(0xFF04391B))) { Screen() }
+            val theme by Shield.theme.collectAsStateWithLifecycle()
+            val tint by Shield.tint.collectAsStateWithLifecycle()
+            val dark = theme == Theme.DARK || theme == Theme.SYSTEM && isSystemInDarkTheme()
+            LaunchedEffect(dark) { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } }
+            val ink = Color(if (dark) tint.dark else tint.light)
+            val card = if (dark) Color(0xFF171C1A) else Color.White
+            MaterialTheme(
+                if (dark) darkColorScheme(primary = ink, onPrimary = Color(0xFF10201A), background = Color(0xFF0C100E), surface = card, surfaceVariant = Color(0xFF252C29), secondaryContainer = ink.copy(alpha = 0.2f).compositeOver(card), onSecondaryContainer = ink)
+                else lightColorScheme(primary = ink, background = ink.copy(alpha = 0.05f).compositeOver(card), surface = card, surfaceVariant = Color(0xFFE8EEEB), secondaryContainer = ink.copy(alpha = 0.15f).compositeOver(card), onSecondaryContainer = ink),
+            ) { Screen() }
         }
     }
 }
@@ -100,24 +123,35 @@ class Main : ComponentActivity() {
 @Composable
 private fun Screen() {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val now by Shield.now.collectAsStateWithLifecycle()
-    val wish by Shield.wish.collectAsStateWithLifecycle()
+    val on by Shield.on.collectAsStateWithLifecycle()
+    val auto by Shield.auto.collectAsStateWithLifecycle()
+    val way by Shield.way.collectAsStateWithLifecycle()
+    val strong by Shield.strong.collectAsStateWithLifecycle()
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { if (Shield.wish.value != Wish.NEVER) Guard.start(ctx); while (isActive) { delay(1_000); tick++ } }
+    LaunchedEffect(Unit) { if (Shield.on.value) Guard.start(ctx); while (isActive) { delay(1_000); tick++ } }
     val shizuku = remember(tick) { Shell.state(ctx) }
+    val phone = remember(tick) { Shell.phoneApp(ctx) != null }
+    val admin = remember(tick) { Admin.active(ctx) }
     fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     val wanted = remember { listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 }) }
     val granted = remember(tick) { wanted.all(::has) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
+    // The phone app does what Shizuku does: one of the two is enough.
+    val needShizuku = shizuku != Shell.State.READY && (way == Way.SHIZUKU || way == Way.AUTO && !phone)
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(c.background), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.safeDrawingPadding().widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = c.onBackground, modifier = Modifier.padding(start = 6.dp, top = 6.dp).semantics { heading() })
-            Status(now)
-            if (now.step == Step.LEFT_ALONE || now.step == Step.NO_WAY) FilledTonalButton({ Guard.protect(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.protect_this)) }
-            if (shizuku != Shell.State.READY || !granted) Card(R.string.to_do) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = c.onBackground, modifier = Modifier.fillMaxWidth().padding(start = 6.dp).semantics { heading() })
+            Power(on, now) { if (!on && !granted) ask.launch(wanted.toTypedArray()); Shield.turn(ctx, !on) }
+            Text(stringResource(Guard.title(if (on && now.step == Step.OFF) Now(Step.OPENING) else now)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = c.onBackground, textAlign = TextAlign.Center)
+            Text(Guard.text(ctx, now), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
+            if (now.step == Step.ON) FilledTonalButton({ Guard.say(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.say_now)) }
+            if (on && (now.step == Step.LEFT_ALONE || now.step == Step.NO_WAY)) FilledTonalButton({ Guard.protect(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.protect_this)) }
+            if (needShizuku || !granted) Card(R.string.to_do) {
                 if (!granted) Todo(R.string.need_mic, R.string.allow) { ask.launch(wanted.toTypedArray()) }
-                if (shizuku != Shell.State.READY) Todo(
+                if (needShizuku) Todo(
                     when (shizuku) { Shell.State.MISSING -> R.string.need_shizuku; Shell.State.STOPPED -> R.string.need_start; else -> R.string.need_allow },
                     when (shizuku) { Shell.State.MISSING -> R.string.install; Shell.State.STOPPED -> R.string.open; else -> R.string.allow },
                 ) {
@@ -128,14 +162,18 @@ private fun Screen() {
                     }
                 }
             }
-            Card(R.string.which_calls) {
-                listOf(Wish.ALWAYS to (R.string.w_always to R.string.w_always_text), Wish.NEXT to (R.string.w_next to R.string.w_next_text), Wish.NEVER to (R.string.w_never to R.string.w_never_text)).forEach { (w, t) ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).selectable(wish == w, role = Role.RadioButton) { Shield.want(ctx, w) }.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(stringResource(t.first), style = MaterialTheme.typography.titleMedium); Text(stringResource(t.second), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
-                        RadioButton(wish == w, null, Modifier.padding(start = 10.dp))
-                    }
-                }
+            Card(R.string.protection) {
+                Toggle(R.string.auto, if (auto) R.string.auto_yes else R.string.auto_no, auto) { Shield.auto(it) }
+                Toggle(R.string.strong, R.string.strong_text, strong) { Shield.strong(it) }
             }
+            Refusal()
+            Link(way, phone)
+            Card(R.string.app) {
+                Toggle(R.string.admin, R.string.admin_text, admin) { if (it) runCatching { ctx.startActivity(Admin.ask(ctx)) } else { Admin.leave(ctx); tick++ } }
+                Todo(R.string.widget_text, R.string.add) { Button.place(ctx) }
+                Update(scope)
+            }
+            Look()
             Trial(has(Manifest.permission.RECORD_AUDIO)) { ask.launch(wanted.toTypedArray()) }
             Card(R.string.good_to_know) {
                 listOf(R.string.k_who, R.string.k_time, R.string.k_apps).forEach { Text("•  " + stringResource(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
@@ -145,15 +183,121 @@ private fun Screen() {
     }
 }
 
-private fun report(ctx: Context) = "Shield ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\nShizuku ${Shell.state(ctx)}, wish ${Shield.wish.value}, now ${Shield.now.value}, way ${Shield.good}\n\n${Journal.text()}"
+private fun report(ctx: Context) = "Protector ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\nShizuku ${Shell.state(ctx)}, phone app ${Shell.phoneApp(ctx)}, way ${Shield.way.value} by ${Shell.by.value}, on ${Shield.on.value} auto ${Shield.auto.value}, now ${Shield.now.value}, call way ${Shield.good}\n\n${Journal.text()}"
+
+/** The only thing most people will ever touch. Waves leave it while a voice is protected. */
+@Composable
+private fun Power(on: Boolean, n: Now, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val bad = on && (n.step == Step.NO_WAY || n.step == Step.NO_LINK)
+    val ink by animateColorAsState(if (bad) Color(0xFFC0392B) else if (on) c.primary else c.outline, label = "ink")
+    val live = n.step == Step.ON || n.step == Step.OPENING
+    val phase = if (live) rememberInfiniteTransition(label = "waves").animateFloat(0f, 1f, infiniteRepeatable(tween(2_200, easing = LinearEasing)), label = "phase").value else 0.5f
+    val label = stringResource(if (on) R.string.stop else R.string.start)
+    Box(
+        Modifier.size(270.dp).drawBehind { if (on) for (i in 0..2) { val x = (i + phase) / 3f; drawCircle(ink, 88.dp.toPx() + 46.dp.toPx() * x, alpha = 0.26f * (1 - x)) } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(176.dp).clip(CircleShape).background(Brush.linearGradient(listOf(ink, ink.copy(alpha = 0.72f).compositeOver(Color(0xFF0A2A30))))).toggleable(on, role = Role.Switch) { onClick() }.semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_shield), null, Modifier.size(84.dp), Color.White.copy(alpha = if (on) 1f else 0.8f)) }
+    }
+}
+
+/** What every recorder hears: words. */
+@Composable
+private fun Refusal() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val say by Shield.say.collectAsStateWithLifecycle()
+    val law by Shield.law.collectAsStateWithLifecycle()
+    val tongue by Shield.tongue.collectAsStateWithLifecycle()
+    val own by Shield.own.collectAsStateWithLifecycle()
+    var playing by remember { mutableStateOf(false) }
+    var mute by remember { mutableStateOf(false) }
+    Card(R.string.refusal) {
+        Toggle(R.string.say, R.string.say_text, say) { Shield.say(it) }
+        Toggle(R.string.law, R.string.law_text, law) { Shield.law(it) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tongue.entries.forEach { t -> Pill(t.label, t == tongue) { Shield.tongue(t); mute = false } }
+        }
+        OutlinedTextField(own, { Shield.own(it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.own)) }, placeholder = { Text(tongue.short + if (law) " " + tongue.law else "") }, minLines = 2)
+        if (mute) Text(stringResource(R.string.no_voice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(6.dp))
+        FilledTonalButton(enabled = !playing, onClick = { scope.launch { playing = true; val s = Spoken.sound(ctx); mute = s == null; if (s != null) runCatching { play(s) }; playing = false } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.hear)) }
+    }
+}
 
 @Composable
-private fun Status(n: Now) {
-    val good = n.step == Step.ON || n.step == Step.WAITING; val bad = n.step == Step.NO_WAY || n.step == Step.NO_SHIZUKU
-    val a by animateColorAsState(if (good) Color(0xFF14994F) else if (bad) Color(0xFFC0392B) else Color(0xFF5F6B65), label = "a"); val b by animateColorAsState(if (good) Color(0xFF0B6B52) else if (bad) Color(0xFF8E1F2F) else Color(0xFF3C4642), label = "b")
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(a, b))).padding(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_shield), null, Modifier.size(30.dp), Color.White) }
-        Column { Text(stringResource(Guard.title(n)), style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.SemiBold); Text(Guard.text(LocalContext.current, n), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.94f)) }
+private fun Link(way: Way, phone: Boolean) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val by by Shell.by.collectAsStateWithLifecycle()
+    var asking by remember { mutableStateOf(false) }
+    var refused by remember { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
+    Card(R.string.link) {
+        listOf(Way.AUTO to (R.string.way_auto to R.string.way_auto_text), Way.SHIZUKU to (R.string.way_shizuku to R.string.way_shizuku_text), Way.PHONE to (R.string.way_phone to R.string.way_phone_text)).forEach { (w, t) ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).selectable(way == w, role = Role.RadioButton) { refused = false; Shield.way(ctx, w) }.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(stringResource(t.first), style = MaterialTheme.typography.titleMedium); Text(stringResource(t.second), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
+                RadioButton(way == w, null, Modifier.padding(start = 12.dp))
+            }
+        }
+        by?.let { Text(stringResource(if (it == Way.SHIZUKU) R.string.by_shizuku else R.string.by_phone), style = MaterialTheme.typography.labelLarge, color = c.primary, modifier = Modifier.padding(6.dp)) }
+        if (refused) Text(stringResource(if (phone) R.string.phone_refused else R.string.need_phone), style = MaterialTheme.typography.bodyMedium, color = c.error, modifier = Modifier.padding(6.dp))
+        if (by != Way.PHONE) FilledTonalButton(enabled = !asking, onClick = { scope.launch { asking = true; Shield.way(ctx, Way.PHONE); delay(400); refused = Shell.get(ctx) == null; asking = false } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(if (asking) R.string.asking else R.string.ask_phone)) }
+    }
+}
+
+@Composable
+private fun Look() = Card(R.string.look) {
+    val theme by Shield.theme.collectAsStateWithLifecycle()
+    val tint by Shield.tint.collectAsStateWithLifecycle()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Theme.SYSTEM to R.string.system, Theme.LIGHT to R.string.light, Theme.DARK to R.string.dark).forEach { (t, l) -> Pill(stringResource(l), theme == t, Modifier.weight(1f)) { Shield.theme(t) } }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        listOf(Tint.GREEN to R.string.green, Tint.BLUE to R.string.blue, Tint.VIOLET to R.string.violet, Tint.ROSE to R.string.rose).forEach { (t, l) ->
+            val name = stringResource(l)
+            Box(Modifier.size(52.dp).clip(CircleShape).background(if (tint == t) MaterialTheme.colorScheme.onSurface else Color.Transparent).padding(4.dp).clip(CircleShape).background(Color(t.light)).selectable(tint == t, role = Role.RadioButton) { Shield.tint(t) }.semantics { contentDescription = name })
+        }
+    }
+}
+
+@Composable
+private fun Pill(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant).selectable(on, role = Role.RadioButton, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center,
+) { Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
+
+@Composable
+private fun Toggle(title: Int, text: Int, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { Text(stringResource(title), style = MaterialTheme.typography.titleMedium); Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Switch(on, null, Modifier.padding(start = 12.dp))
+}
+
+@Composable
+private fun Update(scope: CoroutineScope) {
+    val ctx = LocalContext.current
+    val s by Renew.state.collectAsStateWithLifecycle()
+    val part by Renew.part.collectAsStateWithLifecycle()
+    val busy = s == Renew.State.LOOKING || s == Renew.State.FETCHING || s == Renew.State.INSTALLING
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
+            Text(
+                when (s) {
+                    Renew.State.NOTHING -> stringResource(R.string.u_nothing); Renew.State.LOOKING -> stringResource(R.string.u_looking); Renew.State.LATEST -> stringResource(R.string.u_latest)
+                    Renew.State.FOUND -> stringResource(R.string.u_found, Renew.release?.version.orEmpty()); Renew.State.FETCHING -> stringResource(R.string.u_fetching, (part * 100).toInt())
+                    Renew.State.INSTALLING -> stringResource(R.string.u_installing); Renew.State.FAILED -> stringResource(R.string.u_failed)
+                },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        FilledTonalButton(enabled = !busy, onClick = {
+            if (s != Renew.State.FOUND) scope.launch { Renew.look() }
+            else if (!ctx.packageManager.canRequestPackageInstalls()) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))) }
+            else Shield.scope.launch { Renew.install(ctx.applicationContext) }
+        }) { Text(stringResource(if (s == Renew.State.FOUND) R.string.install else R.string.u_look)) }
     }
 }
 
@@ -183,7 +327,7 @@ private fun Trial(allowed: Boolean, onAsk: () -> Unit) {
             when { left > 0 -> stringResource(R.string.trial_speak, left); result?.found == true -> stringResource(R.string.trial_good); result != null -> stringResource(R.string.trial_bad); else -> stringResource(R.string.trial_text) },
             style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
         )
-        Button(enabled = left == 0 && !playing, onClick = {
+        WideButton(enabled = left == 0 && !playing, onClick = {
             if (!allowed) onAsk() else scope.launch {
                 result = null; said = null
                 val s = runCatching { record { left = it } }.getOrNull(); left = 0
