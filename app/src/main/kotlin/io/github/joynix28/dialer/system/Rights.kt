@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.joynix28.dialer.system
+
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.provider.Settings
+import io.github.joynix28.dialer.BuildConfig
+import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Console
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Android takes some permissions back from an app installed by hand each time it is updated, and some phones
+ * after a reboot. Those the user had given are put back, once each time, never one they did not give.
+ */
+object Rights {
+    /** What can be put back without a question, by the name the privileged service gives it. */
+    private val kept = mapOf(
+        Health.Item.RESTRICTED to "restricted", Health.Item.PERMISSIONS to "permissions", Health.Item.FULL_SCREEN to "fullscreen", Health.Item.POPUPS to "popups",
+        Health.Item.BATTERY to "battery", Health.Item.AUTOSTART to "autostart", Health.Item.OVERLAY to "overlay", Health.Item.ACCESSIBILITY to "accessibility",
+    )
+    private const val ADMIN = "ADMIN"
+    private val lock = Mutex()
+
+    /** @return "" when done, else why not. */
+    suspend fun keep(ctx: Context, on: Boolean): String = withContext(Dispatchers.IO) {
+        val s = Graph.settings
+        if (!on) { s.rightsKeep.value = false; s.rightsHeld.value = emptyList(); s.rightsDue.value = false; return@withContext "" }
+        val helper = Health.helper(ctx) ?: return@withContext "no link"
+        val said = runCatching { helper.setUp("secure") }.getOrElse { it.message.orEmpty() }
+        Console.add("app", "secure settings for the app: ${said.ifEmpty { "granted" }}")
+        s.rightsSeen.value = "${BuildConfig.VERSION_CODE}/${Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0)}"
+        s.rightsKeep.value = true
+        note(ctx)
+        ""
+    }
+
+    /** Looked at while the app is open: what is there now is what will be put back. */
+    suspend fun note(ctx: Context) = withContext(Dispatchers.IO) {
+        val s = Graph.settings
+        // Between an update and its repair, what is missing was not taken away by the user.
+        if (!s.rightsKeep.value || s.rightsDue.value) return@withContext
+        val now = Health.check(ctx).filter { it.status == Health.Status.OK && it.item in kept }.map { it.item.name } + listOfNotNull(ADMIN.takeIf { Admin.active(ctx) })
+        if (now.toSet() != s.rightsHeld.value.toSet()) s.rightsHeld.value = now
+    }
+
+    /** At each start of the app: was it replaced, or the phone started again, since the last time? The news of it do not reach the app on every phone. */
+    suspend fun look(ctx: Context) {
+        val s = Graph.settings
+        if (!s.rightsKeep.value) return
+        val now = "${BuildConfig.VERSION_CODE}/${Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0)}"
+        if (s.rightsSeen.value != now) { s.rightsSeen.value = now; s.rightsDue.value = true }
+        if (s.rightsDue.value) restore(ctx) else note(ctx)
+    }
+
+    /** Called again when Shizuku comes back, until everything is there. */
+    suspend fun restore(ctx: Context) = withContext(Dispatchers.IO) {
+        val s = Graph.settings
+        if (!s.rightsKeep.value || !s.rightsDue.value) return@withContext
+        lock.withLock {
+            suspend fun missing() = Health.check(ctx).filter { it.item in kept && it.status != Health.Status.OK && it.item.name in s.rightsHeld.value }.map { it.item }
+            val helper = Health.helper(ctx)
+            // First the lock that holds the others.
+            var left = missing().sortedBy { if (it == Health.Item.RESTRICTED) 0 else 1 }
+            val admin = ADMIN in s.rightsHeld.value && !Admin.active(ctx)
+            if (helper != null) {
+                (left.map { kept.getValue(it) } + listOfNotNull("admin".takeIf { admin })).forEach { w -> Console.add("app", "put back $w: " + runCatching { helper.setUp(w) }.getOrElse { it.message.orEmpty() }.ifEmpty { "done" }) }
+                left = missing()
+            }
+            if (Health.Item.ACCESSIBILITY in left && alone(ctx)) left = left - Health.Item.ACCESSIBILITY
+            Console.add("app", if (left.isEmpty() && (!admin || Admin.active(ctx))) "permissions are all there" else "still missing: ${left.joinToString()}")
+            // With Shizuku everything was tried. Without it, again when it comes.
+            if (helper != null || left.isEmpty() && !admin) s.rightsDue.value = false
+        }
+    }
+
+    /** While Shizuku sleeps: only the switch the app may turn by itself. */
+    private fun alone(ctx: Context): Boolean {
+        if (!Health.granted(ctx, Manifest.permission.WRITE_SECURE_SETTINGS)) return false
+        return runCatching {
+            val r = ctx.contentResolver
+            val me = ComponentName(ctx, MicAccessService::class.java).flattenToString()
+            val on = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').filter { it.isNotBlank() }
+            Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (on + me).distinct().joinToString(":"))
+            Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            Console.add("app", "accessibility put back by the app itself")
+            true
+        }.getOrElse { Console.add("app", "accessibility: ${it.message}"); false }
+    }
+
+    /** Shizuku itself: started again after a reboot, never put to sleep. @return "" when done. */
+    suspend fun helpShizuku(ctx: Context): String = withContext(Dispatchers.IO) {
+        val h = Health.helper(ctx) ?: return@withContext "no link"
+        runCatching { h.setUp("shizuku") }.getOrElse { it.message.orEmpty() }.also { Console.add("app", "Shizuku kept awake: ${it.ifEmpty { "done" }}") }
+    }
+}

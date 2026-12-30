@@ -28,10 +28,12 @@ import rikka.shizuku.Shizuku
 object ShizukuWatch {
     enum class State(@StringRes val text: Int, @StringRes val brief: Int) {
         NOT_INSTALLED(R.string.shizuku_state_missing, R.string.shizuku_brief_missing), STOPPED(R.string.shizuku_state_stopped, R.string.shizuku_brief_stopped),
-        NOT_ALLOWED(R.string.shizuku_state_refused, R.string.shizuku_brief_refused), READY(R.string.shizuku_state_ready, R.string.shizuku_brief_ready)
+        NOT_ALLOWED(R.string.shizuku_state_refused, R.string.shizuku_brief_refused),
+        /** It runs and is allowed, but our own part does not come. */
+        NO_LINK(R.string.shizuku_state_nolink, R.string.shizuku_brief_nolink), READY(R.string.shizuku_state_ready, R.string.shizuku_brief_ready)
     }
 
-    private const val PACKAGE = "moe.shizuku.privileged.api"
+    const val PACKAGE = "moe.shizuku.privileged.api"
 
     fun installed(ctx: Context): Boolean = runCatching { ctx.packageManager.getPackageInfo(PACKAGE, 0) }.isSuccess
     fun openIntent(ctx: Context): Intent? = ctx.packageManager.getLaunchIntentForPackage(PACKAGE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -41,12 +43,16 @@ object ShizukuWatch {
     suspend fun state(ctx: Context, waitMs: Long = 0): State = withContext(Dispatchers.IO) {
         // Root does the same work: the rest of the app need not know which of the two it is.
         if (RootLink.wanted && RootLink.open(ctx)) return@withContext State.READY
-        if (!installed(ctx)) return@withContext State.NOT_INSTALLED
-        var left = waitMs
-        while (left > 0 && !Shizuku.pingBinder()) { delay(250); left -= 250 }
+        // Asked first: some builds of Shizuku carry another name.
+        if (!Shizuku.pingBinder()) {
+            if (!installed(ctx)) return@withContext State.NOT_INSTALLED
+            var left = waitMs
+            while (left > 0 && !Shizuku.pingBinder()) { delay(250); left -= 250; if (left < waitMs / 2) ShizukuShell.ask(ctx) }
+        }
         when {
             !runCatching { Shizuku.pingBinder() }.getOrDefault(false) -> State.STOPPED
             runCatching { Shizuku.checkSelfPermission() }.getOrNull() != PackageManager.PERMISSION_GRANTED -> State.NOT_ALLOWED
+            Graph.recorder.shizuku.trouble.value != null -> State.NO_LINK
             else -> State.READY
         }
     }
@@ -55,8 +61,8 @@ object ShizukuWatch {
     suspend fun check(ctx: Context) {
         val s = Graph.settings
         val state = state(ctx, 4_000)
-        if (state == State.READY) { s.shizukuUsed.value = true; hide(ctx); return }
-        if (s.shizukuUsed.value && s.shizukuReminder.value && state != State.NOT_INSTALLED) Notices.shizuku(ctx, state) else hide(ctx)
+        if (state == State.READY) { s.shizukuUsed.value = true; hide(ctx); Rights.restore(ctx); return }
+        if (s.shizukuUsed.value && s.shizukuReminder.value && state != State.NOT_INSTALLED && state != State.NO_LINK) Notices.shizuku(ctx, state) else hide(ctx)
     }
 
     fun hide(ctx: Context) = Notices.hideShizuku(ctx)

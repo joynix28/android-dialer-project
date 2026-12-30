@@ -197,6 +197,7 @@ class ShizukuWidget : BaseWidget() {
             ShizukuWatch.State.STOPPED -> ctx.getString(R.string.w_start)
             ShizukuWatch.State.NOT_INSTALLED -> ctx.getString(R.string.w_install)
             ShizukuWatch.State.NOT_ALLOWED -> ctx.getString(R.string.allow)
+            ShizukuWatch.State.NO_LINK -> ctx.getString(R.string.test)
         }
         val text = ctx.getString(st.brief) + if (w >= 125) ", " + ctx.getString(R.string.w_checked_at, now) else ""
         return single(

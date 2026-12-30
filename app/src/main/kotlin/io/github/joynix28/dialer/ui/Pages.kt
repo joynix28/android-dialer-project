@@ -79,6 +79,7 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.WIDGETS -> WidgetsPage(nav)
     Dest.TWINS -> TwinsPage(nav)
     Dest.SHIZUKU -> ShizukuPage(nav)
+    Dest.CONSOLE -> io.github.joynix28.dialer.ui.screens.ConsolePage(nav)
     Dest.EASE -> EasePage(nav)
     Dest.VOICE_LAB -> io.github.joynix28.dialer.voice.Lab.Page(nav)
 }

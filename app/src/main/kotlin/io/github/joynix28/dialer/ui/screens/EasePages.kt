@@ -78,7 +78,12 @@ fun ShizukuPage(nav: Navigator) {
     val resumed = rememberResumeCount()
     var state by remember { mutableStateOf<ShizukuWatch.State?>(null) }
     // It changes in another app: this page has to notice by itself.
-    WhileSeen(resumed) { while (true) { val now = ShizukuWatch.state(ctx, 800); if (now != state) { state = now; ShizukuWatch.check(ctx); Widgets.refresh(ctx) }; delay(1_500) } }
+    WhileSeen(resumed) { while (true) { val seen = ShizukuWatch.state(ctx, 800)
+        // "It works" is only said once our own part has answered.
+        if (seen == ShizukuWatch.State.READY || seen == ShizukuWatch.State.NO_LINK) Graph.recorder.shizuku.recompute()
+        val link = Graph.recorder.shizuku
+        val now = if (Graph.recorder.privilegedSupported && seen == ShizukuWatch.State.READY && link.service.value == null && RootLink.service.value == null) null else seen
+        if (now != state) { state = now; if (now != null) ShizukuWatch.check(ctx); Widgets.refresh(ctx) }; delay(if (now == null) 400 else 1_500) } }
     val s = state
     val ready = s == ShizukuWatch.State.READY
     Page(stringResource(R.string.shizuku), onBack = nav::back) { p ->
@@ -101,6 +106,7 @@ fun ShizukuPage(nav: Navigator) {
                 val steps = when (s) {
                     ShizukuWatch.State.NOT_INSTALLED -> listOf(R.string.shizuku_step_install, R.string.shizuku_step_start, R.string.shizuku_step_back)
                     ShizukuWatch.State.STOPPED -> listOf(R.string.shizuku_step_open, R.string.shizuku_step_start, R.string.shizuku_step_back)
+                    ShizukuWatch.State.NO_LINK -> listOf(R.string.nolink_step_test, R.string.nolink_step_restart, R.string.nolink_step_send)
                     else -> listOf(R.string.shizuku_step_allow)
                 }
                 Group(stringResource(R.string.what_to_do)) { Steps(steps.map { stringResource(it) }) }
@@ -108,11 +114,16 @@ fun ShizukuPage(nav: Navigator) {
                     onClick = {
                         when (s) {
                             ShizukuWatch.State.NOT_ALLOWED -> scope.launch { runCatching { Graph.recorder.shizuku.testAndRepair() }; state = ShizukuWatch.state(ctx) }
+                            ShizukuWatch.State.NO_LINK -> nav.open(Dest.CONSOLE)
                             else -> ctx.open(ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent())
                         }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text(stringResource(when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; else -> R.string.shizuku_open }), style = MaterialTheme.typography.titleMedium) }
+                ) { Text(stringResource(when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; ShizukuWatch.State.NO_LINK -> R.string.con_title; else -> R.string.shizuku_open }), style = MaterialTheme.typography.titleMedium) }
+            }
+            if (Graph.recorder.privilegedSupported) {
+                KeepGroup(s)
+                Group { NavRow(stringResource(R.string.con_title), stringResource(R.string.con_short), R.drawable.ic_history) { nav.open(Dest.CONSOLE) } }
             }
             if (RootLink.possible) {
                 val root by Graph.settings.useRoot.flow.collectAsStateWithLifecycle()

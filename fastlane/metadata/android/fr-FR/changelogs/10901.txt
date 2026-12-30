@@ -1,0 +1,3 @@
+- Shizuku fonctionne sur les Xiaomi, Redmi et Poco à puce MediaTek, et un lien perdu revient tout seul.
+- Console Shizuku à copier ou partager.
+- Vos autorisations reviennent après une mise à jour ; administrateur de l'appareil au choix.

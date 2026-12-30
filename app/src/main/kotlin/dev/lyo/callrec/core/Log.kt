@@ -12,6 +12,11 @@ import io.github.joynix28.dialer.BuildConfig
 object L {
     private const val TAG = "Callrec"
 
+    /** What concerns Shizuku can be read, copied and shared from the app. */
+    private fun note(component: String, msg: String, t: Throwable?) {
+        if (component == "Shizuku") io.github.joynix28.dialer.core.Console.add("app", msg + if (t == null) "" else ": ${t.javaClass.simpleName} ${t.message}")
+    }
+
     fun v(component: String, msg: String) {
         if (BuildConfig.DEBUG) Log.v(TAG, "[$component] $msg")
     }
@@ -22,15 +27,18 @@ object L {
 
     fun i(component: String, msg: String) {
         Log.i(TAG, "[$component] $msg")
+        note(component, msg, null)
     }
 
     fun w(component: String, msg: String, t: Throwable? = null) {
         if (t != null) Log.w(TAG, "[$component] $msg", t)
         else Log.w(TAG, "[$component] $msg")
+        note(component, msg, t)
     }
 
     fun e(component: String, msg: String, t: Throwable? = null) {
         if (t != null) Log.e(TAG, "[$component] $msg", t)
         else Log.e(TAG, "[$component] $msg")
+        note(component, msg, t)
     }
 }

@@ -9,6 +9,8 @@ import java.util.concurrent.TimeUnit
  */
 internal object SetUp {
     private const val APP = BuildConfig.APP_PACKAGE_ID
+    /** Where the code lives, whatever the app is called. */
+    private const val CODE = "io.github.joynix28.dialer"
 
     private val permissions = listOf(
         "CALL_PHONE", "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "READ_CALL_LOG", "WRITE_CALL_LOG", "READ_CONTACTS", "WRITE_CONTACTS", "RECORD_AUDIO", "POST_NOTIFICATIONS", "BLUETOOTH_CONNECT",
@@ -27,10 +29,32 @@ internal object SetUp {
         "battery" -> run("cmd", "deviceidle", "whitelist", "+$APP").let { if ("Added" in it) "" else it } + op("RUN_ANY_IN_BACKGROUND")
         // The data saver lets this app through.
         "data" -> uid()?.let { run("cmd", "netpolicy", "add", "restrict-background-whitelist", "$it") } ?: "no uid"
+        // Lets the app put its own switches back after an update, even while Shizuku sleeps.
+        "secure" -> run("pm", "grant", APP, "android.permission.WRITE_SECURE_SETTINGS")
+        "accessibility" -> accessibility()
+        "admin" -> run("dpm", "set-active-admin", "--user", "current", "$APP/$CODE.system.Admin").let { if ("Success" in it || "already" in it) "" else it.ifEmpty { "no answer" } }
+        // What Shizuku needs to start again by itself after a reboot, and not to be put to sleep.
+        "shizuku" -> shizuku()
         "permissions" -> permissions.map { run("pm", "grant", APP, "android.permission.$it") }.firstOrNull { it.isNotBlank() }.orEmpty()
         // Android 16 and later: while contacts are copied to the phone, new ones may go there.
         "contacts-phone" -> place("2")
         else -> if (what.startsWith("contacts-back:")) back(what.removePrefix("contacts-back:")) else "unknown"
+    }
+
+    private fun accessibility(): String {
+        val me = "$APP/$CODE.system.MicAccessService"
+        val on = run("settings", "get", "secure", "enabled_accessibility_services").takeIf { it != "null" }.orEmpty().split(':').filter { it.isNotBlank() }
+        if (me !in on) run("settings", "put", "secure", "enabled_accessibility_services", (on + me).joinToString(":")).let { if (it.isNotBlank()) return it }
+        return run("settings", "put", "secure", "accessibility_enabled", "1")
+    }
+
+    private fun shizuku(): String {
+        val it = "moe.shizuku.privileged.api"
+        val said = run("pm", "grant", it, "android.permission.WRITE_SECURE_SETTINGS") + run("cmd", "deviceidle", "whitelist", "+$it").let { s -> if ("Added" in s) "" else s }
+        run("cmd", "appops", "set", it, "RUN_ANY_IN_BACKGROUND", "allow")
+        // Automatic start of MIUI and HyperOS; elsewhere there is no such switch.
+        run("cmd", "appops", "set", it, "10008", "allow")
+        return said
     }
 
     /** The account that was there before: "3:somebody@gmail.com:com.google". */

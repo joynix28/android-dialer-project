@@ -73,7 +73,7 @@ fun ShizukuGap(state: ShizukuWatch.State?, @StringRes missed: Int, onOpen: () ->
         Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             AppIcon(R.drawable.ic_bolt, tint = c.onSurfaceVariant)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(if (state == ShizukuWatch.State.NOT_INSTALLED) R.string.gap_missing else if (state == ShizukuWatch.State.STOPPED) R.string.gap_stopped else R.string.gap_refused), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (state == ShizukuWatch.State.NOT_INSTALLED) R.string.gap_missing else if (state == ShizukuWatch.State.STOPPED) R.string.gap_stopped else if (state == ShizukuWatch.State.NO_LINK) R.string.shizuku_state_nolink else R.string.gap_refused), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(missed), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             }
             AppIcon(R.drawable.ic_chevron_right, tint = c.outline, modifier = Modifier.size(20.dp))

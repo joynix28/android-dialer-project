@@ -77,6 +77,8 @@ import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
 import io.github.joynix28.dialer.ui.components.AppIcon
+import io.github.joynix28.dialer.ui.components.Check
+import io.github.joynix28.dialer.ui.components.CheckLine
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
@@ -191,8 +193,18 @@ fun HealthPage(nav: Navigator) {
                     SwitchRow(stringResource(R.string.shizuku_reminder), Graph.settings.shizukuReminder, stringResource(R.string.shizuku_reminder_help), R.drawable.ic_notifications)
                 }
             }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                val told by produceState("", version, rememberResumeCount()) { value = withContext(Dispatchers.IO) { runCatching { Graph.recorder.shizuku.service.value?.restrictedSettings() }.getOrNull().orEmpty() } }
+                val open = told == "allow" || io.github.joynix28.dialer.system.MicAccessService.isEnabled(ctx)
+                Group(stringResource(R.string.restricted_title)) {
+                    CheckLine(if (open) Check.YES else if (told.isNotEmpty()) Check.NO else Check.MAYBE, stringResource(R.string.restricted_title), stringResource(if (open) R.string.res_done else R.string.res_unknown))
+                    if (!open) {
+                        NavRow(stringResource(R.string.res_step_1), stringResource(R.string.res_step_1_text), R.drawable.ic_accessibility) { ctx.open(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        NavRow(stringResource(R.string.res_step_2), stringResource(R.string.res_step_2_text), R.drawable.ic_lock) { ctx.open(Device.appInfo(ctx)) }
+                    }
+                }
+            }
             Group(stringResource(R.string.trouble)) {
-                if (checks.none { it.item == Health.Item.RESTRICTED }) NavRow(stringResource(R.string.restricted), stringResource(R.string.restricted_text), R.drawable.ic_lock) { ctx.open(Device.appInfo(ctx)) }
                 NavRow(stringResource(R.string.notif_settings), stringResource(R.string.notif_settings_text), R.drawable.ic_notifications) {
                     ctx.open(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                 }

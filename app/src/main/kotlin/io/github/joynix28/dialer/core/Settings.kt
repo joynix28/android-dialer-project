@@ -91,6 +91,8 @@ enum class RingButton { MESSAGE, REMIND, ASSISTANT, SILENCE, TEXT }
 /** Who speaks the typed words, and who writes down what is heard. */
 enum class Speaker { PHONE, AI }
 enum class Writer { NONE, PHONE, AI }
+/** How the part that Shizuku runs is started: found out by the app, by Shizuku itself, or by a command of ours. */
+enum class ShizukuWay { AUTO, SERVICE, DIRECT }
 enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
 /** Names are those of the entry points in the manifest, see tools/icons/launcher.py. */
 /** What is done each day about new versions. */
@@ -326,6 +328,16 @@ class Settings(context: Context) {
     val languages = lines("languages", emptyList())
     val languageFirst = text("language_first", "")
 
+    val shizukuWay = enum("shizuku_way", ShizukuWay.AUTO)
+    /** The phone (its fingerprint) where only the second way worked. */
+    val shizukuDirect = text("shizuku_direct", "")
+    /** Permissions come back by themselves after an update or a reboot; which, and whether it is time. */
+    val rightsKeep = bool("rights_keep", false)
+    val rightsHeld = lines("rights_held", emptyList())
+    val rightsDue = bool("rights_due", false)
+    /** Version of the app and number of the start of the phone they were last seen with. */
+    val rightsSeen = text("rights_seen", "")
+
     // --- Typed words, spoken in a call
     val textCall = bool("text_call", false)
     val textSpeaker = enum("text_speaker", Speaker.PHONE)
@@ -395,7 +407,7 @@ class Settings(context: Context) {
             "no_internet",
             "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Addresses that only mean something on this phone.
-            "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
+            "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )
     }
 }

@@ -17,9 +17,7 @@ import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.recording.Recorder
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything the app needs from Android and from the manufacturer, checked live. */
 object Health {
@@ -91,9 +89,10 @@ object Health {
 
     /** The part of the app that Shizuku runs, null when it does not. */
     suspend fun helper(ctx: Context): dev.lyo.callrec.aidl.IRecorderService? {
-        if (ShizukuWatch.state(ctx, 1_500) != ShizukuWatch.State.READY) return null
-        Graph.recorder.shizuku.recompute()
-        return withTimeoutOrNull(6_000) { Graph.recorder.shizuku.service.first { it != null } }
+        val state = ShizukuWatch.state(ctx, 1_500)
+        if (state != ShizukuWatch.State.READY && state != ShizukuWatch.State.NO_LINK) return null
+        // The first time on a phone where the usual way fails, the second one is tried after it.
+        return Graph.recorder.shizuku.link(16_000)
     }
 
     /** Grants [items] one after the other through Shizuku. @return those the system refused. */

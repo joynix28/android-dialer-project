@@ -177,10 +177,10 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
             transport.value = mode
             client.attach()
             client.refresh()
-            if (mode == TransportMode.SHIZUKU && shizuku.health.value.let { it is DaemonHealth.NotInstalled || it is DaemonHealth.NotRunning || it is DaemonHealth.NoPermission }) {
+            if (mode == TransportMode.SHIZUKU && shizuku.health.value.let { it is DaemonHealth.NotInstalled || it is DaemonHealth.NotRunning || it is DaemonHealth.NoPermission || it is DaemonHealth.Unhealthy }) {
                 continue
             }
-            val ready = withTimeoutOrNull(if (mode == TransportMode.MIC) 1_500L else 6_000L) {
+            val ready = withTimeoutOrNull(if (mode == TransportMode.MIC) 1_500L else if (mode == TransportMode.SHIZUKU) 9_000L else 6_000L) {
                 client.service.first { it != null }
             }
             if (ready != null) return true

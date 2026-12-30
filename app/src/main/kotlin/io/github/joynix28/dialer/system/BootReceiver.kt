@@ -24,6 +24,7 @@ class BootReceiver : BroadcastReceiver() {
                 Reminders.restore(context)
                 ListUpdateJob.schedule(context)
                 Graph.recorder.warmUp()
+                runCatching { Rights.look(context) }
                 ShizukuWatch.schedule(context)
                 ShizukuWatch.soon(context, if (intent.action == Intent.ACTION_BOOT_COMPLETED) 4 else 1)
                 DeadMode.refresh(context)

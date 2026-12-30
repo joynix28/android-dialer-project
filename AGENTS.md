@@ -44,6 +44,8 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 - A tab may stand ready beside the one on screen: use `LocalTabShown` before taking the back key or marking things as seen.
 - A button answers when the finger lands, not when it leaves: `ui/components/Press` (`springy`, `watch`). Compose alone waits a tenth
   of a second inside a pager.
+- `ShizukuClient` reaches our privileged part by two ways: Shizuku's user service, and `RootMain` run by a plain command (`ShizukuShell`), because `LoadedApk.makeApplicationInner` crashes the first on MediaTek phones. Say "works" only when the part has answered; write each step to `core/Console`, never a number.
+- `system/Rights` only puts back what the user had given. `system/Admin` asks for no policy, and must stay that way.
 - `assistant/TextCall` speaks typed words in a call. It shares the way into the line with the assistant (`assistantWay`, `assistantProven`) and the "played by the phone itself" of the changed voice. It must work without any AI and with "Do not use the Internet". `PhoneEar` gives the sound of the call to Android's speech recognition, never the microphone.
 - Languages of a call come from `Tongues.known` (the usual one first) and change only through `Tongue`. The app's own sentences are read in the language of the conversation with `Tongues.words`, never with `ctx.getString`.
 - `assistant/Paths`, `assistant/Turns` and `data/Origins` are pure and tested. The assistant never ends a call before `Farewell` agrees.

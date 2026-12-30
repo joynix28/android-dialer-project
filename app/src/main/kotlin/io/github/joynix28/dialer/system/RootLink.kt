@@ -79,12 +79,16 @@ object RootLink {
 
 /** Where the service started by root presents itself. Nobody else is listened to. */
 class RootDoor : ContentProvider() {
+    companion object { /** Those started through Shizuku, by the ticket they were given. */ internal val waiting = java.util.concurrent.ConcurrentHashMap<String, (IBinder) -> Unit>() }
+
     override fun onCreate() = true
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val who = Binder.getCallingUid()
         if (method != RootMain.METHOD || who != ROOT_UID && who != SHELL_UID) return null
-        extras?.getBinder(RootMain.KEY)?.let { RootLink.arrived(it) }
+        val b = extras?.getBinder(RootMain.KEY) ?: return Bundle()
+        val ticket = extras.getString(RootMain.TICKET)
+        if (ticket == null) RootLink.arrived(b) else waiting.remove(ticket)?.invoke(b)
         return Bundle()
     }
 

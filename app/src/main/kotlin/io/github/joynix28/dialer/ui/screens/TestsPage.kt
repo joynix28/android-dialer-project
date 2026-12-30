@@ -125,6 +125,7 @@ fun TestsPage(nav: Navigator) {
                 }
                 if (data == MobileData.Answer.CLOSED) NavRow(stringResource(R.string.data_open), null, R.drawable.ic_settings) { Device.openFirst(ctx, MobileData.pages(ctx).reversed()) }
                 ShizukuTest()
+                NavRow(stringResource(R.string.con_title), stringResource(R.string.con_short), R.drawable.ic_history) { nav.open(io.github.joynix28.dialer.ui.Dest.CONSOLE) }
             }
             Group(stringResource(R.string.report)) {
                 val text by produceState("") { value = withContext(Dispatchers.IO) { report(ctx) } }
@@ -224,7 +225,7 @@ internal suspend fun report(ctx: android.content.Context): String = buildString 
     appendLine("${Device.model}, ${Build.MODEL} (${Device.skin}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
     appendLine("SIM: ${Graph.sims.list().size}, ${Graph.sims.countryIso}")
-    appendLine("Shizuku: ${ShizukuWatch.state(ctx)}, root asked ${Graph.settings.useRoot.value}, linked ${io.github.joynix28.dialer.system.RootLink.service.value != null}")
+    appendLine("Shizuku: ${ShizukuWatch.state(ctx)}, way ${Graph.settings.shizukuWay.value} by ${Graph.recorder.shizuku.way}, why not ${Graph.recorder.shizuku.trouble.value}, administrator ${io.github.joynix28.dialer.system.Admin.active(ctx)}, root asked ${Graph.settings.useRoot.value}, linked ${io.github.joynix28.dialer.system.RootLink.service.value != null}")
     appendLine("Recording: ${runCatching { Graph.recorder.readiness().name }.getOrDefault("?")}")
     appendLine("AI: first ${Graph.settings.aiProvider.value}; " + io.github.joynix28.dialer.ai.Doors.all().joinToString { d -> "$d " + (io.github.joynix28.dialer.ai.Doors.said.value[d]?.let { it.why?.kind?.name ?: "works" } ?: "not asked yet") })
     val a = Graph.settings

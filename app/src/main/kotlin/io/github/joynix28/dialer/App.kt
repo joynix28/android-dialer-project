@@ -45,6 +45,9 @@ class App : Application() {
         spoken = resources.configuration.locales
         Graph.init(this)
         Journal.open(filesDir)
+        io.github.joynix28.dialer.core.Console.open(filesDir)
+        io.github.joynix28.dialer.core.Console.add("app", "started, ${BuildConfig.VERSION_NAME}")
+        runCatching { if (Graph.recorder.privilegedSupported) Graph.recorder.shizuku.listen() }
         Notices.createChannels(this)
         // Switches changed in the app are seen at once on the home screen and in the quick settings.
         val s = Graph.settings
@@ -62,6 +65,7 @@ class App : Application() {
         Graph.scope.launch(Dispatchers.IO) {
             delay(5_000)
             Graph.assistant.recover()
+            runCatching { io.github.joynix28.dialer.system.Rights.look(this@App) }
             runCatching { Graph.transfer.giveBack() }
             runCatching { LouderVoice.recover(this@App) }
             runCatching { io.github.joynix28.dialer.voice.Lab.recover(this@App) }

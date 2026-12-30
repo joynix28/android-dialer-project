@@ -1,5 +1,89 @@
 # Versions de la bêta / Beta versions
 
+## 1.9.1-beta1
+
+À installer par-dessus la bêta précédente / Installs over the previous beta.
+
+**Français**
+
+La bêta est une deuxième appli, « Téléphone bêta », qui s'installe à côté de la normale. **En plus de la normale 1.9.1 : rien pour l'instant.**
+
+- **Shizuku qui « fonctionne » puis plus** : sur les Xiaomi, Redmi et Poco à puce MediaTek, et sur d'autres marques, le système fait planter la partie de l'appli que Shizuku doit lancer, alors que tout paraît autorisé. L'appli a maintenant son propre chemin, qui évite ce plantage, et choisit toute seule celui qui marche.
+- **Un lien perdu revient tout seul** : si cette partie s'arrête, l'appli le voit et la relance. Avant, elle se croyait encore reliée. « Fonctionne » n'est plus affiché que si elle a vraiment répondu.
+- **Console Shizuku** (Réglages, Shizuku) : tout ce qui se passe, en direct, avec les raisons données par le téléphone. « Tout vérifier » teste chaque étape. Le tout se copie ou se partage en un fichier, numéros masqués.
+- **Ne plus rien perdre** : trois réglages dans la page Shizuku.
+  - Remettre vos autorisations toute seule après une mise à jour ou un redémarrage, paramètres restreints et accessibilité compris.
+  - Administrateur de l'appareil : Android ne met plus l'appli en veille. Aucun pouvoir sur le téléphone, et à couper avant de désinstaller.
+  - Aider Shizuku à rester allumé et à repartir après un redémarrage.
+- **Paramètres restreints** : l'appli dit s'ils sont déjà autorisés (Android cache alors le menu) et, sinon, comment faire apparaître ce menu.
+
+### Quel Android pour quoi
+
+| Fonction | À partir de | Ce qu'il faut |
+|---|---|---|
+| Appels, contacts, antispam, mode hors ligne, 15 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
+| Enregistrer par le micro (surtout votre voix) | Android 9 (API 28) | Le réglage d'accessibilité de l'appli |
+| Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
+| Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
+| Couleurs du fond d'écran | Android 12 (API 31) | Rien |
+| Icône : 12 logos, 10 couleurs | Android 9 (API 28) | Rien |
+| Atelier d'icônes | Android 9 (API 28) | Un écran d'accueil qui accepte les raccourcis |
+| Ne pas utiliser Internet | Android 9 (API 28) | Rien |
+| Mise à jour depuis l'appli | Android 9 (API 28), sans question dès Android 12 (API 31) | Autoriser l'appli à installer ses mises à jour |
+| Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
+| Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
+| Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
+| Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |
+| Parler en texte (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
+| Voix modifiée pendant un appel | Android 13 (API 33), 64 bits | Shizuku, 57 Mo de voix à télécharger une fois et un téléphone qui le permet |
+| Essayer les voix modifiées sur soi | Android 9 (API 28), 64 bits | Les voix téléchargées |
+
+**Shizuku** est une appli gratuite et facultative, sans root. Elle se lance sans ordinateur dès Android 11, et il faut la relancer après chaque redémarrage. Elle permet aussi d'accorder toutes les autorisations en un geste et de régler les appels Wi-Fi depuis l'appli. **Sur Android 9, 10 et 11**, Téléphone marche sans elle : les fonctions du tableau qui en ont besoin ne commencent qu'à Android 12.
+
+**Langues** : 7, traduites en entier. Français, anglais, espagnol, allemand, italien, portugais, et arabe avec affichage de droite à gauche. Le choix se fait dans l'appli sur toutes les versions, et aussi dans les réglages d'Android dès la version 13.
+
+**Vérifié sur** : Android 9 et 16 simulés, et un Xiaomi 15. Les autres téléphones devraient marcher, sans avoir été essayés.
+
+**English**
+
+The beta is a second app, "Phone beta", which installs beside the normal one. **On top of the normal 1.9.1: nothing for now.**
+
+- **Shizuku that "works" and then does not**: on Xiaomi, Redmi and Poco phones with a MediaTek chip, and on other brands, the system crashes the part of the app that Shizuku has to start, while everything looks allowed. The app now has its own way in, which avoids that crash, and picks the one that works by itself.
+- **A lost link comes back by itself**: when that part stops, the app notices and starts it again. Until now it believed it was still connected. "Works" is only shown once it has really answered.
+- **Shizuku console** (Settings, Shizuku): everything that happens, live, with the reasons the phone gives. "Check everything" tests each step. All of it can be copied, or shared as a file, with numbers hidden.
+- **Stay in place**: three settings in the Shizuku page.
+  - Put your permissions back by itself after an update or a reboot, restricted settings and accessibility included.
+  - Device administrator: Android no longer puts the app to sleep. No power over the phone, and to be switched off before uninstalling.
+  - Help Shizuku stay on and start again after a reboot.
+- **Restricted settings**: the app tells whether they are already allowed (Android hides the menu then) and, if not, how to make that menu appear.
+
+### Which Android for what
+
+| Feature | From | What it takes |
+|---|---|---|
+| Calls, contacts, spam protection, offline mode, 15 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
+| Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
+| Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
+| Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
+| Wallpaper colours | Android 12 (API 31) | Nothing |
+| Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
+| Icon studio | Android 9 (API 28) | A home screen that accepts shortcuts |
+| Doing without the internet | Android 9 (API 28) | Nothing |
+| Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
+| Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
+| Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
+| Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
+| Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
+| Speak by text (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
+| Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
+| Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
+
+**Shizuku** is a free, optional app, without root. It starts without a computer from Android 11 on, and has to be started again after each reboot. It also grants every permission in one touch and switches Wi-Fi calling from the app. **On Android 9, 10 and 11**, Phone works without it: the features of the table that need it only begin with Android 12.
+
+**Languages**: 7, fully translated. English, French, Spanish, German, Italian, Portuguese, and Arabic laid out from right to left. Chosen in the app on every version, and in Android's settings too from version 13.
+
+**Checked on**: simulated Android 9 and 16, and a Xiaomi 15. Other phones should work, but have not been tried.
+
 ## 1.9.0-beta1
 
 À installer par-dessus la bêta précédente / Installs over the previous beta.
