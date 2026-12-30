@@ -13,8 +13,8 @@
     <string name="t_waiting">Prêt pour votre prochain appel, normal ou dans une appli</string>
     <string name="t_waiting_calls">Prêt pour les appels normaux. Ce téléphone refuse ceux des autres applis.</string>
     <string name="t_opening">En attendant, votre voix part comme d\'habitude</string>
-    <string name="t_on">Demandez si on vous entend bien</string>
-    <string name="t_on_sure">Le signal part avec votre voix</string>
+    <string name="t_on">Parlez : le signal est en cours de vérification sur la ligne. On vous entend bien ?</string>
+    <string name="t_on_sure">Vérifié : le signal est bien sur la ligne</string>
     <string name="t_on_app">%s envoie le signal avec votre voix</string>
     <string name="t_no_way">Ce téléphone ne laisse pas entrer le signal dans les appels</string>
     <string name="t_no_way_app">Cette appli a pris le micro avant. Raccrochez et rappelez.</string>

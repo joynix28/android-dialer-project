@@ -57,7 +57,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    kotlin { jvmToolchain(21); compilerOptions { freeCompilerArgs.add("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api") } }
+    kotlin { jvmToolchain(21); compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=kotlinx.coroutines.FlowPreview", "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi") } }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}") }
     lint { checkReleaseBuilds = false; abortOnError = false }
 }

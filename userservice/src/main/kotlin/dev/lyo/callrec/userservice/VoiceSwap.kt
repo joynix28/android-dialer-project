@@ -102,12 +102,16 @@ internal class VoiceSwap(private val ctx: Context) {
     /** Somebody listens to us and nothing comes: the real microphone, at once. The rule comes back with the next [arm]. */
     private fun watch() {
         val silence = ByteArray(FRAME * 2)
+        /** Since when somebody listens to us without hearing anything. */
+        var hungry = 0L
         while (true) {
             Thread.sleep(200)
             val t = synchronized(this) { if (policy == null) return; track } ?: return
             val dry = now() - fedAt
             if (dry > 60) runCatching { synchronized(pen) { if (track === t) t.write(silence, 0, silence.size, AudioTrack.WRITE_NON_BLOCKING) } }
-            if (dry > 1_500 && listening().startsWith("!")) { Log.w(TAG, "swap: nothing comes, the real microphone is given back"); disarm(); info = "given back: nothing came"; return }
+            // Nobody listens most of the time: only their waiting counts, and whoever speaks gets three seconds to begin.
+            hungry = if (dry > 1_000 && listening().startsWith("!")) (if (hungry == 0L) now() else hungry) else 0L
+            if (hungry != 0L && now() - hungry > 3_000) { Log.w(TAG, "swap: nothing comes, the real microphone is given back"); disarm(); info = "given back: nothing came"; return }
         }
     }
 

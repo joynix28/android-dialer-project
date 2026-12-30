@@ -15,6 +15,7 @@ import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.telecom.RouteKind
 import io.github.joynix28.dialer.voice.Ear
 import io.github.joynix28.dialer.voice.Ears
+import io.github.joynix28.mark.Finder
 import io.github.joynix28.mark.Marker
 import java.io.File
 import java.io.FileOutputStream
@@ -112,7 +113,9 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                         }
                     }
                 }
-                Shield.now.value = Now(Step.ON, sure = way == good?.first)
+                Shield.now.value = Now(Step.ON)
+                // What leaves for the network, listened to like the other phone will hear it.
+                val proof = launch(Dispatchers.IO) { runInterruptible { prove(t0) { Shield.now.value = Now(Step.ON, sure = true) } } }
                 var on = route(); var checked = false
                 while (isActive && listen.isActive && talk.isActive && inCall() && !again()) {
                     delay(250)
@@ -127,7 +130,7 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                 }
                 // Before anything waits for them: both only end once the line is given back.
                 withContext(NonCancellable + Dispatchers.IO) { b.close() }
-                talk.cancel(); listen.cancel()
+                talk.cancel(); listen.cancel(); proof.cancel(); runCatching { service.stop() }
             }
             // Half a minute and no complaint: tried first next time.
             if (again()) out += way else if (SystemClock.elapsedRealtime() - t0 > 30_000 && way !in out) Shield.good = way to e.name.substringBefore('/')
@@ -138,6 +141,24 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     /** Heard by the other person from the moment it is set. A new array each time: the same sentence may be said again. */
     @Volatile private var said: ShortArray? = null
     suspend fun say() { Spoken.sound(ctx)?.let { said = it.copyOf(); Journal.add("spoken", "${it.size / Bridge.RATE} s, ${Shield.tongue.value}") } }
+
+    private fun prove(t0: Long, yes: () -> Unit) {
+        val p = ParcelFileDescriptor.createPipe()
+        val ok = runCatching { service.startSingleRecord(2 /* VOICE_UPLINK */, Bridge.RATE, 16 /* mono */, p[1]) }.onFailure { Journal.add("proof", "${it.javaClass.simpleName} ${it.message}") }.getOrDefault(0)
+        p[1].close()
+        if (ok != 1) { Journal.add("proof", "this phone does not let the line be listened to"); p[0].close(); return }
+        val f = Finder(); val b = ByteArray(6_400); var n = 0; var top = 0
+        runCatching {
+            java.io.DataInputStream(java.io.FileInputStream(p[0].fileDescriptor)).use { i ->
+                while (!Thread.currentThread().isInterrupted && !f.found) {
+                    i.readFully(b); f.hear(b, b.size); top = maxOf(top, Pcm.shorts(b).maxOf { kotlin.math.abs(it.toInt()) })
+                    if (++n % 50 == 0) Journal.add("proof", "after ${n / 5} s: loudest $top, best ${"%.1f".format(f.best)}")
+                }
+            }
+        }
+        if (f.found) { Journal.add("proof", "the signal is on the line, ${(SystemClock.elapsedRealtime() - t0) / 1000} s after the beginning"); yes() }
+        runCatching { service.stop() }
+    }
 
     fun inCall() = audio.mode.let { it == AudioManager.MODE_IN_CALL || it == 5 /* MODE_CALL_REDIRECT, our own */ }
 

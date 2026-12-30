@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -54,7 +55,9 @@ class Guard : Service() {
         mode.value = audio.mode
         shown = Shield.scope.launch(Dispatchers.Main) { Shield.now.collectLatest { foreground(it); Button.refresh(this@Guard); TileService.requestListeningState(this@Guard, android.content.ComponentName(this@Guard, Tile::class.java)) } }
         // Our own redirection of a call is still that call.
-        work = Shield.scope.launch { combine(mode, byHand, turns) { m, h, t -> Triple(kind(m), h, t) }.distinctUntilChanged().collectLatest { (k, h) -> runCatching { follow(k, h) }.onFailure { if (it is CancellationException) throw it; Journal.add("guard", "${it.javaClass.simpleName} ${it.message}", true); Shield.now.value = Now(Step.NO_WAY) } } }
+        work = Shield.scope.launch { combine(mode, byHand, turns) { m, h, t -> Triple(kind(m), h, t) }.distinctUntilChanged()
+            // The mode falls back for an instant when the sound of a call moves, or when a way into it is given up: that is no end.
+            .debounce { (k) -> if (k == Kind.NONE && began != 0L) 1_500L else 0L }.distinctUntilChanged().collectLatest { (k, h) -> runCatching { follow(k, h) }.onFailure { if (it is CancellationException) throw it; Journal.add("guard", "${it.javaClass.simpleName} ${it.message}", true); Shield.now.value = Now(Step.NO_WAY) } } }
     }
 
     private enum class Kind { NONE, APP, CALL }
@@ -73,7 +76,7 @@ class Guard : Service() {
             // The mode falls back for an instant when the sound of a call moves.
             if (byHand.value != 0) byHand.value = 0
             line = null; told = false
-            if (began != 0L) { delay(1_500); val lasted = SystemClock.elapsedRealtime() - began; began = 0; if (!Shield.auto.value && lasted > 6_000) { Shield.turn(this, false); return } }
+            if (began != 0L) { val lasted = SystemClock.elapsedRealtime() - began; began = 0; if (!Shield.auto.value && lasted > 6_000) { Shield.turn(this, false); return } }
             wait()
             return
         }
