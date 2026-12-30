@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: GPL-3.0-or-later. Written by tools/icons/launcher.py -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M31.00,54.00a23,23 0 1,0 46,0a23,23 0 1,0 -46,0ZM62.92,64.10Q59.41,64.10 55.99,62.57Q52.57,61.04 49.76,58.24Q46.96,55.43 45.43,52.01Q43.90,48.59 43.90,45.08Q43.90,44.57 44.24,44.24Q44.57,43.90 45.08,43.90L49.62,43.90Q50.02,43.90 50.32,44.17Q50.63,44.43 50.69,44.80L51.42,48.73Q51.48,49.17 51.39,49.48Q51.31,49.79 51.08,50.02L48.36,52.77Q48.92,53.80 49.69,54.77Q50.47,55.74 51.39,56.64Q52.26,57.51 53.21,58.25Q54.17,58.99 55.23,59.61L57.87,56.97Q58.12,56.72 58.53,56.60Q58.94,56.47 59.33,56.52L63.20,57.31Q63.59,57.42 63.85,57.72Q64.10,58.01 64.10,58.38L64.10,62.92Q64.10,63.43 63.76,63.76Q63.43,64.10 62.92,64.10Z" />
-</vector>

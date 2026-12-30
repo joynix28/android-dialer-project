@@ -1,2 +1,0 @@
-- "Do not use the internet": one switch, at first launch and in the settings, for an app that talks to nobody. Can be undone.
-- Nothing is sent before the end of the first launch.

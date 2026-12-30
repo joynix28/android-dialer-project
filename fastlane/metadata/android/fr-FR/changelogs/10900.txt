@@ -1,2 +1,0 @@
-- Parler en texte : écrivez, une voix le dit dans l'appel, sans votre micro. Voix du téléphone ou de l'IA, transcription avec ou sans IA.
-- Plusieurs langues : l'assistant, la voix et les transcriptions suivent la langue de la personne.

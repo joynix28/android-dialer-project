@@ -1,3 +1,0 @@
-- Assistant : choisissez qui (contacts, inconnus, tous), à quel appel, à quel moment et après combien de sonneries.
-- Transcription plus juste : chaque phrase est enregistrée puis écrite à partir du son.
-- Groq et Gemini travaillent ensemble.

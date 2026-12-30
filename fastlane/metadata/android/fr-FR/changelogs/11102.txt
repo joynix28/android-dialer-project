@@ -1,1 +1,0 @@
-- Parler en texte : l'écran ne bouge plus quand le clavier s'ouvre ou se ferme, seul le champ de texte le suit.

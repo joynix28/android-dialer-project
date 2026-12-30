@@ -1,2 +1,0 @@
-- « Ne pas utiliser Internet » : un interrupteur, au premier lancement et dans les réglages, pour une appli 100 % hors connexion. Réversible.
-- Rien n'est envoyé avant la fin du premier lancement.

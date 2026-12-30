@@ -1,1 +1,0 @@
-- Typed calls: the screen no longer jumps when the keyboard opens or closes, only the text field follows it.

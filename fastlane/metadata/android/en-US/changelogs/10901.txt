@@ -1,3 +1,0 @@
-- Shizuku works on Xiaomi, Redmi and Poco phones with a MediaTek chip, and a lost link comes back by itself.
-- Shizuku console to copy or share.
-- Your permissions come back after an update; optional device administrator.

@@ -1,5 +1,0 @@
-• Link without Shizuku: retries by itself until it works; the widget and the tile follow it
-• Lighter settings in the balanced and light displays
-• Cards at the top of pages that read better
-• Libraries of the day: Kotlin 2.5, Compose of December 2026
-• Spanish, German, Italian: one tone everywhere

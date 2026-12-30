@@ -10,23 +10,6 @@ val keystore = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-/** The way into a call is that of the phone app, file for file: taken from there, never copied by hand. */
-abstract class Shared : DefaultTask() {
-    @get:InputFiles abstract val files: ConfigurableFileCollection
-    @get:OutputDirectory abstract val out: DirectoryProperty
-
-    @TaskAction fun run() {
-        val to = out.get().asFile
-        to.deleteRecursively(); to.mkdirs()
-        files.forEach { it.copyTo(File(to, it.name)) }
-    }
-}
-
-val shared = tasks.register<Shared>("shared") {
-    val from = "../app/src/main/kotlin/io/github/joynix28/dialer"
-    files.from("$from/assistant/Bridge.kt", "$from/assistant/EchoGate.kt", "$from/assistant/Speech.kt", "$from/voice/Ears.kt", "$from/core/Journal.kt")
-}
-
 android {
     namespace = "io.github.joynix28.shield"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -61,8 +44,6 @@ android {
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}") }
     lint { checkReleaseBuilds = false; abortOnError = false }
 }
-
-androidComponents { onVariants { v -> v.sources.kotlin?.addGeneratedSourceDirectory(shared, Shared::out) } }
 
 dependencies {
     implementation(project(":mark"))

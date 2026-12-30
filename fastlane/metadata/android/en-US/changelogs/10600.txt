@@ -1,4 +1,0 @@
-- Changed voice during calls: fifteen voices, off at first (Settings → Calls). Needs Android 13 and Shizuku.
-- Can be prepared and listened to while it rings.
-- Recordings hold what the other person heard.
-- Translations reviewed in the 7 languages.

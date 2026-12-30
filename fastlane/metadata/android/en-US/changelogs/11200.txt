@@ -1,5 +1,0 @@
-• Without Shizuku: the app can take its place, with the same functions
-• WhatsApp, Signal, Telegram, Discord… calls recorded (experimental)
-• Automatic copies to Google Drive or any other folder
-• Transcription on the phone, without a key or the internet
-• Optional light display, and your own styles to keep and send

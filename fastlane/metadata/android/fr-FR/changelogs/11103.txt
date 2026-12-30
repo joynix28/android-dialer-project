@@ -1,2 +1,0 @@
-- Standard : la sonnerie de secours ne peut plus couper le son de l'appelant.
-- Mise en attente : votre son part plus vite.

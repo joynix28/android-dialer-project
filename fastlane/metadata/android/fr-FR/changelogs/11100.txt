@@ -1,4 +1,0 @@
-- Mise en attente : pendant un appel, la personne entend votre musique, un fichier ou votre voix.
-- Standard réglable étape par étape : sons à la suite et répétés, plusieurs musiques, attente jusqu'à 10 minutes, message d'attente qui revient.
-- Touches au choix, réécoute du message, décrochage après quelques secondes.
-- Voix, vitesse et hauteur au choix.

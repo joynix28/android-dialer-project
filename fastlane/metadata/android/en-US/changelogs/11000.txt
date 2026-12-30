@@ -1,5 +1,0 @@
-- Switchboard: calls are answered in your place, the caller hears your welcome and music, then the phone rings.
-- Answering machine: announcement, beep, message, # and 1 keys, and a notification to play it.
-- Every sound can be replaced: words, a file or your own voice.
-- By person, number, range, day, hour or SIM card.
-- Three widgets: Switchboard, Voice messages, There or away.

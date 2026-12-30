@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: GPL-3.0-or-later. Written by tools/icons/launcher.py -->
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/launcher_background_blue" />
-    <foreground android:drawable="@drawable/launcher_logo_bubble" />
-    <monochrome android:drawable="@drawable/launcher_logo_bubble" />
-</adaptive-icon>

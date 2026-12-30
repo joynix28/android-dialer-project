@@ -1,3 +1,0 @@
-- Un enregistrement automatique arrêté dans les 3 premières secondes n'est pas gardé. La durée se règle.
-- Corrigé : un enregistrement arrêté pendant son démarrage pouvait continuer.
-- Voix modifiée et enregistrement marchent mieux ensemble.

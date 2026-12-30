@@ -1,9 +1,0 @@
-The engine in src/main/cpp/whisper is whisper.cpp 1.9.6 with its ggml library, by the ggml authors, MIT licence
-(text in src/main/cpp/whisper/LICENSE). https://github.com/ggml-org/whisper.cpp
-
-Only what a processor needs is here, unchanged: src, include, ggml/include, ggml/src and ggml/src/ggml-cpu for ARM and
-x86, taken from commit c331e9ca30b539cb5104150cabd654b6d6cd011c. The file CMakeLists.txt beside that folder and
-hearing_jni.cpp are ours, GPL-3.0-or-later.
-
-The models are Whisper by OpenAI, MIT licence, in the format of ggml. They are not part of this repository nor of the
-app: the user downloads one from https://huggingface.co/ggerganov/whisper.cpp when they ask for it.

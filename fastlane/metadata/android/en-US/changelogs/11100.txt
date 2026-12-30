@@ -1,4 +1,0 @@
-- Putting on hold: during a call, the other person hears your music, a file or your voice.
-- Switchboard set step by step: sounds in a row and repeated, several pieces of music, up to 10 minutes of waiting, a waiting message that comes back.
-- Keys of your choice, hearing the message again, answering after a few seconds.
-- Voice, speed and pitch of your choice.

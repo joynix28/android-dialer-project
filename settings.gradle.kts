@@ -30,13 +30,11 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "joynix-phone"
+rootProject.name = "protector"
 
-include(":app")
 include(":aidl")
 include(":userservice")
 include(":voicelab")
-include(":hearing")
 include(":mark")
 include(":trialcall")
 include(":shield")

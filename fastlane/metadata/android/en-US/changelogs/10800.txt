@@ -1,3 +1,0 @@
-- Assistant: choose whose calls (contacts, unknown, all), which call, what time and how long it rings first.
-- More accurate transcript: each sentence is recorded, then written from the sound.
-- Groq and Gemini work together.

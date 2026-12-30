@@ -5,7 +5,7 @@ name: Protector
 on:
   push:
     branches: [protection]
-    paths: ["shield/**", "mark/**", "userservice/**", "aidl/**", "trialcall/**", "tools/device/deep.py", "app/**", ".github/workflows/protector.yml"]
+    paths: ["shield/**", "mark/**", "userservice/**", "aidl/**", "trialcall/**", "tools/device/**", "gradle/**", "*.kts", ".github/workflows/protector.yml"]
 
 concurrency:
   group: protector
@@ -50,8 +50,8 @@ jobs:
           { echo "storeFile=$file"; echo "storePassword=$STORE_PASSWORD"; echo "keyAlias=$KEY_ALIAS"; echo "keyPassword=$KEY_PASSWORD"; } > keystore.properties
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
           chmod +x gradlew
-          ./gradlew :shield:assembleRelease :shield:assembleDebug :trialcall:assembleDebug :app:assembleRelease --stacktrace
-          mkdir -p test; cp shield/build/outputs/apk/debug/shield-debug.apk test/protector.apk; cp trialcall/build/outputs/apk/debug/trialcall-debug.apk test/trialcall.apk; cp app/build/outputs/apk/release/app-release.apk test/telephone.apk
+          ./gradlew :shield:assembleRelease :shield:assembleDebug :trialcall:assembleDebug --stacktrace
+          mkdir -p test; cp shield/build/outputs/apk/debug/shield-debug.apk test/protector.apk; cp trialcall/build/outputs/apk/debug/trialcall-debug.apk test/trialcall.apk
           rm -f .signing/own.jks keystore.properties
       - id: apk
         env:
@@ -102,6 +102,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The phone app itself lives on main: the one people have.
+          gh release download -R "$GITHUB_REPOSITORY" -p 'telephone-*.apk' -O dist/telephone.apk
           gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           command -v kotlinc || { curl -sSfL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v2.2.0/kotlin-compiler-2.2.0.zip && unzip -q k.zip -d "$HOME" && sudo ln -s "$HOME/kotlinc/bin/kotlinc" /usr/local/bin/kotlinc; }
