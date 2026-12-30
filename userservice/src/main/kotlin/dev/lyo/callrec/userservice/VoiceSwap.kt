@@ -36,6 +36,8 @@ internal class VoiceSwap(private val ctx: Context) {
     private var track: AudioTrack? = null
     private var pipe: ParcelFileDescriptor? = null
     @Volatile private var fedAt = 0L
+    /** Android falls over when two write to one track at the same time. */
+    private val pen = Any()
     @Volatile private var frames = 0L
     /** For the logs. */
     @Volatile var info = ""
@@ -104,7 +106,7 @@ internal class VoiceSwap(private val ctx: Context) {
             Thread.sleep(200)
             val t = synchronized(this) { if (policy == null) return; track } ?: return
             val dry = now() - fedAt
-            if (dry > 60) runCatching { t.write(silence, 0, silence.size, AudioTrack.WRITE_NON_BLOCKING) }
+            if (dry > 60) runCatching { synchronized(pen) { if (track === t) t.write(silence, 0, silence.size, AudioTrack.WRITE_NON_BLOCKING) } }
             if (dry > 1_500 && listening().startsWith("!")) { Log.w(TAG, "swap: nothing comes, the real microphone is given back"); disarm(); info = "given back: nothing came"; return }
         }
     }
@@ -123,7 +125,7 @@ internal class VoiceSwap(private val ctx: Context) {
                     while (pipe === voice) {
                         var got = 0
                         while (got < b.size) { val n = i.read(b, got, b.size - got); if (n < 0) return@use; got += n }
-                        if (t.write(b, 0, b.size, AudioTrack.WRITE_BLOCKING) < 0) break
+                        if (synchronized(pen) { if (track === t) t.write(b, 0, b.size, AudioTrack.WRITE_BLOCKING) else -1 } < 0) break
                         fedAt = now(); frames++
                     }
                 }
@@ -142,7 +144,8 @@ internal class VoiceSwap(private val ctx: Context) {
         stop()
         val p = policy ?: return
         policy = null; mix = null
-        runCatching { track?.release() }; track = null
+        // Nobody is writing to it any more.
+        synchronized(pen) { runCatching { track?.release() }; track = null }
         runCatching { AudioManager::class.java.getDeclaredMethod("unregisterAudioPolicyAsyncStatic", p.javaClass).apply { isAccessible = true }.invoke(null, p) }.onFailure { Log.w(TAG, "swap: not disarmed, ${cause(it)}") }
     }
 

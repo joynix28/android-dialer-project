@@ -142,7 +142,7 @@ private fun Screen() {
     val needShizuku = shizuku != Shell.State.READY && (way == Way.SHIZUKU || way == Way.AUTO && !phone)
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(c.background), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.safeDrawingPadding().widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = c.onBackground, modifier = Modifier.fillMaxWidth().padding(start = 6.dp).semantics { heading() })
             Power(on, now) { if (!on && !granted) ask.launch(wanted.toTypedArray()); Shield.turn(ctx, !on) }
             Text(stringResource(Guard.title(if (on && now.step == Step.OFF) Now(Step.OPENING) else now)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = c.onBackground, textAlign = TextAlign.Center)
