@@ -357,6 +357,15 @@ class DeskTest {
     private fun with(hold: Say? = null, holdMs: Int = 0, pauseMs: Int = 800, ringMs: Int = 5_000, burstMs: Int = 0, restMs: Int = 0, keys: DeskKeys? = DeskKeys(), welcome: Say? = script.welcome, music: Bed? = script.music, quietMs: Int = 6_000, messageMs: Int = 20_000) =
         DeskScript(Start.WELCOME, welcome, script.away, script.busy, script.closed, script.beep, script.again, script.bye, music, null, hold = hold, holdMs = holdMs, leave = Say(tone(900.0, 700)), pauseMs = pauseMs, ringMs = ringMs, burstMs = burstMs, restMs = restMs, keys = keys, quietMs = quietMs, messageMs = messageMs)
 
+    @Test fun wordsThatComeLate() {
+        // The music plays, the welcome is said the moment it is there; what is silent on purpose is not waited for.
+        val x = with(welcome = null).apply { making += listOf(DeskSlot.WELCOME, DeskSlot.BYE) }; val c = Call(x); c.run(4_000); assertEquals(State.WELCOME, c.t.state); assertTrue(c.said(2_000, 300.0) > 1_700)
+        x.welcome = Say(tone(500.0, 1_000)); x.making -= DeskSlot.WELCOME; c.run(800); assertTrue(c.said(4_500, 500.0) > 4_000); c.to(State.PAUSE); assertEquals(5_300, c.ms, 80); c.to(State.MESSAGE)
+        // Never made: on without it after a while.
+        val d = Call(with(welcome = null).apply { making += DeskSlot.WELCOME }); d.to(State.PAUSE); assertEquals(9_000, d.ms, 60)
+        val e = Call(with(welcome = null)); e.to(State.PAUSE); assertTrue(e.ms < 100)
+    }
+
     @Test fun saidSeveralTimes() {
         // Two sounds in a row, three times, a second apart; the music comes back for a long silence only.
         val s = Say(listOf(tone(500.0, 400), tone(700.0, 400)), 3, 1_000); assertEquals((400 + 300 + 400) * 3 + 2_000, s.ms)

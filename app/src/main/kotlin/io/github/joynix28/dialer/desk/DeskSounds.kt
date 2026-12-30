@@ -199,25 +199,34 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
         if (!direct) {
             s.music = bed(p)
             if (p.wait == DeskWait.TONE || p.wait == DeskWait.MUSIC && s.music == null) s.ringing = Bed(Tunes.ringing(Graph.sims.countryIso, RATE))
-            s.welcome = say(p, DeskSlot.WELCOME, false, language)
         }
         s.beep = say(p, DeskSlot.BEEP, direct, language)
-        suspend fun rest() {
-            if (!direct && p.holdSec > 0) s.hold = say(p, DeskSlot.HOLD, false, language)
-            if (!direct && p.message && p.keys && p.press.skip != DeskKeys.NONE) s.leave = say(p, DeskSlot.LEAVE, false, language)
-            if (start != DeskRules.Start.CLOSED) s.away = say(p, DeskSlot.AWAY, direct, language) else s.closed = say(p, DeskSlot.CLOSED, true, language)
-            if (!direct) s.busy = say(p, DeskSlot.BUSY, false, language)
-            if (p.message) { if (needed(p, DeskSlot.AGAIN)) s.again = say(p, DeskSlot.AGAIN, direct, language); s.bye = say(p, DeskSlot.BYE, direct, language) }
-        }
-        if (direct) rest() else scope.launch { runCatching { rest() }.onFailure { Logbook.bad("desk", "the rest of the sounds", it) } }
+        // In the order in which they may be needed. The caller has the music already, and nobody waits for the last of them.
+        val first = if (direct) (if (start == DeskRules.Start.CLOSED) DeskSlot.CLOSED else DeskSlot.AWAY) else DeskSlot.WELCOME
+        fill(s, p, direct, language, listOf(first) + listOf(DeskSlot.LEAVE, DeskSlot.HOLD, DeskSlot.AWAY, DeskSlot.BUSY, DeskSlot.AGAIN, DeskSlot.BYE).filter { it != first && needed(p, it) && (!direct || it == DeskSlot.AGAIN || it == DeskSlot.BYE) })
         return s
+    }
+
+    /** Puts the words in while the call goes on, one after the other. */
+    private fun fill(s: DeskScript, p: DeskPlan, direct: Boolean, language: String, slots: List<DeskSlot>) {
+        s.making += slots
+        scope.launch {
+            for (k in slots) {
+                val w = runCatching { say(p, k, direct, language) }.onFailure { Logbook.bad("desk", "the sound $k", it) }.getOrNull()
+                when (k) {
+                    DeskSlot.WELCOME -> s.welcome = w; DeskSlot.HOLD -> s.hold = w; DeskSlot.LEAVE -> s.leave = w; DeskSlot.AWAY -> s.away = w; DeskSlot.BUSY -> s.busy = w; DeskSlot.CLOSED -> s.closed = w
+                    DeskSlot.AGAIN -> s.again = w; DeskSlot.BYE -> s.bye = w; DeskSlot.MUSIC, DeskSlot.BEEP -> Unit
+                }
+                s.making -= k
+            }
+        }
     }
 
     /** For somebody put on hold: music without end, and what is said over it. */
     suspend fun waiting(p: DeskPlan, language: String): DeskScript = DeskScript(
-        DeskRules.Start.WELCOME, welcome = say(p, DeskSlot.WELCOME, false, language), music = bed(p), hold = if (p.holdSec > 0) say(p, DeskSlot.HOLD, false, language) else null,
+        DeskRules.Start.WELCOME, music = bed(p),
         holdMs = p.holdSec * 1_000, under = p.under, behind = p.behind / 100f, pauseMs = 1_000_000_000, message = false, keys = null,
-    )
+    ).also { fill(it, p, false, language, listOf(DeskSlot.WELCOME, DeskSlot.HOLD).filter { k -> needed(p, k) }) }
 
     /** Everything spoken in advance, in every language the user expects. */
     suspend fun prepare(plans: List<DeskPlan>, keep: List<DeskPlan>) {

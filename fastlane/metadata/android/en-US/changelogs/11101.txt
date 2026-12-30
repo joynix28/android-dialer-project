@@ -1,0 +1,1 @@
+- Switchboard: when the voice is not ready yet, the caller hears the music at once and the welcome as soon as it is there.

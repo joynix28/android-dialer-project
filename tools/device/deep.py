@@ -495,7 +495,7 @@ def wishes():
     step("Sonnerie"); shot("wish-ring"); reach("Rythme de la sonnerie", wait=1.5); shot("wish-beat"); tap("15 s, puis 15 s de silence", exact=True, must=False, wait=2); wants("burst=15", "by turns")
     step("Message"); shot("wish-message"); reach("Réécouter", exact=True, wait=1.5); shot("wish-key"); tap("Touche 2", exact=True, wait=2); wants("press=%2312", "a key to hear it"); shot("wish-message-2")
     settings("Standard"); reach("Voix du téléphone", exact=True, wait=5); shot("wish-voice"); sh("input swipe 540 1750 540 760 800"); time.sleep(1); shot("wish-voice-2"); tap("Lire", exact=True, must=False, wait=3)
-    settings("Mise en attente", must=False); time.sleep(1); shot("wish-hold"); print("  ready:", until("sounds ready", 60))
+    settings("Standard"); reach("Mise en attente", exact=True, wait=2); shot("wish-hold"); print("  ready:", until("sounds ready", 60))
 
     # It rings as usual first; then by turns, and somebody would rather leave a message, hears it, and begins again.
     write(desk_plans="id=1&business=DRS+Info&after=6&pause=2000&ring=60&burst=4&rest=4&hold=5&press=%23130"); settle(); back(2)

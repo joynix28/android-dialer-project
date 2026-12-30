@@ -1,0 +1,1 @@
+- Standard : si la voix n'est pas encore prête, l'appelant entend la musique tout de suite et l'accueil dès qu'il est prêt.

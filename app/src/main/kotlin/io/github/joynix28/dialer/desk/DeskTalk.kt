@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.desk
 
+import java.util.concurrent.ConcurrentHashMap
+
 /** What the keys of the caller do. [NONE]: nothing does it. */
 data class DeskKeys(val end: Char = '#', val again: Char = '1', val hear: Char = NONE, val skip: Char = NONE) {
     companion object { const val NONE = ' '; const val ALL = "#*0123456789" }
@@ -30,7 +32,10 @@ internal class DeskScript(
     val quietMs: Int = 6_000,
     /** Null: keys are sounds like any other. */
     val keys: DeskKeys? = DeskKeys(),
-)
+) {
+    /** Still being spoken: null does not mean silence there yet. */
+    val making: MutableSet<DeskSlot> = ConcurrentHashMap.newKeySet()
+}
 
 /**
  * What happens to somebody the switchboard has answered, twenty milliseconds at a time: they are greeted, the phone
@@ -71,6 +76,8 @@ internal class DeskTalk(private val s: DeskScript, private val note: (String) ->
     private var idle = 0
     /** They did not want to wait. */
     private var chose = false
+    /** The words of this state were not ready when it began. */
+    private var late = false
 
     /** Of the message being left, for the screen. */
     val spokenMs: Int get() = if (state == State.MESSAGE) take.ms else kept?.ms ?: 0
@@ -93,6 +100,13 @@ internal class DeskTalk(private val s: DeskScript, private val note: (String) ->
 
     private fun move(told: MutableList<Event>) {
         val ms = ticks * MS
+        if (late) {
+            // Said as soon as they are there. For ever would be too long: on without them.
+            val w = words(state)
+            if (w == null && making(state) && ms < LATE_MS) return
+            late = false
+            if (w != null) mix.say(w, 300)
+        }
         when (state) {
             State.WELCOME -> if (!mix.talking) enter(State.PAUSE, told)
             State.PAUSE -> { patience(s.pauseMs - ms + s.ringMs); if (ms >= s.pauseMs) enter(State.RINGING, told) }
@@ -124,12 +138,23 @@ internal class DeskTalk(private val s: DeskScript, private val note: (String) ->
         if (at == s.burstMs) told += Event.REST else if (at == 0) told += Event.MORE
     }
 
+    private fun slot(st: State): DeskSlot? = when (st) {
+        State.WELCOME -> DeskSlot.WELCOME; State.AWAY -> if (chose) DeskSlot.LEAVE else DeskSlot.AWAY; State.BUSY -> DeskSlot.BUSY; State.CLOSED -> DeskSlot.CLOSED; State.BEEP -> DeskSlot.BEEP; State.AGAIN -> DeskSlot.AGAIN; State.BYE -> DeskSlot.BYE
+        else -> null
+    }
+    private fun making(st: State): Boolean = slot(st)?.let { it in s.making } == true
+    private fun words(st: State): Say? = when (slot(st)) {
+        DeskSlot.WELCOME -> s.welcome; DeskSlot.LEAVE -> s.leave; DeskSlot.AWAY -> s.away; DeskSlot.BUSY -> s.busy; DeskSlot.CLOSED -> s.closed; DeskSlot.BEEP -> s.beep; DeskSlot.AGAIN -> s.again; DeskSlot.BYE -> s.bye
+        else -> null
+    }
+
     private fun enter(to: State, told: MutableList<Event>) {
         if (state == State.RINGING) told += Event.QUIET
         state = to
         ticks = 0
         after = 0
         told += Event.MOVED
+        late = words(to) == null && making(to)
         when (to) {
             State.WELCOME -> {
                 val bed = s.under || s.welcome == null
@@ -139,7 +164,7 @@ internal class DeskTalk(private val s: DeskScript, private val note: (String) ->
             }
             State.PAUSE -> { idle = 0; if (s.music != null) mix.music(s.music, 500) }
             State.RINGING -> { if (s.silentRing) mix.hushMusic(300) else if (s.ringing != null) mix.music(s.ringing, 60); told += Event.RING }
-            State.AWAY, State.BUSY, State.CLOSED -> { val was = mix.sounding; mix.hushMusic(500); mix.say(if (chose) s.leave else when (to) { State.AWAY -> s.away; State.BUSY -> s.busy; else -> s.closed }, if (was) 700 else 350) }
+            State.AWAY, State.BUSY, State.CLOSED -> { val was = mix.sounding; mix.hushMusic(500); mix.say(words(to), if (was) 700 else 350) }
             State.BEEP -> { mix.hushMusic(200); mix.say(s.beep, 250) }
             State.MESSAGE -> { take = Take(); skip = SKIP_MS / MS }
             State.AGAIN -> mix.say(s.again, 300)
@@ -297,6 +322,8 @@ internal class DeskTalk(private val s: DeskScript, private val note: (String) ->
         /** Nobody speaks at all: so much more. */
         const val NOBODY_MS = 3_000
         const val TWICE_MS = 1_200
+        /** Words that are not ready yet are waited for, with the music on. */
+        const val LATE_MS = 9_000
         /** To press a key. */
         const val CHOICE_MS = 7_000
     }
