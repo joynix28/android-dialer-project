@@ -203,7 +203,8 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         launch(Dispatchers.IO) {
             val stand = standIn()
             b.listen { f -> said.hear(if (stand != null && (said.state == DeskTalk.State.MESSAGE || said.state == DeskTalk.State.AGAIN)) stand() ?: f else f) }
-            if (isActive && turn == my && said.state.open) { Journal.add("desk", "the line was lost, ${b.info()}", true); delay(700); if (turn == my) fail(id, my, plan, Trouble.LINE) }
+            // Most of the time the caller has hung up, and the app is about to hear of it.
+            if (isActive && turn == my && said.state.open) { delay(900); if (turn == my) { Journal.add("desk", "the line was lost, ${b.info()}", true); fail(id, my, plan, Trouble.LINE) } }
         }
         // A little ahead of the caller's ear: a busy phone may then be late without a hole in the music.
         var sent = now()
@@ -309,7 +310,10 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         val id = callId ?: return
         val t = talk
         Logbook.add("desk", "refused during ${_ui.value.state}")
-        if (t == null) CallManager.hangUp(id) else t.refuse()
+        if (t == null) { CallManager.hangUp(id); return }
+        t.refuse()
+        // Quiet now: the thread that tells it stands in line behind what is being drawn.
+        CallManager.hold(id, CallPhase.DESK)
     }
 
     /** Another call is answered: this one ends, and what was said so far is kept. */

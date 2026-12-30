@@ -87,6 +87,8 @@ object CallManager {
 
     fun detach(s: InCallService) {
         if (service !== s) return
+        // A busy phone hears that it is let go before it hears that the call is over.
+        tracked.keys.filter { phaseOf(it) == CallPhase.ENDED }.forEach(::remove)
         Logbook.add("call", "Android let go of the call service, ${tracked.size} left")
         service = null
         tracked.keys.forEach { runCatching { it.unregisterCallback(callback) } }

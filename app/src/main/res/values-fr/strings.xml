@@ -1828,7 +1828,7 @@
     <string name="widget_favourites_text">Un geste pour appeler un favori</string>
     <string name="widget_recents_text">Derniers appels et clavier</string>
     <string name="widgets">Widgets</string>
-    <string name="widgets_text">Quinze, pour l\'écran d\'accueil</string>
+    <string name="widgets_text">Dix-huit, pour l\'écran d\'accueil</string>
     <string name="wifi_calling">Appels Wi-Fi</string>
     <string name="wifi_calling_shizuku">Réglé ici grâce à Shizuku</string>
     <string name="wifi_calling_text">Appels par la box quand le réseau mobile est faible</string>

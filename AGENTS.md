@@ -35,7 +35,7 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
   through `Settings.deadNow`, never through `deadMode` alone.
 - After an emergency call (`core/Rescue`, `Settings.helpAwaited`) nothing answers in the user's place and no filter refuses for an hour, except the numbers they blocked themselves. Whatever is added that answers or refuses calls looks at it first.
 - A widget is one class in `widget/Widgets.kt`, one `res/xml/widget_*.xml`, one receiver and one line of `WidgetKind`.
-  Its colours come from `widget/Skin.kt`, not from its layout.
+  Its colours come from `widget/Skin.kt`, not from its layout. Their number is written in `widgets_text` and in both READMEs.
 - Icons are written by `tools/icons/phosphor.py`: add a line there, do not draw them by hand.
 - The launcher icons and their manifest entries are written by `tools/icons/launcher.py`, the symbols of the icon studio by `tools/icons/symbols.py`. Android takes no fabricated overlay from the shell, so a picture of the user goes on the home screen as a pinned shortcut, see `OwnIcon`.
 - Every connection goes through `system/Net.kt` (`Net.use`, `Net.open`, `Net.check` before a WebSocket); `NetTest` fails otherwise. What the user starts asks `Net.missing()` first, what runs by itself looks at `Net.closed`. `[net]` in a commit message counts the packets on the emulator.

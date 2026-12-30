@@ -103,6 +103,7 @@ class Ringer(private val ctx: Context) {
      * ringing call to Android, silent mode and Do Not Disturb are looked at here too. Not on the main thread.
      */
     fun startOver(call: UiCall) {
+        val asked = SystemClock.elapsedRealtime()
         val my = synchronized(this) { ++turn }
         val s = Graph.settings
         val mode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
@@ -126,8 +127,9 @@ class Ringer(private val ctx: Context) {
             startedAt = t0
             runCatching { val v = if (s.ringRise.value) 0.08f else 1f; p.setVolume(v, v); p.start() }.onFailure { Logbook.bad("ring", "ringtone refused", it) }
         }
+        val late = SystemClock.elapsedRealtime() - asked
         if (s.ringRise.value) main.post(rise)
-        main.postDelayed({ if (player === p) Logbook.add("ring", "the ringtone comes out of ${runCatching { p.routedDevice?.type }.getOrNull()}, ${if (runCatching { p.isPlaying }.getOrDefault(false)) "playing" else "not playing"}") }, 1_200)
+        main.postDelayed({ if (player === p) Logbook.add("ring", "the ringtone comes out of ${runCatching { p.routedDevice?.type }.getOrNull()}, ${if (runCatching { p.isPlaying }.getOrDefault(false)) "playing" else "not playing"}, begun after $late ms${if (early != null) ", opened ahead" else ""}") }, 1_200)
     }
 
     private fun open(uri: Uri): MediaPlayer? {

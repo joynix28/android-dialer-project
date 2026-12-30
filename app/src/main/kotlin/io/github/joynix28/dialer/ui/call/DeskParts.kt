@@ -122,10 +122,11 @@ private fun Steps(state: DeskUi.State?, direct: Boolean, modifier: Modifier = Mo
 @Composable
 private fun Now(ui: DeskUi, level: () -> Float, spokenMs: () -> Int) {
     val ctx = LocalContext.current
-    var s by remember { mutableLongStateOf(0L) }
     var loud by remember { mutableFloatStateOf(0f) }
     val message = ui.state == DeskUi.State.MESSAGE
-    WhileSeen(ui.since, ui.state) { while (true) { s = if (message) spokenMs() / 1000L else (SystemClock.elapsedRealtime() - ui.since) / 1000; delay(250) } }
+    fun long() = if (message) spokenMs() / 1000L else (SystemClock.elapsedRealtime() - ui.since) / 1000
+    var s by remember(ui.since, ui.state) { mutableLongStateOf(long()) }
+    WhileSeen(ui.since, ui.state) { while (true) { s = long(); delay(250) } }
     if (message) WhileSeen { while (true) { loud = level(); delay(60) } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(Labels.desk(ctx, ui), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -167,8 +168,10 @@ fun DeskControls(ui: DeskUi, call: UiCall) = Row(Modifier.fillMaxWidth(), horizo
 fun GreetedNote(call: UiCall) {
     val ui by Graph.desk.ui.collectAsStateWithLifecycle()
     if (!call.greeted || ui.callId != call.id) return
-    var s by remember { mutableLongStateOf(0L) }
-    WhileSeen(call.connectedAt) { while (true) { s = if (call.connectedAt > 0) (System.currentTimeMillis() - call.connectedAt) / 1000 else 0; delay(500) } }
+    fun long() = if (call.connectedAt > 0) (System.currentTimeMillis() - call.connectedAt) / 1000 else 0L
+    // Right from the first picture: the caller has been there for a while.
+    var s by remember(call.connectedAt) { mutableLongStateOf(long()) }
+    WhileSeen(call.connectedAt) { while (true) { s = long(); delay(500) } }
     Row(Modifier.padding(top = 12.dp).callGlass(18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AppIcon(R.drawable.ic_desk, tint = Color.White, modifier = Modifier.size(20.dp))
         Text(if (ui.mute) stringResource(R.string.desk_mute) else stringResource(if (ui.plan?.message == false) R.string.desk_greeted_short else R.string.desk_greeted, Labels.clock(s)), style = MaterialTheme.typography.bodyMedium)

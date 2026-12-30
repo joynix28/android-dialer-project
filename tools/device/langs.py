@@ -102,15 +102,16 @@ def desk(lang):
         put = dict(assistant_alone=sh("getprop ro.build.fingerprint").strip(), assistant_path="110", desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info&ring=20\nid=2&on=false")
         t = t.replace("</map>", "".join(f'    <string name="{k}">{escape(v)}</string>\n' for k, v in put.items()) + "</map>")
         open("settings.xml", "w", encoding="utf-8").write(t); adb("push", "settings.xml", "/data/local/tmp/settings.xml"); sh(f"cat /data/local/tmp/settings.xml > {f}")
-    page = lambda: (sh(f"am start -n {run.MAIN} -a io.github.joynix28.dialer.OPEN --es target desk"), time.sleep(3))
+    # Left first: a page that is still open stays where it was scrolled to.
+    page = lambda: (launch(), back(2), launch(), sh(f"am start -n {run.MAIN} -a io.github.joynix28.dialer.OPEN --es target desk"), time.sleep(3))
     sh(f"am force-stop {PKG}; cmd locale set-app-locales {PKG} --user 0 --locales {lang}"); time.sleep(1); launch(); time.sleep(3)
     page(); look(lang, "desk"); shot(f"{lang}-desk"); down(lang, "desk", "desk", 3)
-    launch(); page()
+    page()
     if touch(lang, "desk_try", look(lang, "desk")):
         # Seen, not read: a screen that moves all the time is never still enough for that.
         time.sleep(9); shot(f"{lang}-desk-try"); back(); time.sleep(1)
     title = clean(ALL[lang]["desk_plan_n"].replace("%1$d", "1"))
-    launch(); page(); own = [(x, y) for t, x, y in look(lang, "desk") if t == title and y < 2050]
+    page(); own = [(x, y) for t, x, y in look(lang, "desk") if t == title and y < 2050]
     if not own:
         sh("input swipe 540 1750 540 1150 700"); time.sleep(1); own = [(x, y) for t, x, y in look(lang, "desk") if t == title]
     if not own:

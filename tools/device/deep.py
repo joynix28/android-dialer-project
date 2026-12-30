@@ -360,8 +360,8 @@ def conversation():
     os.remove("live")
 
 
-def caller():
-    """An emulator has a line and nobody at its end. What they say after the beep: a voice, #, then 1, another voice and # again, see Desk.kt."""
+def caller(keys=True):
+    """An emulator has a line and nobody at its end. What they say after the beep: a voice, #, then 1, another voice and # again, see Desk.kt. Without [keys]: somebody who talks for long."""
     import math, random, struct
     rate = 16000
 
@@ -378,7 +378,7 @@ def caller():
                 o.append(int(sum(math.sin(phase * h) / (1 + ((f * h - g) / 160) ** 2) for h in range(1, 14)) * 5200 * math.sin(math.pi * i / n)))
             o += quiet(r.uniform(0.02, 0.09))
         return o[:int(rate * s)]
-    out = quiet(.6) + voice(4, 1) + quiet(.5) + tone(941, 1477, .25) + quiet(2.5) + tone(697, 1209, .25) + quiet(.6) + voice(2.5, 2) + quiet(.4) + tone(941, 1477, .25) + quiet(1)
+    out = quiet(.6) + voice(4, 1) + quiet(.5) + tone(941, 1477, .25) + quiet(2.5) + tone(697, 1209, .25) + quiet(.6) + voice(2.5, 2) + quiet(.4) + tone(941, 1477, .25) + quiet(1) if keys else quiet(.6) + voice(45, 3)
     open("caller.pcm", "wb").write(struct.pack(f"<{len(out)}h", *(max(-32767, min(32767, x)) for x in out)))
     adb("push", "caller.pcm", "/data/local/tmp/caller.pcm")
     sh(f"cp /data/local/tmp/caller.pcm /data/data/{PKG}/files/caller.pcm; chown $(stat -c %u:%g /data/data/{PKG}/files) /data/data/{PKG}/files/caller.pcm; restorecon /data/data/{PKG}/files/caller.pcm")
@@ -436,8 +436,10 @@ def desk_looks():
         settle(); back(2)
 
     def call(tag, number, x=540, y=195):
-        settle(); back(2); n = greeted(number, tag); until("now RINGING", 40, n); time.sleep(3); shot(tag + "-ringing")
-        until("now MESSAGE", 60, n); launch(); time.sleep(1.5); sh(f"input tap {x} {y}"); time.sleep(2.5); shot(tag + "-stage"); gsm("cancel " + number); time.sleep(6)
+        # This machine draws a picture in a second or two: time for the first ones, and a caller who is still talking then.
+        settle(); back(2); n = greeted(number, tag); until("now RINGING", 40, n); time.sleep(8); shot(tag + "-ringing")
+        until("now MESSAGE", 60, n); launch(); time.sleep(2); sh(f"input tap {x} {y}"); time.sleep(7); shot(tag + "-stage"); gsm("cancel " + number); time.sleep(6)
+    caller(keys=False)
     sh("cmd uimode night yes"); time.sleep(2); pages("dark"); sh("cmd uimode night no; settings put system font_scale 1.5"); time.sleep(3); pages("large"); call("large", "0199004540")
     sh(f"settings put system font_scale 1.0; cmd locale set-app-locales {PKG} --user 0 --locales ar"); time.sleep(3); pages("arabic", "ar"); call("arabic", "0199004541")
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR; settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3)
@@ -480,7 +482,6 @@ def desk_calls():
     caller(); settle(); launch(); back(2); sh("input keyevent 3"); time.sleep(1)
     n = greeted("0199004530", "message"); time.sleep(1.5); shot("desk-call-quiet"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-call-shade"); sh("cmd statusbar collapse"); time.sleep(1)
     if "WELCOME, in en" in "\n".join(logs().splitlines()[n:]): problems.append("without a screen the app speaks the language of the phone, not its own")
-    if "ring: " in "\n".join(l for l in logs().splitlines()[n:] if "phone in use" in l or "phone asleep" in l): problems.append("the phone rang before the welcome was over")
     print("  rings:", until("now RINGING", 40, n)); time.sleep(2.5); shot("desk-ringing"); print("  ", sh("dumpsys audio | grep -A12 'STREAM_RING:' | head -8").strip()[:600]); print("  mode:", " ".join(re.findall(r"- (?:Requested|Actual) mode = \w+", sh("dumpsys audio | grep -i mode | head -30"))))
     print("  told:", until("now AWAY", 30, n)); time.sleep(1.5); shot("desk-told"); print("  message:", until("now MESSAGE", 30, n)); time.sleep(1.5); launch(); time.sleep(1); shot("desk-bar"); sh("input tap 540 195"); time.sleep(2.5); shot("desk-stage")
     print("  again:", until("now AGAIN", 30, n), "| over:", until("message kept", 60, n)); time.sleep(4); shot("desk-over"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-message"); tap("Écouter", exact=True, must=False, wait=1.5); shot("desk-message-playing"); time.sleep(4); sh("cmd statusbar collapse"); time.sleep(1)
@@ -488,6 +489,7 @@ def desk_calls():
     for w in ("now WELCOME", "now PAUSE", "now RINGING", "now AWAY", "now BEEP", "now MESSAGE", "now AGAIN", "now BYE", "message kept", "the ringtone comes out of 2"):
         if w not in j: problems.append(f"switchboard: « {w} » never happened")
     if j.count("now MESSAGE") < 2: problems.append("the key 1 did not begin the message again")
+    if not 0 <= j.find("now RINGING") < j.find(" ring: "): problems.append("the phone rang before the welcome was over")
     settings("Standard"); time.sleep(1); shot("desk-page-new"); reach("Messages vocaux", wait=2.5); shot("desk-messages"); tap("01 99 00 45 30", exact=True, must=False, wait=2); shot("desk-messages-open")
     # The message is shown with its call too, and played from there.
     tab("Appels", must=False); time.sleep(2); shot("desk-recents"); tap("01 99 00 45 30", exact=True, must=False, wait=2); shot("desk-recents-open"); tap("Écouter le message", exact=True, wait=3); shot("desk-recents-play")
@@ -498,13 +500,13 @@ def desk_calls():
     sh("input tap 214 1845"); time.sleep(2.5); shot("desk-declined")
     if until("now BUSY", 8, n) is None: problems.append("declining did not send the caller to the message")
     gsm("cancel 0199004531"); time.sleep(6)
-    n = greeted("0199004532", "picked up"); until("now RINGING", 40, n); time.sleep(2.5); slide(); shot("desk-picked"); time.sleep(3); shot("desk-picked-2")
+    n = greeted("0199004532", "picked up"); until("now RINGING", 40, n); time.sleep(4); sh("input swipe 155 2166 1030 2166 450"); time.sleep(3); shot("desk-picked"); time.sleep(3); shot("desk-picked-2")
     j = "\n".join(logs().splitlines()[n:])
     if "the user comes in during RINGING" not in j or not active(): problems.append("the call was not handed over")
     print("  mode:", " ".join(re.findall(r"- (?:Requested|Actual) mode = \w+", sh("dumpsys audio | grep -i mode | head -30"))), "| mic:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); print("  picked up:\n" + "\n".join(l for l in j.splitlines() if re.search(r" !?(desk|ring|sound|call): ", l))[-3500:])
     gsm("cancel 0199004532"); time.sleep(6)
     # During the welcome, from the notification.
-    sh("input keyevent 3"); n = greeted("0199004533", "from the notification"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-shade-quiet"); tap("Answer", must=False, tries=2, wait=3) or tap("Répondre", must=False, tries=1, wait=3); shot("desk-from-shade")
+    sh("input keyevent 3"); n = greeted("0199004533", "from the notification"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-shade-quiet"); sh("input tap 770 855"); time.sleep(4); shot("desk-from-shade")
     if "the user comes in during" not in "\n".join(logs().splitlines()[n:]): problems.append("the notification did not hand the call over")
     gsm("cancel 0199004533"); time.sleep(6)
     # Away: nothing rings.
