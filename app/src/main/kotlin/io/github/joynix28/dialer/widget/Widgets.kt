@@ -260,7 +260,7 @@ class ShizukuWidget : BaseWidget() {
         }
         val text = ctx.getString(st.brief) + if (w >= 125) ", " + ctx.getString(R.string.w_checked_at, now) else ""
         return single(
-            ctx, skin, w, h, if (ready) R.drawable.ic_bolt else R.drawable.ic_warning, ctx.getString(R.string.shizuku), text, true, if (ready) Skin.GREEN else Skin.RED, check(ctx),
+            ctx, skin, w, h, if (ready) R.drawable.ic_bolt else R.drawable.ic_warning, ctx.getString(if (ShizukuWatch.own) R.string.link_short else R.string.shizuku), text, true, if (ready) Skin.GREEN else Skin.RED, check(ctx),
             fix?.let { it to check(ctx) },
         )
     }
@@ -292,7 +292,7 @@ class PanelWidget : BaseWidget() {
             Cell(R.drawable.ic_busy, R.string.w_busy_short, s.busyMode.value, null, act(ctx, 702, WidgetActions.BUSY)),
             Cell(R.drawable.ic_shield, R.string.protection, s.spamEnabled.value, null, act(ctx, 705, WidgetActions.PROTECTION)),
             Cell(R.drawable.ic_record, R.string.w_record_short, RecordWidget.recording(), null, if (s.recordConsentSeen.value) act(ctx, 703, WidgetActions.RECORD) else open(ctx, 704, MainActivity.TARGET_RECORDING_SET)),
-            Cell(R.drawable.ic_bolt, R.string.shizuku, true, if (shizuku) Skin.GREEN else Skin.RED, check(ctx)),
+            Cell(R.drawable.ic_bolt, if (ShizukuWatch.own) R.string.link_short else R.string.shizuku, true, if (shizuku) Skin.GREEN else Skin.RED, check(ctx)),
             Cell(R.drawable.ic_dialpad, R.string.keypad, false, null, open(ctx, 601, MainActivity.TARGET_KEYPAD)),
             Cell(R.drawable.ic_tab_contacts, R.string.tab_contacts, false, null, open(ctx, 711, MainActivity.TARGET_CONTACTS)),
             Cell(R.drawable.ic_notes, R.string.w_listen, false, null, open(ctx, 712, MainActivity.TARGET_RECORDINGS)),

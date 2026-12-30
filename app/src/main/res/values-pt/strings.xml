@@ -1057,6 +1057,7 @@
     <string name="link_own_offer">Esta app consegue sozinha: dois minutos, nada para instalar</string>
     <string name="link_own_text">Esta app toma o lugar dele, com as mesmas funções</string>
     <string name="link_shizuku_text">Só o Shizuku, mesmo parado</string>
+    <string name="link_short">Conexão</string>
     <string name="link_short">Shizuku, ou a app sozinha</string>
     <string name="link_title">Ligação avançada</string>
     <string name="link_which">Quem faz a ligação</string>

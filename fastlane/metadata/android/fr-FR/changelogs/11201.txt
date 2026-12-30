@@ -1,0 +1,5 @@
+• Liaison sans Shizuku : elle réessaie seule jusqu'à ce que ça marche ; le widget et le réglage rapide la suivent
+• Réglages plus légers en affichage équilibré ou épuré
+• Cartes du haut des pages plus lisibles
+• Bibliothèques à jour : Kotlin 2.5, Compose de décembre 2026
+• Espagnol, allemand, italien : un seul ton partout

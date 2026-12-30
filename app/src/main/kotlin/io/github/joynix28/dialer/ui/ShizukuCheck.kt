@@ -26,11 +26,15 @@ class ShizukuCheckActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
-            val state = ShizukuWatch.state(this@ShizukuCheckActivity, 1_500)
             val ctx = applicationContext
+            var state = ShizukuWatch.state(ctx, 1_500)
+            if (state != ShizukuWatch.State.READY && ShizukuWatch.own) {
+                toast(R.string.own_starting)
+                if (ShizukuWatch.wake(ctx)) state = ShizukuWatch.State.READY else if (state == ShizukuWatch.State.STOPPED) state = ShizukuWatch.State.OWN_OFF
+            }
             Graph.scope.launch { runCatching { ShizukuWatch.check(ctx) }; Widgets.refresh(ctx); Tiles.refresh(ctx) }
             when (state) {
-                ShizukuWatch.State.READY -> toast(R.string.shizuku_works)
+                ShizukuWatch.State.READY -> toast(if (ShizukuWatch.own) R.string.own_works else R.string.shizuku_works)
                 ShizukuWatch.State.OWN_OFF -> startActivity(MainActivity.intent(this@ShizukuCheckActivity, MainActivity.TARGET_LINK))
                 ShizukuWatch.State.NOT_ALLOWED -> startActivity(MainActivity.intent(this@ShizukuCheckActivity, MainActivity.TARGET_SHIZUKU))
                 else -> {

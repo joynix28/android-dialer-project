@@ -25,8 +25,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // 1.9.0 is 10900: written here, not given by the CI, so that anybody building this version gets the same.
-        versionCode = 11200
-        versionName = "1.12.0"
+        versionCode = 11201
+        versionName = "1.12.1"
         // An older one out of the same code, for the test of the updates.
         (findProperty("trialVersion") as String?)?.let { versionName = it; versionCode = 10000 }
     }

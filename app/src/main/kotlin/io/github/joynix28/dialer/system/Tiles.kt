@@ -79,7 +79,11 @@ class ShizukuTile : TileService() {
         s.launch {
             val state = ShizukuWatch.state(this@ShizukuTile, 2_000)
             show(state)
-            if (state != ShizukuWatch.State.READY) ShizukuWatch.openIntent(this@ShizukuTile)?.let { open(it) }
+            if (state == ShizukuWatch.State.READY) return@launch
+            if (ShizukuWatch.own) {
+                // Tapped again and again while it starts: the attempt under way answers all of them.
+                if (ShizukuWatch.wake(applicationContext)) show(ShizukuWatch.State.READY) else open(io.github.joynix28.dialer.ui.MainActivity.intent(this@ShizukuTile, io.github.joynix28.dialer.ui.MainActivity.TARGET_LINK))
+            } else ShizukuWatch.openIntent(this@ShizukuTile)?.let { open(it) }
         }
     }
 
@@ -94,7 +98,7 @@ class ShizukuTile : TileService() {
     private fun show(state: ShizukuWatch.State) {
         val t = qsTile ?: return
         t.state = if (state == ShizukuWatch.State.READY) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        t.label = getString(R.string.shizuku)
+        t.label = getString(if (ShizukuWatch.own) R.string.link_short else R.string.shizuku)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) t.subtitle = getString(state.brief)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t.stateDescription = getString(state.text)
         t.updateTile()

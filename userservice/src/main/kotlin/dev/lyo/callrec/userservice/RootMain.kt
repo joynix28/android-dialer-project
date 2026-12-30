@@ -37,12 +37,12 @@ object RootMain {
         // First of all: when the bell cannot be hung another one of us is there already.
         val bell = if (stay) Doorbell(app, args[3].toInt(), args[4]) { hand(app, service, it) } else null
         try { hand(app, service, args.getOrNull(1)) } catch (t: Throwable) {
-            System.err.println("not handed over: ${t.cause ?: t}")
+            System.err.println("not $HANDED: ${t.cause ?: t}")
             Log.e("Callrec", "root link", t)
             // One that stays can be asked again.
             if (!stay) exitProcess(3)
         }
-        println("handed over as ${Process.myUid()}")
+        println("$HANDED as ${Process.myUid()}")
         if (bell != null) { bell.start(); Looper.loop(); return }
         Thread({
             runCatching { while (System.`in`.read() >= 0) Unit }
@@ -80,6 +80,8 @@ object RootMain {
     /** In the answer of the app: dies with its process. */
     const val LIFE = "life"
     const val STAY = "stay"
+    /** Its first words, when all is well; after a "not" when it is not. */
+    const val HANDED = "handed over"
 
     /**
      * What starts one that stays: away from the shell that gave the command and, where the phone allows it, out of the
@@ -87,9 +89,12 @@ object RootMain {
      */
     fun command(app: String, ticket: String, port: Int, word: String): String {
         require(listOf(app, ticket, word).all { plain.matches(it) })
-        return "for g in /acct /dev/cg2_bpf /sys/fs/cgroup; do echo \$\$ > \$g/cgroup.procs; done 2>/dev/null; " +
+        // The shell that starts it waits for its first words: gone too soon, it would take it along on some phones, and nobody would know why.
+        val log = "/data/local/tmp/$app.link.log"
+        return "rm -f $log; for g in /acct /dev/cg2_bpf /sys/fs/cgroup; do echo \$\$ > \$g/cgroup.procs; done 2>/dev/null; " +
             "export CLASSPATH=\$(pm path $app | head -n 1 | cut -d: -f2); " +
-            "setsid nohup app_process /system/bin --nice-name=$app:link ${RootMain::class.java.name} $app $ticket $STAY $port $word </dev/null >/dev/null 2>&1 &"
+            "setsid nohup app_process /system/bin --nice-name=$app:link ${RootMain::class.java.name} $app $ticket $STAY $port $word </dev/null >$log 2>&1 & " +
+            "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 0.4; grep -q '$HANDED' $log 2>/dev/null && break; done; sleep 0.1; tail -c 600 $log"
     }
 
     private val plain = Regex("[A-Za-z0-9._-]+")

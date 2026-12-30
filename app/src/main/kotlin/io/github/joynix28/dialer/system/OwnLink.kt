@@ -28,14 +28,14 @@ import java.net.Socket
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
@@ -71,47 +71,51 @@ object OwnLink {
 
     private fun shizukuHelps() = runCatching { Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
 
-    private val lock = Mutex()
     @Volatile private var failedAt = 0L
 
     private fun say(s: String) = io.github.joynix28.dialer.core.Console.add("link", s)
 
     private fun taken(s: IRecorderService) {
         val b = s.asBinder()
-        runCatching { b.linkToDeath({ if (_service.value?.asBinder() === b) { say("our own process ended"); _service.value = null; Graph.recorder.shizuku.recompute(); soon(Graph.app) } }, 0) }
+        runCatching { b.linkToDeath({ if (_service.value?.asBinder() === b) { say("our own process ended"); _service.value = null; Graph.recorder.shizuku.recompute(); shown(); soon(Graph.app) } }, 0) }
         _service.value = s
         failedAt = 0
         _status.value = Status()
         Graph.recorder.shizuku.recompute()
+        shown()
     }
+
+    /** The widget, the tile and the reminder say whether the link is there: ours counts as much as Shizuku's. */
+    private fun shown() { Graph.scope.launch { runCatching { if (_service.value != null) ShizukuWatch.hide(Graph.app); Widgets.refresh(Graph.app); Tiles.refresh(Graph.app) } } }
+
+    private var trying: Deferred<Boolean>? = null
 
     /**
      * There, or brought there. Asked every other second by the screens: after a failure it waits a minute, unless
-     * [again] says that the user is looking. Off the main thread by itself.
+     * [again] says that the user is looking. Whoever asks meanwhile gets the answer of the attempt under way, and
+     * leaving a page does not stop it: started twice, or cut half-way, the two would be in each other's way.
      */
-    suspend fun open(ctx: Context, again: Boolean = false): Boolean {
-        if (_service.value != null) return true
-        if (!wanted || !again && failedAt != 0L && System.currentTimeMillis() - failedAt < 60_000) return false
-        return lock.withLock {
-            if (_service.value != null) return@withLock true
+    suspend fun open(ctx: Context, again: Boolean = false): Boolean = _service.value != null || attempt(ctx.applicationContext, again)?.await() == true
+
+    private fun attempt(ctx: Context, again: Boolean): Deferred<Boolean>? {
+        synchronized(this) {
+            trying?.takeIf { it.isActive }?.let { return it }
+            if (!wanted || !again && failedAt != 0L && System.currentTimeMillis() - failedAt < 60_000) return null
             _status.value = Status(busy = true)
-            withContext(Dispatchers.IO) {
+            return Graph.scope.async(Dispatchers.IO) {
                 val why = runCatching { bring(ctx) }.getOrElse { say("${it.javaClass.simpleName} ${it.message}"); Status(why = Trouble.NO_ANSWER, detail = it.message.orEmpty()) }
                 if (why == null) { Graph.settings.shizukuUsed.value = true; true }
                 else { failedAt = System.currentTimeMillis(); _status.value = why; say("not there: ${why.why} ${why.detail}"); false }
-            }
+            }.also { trying = it }
         }
     }
-
-    private var trying: Job? = null
 
     /** For those who cannot wait for a Wi-Fi: is it there within [ms]? What was begun goes on behind them. */
     suspend fun within(ctx: Context, ms: Long): Boolean {
         if (_service.value != null) return true
         if (!leads) return false
-        val j = synchronized(this) { trying?.takeIf { it.isActive } ?: Graph.scope.launch { open(ctx) }.also { trying = it } }
-        withTimeoutOrNull(ms.coerceAtLeast(400)) { j.join() }
-        return _service.value != null
+        val j = attempt(ctx.applicationContext, false) ?: return false
+        return withTimeoutOrNull(ms.coerceAtLeast(400)) { j.await() } == true
     }
 
     /** @return null when it is there. */
@@ -127,11 +131,28 @@ object OwnLink {
         val had = switch(ctx)
         try {
             val adb = AdbManager.getInstance(ctx)
-            connect(ctx, adb)?.let { return it }
-            // A second try from a copy would bring nothing: what the shell may read of an app, it may run.
-            val there = await { ticket -> adb.shell(RootMain.command(ctx.packageName, ticket, PORT, memory.word)).onFailure { say("command refused: ${it.message}") }.isSuccess }
+            // The first command after a pairing may be lost, on some phones the first ones: asked again on the same connection, then on a new one.
+            var there = false
+            var last: Status? = null
+            for (n in 1..TRIES) {
+                last = connect(ctx, adb)
+                if (last?.why == Trouble.DEBUGGING || last?.why == Trouble.WIFI) return last
+                // The phone may need a moment to know the key it has just been given.
+                if (last?.why == Trouble.PAIR_AGAIN && n > 2) return last
+                var refused = last != null
+                there = last == null && await(7_000) { ticket ->
+                    val said = adb.shell(RootMain.command(ctx.packageName, ticket, PORT, memory.word))
+                    said.fold({ if (RootMain.HANDED !in it) say("try $n: ${it.trim().takeLast(300).ifEmpty { "nothing said" }}") }, { refused = true; say("try $n, command refused: ${it.message}") })
+                    said.isSuccess
+                }
+                // One of the earlier ones came late: it is there, and waits at its bell.
+                there = there || await(3_000) { ask("service", it)?.startsWith("yes") == true }
+                if (there) break
+                if (n % 2 == 0 || refused) runCatching { adb.disconnect() }
+                delay(400L * n)
+            }
             runCatching { adb.disconnect() }
-            if (!there) return Status(why = Trouble.NO_ANSWER)
+            if (!there) return last ?: Status(why = Trouble.NO_ANSWER)
             say("started")
             // From now on it can do so by itself.
             if (!canSwitch(ctx)) say("protected settings: " + runCatching { _service.value?.setUp("secure") }.getOrElse { it.message }.orEmpty().ifEmpty { "allowed" })
@@ -241,6 +262,7 @@ object OwnLink {
     private const val JOB = 7304
     /** Only on the phone itself. Another one than the first link used, whose process may still be running. */
     private const val PORT = 49_329
+    private const val TRIES = 4
     private const val VERSION = dev.lyo.callrec.userservice.BuildConfig.VERSION_CODE_USERSERVICE
 }
 

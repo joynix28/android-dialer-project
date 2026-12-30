@@ -1057,6 +1057,7 @@
     <string name="link_own_offer">يستطيع هذا التطبيق ذلك بنفسه: دقيقتان ولا شيء لتثبيته</string>
     <string name="link_own_text">يحل هذا التطبيق محله بالوظائف نفسها</string>
     <string name="link_shizuku_text">Shizuku فقط حتى عند توقفه</string>
+    <string name="link_short">الربط</string>
     <string name="link_short">Shizuku أو التطبيق وحده</string>
     <string name="link_title">الاتصال المتقدم</string>
     <string name="link_which">من يجري الاتصال</string>

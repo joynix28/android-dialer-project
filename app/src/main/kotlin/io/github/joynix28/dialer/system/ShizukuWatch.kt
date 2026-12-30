@@ -42,6 +42,12 @@ object ShizukuWatch {
     fun openIntent(ctx: Context): Intent? = ctx.packageManager.getLaunchIntentForPackage(PACKAGE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     fun installIntent(): Intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+    /** Our own link stands in the place of Shizuku, on the widget and on the tile too. */
+    val own: Boolean get() = OwnLink.leads
+
+    /** Somebody pressed: our own link is started again now, whatever failed a moment ago. */
+    suspend fun wake(ctx: Context): Boolean = OwnLink.leads && OwnLink.open(ctx, again = true)
+
     /** The service introduces itself a moment after this app starts: [waitMs] leaves it the time. */
     suspend fun state(ctx: Context, waitMs: Long = 0): State = withContext(Dispatchers.IO) {
         // Root does the same work: the rest of the app need not know which of the two it is.
