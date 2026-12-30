@@ -21,7 +21,7 @@
 - **Clavier intelligent** : quelques chiffres suffisent à trouver un nom. Double SIM, numéros rapides, messagerie, codes de l'opérateur.
 - **En appel** : conférence, notes, rappel plus tard, réponse par message, bulle par-dessus les autres applis, volume poussé au-delà du maximum.
 - **Contacts** : Google, téléphone et SIM réunis, doublons retrouvés et fusionnés, import et export `.vcf`.
-- **18 widgets**, dont un clavier entier sur l'écran d'accueil.
+- **24 widgets**, dont un clavier entier sur l'écran d'accueil.
 
 ## Une conversation, et l'essentiel ensuite
 
@@ -97,7 +97,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 
 | Fonction | À partir de | Ce qu'il faut |
 |---|---|---|
-| Appels, contacts, antispam, mode hors ligne, 18 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
+| Appels, contacts, antispam, mode hors ligne, 24 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
 | Enregistrer par le micro (surtout votre voix) | Android 9 (API 28) | Le réglage d'accessibilité de l'appli |
 | Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral, Cloudflare ou Grok) |
 | Transcription sur le téléphone | Android 9 (API 28), 64 bits | Un modèle à télécharger une fois, de 60 à 574 Mo |

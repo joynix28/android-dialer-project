@@ -94,17 +94,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.Summaries
-import io.github.joynix28.dialer.core.AnswerStyle
 import io.github.joynix28.dialer.core.CallAvatar
+import io.github.joynix28.dialer.core.CallKeys
+import io.github.joynix28.dialer.core.CallLayout
 import io.github.joynix28.dialer.core.CallPanel
+import io.github.joynix28.dialer.core.GlassLevel
+import io.github.joynix28.dialer.core.HangUpShape
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
-import io.github.joynix28.dialer.core.RingButton
 import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.recording.RecorderUi
 import io.github.joynix28.dialer.spam.SpamAction
+import io.github.joynix28.dialer.spam.SpamVerdict
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.telecom.AudioUi
 import io.github.joynix28.dialer.telecom.CallManager
@@ -133,10 +136,10 @@ import io.github.joynix28.dialer.ui.screens.report33700
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.LocalLook
+import io.github.joynix28.dialer.ui.theme.PersonTone
 import io.github.joynix28.dialer.ui.theme.Persons
 import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
-import io.github.joynix28.dialer.ui.theme.rings
 import io.github.joynix28.dialer.ui.toast
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
@@ -157,95 +160,76 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
     val raw = last ?: return Box(Modifier.fillMaxSize().background(Color.Black))
     val call = rememberLockedView(raw)
     val alert = call.caller == null && (call.verdict?.action ?: SpamAction.ALLOW) != SpamAction.ALLOW
+    if (small) {
+        val deep = if (alert) Persons.alert.deep else rememberScene(call, false).deep
+        CompositionLocalProvider(LocalContentColor provides Color.White) { Box(Modifier.fillMaxSize().background(deep)) { PipContent(call) } }
+        return
+    }
+    Box(Modifier.fillMaxSize()) {
+        Scene(ui, call, alert, level, true, onMinimise)
+        if (call.phase == CallPhase.RINGING) {
+            val covered = rememberCovered()
+            var opened by remember(call.id) { mutableStateOf(false) }
+            if (covered && !opened) PocketLock { opened = true }
+        }
+    }
+}
+
+@Composable
+private fun rememberScene(call: UiCall, alert: Boolean): PersonTone {
     val scene by Graph.settings.callScene.flow.collectAsStateWithLifecycle()
-    val waves by Graph.settings.callWaves.flow.collectAsStateWithLifecycle()
     val look = LocalLook.current
     val who = if (call.conference) null else call.name
-    val target = remember(who, alert, scene, look) { if (alert) Persons.alert else Persons.scene(scene, who, look) }
+    return remember(who, alert, scene, look) { if (alert) Persons.alert else Persons.scene(scene, who, look) }
+}
+
+/** Everything a call shows, in the window of the call or in a small phone of the studio. @param moves the rings may turn. */
+@Composable
+private fun Scene(ui: CallsUi, call: UiCall, alert: Boolean, level: GlassLevel, moves: Boolean, onMinimise: () -> Unit) {
+    val waves by Graph.settings.callWaves.flow.collectAsStateWithLifecycle()
+    val look = LocalLook.current
+    val target = rememberScene(call, alert)
     val deep by animateColorAsState(target.deep, tween(420), label = "deep")
     val base by animateColorAsState(target.base, tween(420), label = "base")
-    CompositionLocalProvider(LocalContentColor provides Color.White) {
-        if (small) { Box(Modifier.fillMaxSize().background(deep)) { PipContent(call) }; return@CompositionLocalProvider }
-        val glass = rememberGlassState(level)
-        val photo = rememberCallPhoto(call)
-        val anchor = remember { RingsAnchor() }
-        val picture = rememberCallPicture()
-        val waiting = call.phase == CallPhase.RINGING || call.phase == CallPhase.DIALING
-        // The rings only move while somebody waits: a long call must not keep the screen busy.
-        val beat: () -> Float = if (waiting && waves && !look.calm) {
-            val wave = rememberInfiniteTransition(label = "wave")
-            val v = wave.animateFloat(0f, 1f, infiniteRepeatable(tween(2100, easing = LinearEasing)), label = "phase")
-            // Thirty steps a second: slow circles look the same, and the glass above them is drawn half as often.
-            val step = remember(v) { derivedStateOf { floor(v.value * 63f) / 63f } };
-            { step.value }
-        } else ({ 0.55f })
-        CompositionLocalProvider(LocalCallGlass provides glass) {
-            Box(Modifier.fillMaxSize()) {
-                CallBackdrop(target.copy(base = base, deep = deep), photo ?: picture.takeIf { !alert }, anchor, 52.dp, if (!waves) 0f else if (waiting) 0.24f else 0.15f, beat, Modifier.glassSource(glass))
-                // Without the keyboard: every size below would change with it, and the whole screen would jump while somebody types. What it covers makes room by itself.
-                BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))) {
-                    val wide = maxWidth > maxHeight && maxHeight < 560.dp
-                    // Sizes follow the height so that the smallest phones keep every button on screen.
-                    val tall = maxHeight >= 700.dp
-                    Content(ui, call, photo != null, anchor, wide, tall, onMinimise)
-                }
-                if (call.phase == CallPhase.RINGING) {
-                    val covered = rememberCovered()
-                    var opened by remember(call.id) { mutableStateOf(false) }
-                    if (covered && !opened) PocketLock { opened = true }
-                }
+    val glass = rememberGlassState(level)
+    val photo = rememberCallPhoto(call)
+    val anchor = remember { RingsAnchor() }
+    val picture = rememberCallPicture()
+    val waiting = call.phase == CallPhase.RINGING || call.phase == CallPhase.DIALING
+    // The rings only move while somebody waits: a long call must not keep the screen busy.
+    val beat: () -> Float = if (waiting && waves && moves && !look.calm) {
+        val wave = rememberInfiniteTransition(label = "wave")
+        val v = wave.animateFloat(0f, 1f, infiniteRepeatable(tween(2100, easing = LinearEasing)), label = "phase")
+        // Thirty steps a second: slow circles look the same, and the glass above them is drawn half as often.
+        val step = remember(v) { derivedStateOf { floor(v.value * 63f) / 63f } };
+        { step.value }
+    } else ({ 0.55f })
+    CompositionLocalProvider(LocalContentColor provides Color.White, LocalCallGlass provides glass) {
+        Box(Modifier.fillMaxSize()) {
+            CallBackdrop(target.copy(base = base, deep = deep), photo ?: picture.takeIf { !alert }, anchor, 52.dp, if (!waves) 0f else if (waiting) 0.24f else 0.15f, beat, Modifier.glassSource(glass))
+            // Without the keyboard: every size below would change with it, and the whole screen would jump while somebody types. What it covers makes room by itself.
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))) {
+                val wide = maxWidth > maxHeight && maxHeight < 560.dp
+                // Sizes follow the height so that the smallest phones keep every button on screen.
+                val tall = maxHeight >= 700.dp
+                Content(ui, call, photo != null, anchor, wide, tall, onMinimise)
             }
         }
     }
 }
 
-/** The ringing screen in small, with the choices made so far. */
+/** The real call screen with somebody invented, to be judged in the studio. Nothing on it can be touched. */
 @Composable
-fun CallPreview() {
-    val s = Graph.settings
-    val scene by s.callScene.flow.collectAsStateWithLifecycle()
-    val face by s.callAvatar.flow.collectAsStateWithLifecycle()
-    val waves by s.callWaves.flow.collectAsStateWithLifecycle()
-    val style by s.answerStyle.flow.collectAsStateWithLifecycle()
-    val left by s.answerLeft.flow.collectAsStateWithLifecycle()
-    val shown by s.ringButtons.flow.collectAsStateWithLifecycle()
-    val level by s.glass.flow.collectAsStateWithLifecycle()
-    val look = LocalLook.current
-    val name = "Léa Martin"
-    val tone = remember(scene, look) { Persons.scene(scene, name, look) }
-    val glass = rememberGlassState(level)
-    val picture = rememberCallPicture()
-    CompositionLocalProvider(LocalCallGlass provides glass, LocalContentColor provides Color.White) {
-        Box(Modifier.fillMaxSize()) {
-            // Its rings are drawn here: the backdrop's own are placed on the whole window.
-            CallBackdrop(tone, picture, null, 0.dp, 0f, { 0f }, Modifier.glassSource(glass))
-            Row(Modifier.fillMaxSize().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(R.string.call_incoming), style = MaterialTheme.typography.labelMedium)
-                    Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text("06 12 34 56 78", style = MaterialTheme.typography.bodyMedium)
-                }
-                if (face != CallAvatar.NONE) Avatar(name, null, 66.dp * face.scale, if (waves) Modifier.rings(2, 12.dp, 0.2f) else Modifier, inverse = true)
-            }
-            Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                @Composable fun dot(icon: Int, color: Color, size: Dp) = Box(Modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) { AppIcon(icon, tint = Color.White, modifier = Modifier.size(size * 0.5f)) }
-                val pale = Color.White.copy(alpha = 0.2f)
-                if (RingButton.SILENCE.name in shown) dot(R.drawable.ic_volume_off, pale, 34.dp)
-                if (RingButton.MESSAGE.name in shown) dot(R.drawable.ic_message, pale, 34.dp)
-                if (RingButton.REMIND.name in shown) dot(R.drawable.ic_schedule, pale, 34.dp)
-                if (RingButton.TEXT.name in shown && Graph.settings.textCall.value) dot(R.drawable.ic_keyboard, pale, 34.dp)
-                val green: @Composable () -> Unit = {
-                    if (style == AnswerStyle.BUTTONS) dot(R.drawable.ic_call, CallColors.answer, 44.dp)
-                    else Row(Modifier.width(112.dp).height(44.dp).callGlass(22.dp).padding(4.dp), horizontalArrangement = if (left) Arrangement.End else Arrangement.Start) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call, tint = CallColors.answer, modifier = Modifier.size(19.dp)) }
-                    }
-                }
-                if (left) green()
-                dot(R.drawable.ic_call_end, CallColors.hangUp, 44.dp)
-                if (!left) green()
-            }
-        }
+fun CallSample(ringing: Boolean, moves: Boolean) {
+    val ctx = LocalContext.current
+    val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
+    val call = remember(ringing, ctx) {
+        UiCall(
+            "picture", if (ringing) CallPhase.RINGING else CallPhase.ACTIVE, "0612345678", false, true, io.github.joynix28.dialer.data.Caller(-1, "Léa Martin", null, "Mobile", false), null, null, null,
+            if (ringing) 0 else System.currentTimeMillis() - 83_000, canHold = true, hd = true,
+        )
     }
+    CompositionLocalProvider(LocalPicture provides true) { Scene(CallsUi(listOf(call)), call, false, level, moves) {} }
 }
 
 /** What a locked phone may show of the caller, by the user's choice. Unlocked, everything. */
@@ -273,7 +257,7 @@ private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnch
     val typing = typed.active && typed.callId == call.id && stage == Stage.TALKING
     val desk by Graph.desk.ui.collectAsStateWithLifecycle()
     val greeting = stage == Stage.DESK
-    BackHandler { if (stage == Stage.ENDED) CallManager.dismissEnded() else if (stage != Stage.RINGING) onMinimise() }
+    BackHandler(!LocalPicture.current) { if (stage == Stage.ENDED) CallManager.dismissEnded() else if (stage != Stage.RINGING) onMinimise() }
     val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped || typing || greeting, anchor, tall && !typing, wide, m) }
     val bottom: @Composable (Modifier) -> Unit = { m ->
         AnimatedContent(stage, m, label = "stage", transitionSpec = { fadeIn(tween(240, 60)) togetherWith fadeOut(tween(120)) }, contentAlignment = Alignment.BottomCenter) { s ->
@@ -306,51 +290,105 @@ private enum class Stage { SIM, RINGING, DESK, TALKING, ENDED }
 
 // --- Who
 
-/** Name first, large, at the top: the only thing to read when a phone rings. The picture comes under it. */
+/** Who it is, in the arrangement the user chose. With a photo behind everything, or something else to read, the picture has no place of its own. */
 @Composable
 private fun Identity(ui: CallsUi, call: UiCall, stage: Stage, noAvatar: Boolean, anchor: RingsAnchor, tall: Boolean, wide: Boolean, modifier: Modifier) {
-    val ctx = LocalContext.current
+    val chosen by Graph.settings.callLayout.flow.collectAsStateWithLifecycle()
+    val face by Graph.settings.callAvatar.flow.collectAsStateWithLifecycle()
     val ringing = stage == Stage.RINGING
-    val name = Labels.callTitle(ctx, call)
-    val sim = rememberSim(call.simId)
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = if (wide) Arrangement.Center else Arrangement.Top) {
-        Spacer(Modifier.height(if (wide) 0.dp else if (stage == Stage.TALKING || stage == Stage.DESK) (if (tall) 52.dp else 44.dp) else if (tall) 44.dp else 20.dp))
-        if (ringing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.call_incoming), style = MaterialTheme.typography.titleSmall)
-            sim?.let { SimTag(it) }
-        }
-        Text(
-            name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            fontSize = if (name.length > 18 || !tall) 28.sp else 38.sp, lineHeight = if (name.length > 18 || !tall) 34.sp else 44.sp, modifier = Modifier.padding(top = if (ringing) 8.dp else 0.dp).semantics { heading() },
-        )
-        val number = call.number.takeIf { it.isNotBlank() && call.name != null }?.let { Labels.number(it) }
-        val country = if (call.caller == null && call.number.isNotBlank()) remember(call.number) { Labels.country(ctx, call.number) } else null
-        val line = listOfNotNull(call.caller?.label?.takeIf { it.isNotBlank() }, number, country).joinToString(", ")
-        if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-        Spacer(Modifier.height(6.dp))
-        Status(call, stage)
-        call.verdict?.takeIf { it.action != SpamAction.ALLOW && ringing }?.let { v ->
-            Row(
-                Modifier.padding(top = 14.dp).callGlass(18.dp, Color(0xFF7F1212), 0.62f).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AppIcon(R.drawable.ic_warning, tint = Color.White)
-                Text(Labels.reason(ctx, v.reason, v.detail), style = MaterialTheme.typography.titleSmall)
-            }
-        }
+    // Little room, or a conversation to read below: the name alone, as always.
+    val layout = if (wide || stage == Stage.DESK) CallLayout.NAME else chosen
+    val pictured = !noAvatar && face != CallAvatar.NONE
+
+    @Composable
+    fun picture(size: Dp) = Avatar(if (call.conference) "" else call.name.orEmpty(), call.caller?.photoUri, size, Modifier.anchor(anchor), inverse = true)
+
+    @Composable
+    fun below() {
+        call.verdict?.takeIf { it.action != SpamAction.ALLOW && ringing }?.let { Suspicion(it) }
         if (ringing) GreetedNote(call, ui.background)
         if (stage == Stage.TALKING) RecordingChip()
-        val face by Graph.settings.callAvatar.flow.collectAsStateWithLifecycle()
-        if (!noAvatar && face == CallAvatar.NONE && !wide) Spacer(Modifier.weight(1f))
-        if (!noAvatar && face != CallAvatar.NONE) BoxWithConstraints(Modifier.weight(1f, fill = !wide).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-            val room = minOf(maxWidth, maxHeight)
-            val size by animateDpAsState(minOf((if (ringing || stage == Stage.TALKING && tall) 148.dp else 104.dp) * face.scale, room), tween(320), label = "avatar")
-            if (size > 40.dp) Avatar(if (call.conference) "" else call.name.orEmpty(), call.caller?.photoUri, size, Modifier.anchor(anchor), inverse = true)
+    }
+
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = if (wide) Arrangement.Center else Arrangement.Top) {
+        Spacer(Modifier.height(if (wide) 0.dp else if (stage == Stage.TALKING || stage == Stage.DESK) (if (tall) 52.dp else 44.dp) else if (tall) 44.dp else 20.dp))
+        when (layout) {
+            CallLayout.NAME -> {
+                Names(call, stage, tall, TextAlign.Center)
+                below()
+                if (!noAvatar && face == CallAvatar.NONE && !wide) Spacer(Modifier.weight(1f))
+                if (pictured) BoxWithConstraints(Modifier.weight(1f, fill = !wide).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    val room = minOf(maxWidth, maxHeight)
+                    val size by animateDpAsState(minOf((if (ringing || stage == Stage.TALKING && tall) 148.dp else 104.dp) * face.scale, room), tween(320), label = "avatar")
+                    if (size > 40.dp) picture(size)
+                }
+            }
+            CallLayout.PORTRAIT -> {
+                if (pictured) Box(Modifier.padding(top = if (tall) 34.dp else 6.dp, bottom = if (tall) 30.dp else 12.dp)) { picture((if (tall) 136.dp else 76.dp) * face.scale) }
+                Names(call, stage, tall, TextAlign.Center)
+                below()
+                if (!noAvatar) Spacer(Modifier.weight(1f))
+            }
+            CallLayout.BAND -> {
+                Row(Modifier.fillMaxWidth().padding(top = if (tall) 14.dp else 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (pictured) picture((if (tall) 84.dp else 62.dp) * face.scale)
+                    Names(call, stage, tall, TextAlign.Start, Modifier.weight(1f))
+                }
+                below()
+                if (!noAvatar) Spacer(Modifier.weight(1f))
+            }
+            CallLayout.CARD -> {
+                Column(
+                    Modifier.padding(top = if (tall) 26.dp else 4.dp).widthIn(max = 460.dp).fillMaxWidth().callGlass(34.dp, veil = 0.1f).padding(horizontal = 18.dp, vertical = if (tall) 26.dp else 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (pictured) Box(Modifier.padding(bottom = if (tall) 18.dp else 8.dp)) { picture((if (tall) 104.dp else 62.dp) * face.scale) }
+                    Names(call, stage, tall, TextAlign.Center)
+                }
+                below()
+                if (!noAvatar) Spacer(Modifier.weight(1f))
+            }
         }
         if (stage == Stage.TALKING || ringing) NoteLine(call)
         if (stage == Stage.TALKING) ui.background?.let { OtherCall(it) }
         if (!wide) Spacer(Modifier.height(16.dp))
     }
+}
+
+/** Name first, large: the only thing to read when a phone rings. */
+@Composable
+private fun Names(call: UiCall, stage: Stage, tall: Boolean, align: TextAlign, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val ringing = stage == Stage.RINGING
+    val name = Labels.callTitle(ctx, call)
+    val sim = rememberSim(call.simId)
+    val side = align == TextAlign.Start
+    val large = name.length <= 18 && tall && !side
+    Column(modifier, horizontalAlignment = if (side) Alignment.Start else Alignment.CenterHorizontally) {
+        if (ringing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.call_incoming), style = MaterialTheme.typography.titleSmall)
+            sim?.let { SimTag(it) }
+        }
+        Text(
+            name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            fontSize = if (large) 38.sp else 28.sp, lineHeight = if (large) 44.sp else 34.sp, modifier = Modifier.padding(top = if (ringing) 8.dp else 0.dp).semantics { heading() },
+        )
+        val number = call.number.takeIf { it.isNotBlank() && call.name != null }?.let { Labels.number(it) }
+        val country = if (call.caller == null && call.number.isNotBlank()) remember(call.number) { Labels.country(ctx, call.number) } else null
+        val line = listOfNotNull(call.caller?.label?.takeIf { it.isNotBlank() }, number, country).joinToString(", ")
+        if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.92f), textAlign = align, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        Status(call, stage)
+    }
+}
+
+@Composable
+private fun Suspicion(v: SpamVerdict) = Row(
+    Modifier.padding(top = 14.dp).callGlass(18.dp, Color(0xFF7F1212), 0.62f).padding(horizontal = 16.dp, vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    AppIcon(R.drawable.ic_warning, tint = Color.White)
+    Text(Labels.reason(LocalContext.current, v.reason, v.detail), style = MaterialTheme.typography.titleSmall)
 }
 
 /** Which line rings, in the colour of that SIM. */
@@ -566,16 +604,19 @@ private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
             TextChip(call)
         }
         Column(
-            Modifier.fillMaxWidth().then(if (panel == CallPanel.GLASS) Modifier.callGlass(34.dp, veil = 0.1f) else Modifier).padding(horizontal = 6.dp, vertical = if (tall) 20.dp else 12.dp),
+            Modifier.fillMaxWidth().then(when (panel) { CallPanel.GLASS -> Modifier.callGlass(34.dp, veil = 0.1f); CallPanel.SMOKE -> Modifier.callGlass(34.dp, Color.Black, 0.42f); CallPanel.BARE -> Modifier }).padding(horizontal = 6.dp, vertical = if (tall) 20.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 22.dp else 12.dp),
         ) {
             AnimatedContent(keypad, label = "keypad", transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(110)) }, contentAlignment = Alignment.BottomCenter) { open ->
                 if (open) DtmfPad(tall) else Grid(ui, call, tall) { keypad = true }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val form by Graph.settings.hangUpShape.flow.collectAsStateWithLifecycle()
+            if (form == HangUpShape.WIDE && !keypad) HangUp(if (tall) 64.dp else 54.dp, Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { CallManager.hangUp(call.id) }
+            else Row(verticalAlignment = Alignment.CenterVertically) {
                 // Same width on both sides keeps the red button in the middle of the screen.
                 Spacer(Modifier.width(72.dp))
-                HangUp(if (tall) 68.dp else 58.dp) { CallManager.hangUp(call.id) }
+                val high = if (tall) 68.dp else 58.dp
+                HangUp(high, Modifier.width(if (form == HangUpShape.ROUND) high else high * 2.05f)) { CallManager.hangUp(call.id) }
                 Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
                     if (keypad) IconAction(R.drawable.ic_keypad_hide, R.string.hide_keypad) { keypad = false }
                 }
@@ -615,9 +656,9 @@ private fun SummaryChip(call: UiCall) {
 }
 
 @Composable
-private fun HangUp(height: Dp, onClick: () -> Unit) {
+private fun HangUp(height: Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val view = LocalView.current
-    Surface(onClick = { view.felt(false); onClick() }, shape = CircleShape, color = CallColors.hangUp, contentColor = Color.White, modifier = Modifier.size(width = height * 2.05f, height = height)) {
+    Surface(onClick = { view.felt(false); onClick() }, shape = CircleShape, color = CallColors.hangUp, contentColor = Color.White, modifier = modifier.height(height)) {
         Box(contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.size(36.dp)) }
     }
 }
@@ -662,7 +703,11 @@ private fun Grid(ui: CallsUi, call: UiCall, tall: Boolean, onKeypad: () -> Unit)
 /** A circle when off, a rounded square filled with white when on: readable without colour. */
 @Composable
 private fun Control(icon: Int, label: String, size: Dp, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val corner by animateDpAsState(if (on) size * 0.32f else size / 2, tween(200), label = "corner")
+    val form by Graph.settings.callKeys.flow.collectAsStateWithLifecycle()
+    val high = if (form == CallKeys.WIDE) size * 0.82f else size
+    // The other shape when on, whichever was chosen.
+    val soft = if (form == CallKeys.SQUARE) !on else on
+    val corner by animateDpAsState(if (soft) size * 0.32f else high / 2, tween(200), label = "corner")
     // Ink and paper turn together: one of them alone leaves a white picture on white.
     val lit by animateFloatAsState(if (on) 1f else 0f, tween(160), label = "lit")
     val density = LocalDensity.current
@@ -670,7 +715,7 @@ private fun Control(icon: Int, label: String, size: Dp, on: Boolean, enabled: Bo
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
         Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Box(
-                Modifier.size(size).springy(0.08f, enabled).clip(RoundedCornerShape(corner)).background(Color.White.copy(alpha = 0.15f + 0.85f * lit)).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = { onClick() }),
+                Modifier.size(if (form == CallKeys.WIDE) size * 1.4f else size, high).springy(0.08f, enabled).clip(RoundedCornerShape(corner)).background(Color.White.copy(alpha = 0.15f + 0.85f * lit)).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = { onClick() }),
                 contentAlignment = Alignment.Center,
             ) { AppIcon(icon, label, Modifier.size(28.dp), if (lit > 0.45f) Color(0xFF14161B) else Color.White.copy(alpha = alpha)) }
             Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -543,6 +543,14 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
     }
 }
 
+/** The bar as it is now, for the previews: bound to no page, and it opens nothing. */
+@Composable
+internal fun BarSample(dialling: Boolean, glass: GlassState, modifier: Modifier = Modifier) {
+    val tabs = rememberTabs()
+    val bar by Graph.settings.barSize.flow.collectAsStateWithLifecycle()
+    BottomBar(tabs, bar, rememberPagerState { tabs.size }, dialling, null, glass, {}, { _, _ -> }, {}, modifier)
+}
+
 /** Only seen when a keyboard, a remote or a switch moves from one name to the next. */
 private fun Modifier.focusRing(color: Color): Modifier = composed {
     var on by remember { mutableStateOf(false) }

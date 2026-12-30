@@ -287,7 +287,7 @@ private fun current(d: Dest): String? {
     return when (d) {
         Dest.SET_CALLS -> {
             val how by s.answerStyle.flow.collectAsStateWithLifecycle()
-            stringResource(if (how == AnswerStyle.SLIDE) R.string.answer_slide else R.string.answer_buttons)
+            stringResource(when (how) { AnswerStyle.SLIDE -> R.string.answer_slide; AnswerStyle.WIDE -> R.string.answer_wide; AnswerStyle.BUTTONS -> R.string.answer_buttons })
                 // German writes its nouns with a capital, everywhere.
                 .let { w -> stringResource(R.string.x_is, stringResource(R.string.answer_with), if (ctx.resources.configuration.locales[0].language == "de") w else w.lowercase()) }
         }

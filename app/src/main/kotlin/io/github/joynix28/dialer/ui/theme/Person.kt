@@ -56,6 +56,10 @@ object Persons {
             CallScene.SUNSET -> of(0xFFD1451B, 0xFF3B1030, 0xFFB02A6B, 0xFF6D28A8)
             CallScene.OCEAN -> of(0xFF0B76B8, 0xFF06203F, 0xFF0B8A84, 0xFF2743A6)
             CallScene.FOREST -> of(0xFF2C7A3F, 0xFF0A2417, 0xFF0F766E, 0xFF5B7018)
+            CallScene.CANDY -> of(0xFFC2307E, 0xFF3A0F3F, 0xFF7A3FC4, 0xFFD1497A)
+            CallScene.EMBER -> of(0xFFB3261E, 0xFF1C0707, 0xFF7A1620, 0xFFC25412)
+            CallScene.LAGOON -> of(0xFF0E7F6E, 0xFF04262B, 0xFF1C6FB5, 0xFF3A8F2F)
+            CallScene.LAVENDER -> of(0xFF6A54C9, 0xFF1D1640, 0xFF3F6BC9, 0xFFA04FB0)
         }
     }
 

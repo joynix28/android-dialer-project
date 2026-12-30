@@ -196,7 +196,7 @@ fun EasePage(nav: Navigator) {
             }
             Group(stringResource(R.string.ease_touch)) {
                 SwitchRow(stringResource(R.string.ease_keys), keys == KeypadSize.LARGE, null, R.drawable.ic_dialpad) { s.keypadSize.value = if (it) KeypadSize.LARGE else KeypadSize.NORMAL }
-                SwitchRow(stringResource(R.string.ease_buttons), answer == AnswerStyle.BUTTONS, stringResource(R.string.ease_buttons_text), R.drawable.ic_call) { s.answerStyle.value = if (it) AnswerStyle.BUTTONS else AnswerStyle.SLIDE }
+                SwitchRow(stringResource(R.string.ease_buttons), answer != AnswerStyle.SLIDE, stringResource(R.string.ease_buttons_text), R.drawable.ic_call) { s.answerStyle.value = if (it) AnswerStyle.BUTTONS else AnswerStyle.SLIDE }
                 SwitchRow(stringResource(R.string.confirm_calls), s.confirmCall, null, R.drawable.ic_check)
             }
             Group(stringResource(R.string.ease_hear)) {

@@ -8,6 +8,9 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
@@ -135,6 +138,52 @@ abstract class BaseWidget : AppWidgetProvider() {
         setTextViewText(R.id.w_text, text)
         skin.ink(this, R.id.w_text, skin.text2)
         if (touch != null) setOnClickPendingIntent(R.id.line, touch)
+    }
+
+    /** @param switch says aloud whether it is on. */
+    protected class Cell(@DrawableRes val icon: Int, @StringRes val label: Int, val on: Boolean, val hue: Int?, val touch: PendingIntent, val switch: Boolean = true)
+
+    protected fun grid(ctx: Context, skin: Skin, rows: List<List<Cell>>): RemoteViews {
+        val root = view(ctx, R.layout.w_grid)
+        root.removeAllViews(R.id.rows)
+        rows.forEach { l ->
+            val row = view(ctx, R.layout.widget_row)
+            l.forEach { c ->
+                row.addView(R.id.row, view(ctx, R.layout.w_cell).apply {
+                    skin.round(this, c.icon, c.on, c.hue)
+                    setTextViewText(R.id.w_title, ctx.getString(c.label))
+                    skin.ink(this, R.id.w_title)
+                    setOnClickPendingIntent(R.id.w_touch, c.touch)
+                    setContentDescription(R.id.w_touch, ctx.getString(c.label) + if (c.switch) ", " + state(ctx, c.on) else "")
+                })
+            }
+            root.addView(R.id.rows, row)
+        }
+        return root
+    }
+
+    /** Somebody to call in one touch. */
+    protected class Face(val name: String, val photo: String?, val number: String)
+
+    protected fun faces(ctx: Context, skin: Skin, all: List<Face>, columns: Int, code: Int): RemoteViews {
+        val root = view(ctx, R.layout.w_grid)
+        root.removeAllViews(R.id.rows)
+        all.chunked(columns).forEachIndexed { r, l ->
+            val row = view(ctx, R.layout.widget_row)
+            l.forEachIndexed { i, c ->
+                row.addView(R.id.row, view(ctx, R.layout.w_star).apply {
+                    setImageViewBitmap(R.id.w_photo, Avatars.bitmap(ctx, c.name, c.photo, Avatars.WIDGET_PX))
+                    setTextViewText(R.id.w_title, c.name.substringBefore(' '))
+                    skin.ink(this, R.id.w_title)
+                    setContentDescription(R.id.w_touch, ctx.getString(R.string.call_someone, c.name))
+                    setOnClickPendingIntent(R.id.w_touch, call(ctx, code + r * 10 + i, c.number))
+                })
+            }
+            // Empty cells keep the last line aligned with the others.
+            repeat(columns - l.size) { row.addView(R.id.row, view(ctx, R.layout.widget_spacer)) }
+            root.addView(R.id.rows, row)
+        }
+        return root
     }
 
     protected fun state(ctx: Context, on: Boolean) = ctx.getString(if (on) R.string.on else R.string.off)
@@ -282,8 +331,6 @@ class MissedWidget : BaseWidget() {
 
 /** Every switch in one place. */
 class PanelWidget : BaseWidget() {
-    private class Cell(@DrawableRes val icon: Int, @StringRes val label: Int, val on: Boolean, val hue: Int?, val touch: PendingIntent)
-
     override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
         val s = Graph.settings
         val shizuku = ShizukuWatch.state(ctx, if (id < 0) 0 else 800) == ShizukuWatch.State.READY
@@ -297,24 +344,21 @@ class PanelWidget : BaseWidget() {
             Cell(R.drawable.ic_tab_contacts, R.string.tab_contacts, false, null, open(ctx, 711, MainActivity.TARGET_CONTACTS)),
             Cell(R.drawable.ic_notes, R.string.w_listen, false, null, open(ctx, 712, MainActivity.TARGET_RECORDINGS)),
         )
-        val root = view(ctx, R.layout.w_grid)
-        root.removeAllViews(R.id.rows)
-        val rows = (h / 84).coerceIn(1, 2)
-        cells.chunked(4).take(rows).forEach { l ->
-            val row = view(ctx, R.layout.widget_row)
-            l.forEach { c ->
-                row.addView(R.id.row, view(ctx, R.layout.w_cell).apply {
-                    skin.round(this, c.icon, c.on, c.hue)
-                    setTextViewText(R.id.w_title, ctx.getString(c.label))
-                    skin.ink(this, R.id.w_title)
-                    setOnClickPendingIntent(R.id.w_touch, c.touch)
-                    setContentDescription(R.id.w_touch, ctx.getString(c.label) + ", " + state(ctx, c.on))
-                })
-            }
-            root.addView(R.id.rows, row)
-        }
-        return root
+        return grid(ctx, skin, cells.chunked(4).take((h / 84).coerceIn(1, 2)))
     }
+}
+
+/** The pages one opens most, without any switch. */
+class ShortcutsWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews = grid(
+        ctx, skin, listOf(listOf(
+            Cell(R.drawable.ic_dialpad, R.string.keypad, true, Skin.GREEN, open(ctx, 601, MainActivity.TARGET_KEYPAD), false),
+            Cell(R.drawable.ic_tab_calls, R.string.tab_calls, false, null, open(ctx, 600, MainActivity.TARGET_RECENTS), false),
+            Cell(R.drawable.ic_tab_contacts, R.string.tab_contacts, false, null, open(ctx, 711, MainActivity.TARGET_CONTACTS), false),
+            Cell(R.drawable.ic_star, R.string.tab_favourites, false, null, open(ctx, 500, MainActivity.TARGET_FAVOURITES), false),
+            Cell(R.drawable.ic_notes, R.string.w_listen, false, null, open(ctx, 712, MainActivity.TARGET_RECORDINGS), false),
+        ).take((w / 62).coerceIn(2, 5))),
+    )
 }
 
 /** One tap to call a favourite. */
@@ -324,24 +368,105 @@ class FavouritesWidget : BaseWidget() {
         val rows = (h / 92).coerceIn(1, 4)
         val fav = withTimeoutOrNull(5_000) { Graph.contacts.all.filterNotNull().first() }.orEmpty().filter { it.starred && it.mainNumber != null }.take(columns * rows)
         if (fav.isEmpty()) return single(ctx, skin, 250, h, R.drawable.ic_star, ctx.getString(R.string.tab_favourites), ctx.getString(R.string.w_favourites_none), touch = open(ctx, 500, MainActivity.TARGET_FAVOURITES))
-        val root = view(ctx, R.layout.w_grid)
-        root.removeAllViews(R.id.rows)
-        fav.chunked(columns).forEachIndexed { r, l ->
-            val row = view(ctx, R.layout.widget_row)
-            l.forEachIndexed { i, c ->
-                row.addView(R.id.row, view(ctx, R.layout.w_star).apply {
-                    setImageViewBitmap(R.id.w_photo, Avatars.bitmap(ctx, c.name, c.photoUri, Avatars.WIDGET_PX))
-                    setTextViewText(R.id.w_title, c.name.substringBefore(' '))
-                    skin.ink(this, R.id.w_title)
-                    setContentDescription(R.id.w_touch, ctx.getString(R.string.call_someone, c.name))
-                    setOnClickPendingIntent(R.id.w_touch, call(ctx, 510 + r * 10 + i, c.mainNumber.orEmpty()))
-                })
-            }
-            // Empty cells keep the last line aligned with the others.
-            repeat(columns - l.size) { row.addView(R.id.row, view(ctx, R.layout.widget_spacer)) }
-            root.addView(R.id.rows, row)
+        return faces(ctx, skin, fav.map { Face(it.name, it.photoUri, it.mainNumber.orEmpty()) }, columns, 510)
+    }
+}
+
+/** The people the user talks to most, found out from the last calls: nobody to choose, and it follows life. */
+class OftenWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
+        val columns = (w / 74).coerceIn(2, 6)
+        val max = columns * (h / 92).coerceIn(1, 4)
+        val known = Graph.callLogs.recent(400).filter { !it.hidden && it.kind != CallKind.BLOCKED && it.kind != CallKind.REJECTED }.groupBy { PhoneNumbers.key(it.number, Graph.sims.countryIso) }.values
+            .sortedByDescending { it.size }.asSequence().mapNotNull { l -> Graph.contacts.callerNow(l.first().number)?.let { it.contactId to Face(it.name, it.photoUri, l.first().number) } }.distinctBy { it.first }.map { it.second }.take(max).toList()
+        if (known.isEmpty()) return single(ctx, skin, 250, h, R.drawable.ic_group, ctx.getString(R.string.w_often), ctx.getString(R.string.w_often_none), touch = open(ctx, 600, MainActivity.TARGET_RECENTS))
+        return faces(ctx, skin, known, columns, 560)
+    }
+}
+
+/** Looks like a search field, opens the one of the contacts; the keypad beside it. */
+class SearchWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int) = single(
+        ctx, skin, w.coerceAtLeast(125), 60, R.drawable.ic_search, ctx.getString(R.string.keypad_hint), null, touch = open(ctx, 711, MainActivity.TARGET_CONTACTS),
+        button = if (w >= 200) ctx.getString(R.string.keypad) to open(ctx, 601, MainActivity.TARGET_KEYPAD) else null,
+    )
+}
+
+/** What happened and what is left to do, each line leading there. */
+class TodayWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
+        val zone = ZoneId.systemDefault()
+        val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        val calls = Graph.callLogs.recent(200).filter { it.dateMillis >= since }
+        val missed = Graph.callLogs.missed()
+        val unheard = Graph.desk.messages.now().filter { Graph.desk.messages.unheard(it.callId) }
+        val next = Reminders.all(ctx).minByOrNull { it.at }
+        val filtered = Graph.db.filtered.first().count { it.dateMillis >= since }
+        val red = Ink(0xFFD04545.toInt(), 0xFFFF8A80.toInt())
+        // What asks for something comes first: a small widget only shows the top.
+        val rows = buildList {
+            missed.firstOrNull()?.let { add(line(ctx, skin, R.drawable.ic_call_missed, null, if (skin.plain) red else skin.strong, ctx.resources.getQuantityString(R.plurals.missed_calls, missed.size, missed.size), name(ctx, it) + ", " + Labels.shortDate(ctx, it.dateMillis), open(ctx, 709, MainActivity.TARGET_MISSED))) }
+            if (unheard.isNotEmpty()) add(line(ctx, skin, R.drawable.ic_voicemail, null, skin.strong, ctx.resources.getQuantityString(R.plurals.desk_messages_new, unheard.size, unheard.size), unheard.first().let { it.name ?: Labels.number(it.number) }.ifBlank { ctx.getString(R.string.hidden_number) }, open(ctx, 733, MainActivity.TARGET_MESSAGES)))
+            next?.let { add(line(ctx, skin, R.drawable.ic_schedule, null, skin.strong, ctx.getString(R.string.call_someone, Graph.contacts.callerNow(it.number)?.name ?: it.name ?: Labels.number(it.number)), Labels.shortDate(ctx, it.at), call(ctx, 649, it.number))) }
+            add(line(ctx, skin, R.drawable.ic_tab_calls, null, skin.strong, "${calls.size} ${ctx.getString(R.string.w_calls)}, ${calls.sumOf { it.durationSec } / 60} ${ctx.getString(R.string.w_minutes)}", if (missed.isEmpty()) ctx.getString(R.string.w_missed_none) else ctx.getString(R.string.today), open(ctx, 600, MainActivity.TARGET_RECENTS)))
+            if (Graph.settings.spamEnabled.value) add(line(ctx, skin, R.drawable.ic_shield, null, skin.strong, ctx.getString(R.string.protection), if (filtered == 0) ctx.getString(R.string.on_f) else "$filtered ${ctx.getString(R.string.w_filtered)}", open(ctx, 706, MainActivity.TARGET_PROTECTION)))
         }
-        return root
+        return list(ctx, skin, ctx.getString(R.string.w_today), R.drawable.ic_dialpad, ctx.getString(R.string.keypad), open(ctx, 600, MainActivity.TARGET_RECENTS), open(ctx, 601, MainActivity.TARGET_KEYPAD), null, rows.take(((h - 56) / 52).coerceIn(1, 5)))
+    }
+}
+
+/** Seven days, seven bars. */
+class ChartWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val first = today.minusDays(6)
+        val calls = Graph.callLogs.recent(500).groupingBy { java.time.Instant.ofEpochMilli(it.dateMillis).atZone(zone).toLocalDate() }.eachCount()
+        val days = (0L..6L).map { first.plusDays(it) }
+        val counts = days.map { calls[it] ?: 0 }
+        val letters = days.map { it.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, ctx.resources.configuration.locales[0]) }
+        return view(ctx, R.layout.w_chart).apply {
+            setTextViewText(R.id.w_title, ctx.getString(R.string.w_chart))
+            skin.ink(this, R.id.w_title)
+            setTextViewText(R.id.w_text, "${counts.sum()} ${ctx.getString(R.string.w_calls)}")
+            skin.ink(this, R.id.w_text, skin.text2)
+            setImageViewBitmap(R.id.w_photo, bars(counts, letters, w - 28, (h - 76).coerceAtLeast(40)))
+            skin.tint(this, R.id.w_photo, skin.strong)
+            setOnClickPendingIntent(R.id.w_touch, open(ctx, 600, MainActivity.TARGET_RECENTS))
+            setContentDescription(R.id.w_touch, ctx.getString(R.string.w_chart) + ", " + days.zip(counts).joinToString(", ") { (d, n) -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, ctx.resources.configuration.locales[0]) + " $n" })
+        }
+    }
+
+    /** In white: the widget gives the colour, one by day and one by night. */
+    private fun bars(counts: List<Int>, letters: List<String>, w: Int, h: Int): Bitmap {
+        val k = 2.5f
+        val b = Bitmap.createBitmap((w.coerceIn(80, 420) * k).toInt(), (h.coerceIn(40, 260) * k).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Skin.WHITE; textAlign = Paint.Align.CENTER; textSize = 12 * k }
+        val slot = b.width / counts.size.toFloat()
+        val floor = b.height - 18 * k
+        val top = counts.max().coerceAtLeast(1)
+        counts.forEachIndexed { i, n ->
+            val x = slot * (i + 0.5f)
+            val wide = minOf(slot * 0.62f, 26 * k)
+            p.alpha = if (i == counts.lastIndex) 255 else 150
+            val high = maxOf(4 * k, (floor - 16 * k) * n / top)
+            c.drawRoundRect(x - wide / 2, floor - high, x + wide / 2, floor, minOf(wide / 2, 8 * k), minOf(wide / 2, 8 * k), p)
+            if (n > 0) c.drawText(n.toString(), x, floor - high - 4 * k, p)
+            c.drawText(letters[i], x, b.height - 4 * k, p)
+        }
+        return b
+    }
+}
+
+/** The last recordings, one touch away. */
+class ListenWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
+        val page = open(ctx, 712, MainActivity.TARGET_RECORDINGS)
+        val rows = Graph.db.recordingsNow().take(((h - 56) / 52).coerceIn(1, 8)).map { r ->
+            line(ctx, skin, if (r.incoming) R.drawable.ic_call_received else R.drawable.ic_call_made, null, skin.strong, r.name ?: Labels.number(r.number).ifBlank { ctx.getString(R.string.hidden_number) }, Labels.shortDate(ctx, r.startedAt) + ", " + Labels.clock(r.durationMs / 1000), page)
+        }
+        return list(ctx, skin, ctx.getString(R.string.recordings), R.drawable.ic_play_arrow, ctx.getString(R.string.w_listen), page, page, if (rows.isEmpty()) ctx.getString(R.string.w_listen_none) else null, rows)
     }
 }
 
@@ -353,6 +478,23 @@ class PersonWidget : BaseWidget() {
         if (p == null) return single(ctx, skin, w, h, R.drawable.ic_person_add, ctx.getString(R.string.choose), null, touch = setup)
         val c = Graph.contacts.all.value?.firstOrNull { it.id == p.contactId }
         val name = c?.name ?: p.name
+        // Wide enough for a card: when the last call was, and a message instead of a call.
+        if (w >= 180) return view(ctx, R.layout.w_wide).apply {
+            setInt(R.id.w_disc, "setImageAlpha", 0)
+            setViewPadding(R.id.w_icon, 0, 0, 0, 0)
+            setImageViewBitmap(R.id.w_icon, Avatars.bitmap(ctx, name, c?.photoUri, Avatars.WIDGET_PX))
+            setTextViewText(R.id.w_title, name)
+            skin.ink(this, R.id.w_title)
+            val key = PhoneNumbers.key(p.number, Graph.sims.countryIso)
+            setTextViewText(R.id.w_text, Graph.callLogs.recent(200).firstOrNull { !it.hidden && PhoneNumbers.key(it.number, Graph.sims.countryIso) == key }?.let { Labels.shortDate(ctx, it.dateMillis) } ?: Labels.number(p.number))
+            skin.ink(this, R.id.w_text, skin.text2)
+            setViewVisibility(R.id.w_button, View.VISIBLE)
+            setTextViewText(R.id.w_button, ctx.getString(R.string.message))
+            skin.ink(this, R.id.w_button, skin.strong)
+            setOnClickPendingIntent(R.id.w_button, PendingIntent.getActivity(ctx, 0x6000 + id, Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", p.number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS))
+            setContentDescription(R.id.w_touch, ctx.getString(R.string.call_someone, name))
+            setOnClickPendingIntent(R.id.w_touch, call(ctx, 0x5000 + id, p.number))
+        }
         return view(ctx, R.layout.w_person).apply {
             setImageViewBitmap(R.id.w_photo, Avatars.bitmap(ctx, name, c?.largePhotoUri ?: c?.photoUri, 320))
             setTextViewText(R.id.w_title, name.substringBefore(' '))
@@ -534,9 +676,15 @@ class WidgetActions : BroadcastReceiver() {
 enum class WidgetKind(val type: Class<out BaseWidget>, val make: () -> BaseWidget, @StringRes val title: Int, @StringRes val text: Int, val w: Int, val h: Int) {
     DEAD(DeadWidget::class.java, ::DeadWidget, R.string.dead_mode, R.string.w_dead_text, 96, 104),
     SHIZUKU(ShizukuWidget::class.java, ::ShizukuWidget, R.string.shizuku, R.string.w_shizuku_text, 96, 104),
+    TODAY(TodayWidget::class.java, ::TodayWidget, R.string.w_today, R.string.w_today_text, 320, 166),
     PANEL(PanelWidget::class.java, ::PanelWidget, R.string.w_panel, R.string.w_panel_text, 320, 172),
+    SEARCH(SearchWidget::class.java, ::SearchWidget, R.string.w_search, R.string.w_search_text, 320, 62),
+    SHORTCUTS(ShortcutsWidget::class.java, ::ShortcutsWidget, R.string.w_shortcuts, R.string.w_shortcuts_text, 320, 92),
+    OFTEN(OftenWidget::class.java, ::OftenWidget, R.string.w_often, R.string.w_often_text, 320, 104),
+    CHART(ChartWidget::class.java, ::ChartWidget, R.string.w_chart, R.string.w_chart_text, 320, 172),
     DESK(DeskWidget::class.java, ::DeskWidget, R.string.desk, R.string.w_desk_text, 260, 76),
     MESSAGES(MessagesWidget::class.java, ::MessagesWidget, R.string.desk_messages, R.string.w_messages_text, 320, 166),
+    LISTEN(ListenWidget::class.java, ::ListenWidget, R.string.recordings, R.string.w_listen_text, 320, 166),
     AWAY(AwayWidget::class.java, ::AwayWidget, R.string.w_away, R.string.w_away_text, 96, 104),
     DIALER(DialerWidget::class.java, ::DialerWidget, R.string.w_dialer, R.string.w_dialer_text, 280, 290),
     FAVOURITES(FavouritesWidget::class.java, ::FavouritesWidget, R.string.tab_favourites, R.string.widget_favourites_text, 320, 104),

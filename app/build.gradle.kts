@@ -13,7 +13,7 @@ val keystore = Properties().apply {
 }
 
 // The CI publishes it as soon as it is new, like versionName below.
-val betaVersion = "1.12.1-beta2"
+val betaVersion = "1.13.0-beta1"
 
 android {
     namespace = "io.github.joynix28.dialer"
@@ -25,8 +25,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // 1.9.0 is 10900: written here, not given by the CI, so that anybody building this version gets the same.
-        versionCode = 11201
-        versionName = "1.12.1"
+        versionCode = 11300
+        versionName = "1.13.0"
         // An older one out of the same code, for the test of the updates.
         (findProperty("trialVersion") as String?)?.let { versionName = it; versionCode = 10000 }
     }

@@ -56,7 +56,7 @@ enum class KeypadSize(val scale: Float) { COMPACT(0.86f), NORMAL(1f), LARGE(1.16
 enum class KeypadScript { AUTO, LATIN, GREEK, CYRILLIC, HEBREW, ARABIC }
 enum class StartTab { PHONE, CONTACTS, FAVOURITES }
 enum class IncomingStyle { FULL_SCREEN, BANNER }
-enum class AnswerStyle { BUTTONS, SLIDE }
+enum class AnswerStyle { BUTTONS, SLIDE, WIDE }
 enum class FloatingMode { OFF, PIP, BUBBLE }
 enum class RecordMode { OFF, MANUAL, ALL, UNKNOWN, CONTACTS, CHOSEN }
 /** Calls of other apps, WhatsApp and the like: nothing, a question in a notification, or all of them. */
@@ -91,7 +91,11 @@ enum class RowStyle { FULL, LIGHT }
 /** What sorts the calls: a line of words, or one button. */
 enum class FilterStyle { WORDS, BUTTON }
 /** The buttons of a call: on a pane of glass, or alone. */
-enum class CallPanel { GLASS, BARE }
+enum class CallPanel { GLASS, BARE, SMOKE }
+/** Where the person stands on the call screen: the name above all, the picture above all, a band at the top, or a card of glass. */
+enum class CallLayout { NAME, PORTRAIT, BAND, CARD }
+enum class CallKeys { ROUND, SQUARE, WIDE }
+enum class HangUpShape { PILL, ROUND, WIDE }
 /** How much there is to see at once, see ui/theme/Level.kt. */
 enum class Level { RICH, CALM, LIGHT }
 enum class BarSize(val height: Float) { COMPACT(58f), NORMAL(68f), LARGE(78f) }
@@ -105,7 +109,7 @@ enum class KeyWeight { THIN, NORMAL, BOLD }
 enum class KeySound { TONES, CLICK, NONE }
 enum class KeyBuzz { OFF, LIGHT, NORMAL, STRONG }
 /** What the call screen is painted with when there is no photo. */
-enum class CallScene { PERSON, ACCENT, NIGHT, SUNSET, OCEAN, FOREST, PICTURE }
+enum class CallScene { PERSON, ACCENT, NIGHT, SUNSET, OCEAN, FOREST, CANDY, EMBER, LAGOON, LAVENDER, PICTURE }
 enum class CallAvatar(val scale: Float) { NONE(0f), SMALL(0.7f), NORMAL(1f), LARGE(1.25f) }
 /** Buttons above the slider while the phone rings. */
 enum class Louder { OFF, LITTLE, MORE }
@@ -117,7 +121,8 @@ enum class Writer { NONE, PHONE, AI }
 enum class ShizukuWay { AUTO, SERVICE, DIRECT }
 /** Who brings the privileged service: Shizuku when it is there and the app itself otherwise, or only one of them. See system/OwnLink.kt. */
 enum class LinkWay { AUTO, SHIZUKU, OWN }
-enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
+enum class WidgetLook { AUTO, LIGHT, DARK, BLACK, ACCENT, SUNSET, CLEAR }
+enum class WidgetDisc { ROUND, SOFT, FLOWER, NONE }
 /** Names are those of the entry points in the manifest, see tools/icons/launcher.py. */
 /** What is done each day about new versions. */
 enum class UpdateMode { TELL, SELF, OFF }
@@ -179,6 +184,9 @@ class Settings(context: Context) {
     val rowStyle = enum("row_style", RowStyle.FULL)
     val filterStyle = enum("filter_style", FilterStyle.WORDS)
     val callPanel = enum("call_panel", CallPanel.GLASS)
+    val callLayout = enum("call_layout", CallLayout.NAME)
+    val callKeys = enum("call_keys", CallKeys.ROUND)
+    val hangUpShape = enum("hang_up_shape", HangUpShape.PILL)
     /** The settings as a few headings that open, instead of everything at once. */
     val menuShort = bool("menu_short", false)
     val level = enum("level", Level.RICH)
@@ -211,6 +219,8 @@ class Settings(context: Context) {
     val iconDesign = text("icon_design", "")
     val iconName = text("icon_name", "")
     val widgetLook = enum("widget_look", WidgetLook.AUTO)
+    val widgetDisc = enum("widget_disc", WidgetDisc.ROUND)
+    val widgetCorners = enum("widget_corners", Corners.SOFT)
     /** Percent. */
     val widgetVeil = int("widget_veil", 100)
     val pureBlack = bool("pure_black", false)

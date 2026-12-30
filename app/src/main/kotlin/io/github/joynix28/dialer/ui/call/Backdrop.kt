@@ -79,7 +79,12 @@ val LocalCallGlass = staticCompositionLocalOf<GlassState> { error("CallRoot miss
 class RingsAnchor {
     var centre by mutableStateOf(Offset.Unspecified)
     var radius by mutableFloatStateOf(0f)
+    /** Where the backdrop itself begins: it fills the window in a call, not in the studio. */
+    var origin by mutableStateOf(Offset.Zero)
 }
+
+/** The screen is only a picture in the studio: it takes neither the back gesture nor anything of a real call. */
+val LocalPicture = staticCompositionLocalOf { false }
 
 fun Modifier.anchor(a: RingsAnchor): Modifier = onGloballyPositioned {
     a.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f)
@@ -117,7 +122,7 @@ fun CallBackdrop(tone: PersonTone, photo: ImageBitmap?, rings: RingsAnchor?, ste
     // each frame would cost more than everything else.
     val lights = remember(tone) { LightsCache() }
     Box(modifier.fillMaxSize().background(tone.deep)) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().then(if (rings == null) Modifier else Modifier.onGloballyPositioned { rings.origin = it.positionInRoot() })) {
             val sky = lights.get(size, layoutDirection) {
                 drawRect(tone.deep)
                 val w = size.width
@@ -135,7 +140,7 @@ fun CallBackdrop(tone: PersonTone, photo: ImageBitmap?, rings: RingsAnchor?, ste
                 for (i in RINGS downTo 0) {
                     val x = i + p
                     val a = strength * (1f - x / (RINGS + 1f)).coerceAtLeast(0f).pow(1.5f)
-                    if (a > 0.003f) drawCircle(Color.White, rings.radius + step.toPx() * x, rings.centre, a)
+                    if (a > 0.003f) drawCircle(Color.White, rings.radius + step.toPx() * x, rings.centre - rings.origin, a)
                 }
             }
         }

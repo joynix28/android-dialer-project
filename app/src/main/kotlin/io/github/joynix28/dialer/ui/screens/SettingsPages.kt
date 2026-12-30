@@ -99,7 +99,7 @@ fun CallSettingsPage(nav: Navigator) {
     Page(stringResource(R.string.set_calls), onBack = nav::back) { p ->
         GroupColumn(p) {
             Group(stringResource(R.string.incoming_calls)) {
-                ChoiceRow(stringResource(R.string.answer_with), s.answerStyle, listOf(AnswerStyle.SLIDE to stringResource(R.string.answer_slide), AnswerStyle.BUTTONS to stringResource(R.string.answer_buttons)), icon = R.drawable.ic_call)
+                ChoiceRow(stringResource(R.string.answer_with), s.answerStyle, listOf(AnswerStyle.SLIDE to stringResource(R.string.answer_slide), AnswerStyle.BUTTONS to stringResource(R.string.answer_buttons), AnswerStyle.WIDE to stringResource(R.string.answer_wide)), icon = R.drawable.ic_call)
                 ChoiceRow(
                     stringResource(R.string.while_using), s.incomingStyle,
                     listOf(IncomingStyle.FULL_SCREEN to stringResource(R.string.style_full), IncomingStyle.BANNER to stringResource(R.string.style_banner)), stringResource(R.string.while_using_text), R.drawable.ic_notifications,

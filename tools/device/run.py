@@ -611,10 +611,11 @@ def looks():
     """Every part of the personalisation page, two whole styles, and the widgets."""
     if not settings("Personnaliser"):
         return
-    for part in ("Styles", "Couleurs", "Verre et barre", "Texte", "Listes", "Clavier", "Écran d'appel", "Icône"):
+    first = find("Styles", True); line = first[1] if first else 1200
+    for part in ("Styles", "Écran d'appel", "Couleurs", "Verre et barre", "Texte", "Listes", "Clavier", "Icône"):
         p = find(part, True)
         if not p:
-            sh("input swipe 900 985 300 985 300"); time.sleep(0.8); p = find(part, True)
+            sh(f"input swipe 900 {line} 300 {line} 300"); time.sleep(0.8); p = find(part, True)
         if not p:
             problems.append(f"personalisation: « {part} » not found"); continue
         sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.3); shot("style-" + re.sub(r"\W+", "-", part))
@@ -629,10 +630,18 @@ def looks():
                 back(); settle(); gsm("call 0639981240"); time.sleep(5); shot("look-" + style + "-ringing"); gsm("cancel 0639981240"); time.sleep(3)
         else:
             problems.append(f"style « {style} » not found")
+    # Each arrangement of the call screen, in the studio and with a real call.
+    for n, (layout, keys, panel) in enumerate((("Portrait", "Carré doux", "Verre sombre"), ("Bandeau", "Ovale", "Seuls"), ("Carte", "Ronde", "Sur du verre"), ("Nom", "Ronde", "Sur du verre"))):
+        settings("Personnaliser"); tap("Écran d'appel", exact=True, wait=1.3, must=False)
+        if not reach(layout, wait=1, must=False): problems.append(f"call screen: « {layout} » not found"); continue
+        reach(panel, wait=1, must=False); reach(keys, wait=1, must=False); shot(f"call-{layout}-studio")
+        if n == 0:
+            tap("Voir en grand", exact=True, wait=2, must=False); shot("sample-full"); tap("Voir l'autre écran", exact=True, wait=2, must=False); shot("sample-other"); back()
+        gsm("call 0639981240"); time.sleep(5); shot(f"call-{layout}-ringing"); sh("input keyevent 5"); time.sleep(4); shot(f"call-{layout}-talking"); gsm("cancel 0639981240"); time.sleep(3); launch()
     settings("Personnaliser"); tap("Styles", exact=True, must=False); tap("Fraîcheur", exact=True, wait=1.5, must=False)
     if settings("Widgets"):
         shot("widgets")
-        for i in range(7):
+        for i in range(11):
             sh("input swipe 540 1800 540 700 300"); time.sleep(1.2); shot(f"widgets-{i + 2}")
 
 

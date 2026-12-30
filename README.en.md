@@ -21,7 +21,7 @@
 - **A clever keypad**: a few digits are enough to find a name. Dual SIM, speed dial, voicemail, codes of the operator.
 - **During a call**: conference, notes, call back later, answer by message, a bubble over the other apps, volume beyond the maximum.
 - **Contacts**: Google, phone and SIM together, twins found and joined, `.vcf` import and export.
-- **18 widgets**, one of them a whole keypad on the home screen.
+- **24 widgets**, one of them a whole keypad on the home screen.
 
 ## A conversation, then what matters
 
@@ -97,7 +97,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 
 | Feature | From | What it takes |
 |---|---|---|
-| Calls, contacts, spam protection, offline mode, 18 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
+| Calls, contacts, spam protection, offline mode, 24 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
 | Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
 | Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral, Cloudflare or Grok) |
 | Transcription on the phone | Android 9 (API 28), 64 bits | A model downloaded once, from 60 to 574 MB |

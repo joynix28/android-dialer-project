@@ -9,7 +9,7 @@ object Styles {
     /** Everything that is a matter of taste. Neither the size of the text nor the contrast: those belong to the eyes of each one. */
     val KEYS = setOf(
         "theme", "dynamic_color", "accent", "accent_own", "font", "corners", "density", "avatar_shape", "avatar_ink", "list_photos", "backdrop", "backdrop_force", "backdrop_second", "bar_labels", "bar_size", "bar_shape",
-        "glass_level", "pure_black", "calm", "cards", "icon_ink", "row_style", "filter_style", "menu_short", "level", "key_shape", "key_weight", "key_letters", "key_tint", "keypad_size", "call_scene", "call_avatar", "call_waves", "call_panel",
+        "glass_level", "pure_black", "calm", "cards", "icon_ink", "row_style", "filter_style", "menu_short", "level", "key_shape", "key_weight", "key_letters", "key_tint", "keypad_size", "call_scene", "call_avatar", "call_waves", "call_panel", "call_layout", "call_keys", "hang_up_shape",
     )
     private const val MARK = "telephone-style:"
 

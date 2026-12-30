@@ -180,7 +180,7 @@ fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modif
         val way = LocalLayoutDirection.current
         // For the other hand, everything about answering is seen in a mirror.
         CompositionLocalProvider(LocalLayoutDirection provides if (!left) way else if (way == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-            if (slide) SlideToAnswer(::answer, ::decline) else AnswerButtons(::answer, ::decline)
+            if (slide) SlideToAnswer(::answer, ::decline) else if (style == AnswerStyle.WIDE) WideButtons(::answer, ::decline) else AnswerButtons(::answer, ::decline)
         }
     }
     if (replies) ReplySheet({ replies = false }, onOpen = { replies = false; CallManager.decline(call.id); ctx.unlocked { ctx.sendMessage(call.number) } }) { text ->
@@ -346,6 +346,20 @@ private fun AnswerButtons(onAnswer: () -> Unit, onDecline: () -> Unit) {
         BigButton(R.drawable.ic_call_end, stringResource(R.string.decline), CallColors.hangUp, onDecline)
         BigButton(R.drawable.ic_call, stringResource(R.string.answer), CallColors.answer, onAnswer)
     }
+}
+
+/** Half of the width each: nothing to aim at. */
+@Composable
+private fun WideButtons(onAnswer: () -> Unit, onDecline: () -> Unit) = Row(Modifier.widthIn(max = 440.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    @Composable
+    fun wide(icon: Int, label: Int, color: Color, onClick: () -> Unit) = Surface(onClick = onClick, shape = CircleShape, color = color, contentColor = Color.White, modifier = Modifier.weight(1f).heightIn(min = 72.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            AppIcon(icon, tint = Color.White)
+            Text(stringResource(label), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    wide(R.drawable.ic_call_end, R.string.decline, CallColors.hangUp, onDecline)
+    wide(R.drawable.ic_call, R.string.answer, CallColors.answer, onAnswer)
 }
 
 @Composable

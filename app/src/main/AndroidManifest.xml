@@ -1969,6 +1969,72 @@
                 android:resource="@xml/widget_away" />
         </receiver>
         <receiver
+            android:name=".widget.TodayWidget"
+            android:exported="false"
+            android:label="@string/w_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today" />
+        </receiver>
+        <receiver
+            android:name=".widget.SearchWidget"
+            android:exported="false"
+            android:label="@string/w_search">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_search" />
+        </receiver>
+        <receiver
+            android:name=".widget.ShortcutsWidget"
+            android:exported="false"
+            android:label="@string/w_shortcuts">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_shortcuts" />
+        </receiver>
+        <receiver
+            android:name=".widget.OftenWidget"
+            android:exported="false"
+            android:label="@string/w_often">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_often" />
+        </receiver>
+        <receiver
+            android:name=".widget.ChartWidget"
+            android:exported="false"
+            android:label="@string/w_chart">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_chart" />
+        </receiver>
+        <receiver
+            android:name=".widget.ListenWidget"
+            android:exported="false"
+            android:label="@string/recordings">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_listen" />
+        </receiver>
+        <receiver
             android:name=".widget.FiguresWidget"
             android:exported="false"
             android:label="@string/w_figures">
