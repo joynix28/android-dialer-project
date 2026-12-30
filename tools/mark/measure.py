@@ -4,7 +4,7 @@
 
 Usage: measure.py. Needs kotlinc, Java, ffmpeg, libopencore-amrnb, libvo-amrwbenc and the internet: FLEURS (Google, CC BY 4.0), 7 languages.
 """
-import csv, ctypes, os, subprocess, sys, tarfile
+import csv, ctypes, os, subprocess, sys, tarfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
@@ -125,6 +125,28 @@ for i in range(60):
     odd.append(save(f"odd-{i}.raw", v * 2500))
 odd.append(save("odd-ring.raw", 4000 * np.sin(2 * np.pi * 440 * T) * (T % 5 < 1.5))); odd.append(save("odd-noise.raw", rs.randn(len(T)) * 300))
 o = [l.split("\t") for l in java("find", *odd).splitlines()]; print(f"music, tones and noise: {sum(float(r[1]) >= 0 for r in o)} found in {len(o)}; best {max(float(r[2]) for r in o):.2f}, most alike {max(float(r[6]) for r in o):.3f}", flush=True)
+# Voices pushed very high and very low, and the noises of the world, real ones (ESC-50, K. J. Piczak): horns, sirens, babies, dogs, engines, alarms.
+def pushed(f, k): return save(f"push-{k}-{f}", np.frombuffer(run("ffmpeg", "-v", "error", *RAW, "-i", f, "-af", f"asetrate={int(16000 * k)},atempo={1 / k if k <= 2 else 0.5},aresample=16000", *RAW, "-"), np.int16).astype(float))
+def none(what, files):
+    o = [l.split("\t") for i in range(0, len(files), 40) for l in java("find", *files[i:i + 40]).splitlines()]; w = sorted(o, key=lambda r: -max(float(r[6]), float(r[7])))[:4]
+    print(f"{what}: {sum(float(r[1]) >= 0 for r in o)} found in {len(o)}, {sum(os.path.getsize(f) for f in files) / 32000 / 3600:.1f} h; best {max(float(r[2]) for r in o):.2f}, most alike {max(float(r[6]) for r in o):.3f}, in two seconds {max(float(r[7]) for r in o):.3f}, in the first second {max(float(r[8]) for r in o):.3f}; nearest {[r[0] for r in w]}", flush=True)
+for k, what in ((1.35, "high voices"), (1.8, "very high voices"), (0.75, "low voices"), (0.6, "very low voices")): none(what, list(pool.map(lambda f: pushed(f, k), quiet[::5])))
+run("curl", "-sSfL", "--retry", "3", "-o", "esc.tar.gz", "https://codeload.github.com/karolpiczak/ESC-50/tar.gz/refs/heads/master"); kinds = {}
+with tarfile.open("esc.tar.gz") as t:
+    for m in t:
+        if m.name.endswith("meta/esc50.csv"): kinds.update({r["filename"]: r["category"] for r in csv.DictReader(t.extractfile(m).read().decode().splitlines())})
+        elif m.name.endswith(".wav"): open("esc-" + os.path.basename(m.name), "wb").write(t.extractfile(m).read())
+def noise(f):
+    x = np.frombuffer(run("ffmpeg", "-v", "error", "-stream_loop", "3", "-i", "esc-" + f, *RAW, "-"), np.int16).astype(float); h = zlib.crc32(f.encode()); v = np.fromfile(quiet[h % len(quiet)], np.int16).astype(float)[:len(x)]
+    # Alone, then over somebody who speaks.
+    return save(f"alone-{kinds.get(f)}-{f}.raw", x), save(f"over-{kinds.get(f)}-{f}.raw", x[:len(v)] * 0.7 + v)
+n = list(pool.map(noise, sorted(kinds))); none(f"noises of {len(set(kinds.values()))} kinds, alone", [a for a, _ in n]); none("the same over a voice", [b for _, b in n])
+for k in ("car_horn", "siren", "crying_baby", "dog", "clock_alarm", "engine"): none("  " + k, [f for p in n for f in p if f"-{k}-" in f])
+crowd = [save(f"crowd-{i}.raw", sum(np.fromfile(quiet[(i * 37 + j * 101) % len(quiet)], np.int16).astype(float) for j in range(5)) * 0.4) for i in range(120)]; none("five people at once", crowd)
+horn = []
+for i in range(60):
+    a, b = rs.choice([330, 370, 420, 440, 500, 520], 2, replace=False); on = np.repeat(rs.rand(int(30 / 0.16) + 1) < 0.5, 2560)[:len(T)]; horn.append(save(f"horn-{i}.raw", sum(np.sign(np.sin(2 * np.pi * h * T)) for h in (a, b)) * on * 5000))
+none("horns that honk like madmen", horn)
 # Hours of people who never asked for anything: nothing may be found.
 res = [l.split("\t") for i in range(0, len(quiet), 40) for l in java("find", *quiet[i:i + 40]).splitlines()]
 z = np.array([float(r[2]) for r in res]); print(f"never marked: {sum(float(r[1]) >= 0 for r in res)} found in {len(res)} pieces, {len(res) / 120:.1f} h; best scores {np.sort(z)[-8:].round(2)}; most alike {np.sort([float(r[6]) for r in res])[-12:].round(3)}; in two seconds {np.sort([float(r[7]) for r in res])[-6:].round(3)}; in the first second {np.sort([float(r[8]) for r in res])[-6:].round(3)}")
