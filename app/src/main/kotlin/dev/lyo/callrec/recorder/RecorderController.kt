@@ -15,6 +15,7 @@ import dev.lyo.callrec.storage.RecordingFile
 import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.recording.CallTap
+import io.github.joynix28.mark.Finder
 import java.io.FileInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,8 @@ class RecorderController(
     private var sampleRate: Int = 16_000,
     private val formatProvider: () -> RecordingFormat = { RecordingFormat.AAC },
     private val fallbackOptionsProvider: () -> FallbackOptions = { FallbackOptions() },
+    /** The other person does not want to be recorded, see [Finder]. From a thread of the capture, perhaps more than once. */
+    private val refused: () -> Unit = {},
 ) {
 
     /** Picks `wav`/`m4a` and the matching encoder based on the current setting. */
@@ -611,10 +614,12 @@ class RecorderController(
             encoder = newEncoder(file).also { it.open(sampleRate, channels) }
             input = FileInputStream(pfd.fileDescriptor)
             val buf = ByteArray(8 * 1024)
+            val finder = Finder()
             while (true) {
                 val n = input.read(buf)
-                if (n <= 0) break
+                if (n <= 0) { if (finder.end()) refused(); break }
                 CallTap.replace(buf, n, CallTap.BOTH, channels)
+                if (!finder.found && finder.hear(buf, n, channels)) refused()
                 encoder.writePcm(buf, 0, n)
                 meter.update(buf, 0, n)
             }
@@ -631,10 +636,14 @@ class RecorderController(
         try {
             input = FileInputStream(pfd.fileDescriptor)
             val buf = ByteArray(8 * 1024)
+            val finder = Finder()
+            // Some phones hand over both voices on the side of the user, and nothing on the other.
+            fun theirs() = side == 1 || (downlinkMeter?.let { it.maxRms < it.calibratedFloor + AUDIBLE_DELTA } ?: true)
             while (true) {
                 val n = input.read(buf)
-                if (n <= 0) break
+                if (n <= 0) { if (finder.end() && theirs()) refused(); break }
                 CallTap.replace(buf, n, side)
+                if (finder.hear(buf, n) && theirs()) refused()
                 sink.write(side, buf, n)
                 meter.update(buf, 0, n)
             }

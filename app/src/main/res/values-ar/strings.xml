@@ -1431,6 +1431,7 @@
     <string name="rec_method_mic_downlink">الميكروفون وصوت الآخر</string>
     <string name="rec_method_submix">خرج الصوت</string>
     <string name="rec_mic_only">الميكروفون فقط. استخدم مكبر الصوت لتسجيل الطرف الآخر.</string>
+    <string name="rec_refused">لم يُسجَّل، الشخص يمنع ذلك</string>
     <string name="rec_starting">جارٍ البدء…</string>
     <string name="rec_tell_them">أبلغ الطرف الآخر أنك تسجّل</string>
     <string name="record">تسجيل</string>
