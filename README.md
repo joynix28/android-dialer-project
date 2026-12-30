@@ -21,7 +21,7 @@
 - **Clavier intelligent** : quelques chiffres suffisent à trouver un nom. Double SIM, numéros rapides, messagerie, codes de l'opérateur.
 - **En appel** : conférence, notes, rappel plus tard, réponse par message, bulle par-dessus les autres applis, volume poussé au-delà du maximum.
 - **Contacts** : Google, téléphone et SIM réunis, doublons retrouvés et fusionnés, import et export `.vcf`.
-- **24 widgets**, dont un clavier entier sur l'écran d'accueil.
+- **24 widgets** : votre journée, vos favoris, la semaine en barres, un clavier entier… avec sept styles, quatre formes d'icônes et trois sortes de coins.
 
 ## Une conversation, et l'essentiel ensuite
 
@@ -55,7 +55,8 @@ Aucune n'est obligatoire. Sans elles, l'enregistrement passe par le micro, et to
 <img src="docs/images/fr/styles.webp" alt="Cinq apparences de Téléphone : nuit, océan, bonbon, crépuscule, et l'atelier des styles">
 
 - **Le verre liquide**, dans l'esprit de celui d'Apple : quatre intensités, dont aucune.
-- **L'atelier** : styles tout prêts, toutes les couleurs, fond, cartes, icônes, polices, clavier, écran d'appel, icône de l'appli avec 1 400 symboles ou votre image.
+- **L'atelier** : styles tout prêts, toutes les couleurs, fond, cartes, icônes, polices, clavier, icône de l'appli avec 1 400 symboles ou votre image. Deux téléphones montrent en direct les vraies pages.
+- **L'écran d'appel** : quatre dispositions, dix fonds ou votre image, la forme des boutons, et trois façons de répondre.
 - **Vos propres styles** se gardent, s'envoient à un ami et se reçoivent. Un geste pour revenir en arrière.
 
 <img src="docs/images/fr/epure.webp" alt="La liste des appels complète, la même en affichage épuré, et les contacts dans cet affichage">

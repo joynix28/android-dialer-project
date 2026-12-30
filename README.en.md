@@ -21,7 +21,7 @@
 - **A clever keypad**: a few digits are enough to find a name. Dual SIM, speed dial, voicemail, codes of the operator.
 - **During a call**: conference, notes, call back later, answer by message, a bubble over the other apps, volume beyond the maximum.
 - **Contacts**: Google, phone and SIM together, twins found and joined, `.vcf` import and export.
-- **24 widgets**, one of them a whole keypad on the home screen.
+- **24 widgets**: your day, your favourites, the week in bars, a whole keypad… in seven styles, with four shapes of icons and three kinds of corners.
 
 ## A conversation, then what matters
 
@@ -55,7 +55,8 @@ None of them is required. Without them recording goes through the microphone, an
 <img src="docs/images/en/styles.webp" alt="Five looks of the app: night, ocean, candy, dusk, and the style studio">
 
 - **Liquid glass**, in the spirit of Apple's: four strengths, one of them none.
-- **The studio**: ready-made styles, any colour, background, cards, icons, typefaces, keypad, call screen, and the icon of the app with 1,400 symbols or your own picture.
+- **The studio**: ready-made styles, any colour, background, cards, icons, typefaces, keypad, and the icon of the app with 1,400 symbols or your own picture. Two phones show the real pages as you change them.
+- **The call screen**: four arrangements, ten backgrounds or your own picture, the shape of the buttons, and three ways to answer.
 - **Your own styles** are kept, sent to a friend and received. One touch to go back.
 
 <img src="docs/images/en/epure.webp" alt="The full list of calls, the same in the light display, and the contacts in that display">
