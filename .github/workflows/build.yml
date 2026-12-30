@@ -5,6 +5,8 @@ name: Build
 on:
   push:
     branches: ['**']
+    # Words and pictures build nothing.
+    paths-ignore: ['**.md', 'docs/**', 'fastlane/**', 'LICENSES/**', 'NOTICE', '.claude/**']
   pull_request:
   workflow_dispatch:
 
@@ -91,10 +93,10 @@ jobs:
 
       - name: Test and build
         run: |
-          # The changed voice is made of native code.
+          # The changed voice and the transcription are made of native code.
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease :trialcall:assembleDebug --stacktrace
 
       # What the test of the updates starts from.
       - name: Build an older version
@@ -137,6 +139,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk dist/telephone.apk
           (cd dist && sha256sum *.apk | tee sha256.txt)
           if [ -d beta ]; then cp beta/*.apk dist/telephone-beta.apk; fi
+          cp trialcall/build/outputs/apk/debug/trialcall-debug.apk dist/trialcall.apk || true
           if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then new=false; else new=true; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
@@ -219,190 +222,48 @@ jobs:
             beta/telephone-${{ steps.beta.outputs.version }}.apk
             beta/sha256-beta.txt
 
-  # Installs the APK on an emulator, goes through the screens and simulates calls.
-  # The pictures and the log are in device-test.zip, on the "latest build" release.
-  device:
-    needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'main'
+  # Which tours this push deserves, one line each. The words in square brackets are those of the commit message, see AGENTS.md.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
-    continue-on-error: true
-    permissions:
-      contents: write # adds the pictures to the "latest build" release
+    if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'beta')
+    outputs:
+      tours: ${{ steps.plan.outputs.tours }}
     steps:
-      - name: Get the code
-        env:
-          TOKEN: ${{ github.token }}
-        run: eval "$GET_CODE"
-      - uses: actions/download-artifact@v4
-        with:
-          name: joynix-phone
-          path: dist
-      - name: Let the emulator use the processor's virtualization
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          ram-size: 4096M
-          force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
-          disable-animations: true
-          script: python3 tools/device/run.py dist/telephone.apk device-test
-      - name: Keep the pictures and the log
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [ -d device-test ] || exit 0
-          zip -qr device-test.zip device-test
-          gh release upload joynix-phone-latest device-test.zip --clobber --repo "$GITHUB_REPOSITORY"
-
-
-  # Android 9, the oldest one.
-  old:
-    needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    continue-on-error: true
-    permissions:
-      contents: write # adds the pictures to the "latest build" release
-    steps:
-      - name: Get the code
-        env:
-          TOKEN: ${{ github.token }}
-        run: eval "$GET_CODE"
-      - uses: actions/download-artifact@v4
-        with:
-          name: joynix-phone
-          path: dist
-      - name: Let the emulator use the processor's virtualization
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 28
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          ram-size: 4096M
-          force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
-          disable-animations: true
-          script: python3 tools/device/old.py dist/telephone.apk old-test
-      - name: Keep the pictures and the log
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [ -d old-test ] || exit 0
-          zip -qr old-test.zip old-test
-          gh release upload joynix-phone-latest old-test.zip --clobber --repo "$GITHUB_REPOSITORY"
-
-  # Every language: the main pages, a call, and no word left in another language. Asked for with
-  # "[langues]" in the message of a commit, or "[langues ar pt]" for some of them: ten minutes each.
-  langs:
-    needs: apk
-    if: github.event_name != 'pull_request' && contains(github.event.head_commit.message, '[langues')
-    runs-on: ubuntu-latest
-    timeout-minutes: 100
-    continue-on-error: true
-    permissions:
-      contents: write # adds the pictures to the "latest build" release
-    steps:
-      - name: Get the code
-        env:
-          TOKEN: ${{ github.token }}
-        run: eval "$GET_CODE"
-      - uses: actions/download-artifact@v4
-        with:
-          name: joynix-phone
-          path: dist
-      - name: Let the emulator use the processor's virtualization
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          ram-size: 4096M
-          force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
-          disable-animations: true
-          script: python3 tools/device/langs.py dist/telephone.apk langs-test
+      - id: plan
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
-      - name: Keep the pictures and the log
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          [ -d langs-test ] || exit 0
-          zip -qr langs-test.zip langs-test
-          gh release upload joynix-phone-latest langs-test.zip --clobber --repo "$GITHUB_REPOSITORY"
+          python3 - >> "$GITHUB_OUTPUT" <<'PLAN'
+          import json, os
+          said, beta = os.environ["MESSAGE"], os.environ["BRANCH"] == "beta"
+          def tour(name, script, minutes, api=36): return {"name": name, "script": f"python3 -u tools/device/{script}", "minutes": minutes, "api": api}
+          tours = [
+              tour("device", "run.py dist/telephone.apk device-test", 50),                               # the screens, and calls
+              tour("looks", "run.py dist/telephone.apk looks-test ease looks light dead", 60),            # what changes the look
+              tour("old", "old.py dist/telephone.apk old-test", 50, 28),                                 # Android 9, the oldest one
+              tour("news", "deep.py dist/telephone.apk news-test shizuku.apk own_link app_calls outside ear", 60),  # without Shizuku: the link of the app, and what rests on it
+              tour("deep", "deep.py dist/telephone.apk deep-test shizuku.apk", 130),                      # Google account, Shizuku, AI service
+          ]
+          # Every language: ten minutes each, asked for with "[langues]" or "[langues ar pt]".
+          if "[langues" in said: tours.append(tour("langs", "langs.py dist/telephone.apk langs-test", 100))
+          # "[seul news]": that tour, and nothing else.
+          if "[seul " in said: only = said.split("[seul ")[1].split("]")[0].split(); tours = [t for t in tours if t["name"] in only]
+          print("tours=" + json.dumps(tours))
+          PLAN
 
-  # The same tour for what changes the look of the app, the widgets, and the mode that refuses every call.
-  looks:
-    needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'main'
+  # Installs the APK on an emulator and walks through it. The pictures and the log are in <name>-test.zip,
+  # on the "latest build" release; "-beta" is added for that branch, both may be tested at the same time.
+  tour:
+    needs: [apk, plan]
+    if: needs.plan.outputs.tours != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.tours) }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
-    continue-on-error: true
-    permissions:
-      contents: write # adds the pictures to the "latest build" release
-    steps:
-      - name: Get the code
-        env:
-          TOKEN: ${{ github.token }}
-        run: eval "$GET_CODE"
-      - uses: actions/download-artifact@v4
-        with:
-          name: joynix-phone
-          path: dist
-      - name: Let the emulator use the processor's virtualization
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          ram-size: 4096M
-          force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
-          disable-animations: true
-          script: python3 tools/device/run.py dist/telephone.apk looks-test ease looks dead
-      - name: Keep the pictures and the log
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [ -d looks-test ] || exit 0
-          zip -qr looks-test.zip looks-test
-          gh release upload joynix-phone-latest looks-test.zip --clobber --repo "$GITHUB_REPOSITORY"
-
-  # The same phone with what most people have: a Google account, Shizuku, and an AI service that
-  # answers from this machine. Contacts, summaries and the assistant are tried from end to end.
-  deep:
-    needs: apk
-    if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'beta')
-    runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: ${{ matrix.minutes }}
     continue-on-error: true
     permissions:
       contents: write # adds the pictures to the "latest build" release
@@ -416,6 +277,7 @@ jobs:
           name: joynix-phone
           path: dist
       - name: Get Shizuku
+        if: contains(matrix.script, 'shizuku.apk')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk && ls -l shizuku.apk
@@ -426,7 +288,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
@@ -434,19 +296,19 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
-          script: python3 -u tools/device/deep.py dist/telephone.apk deep-test shizuku.apk
+          script: ${{ matrix.script }}
         env:
           MESSAGE: ${{ github.ref_name == 'beta' && format('[bêta] {0}', github.event.head_commit.message) || github.event.head_commit.message }}
       - name: Keep the pictures and the log
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          FOLDER: ${{ matrix.name }}-test
+          SUFFIX: ${{ github.ref_name == 'beta' && '-beta' || '' }}
         run: |
-          [ -d deep-test ] || exit 0
-          # The two branches may be tested at the same time.
-          out="deep-test${{ github.ref_name == 'beta' && '-beta' || '' }}.zip"
-          zip -qr "$out" deep-test
-          gh release upload joynix-phone-latest "$out" --clobber --repo "$GITHUB_REPOSITORY"
+          [ -d "$FOLDER" ] || exit 0
+          zip -qr "$FOLDER$SUFFIX.zip" "$FOLDER"
+          gh release upload joynix-phone-latest "$FOLDER$SUFFIX.zip" --clobber --repo "$GITHUB_REPOSITORY"
 
   lint:
     runs-on: ubuntu-latest

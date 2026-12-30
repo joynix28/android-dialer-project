@@ -499,7 +499,7 @@ def icons():
         for _ in range(4):
             p = find("Icône", True)
             if p: break
-            sh("input swipe 900 930 300 930 300"); time.sleep(0.8)
+            sh("input swipe 900 985 300 985 300"); time.sleep(0.8)
         if not p:
             problems.append("personalisation: « Icône » not found"); return False
         sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.5); return True
@@ -602,7 +602,7 @@ def looks():
     for part in ("Styles", "Couleurs", "Verre et barre", "Texte", "Listes", "Clavier", "Écran d'appel", "Icône"):
         p = find(part, True)
         if not p:
-            sh("input swipe 900 930 300 930 300"); time.sleep(0.8); p = find(part, True)
+            sh("input swipe 900 985 300 985 300"); time.sleep(0.8); p = find(part, True)
         if not p:
             problems.append(f"personalisation: « {part} » not found"); continue
         sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.3); shot("style-" + re.sub(r"\W+", "-", part))
@@ -622,6 +622,27 @@ def looks():
         shot("widgets")
         for i in range(7):
             sh("input swipe 540 1800 540 700 300"); time.sleep(1.2); shot(f"widgets-{i + 2}")
+
+
+def light():
+    """The three amounts of things on screen, the user's own styles, and the way back."""
+    settings("Personnaliser"); tap("Styles", exact=True, must=False); shot("level-full")
+    for name, tag in (("Équilibré", "calm"), ("Épuré", "light")):
+        settings("Personnaliser"); tap("Styles", exact=True, must=False)
+        if not tap(name, exact=True, wait=2): continue
+        shot(f"level-{tag}"); launch(); tab("Appels", must=False); shot(f"level-{tag}-calls")
+        tab("Contacts", must=False); shot(f"level-{tag}-contacts"); tab("Favoris", must=False); shot(f"level-{tag}-favourites")
+        settings(); shot(f"level-{tag}-settings"); reach("Appels", exact=True, must=False, tries=4); shot(f"level-{tag}-settings-open")
+        launch(); tab("Appels", must=False); tap("Clavier", exact=True, must=False, lowest=True); shot(f"level-{tag}-keypad"); back()
+        if tag == "light":
+            tab("Appels", must=False); tap("Filtrer les appels", exact=False, must=False); shot("level-light-filter"); back()
+            settle(); gsm("call 0639981247"); time.sleep(5); shot("level-light-ringing"); slide(must=False)
+            if not active(): gsm("accept 0639981247")
+            time.sleep(3); shot("level-light-call"); gsm("cancel 0639981247"); time.sleep(4)
+    # A look of one's own: kept, then taken again.
+    settings("Personnaliser"); tap("Styles", exact=True, must=False); reach("Garder ce style", wait=2); sh("input text Essai"); time.sleep(1); tap("Enregistrer", exact=True, wait=2); shot("style-kept"); see("Essai")
+    settings("Personnaliser"); tap("Styles", exact=True, must=False); tap("Complet", exact=True, wait=2); launch(); tab("Appels", must=False); shot("level-back-calls")
+    settings("Personnaliser"); tap("Styles", exact=True, must=False); reach("Revenir au style du premier jour", wait=1.5); shot("style-reset"); tap("Revenir", exact=True, wait=2); shot("style-first")
 
 
 def ease():

@@ -3,7 +3,7 @@
 """What the tour of run.py cannot see on a plain emulator: a phone with a Google account that receives
 new contacts, Shizuku, an AI service, a recorded call and its summary, the assistant.
 
-Usage: deep.py <apk> <output folder> <shizuku.apk>
+Usage: deep.py <apk> <output folder> <shizuku.apk> [parts]
 The Google account is a row in the emulator's own database and the AI service is fake_google.py:
 nothing here talks to anybody.
 """
@@ -800,6 +800,121 @@ def root_link():
     held.stdin.close(); time.sleep(4); print("  ends with the app:", not sh("ps -A -o NAME | grep ':root'").strip())
 
 
+def kept(word="kept:"):
+    """What the logbook says of the last recording."""
+    return (logs(word).splitlines() or [""])[-1]
+
+
+def own_link():
+    """The app in place of Shizuku: paired like a person does it, with the code typed in the notification."""
+    sh("settings put global development_settings_enabled 1; svc wifi enable; appops set " + PKG + " POST_NOTIFICATION allow"); time.sleep(6)
+    print("  wifi:", sh("dumpsys wifi | grep -m1 'mWifiInfo SSID'").strip()[:90])
+    settings("Liaison avancée"); time.sleep(2); shot("own-choice"); reach("Préparer la liaison sans Shizuku", wait=3); shot("own-steps")
+    # The switch is in the settings of Android, which ask whether this network is trusted.
+    sh("settings put global adb_wifi_enabled 1"); time.sleep(3); shot("own-network")
+    tap("Always allow on this network", must=False, wait=0.6, tries=1); tap("Allow", exact=True, must=False, wait=2, tries=2); time.sleep(2)
+    print("  wireless debugging:", sh("settings get global adb_wifi_enabled").strip(), sh("getprop service.adb.tls.port").strip())
+    launch(); time.sleep(2); shot("own-ready"); reach("Associer", wait=4); shot("own-android")
+    for name in ("Wireless debugging", "Pair device with pairing code"):
+        if name == "Pair device with pairing code" and find(name): pass
+        reach(name, wait=3, must=False)
+    shot("own-code"); text = " ".join(n.get("text", "") for n in tree())
+    code = re.search(r"\b(\d{6})\b", text)
+    if not code: problems.append("Android showed no pairing code: " + text[:300]); return
+    time.sleep(3); sh("cmd statusbar expand-notifications"); time.sleep(2.5); shot("own-notification")
+    if tap("Taper le code", must=False, wait=1.5):
+        sh("input text " + code.group(1)); time.sleep(0.8); shot("own-typed"); sh("input keyevent 66"); time.sleep(12)
+    shot("own-paired"); sh("cmd statusbar collapse")
+    settings("Liaison avancée"); time.sleep(4); reach("Réglages de la liaison", wait=4, must=False); shot("own-works")
+    alive = sh("ps -A -o USER,NAME | grep phone:link").strip(); print("  process:", alive)
+    if "shell" not in alive: problems.append("the link of the app does not run"); print(logs("link")[-3000:]); print(sh("logcat -d -v time | grep -iE 'OwnLink|AdbManager|Callrec' | tail -30")); return
+    see("L'appli fonctionne toute seule")
+    # Without the app, then without Wi-Fi.
+    sh(f"am force-stop {PKG}"); time.sleep(3); launch(); time.sleep(8); print("  after the app was stopped:", sh("ps -A -o USER,NAME | grep phone:link").strip(), "|", logs("link").splitlines()[-2:])
+    settings("Liaison avancée"); time.sleep(3); shot("own-again")
+    record_one("0639981248", "own-recording")
+    print("  recorder:", kept())
+    if "microphone only" in kept() or not kept(): problems.append("no two voices through the link of the app: " + kept())
+
+
+def record_one(number, name):
+    settle(); launch(); back(); gsm(f"call {number}"); time.sleep(6); slide(must=False)
+    if not active(): gsm(f"accept {number}")
+    time.sleep(3); tap("Enregistrer", exact=True, must=False, wait=2); tap("J'ai compris", exact=True, must=False, tries=1); time.sleep(12); shot(name)
+    gsm(f"cancel {number}"); sh("input keyevent 6; sleep 1; input keyevent 224; wm dismiss-keyguard"); time.sleep(6)
+
+
+def app_calls():
+    """Another app is on the line: noticed, recorded, both sides apart. The other side is a note at 440 Hz."""
+    apk = os.path.join(os.path.dirname(APK), "trialcall.apk")
+    if not os.path.exists(apk): print("  no trial app in this build"); return
+    adb("install", "-r", apk); trial = "io.github.joynix28.trialcall"
+    settings("Enregistrement automatique", wait=2); reach("Appels des autres applis", wait=2); shot("apps-page")
+    tap("Enregistrer WhatsApp", wait=2); tap("J'ai compris", exact=True, must=False, tries=2, wait=2); tap("Allow", exact=True, must=False, tries=1); reach("Tous les enregistrer", wait=6); shot("apps-on")
+    print("  ready:", logs(" apps").splitlines()[-3:]); see("Prêt pour le prochain appel")
+    where = f"/sdcard/Android/data/{PKG}/files/recordings"; before = set(sh(f"ls {where}").split())
+    sh(f"am start -n {trial}/.Main"); time.sleep(14); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("apps-notification"); sh("cmd statusbar collapse"); time.sleep(4)
+    sh(f"am force-stop {trial}"); time.sleep(9)
+    new = sorted(set(sh(f"ls {where}").split()) - before); print("  files:", new, "|", kept()); print("  apps:", logs(" apps").splitlines()[-6:])
+    if not new: problems.append("the call of another app was not recorded"); print(sh("logcat -d -v time | grep -iE 'Callrec|AppCallTap|AudioPolicy' | tail -30")); return
+    adb("pull", f"{where}/{new[-1]}", f"{OUT}/app-call.m4a")
+    settings("Enregistrements", must=False); time.sleep(2); shot("apps-list"); see("Trial call")
+    # And the question, for those who want to be asked.
+    settings("Enregistrement automatique", wait=2); reach("Appels des autres applis", wait=2); tap("Me demander à chaque fois", exact=True, wait=2)
+    sh(f"am start -n {trial}/.Main"); time.sleep(6); shot("apps-question"); sh(f"am force-stop {trial}"); time.sleep(4)
+    settings("Enregistrement automatique", wait=2); reach("Appels des autres applis", wait=2); tap("Enregistrer WhatsApp", wait=2); shot("apps-off")
+
+
+def outside():
+    """Recordings and settings copied to a folder chosen with Android's own window: Drive shows itself in the same one."""
+    sh("mkdir -p /sdcard/Copies"); settings("Enregistrement automatique", wait=2); reach("Copies ailleurs", wait=2); shot("copies-off")
+    tap("Choisir le dossier", exact=True, wait=3); shot("copies-window")
+    if not find("Copies", exact=True):
+        tap("Show roots", must=False, wait=1.5); shot("copies-roots"); tap("sdk_gphone", must=False, wait=2)
+    reach("Copies", exact=True, wait=2, must=False); shot("copies-folder"); tap("Use this folder", must=False, wait=2) or tap("USE THIS FOLDER", must=False, wait=2); tap("Allow", must=False, wait=2) or tap("ALLOW", must=False, wait=2)
+    time.sleep(12); shot("copies-on"); there = sh("ls -l /sdcard/Copies"); print(there)
+    if "telephone-settings.json" not in there: problems.append("the settings were not copied"); print(logs("copies"))
+    have = sh(f"ls /sdcard/Android/data/{PKG}/files/recordings").split()
+    if have and "m4a" not in there: problems.append("the recordings were not copied"); print(logs("copies"))
+    # The next one goes there by itself.
+    n = there.count("m4a"); record_one("0639981249", "copies-recording"); time.sleep(35); now = sh("ls -l /sdcard/Copies").count("m4a"); print("  after a call:", n, ">", now)
+    if now <= n: problems.append("a new recording was not copied"); print(logs("copies"), sh(f"dumpsys jobscheduler | grep -A12 '{PKG}/.*CopyJob' | head -40"))
+    settings("Enregistrement automatique", wait=2); reach("Copies ailleurs", wait=2); reach("Reprendre les réglages de ce dossier", wait=2); tap("Restaurer", exact=True, must=False, wait=3); shot("copies-restored")
+
+
+def ear():
+    """A real sentence written down by the phone itself. The model really comes from the internet, once."""
+    where = f"/sdcard/Android/data/{PKG}/files/recordings"; files = sh(f"ls -t {where}").split()
+    if not files: record_one("0639981250", "ear-recording"); files = sh(f"ls -t {where}").split()
+    subprocess.run(["curl", "-sSfL", "-o", "speech.mp3", "https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.mp3"], check=True)
+    # The words of a president in place of the silence of the emulator.
+    adb("push", "speech.mp3", "/data/local/tmp/speech.mp3"); owner = sh(f"stat -c %u:%g {where}/{files[0]}").strip(); sh(f"cat /data/local/tmp/speech.mp3 > {where}/{files[0]}; chown {owner} {where}/{files[0]}")
+    settings("Résumé par IA"); time.sleep(1); reach("Transcription sur le téléphone", wait=2); shot("ear-page"); tap("Télécharger", exact=True, wait=6); shot("ear-fetching")
+    for _ in range(60):
+        if any("ggml-base-q5_1.bin is" in l for l in logs(" ear").splitlines()): break
+        time.sleep(4)
+    print("  model:", logs(" ear").splitlines()[-2:]); shot("ear-here")
+    if "is there" not in logs(" ear"): problems.append("the model did not arrive: " + logs(" ear")[-300:]); return
+    settings("Enregistrements", must=False); time.sleep(2); w, h = (int(x) for x in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    # The newest one is on top: opened, then written down.
+    row = sorted((n for n in tree() if re.search(r"\d:\d\d", n.get("text", "")) and "," in n.get("text", "")), key=lambda n: box_top(n))[:1]
+    if row: x, y = middle(row[0]); sh(f"input tap {x} {y}"); time.sleep(1.5)
+    shot("ear-row"); tap("Résumé par IA", exact=True, wait=6); shot("ear-working")
+    for _ in range(60):
+        if "s of work" in logs(" ear"): break
+        time.sleep(4)
+    print("  work:", logs(" ear").splitlines()[-1:]); time.sleep(3); shot("ear-written"); tap("Voir le résumé", exact=True, must=False, wait=3); shot("ear-text")
+    said = " ".join(n.get("text", "") for n in tree()).lower(); print("  words:", said[:400])
+    if "country" not in said: problems.append("the phone did not write the sentence: " + said[:300])
+
+
+def middle(n):
+    a, b, c, d = (int(x) for x in re.findall(r"\d+", n.get("bounds"))); return (a + c) // 2, (b + d) // 2
+
+
+def box_top(n): return middle(n)[1]
+
+
 def bench():
     """How fast it starts and how much it takes. On this slow machine: only good to compare one version with the next."""
     sh("settings put global animator_duration_scale 1")
@@ -838,9 +953,11 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
+    # Named one by one at the end of the line: those, and nothing else.
+    named = [globals()[a] for a in sys.argv[4:]]
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report, keyboard, far_ring, wishes)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[clavier]", shizuku), ("[clavier]", keyboard), ("[secours]", shizuku), ("[secours]", far_ring), ("[attente]", shizuku), ("[attente]", wishes), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in named or tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[clavier]", shizuku), ("[clavier]", keyboard), ("[secours]", shizuku), ("[secours]", far_ring), ("[attente]", shizuku), ("[attente]", wishes), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()
