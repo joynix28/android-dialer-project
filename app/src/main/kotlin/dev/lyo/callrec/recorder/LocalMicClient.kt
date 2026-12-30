@@ -88,6 +88,7 @@ class LocalMicClient(private val ctx: Context) : RecorderClient {
         override fun hearApps(on: Boolean): Boolean = false
         override fun appInCall(): String = ""
         override fun hearInfo(): String = ""
+        override fun lend(app: String, ticket: String, port: Int, word: String): Boolean = false
         override fun setUp(what: String): String = "no shizuku"
         override fun restrictedSettings(): String = ""
         override fun getImsSetting(subId: Int, what: Int): Int = -1
