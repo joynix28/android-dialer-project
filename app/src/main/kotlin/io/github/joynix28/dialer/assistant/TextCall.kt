@@ -441,8 +441,8 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
         if (!o.keep && !o.dead) waiting.decrementAndGet()
         val ok = n > 0
         if (skipped) script.became(o.id, o.text)
-        if (!ok && !cut && !o.dead) _ui.update { it.copy(problem = R.string.text_no_voice) }
-        else if (ok) _ui.update { it.copy(problem = if (byService() && voice.resting) R.string.text_ai_slow else it.problem.takeIf { p -> p != R.string.text_no_voice && p != R.string.text_ai_slow }) }
+        if (!ok && !cut && !o.dead) _ui.update { it.copy(problem = if (voice.foreign) R.string.text_no_voice else R.string.text_voice_late) }
+        else if (ok) _ui.update { it.copy(problem = if (byService() && voice.resting) R.string.text_ai_slow else it.problem.takeIf { p -> p != R.string.text_no_voice && p != R.string.text_voice_late && p != R.string.text_ai_slow }) }
         val how = if (ok && !cut) "whole" else if (cut) "cut" else "no voice"
         Journal.add("text", "said in ${tongue.now}, asked of ${if (byService() && !voice.resting) "the service" else "the phone"}: $how, ${o.text.length} letters, ${n * 20} ms of sound in ${now() - t0} ms", !ok)
         mark(o.id, if (ok && !cut) TextUi.Told.SAID else TextUi.Told.LOST)

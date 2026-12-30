@@ -11,6 +11,7 @@
 - **Haut-parleur** : un seul appui suffit, et le bouton montre tout de suite ce que vous avez choisi. Pendant « Parler en texte », la voix modifiée et l'assistant, c'était Android qui ignorait la demande : l'appli déplace maintenant le son elle-même.
 - **Écouter l'assistant** : quand vous arrêtez d'écouter, le son s'arrête vraiment, sans haut-parleur qui revient plus tard.
 - **Clavier ouvert** : le haut-parleur et le bouton rouge restent à portée pendant que vous écrivez.
+- **Voix en retard** : si la voix du téléphone ne répond pas à temps, l'appli le dit, et un appui sur la phrase la redit.
 - **Logs** : une catégorie à part dans les réglages, sous les mises à jour. Tout ce que fait l'appli y est noté en temps réel (écrans, boutons, appels, son, IA, Shizuku, erreurs, plantages), à filtrer, copier ou partager. Aucun nom, numéro, message ni clé, et rien ne quitte le téléphone sans vous.
 - **Autorisations remises toute seule** : elles reviennent maintenant aussi quand on réinstalle la même version, et pas seulement une plus récente.
 - **Shizuku s'arrête souvent ?** Un nouveau bloc dans la page Shizuku montre ce qui le coupe et ce qui est déjà bien réglé : débogage USB, batterie, délai d'autorisation, câble USB et, sur Xiaomi, l'analyse de l'appli Sécurité.
@@ -53,6 +54,7 @@
 - **Loudspeaker**: one touch is enough, and the button shows at once what you chose. During Speak by text, the changed voice and the assistant, Android was ignoring the request: the app now moves the sound itself.
 - **Listening in on the assistant**: when you stop listening, the sound really stops, and no loudspeaker comes back later.
 - **Keyboard open**: the loudspeaker and the red button stay within reach while you type.
+- **Late voice**: if the phone's voice does not answer in time, the app says so, and a touch on the sentence says it again.
 - **Logs**: a category of its own in the settings, under the updates. Everything the app does is written there in real time (screens, buttons, calls, sound, AI, Shizuku, errors, crashes), to filter, copy or share. No name, number, message or key, and nothing leaves the phone without you.
 - **Permissions that come back by themselves**: they now also come back when the same version is installed again, not only a newer one.
 - **Does Shizuku stop often?** A new block in the Shizuku page shows what stops it and what is already set right: USB debugging, battery, the authorisation time limit, the USB cable and, on Xiaomi, the scan of the Security app.

@@ -1462,6 +1462,7 @@
     <string name="text_speaker_phone">Immediate, free, without the internet</string>
     <string name="text_speaking">The voice is speaking</string>
     <string name="text_voice">The voice</string>
+    <string name="text_voice_late">The voice of the phone did not answer in time. Touch the sentence to say it again.</string>
     <string name="text_voice_text">Listen to your first sentence</string>
     <string name="text_waiting">Ready, waiting for an answer</string>
     <string name="text_who">Voice and transcript</string>

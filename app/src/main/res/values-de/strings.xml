@@ -1462,6 +1462,7 @@
     <string name="text_speaker_phone">Sofort, kostenlos, ohne Internet</string>
     <string name="text_speaking">Die Stimme spricht</string>
     <string name="text_voice">Die Stimme</string>
+    <string name="text_voice_late">Die Stimme des Telefons hat nicht rechtzeitig geantwortet. Tippe auf den Satz, um ihn noch einmal zu sagen.</string>
     <string name="text_voice_text">Hör dir deinen ersten Satz an</string>
     <string name="text_waiting">Bereit, warte auf Antwort</string>
     <string name="text_who">Stimme und Mitschrift</string>

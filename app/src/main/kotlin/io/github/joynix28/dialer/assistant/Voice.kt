@@ -38,6 +38,9 @@ internal class Voice(private val ctx: Context) {
     private var set: Locale? = null
     @Volatile private var under: Utterance? = null
     private var number = 0
+    /** Nothing was said last time because no voice here speaks that language, not because the engine was too slow. */
+    @Volatile var foreign = false
+        private set
     private var last: Triple<String, String, Pair<ShortArray, Int>>? = null
 
     /** A sentence on its way out of the engine. */
@@ -134,7 +137,8 @@ internal class Voice(private val ctx: Context) {
     private fun speaks(t: TextToSpeech, locale: Locale): Boolean {
         if (set == locale) return true
         val fit = t.isLanguageAvailable(locale)
-        if (fit < TextToSpeech.LANG_AVAILABLE) { Journal.add("voice", "no ${locale.language} voice ($fit)", true); return false }
+        foreign = fit < TextToSpeech.LANG_AVAILABLE
+        if (foreign) { Journal.add("voice", "no ${locale.language} voice ($fit)", true); return false }
         t.language = locale
         // A voice made far away starts late, and falls silent with the network: the best of those that live here instead.
         runCatching {
@@ -164,7 +168,8 @@ internal class Voice(private val ctx: Context) {
             var over = false
             try {
                 while (true) {
-                    val b = withTimeoutOrNull(if (got == 0) 5_000L else 4_000L) { u.bits.receiveCatching() }
+                    // An old phone with much to do may need long for the first word; one that works has it in a tenth of a second.
+                    val b = withTimeoutOrNull(if (got > 0) 5_000L else if (chance == 1) 9_000L else 6_000L) { u.bits.receiveCatching() }
                     if (b == null) { u.failed = true; break }
                     val s = Pcm.samples(b.getOrNull() ?: run { over = true; null } ?: break, u.format, u.channels)
                     if (s.isEmpty() || u.rate <= 0) continue

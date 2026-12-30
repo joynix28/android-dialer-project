@@ -1462,6 +1462,7 @@
     <string name="text_speaker_phone">فوري ومجاني وبدون إنترنت</string>
     <string name="text_speaking">الصوت يتحدث</string>
     <string name="text_voice">الصوت</string>
+    <string name="text_voice_late">لم يستجب صوت الهاتف في الوقت المناسب. المس الجملة لإعادة قولها.</string>
     <string name="text_voice_text">استمع إلى جملتك الأولى</string>
     <string name="text_waiting">جاهز، في انتظار الرد</string>
     <string name="text_who">الصوت والتدوين</string>

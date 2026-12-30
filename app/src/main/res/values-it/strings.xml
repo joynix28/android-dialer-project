@@ -1462,6 +1462,7 @@
     <string name="text_speaker_phone">Immediata, gratuita, senza Internet</string>
     <string name="text_speaking">La voce sta parlando</string>
     <string name="text_voice">La voce</string>
+    <string name="text_voice_late">La voce del telefono non ha risposto in tempo. Tocca la frase per ripeterla.</string>
     <string name="text_voice_text">Ascolta la tua prima frase</string>
     <string name="text_waiting">Pronto, in attesa di risposta</string>
     <string name="text_who">Voce e trascrizione</string>

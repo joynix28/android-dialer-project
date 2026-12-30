@@ -120,6 +120,7 @@ private fun Loud(on: Boolean) = Box(
 }
 
 /** Both sides of the conversation, the last words at the bottom. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TextTalk(ui: TextUi, loud: Boolean, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
@@ -146,8 +147,8 @@ fun TextTalk(ui: TextUi, loud: Boolean, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (ui.speaking) IconAction(R.drawable.ic_close, R.string.text_cut) { Graph.text.cut() }
-            // Here as well: the keyboard hides the buttons at the bottom.
-            Loud(loud)
+            // The keyboard hides the buttons at the bottom: this one is then up here.
+            if (WindowInsets.isImeVisible) Loud(loud)
             IconAction(R.drawable.ic_settings, R.string.text_options) { keys?.hide(); field.clearFocus(); more = true }
         }
         val note = ui.problem?.let { stringResource(it) } ?: if (ui.openMic) stringResource(R.string.text_open_mic) else null
