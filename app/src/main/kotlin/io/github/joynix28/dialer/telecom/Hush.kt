@@ -27,5 +27,5 @@ internal object Hush {
     }
 
     /** At start. */
-    fun recover(ctx: Context) { if (Graph.settings.heldVolume.value >= 0 && !Graph.assistant.ui.value.active && !Graph.desk.active) set(ctx, false) }
+    fun recover(ctx: Context) { if (Graph.settings.heldVolume.value >= 0 && !Graph.assistant.ui.value.active && !Graph.desk.active && !Graph.holdLine.active) set(ctx, false) }
 }

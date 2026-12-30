@@ -18,7 +18,11 @@ import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.core.Speaker
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.ByteOrder
+import java.nio.ShortBuffer
+import java.nio.channels.FileChannel
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -37,8 +41,9 @@ import kotlinx.coroutines.withContext
 internal class DeskSounds(private val ctx: Context, private val scope: CoroutineScope, private val settings: Settings) {
     private val dir: File get() = File(ctx.filesDir, "desk").apply { mkdirs() }
     /** Two of them: one that takes its time to prepare, and one for a caller who must not wait behind it. */
-    private val studio by lazy { Voice(ctx) }
-    private val live by lazy { Voice(ctx) }
+    private val wish = Voice.Wish("desk:", { l -> settings.deskVoices.value.firstOrNull { it.startsWith(l.language + "=") }?.substringAfter('=') }, { settings.deskSpeed.value }, { settings.deskPitch.value })
+    private val studio by lazy { Voice(ctx, wish) }
+    private val live by lazy { Voice(ctx, wish) }
     private val studioLock = Mutex()
     private val liveLock = Mutex()
     private val making = Mutex()
@@ -51,7 +56,11 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
     // --- Files: bare samples at the rate of the line
 
     fun read(f: File): ShortArray? = if (f.length() < 2) null else runCatching { Pcm.shorts(f.readBytes()) }.getOrNull()
-    fun clip(c: DeskSound.Clip): ShortArray? = read(File(dir, c.file))
+    private fun clip(c: DeskSound.Clip): ShortArray? = read(File(dir, c.file))
+    /** The same, left where it is: an hour of music takes no memory. */
+    private fun map(f: File): ShortBuffer? = if (f.length() < 2) null else runCatching {
+        FileInputStream(f).use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length() / 2 * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer() }
+    }.getOrNull()
 
     /** Under another name first: a file cut short must never be taken for a whole one. */
     private fun write(f: File, s: ShortArray) {
@@ -84,13 +93,18 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
         val (c, l) = Tongues.words(ctx, language)
         val who = p.business.trim()
         val hello = if (!direct) null else if (who.isEmpty()) c.getString(R.string.desk_say_hello) else c.getString(R.string.desk_say_hello_name, who)
-        val leave = c.getString(if (!p.message) R.string.desk_say_later else if (p.keys) R.string.desk_say_leave_keys else R.string.desk_say_leave)
-        val t = when (slot) {
-            DeskSlot.WELCOME -> if (who.isEmpty()) c.getString(R.string.desk_say_welcome) else c.getString(R.string.desk_say_welcome_name, who)
+        fun key(k: Char) = when (k) { '#' -> c.getString(R.string.desk_say_hash); '*' -> c.getString(R.string.desk_say_star); else -> k.toString() }
+        fun told(k: Char, text: Int) = if (p.keys && k != DeskKeys.NONE) c.getString(text, key(k)) else null
+        val leave = if (!p.message) c.getString(R.string.desk_say_later) else told(p.press.end, R.string.desk_say_leave_keys) ?: c.getString(R.string.desk_say_leave)
+        val skip = if (p.message && p.rings) told(p.press.skip, R.string.desk_say_skip) else null
+        val t = if (p.id == DeskPlan.HOLD) c.getString(if (slot == DeskSlot.WELCOME) R.string.hold_say_first else R.string.hold_say_again) else when (slot) {
+            DeskSlot.WELCOME -> listOfNotNull(if (who.isEmpty()) c.getString(R.string.desk_say_welcome) else c.getString(R.string.desk_say_welcome_name, who), skip).joinToString(" ")
+            DeskSlot.HOLD -> listOfNotNull(c.getString(R.string.desk_say_hold), skip).joinToString(" ")
+            DeskSlot.LEAVE -> leave
             DeskSlot.AWAY -> listOfNotNull(hello, c.getString(R.string.desk_say_away), leave).joinToString(" ")
             DeskSlot.BUSY -> listOf(c.getString(R.string.desk_say_busy), leave).joinToString(" ")
             DeskSlot.CLOSED -> listOfNotNull(hello, c.getString(R.string.desk_say_closed), leave).joinToString(" ")
-            DeskSlot.AGAIN -> c.getString(R.string.desk_say_again)
+            DeskSlot.AGAIN -> listOfNotNull(c.getString(R.string.desk_say_saved), told(p.press.hear, R.string.desk_say_hear), told(p.press.again, R.string.desk_say_again), c.getString(R.string.desk_say_or_hang)).joinToString(" ")
             DeskSlot.BYE -> c.getString(R.string.desk_say_bye)
             DeskSlot.MUSIC, DeskSlot.BEEP -> ""
         }
@@ -100,7 +114,7 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
     private val byService: Boolean get() = settings.deskSpeaker.value == Speaker.AI && AiClient.ready(Graph.keys.counts.value)
 
     private fun spoken(text: String, locale: Locale, service: Boolean): File {
-        val key = listOf(text, locale.toLanguageTag(), if (service) settings.assistantVoice.value.id else Voice.signature(locale)).joinToString("|")
+        val key = listOf(text, locale.toLanguageTag(), if (service) settings.assistantVoice.value.id else Voice.signature(locale, wish.name)).joinToString("|")
         return File(dir, "say-" + MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).take(10).joinToString("") { "%02x".format(it) } + ".pcm")
     }
 
@@ -130,74 +144,122 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
         return Levels.fade(Levels.even(if (music) x else Levels.trim(x, RATE, 80), RATE, if (music) Levels.MUSIC else Levels.VOICE), RATE)
     }
 
-    private suspend fun tune(id: String): ShortArray = making.withLock {
+    private suspend fun tune(id: String): ShortBuffer = making.withLock {
         // The number changes with the music itself.
         val f = File(ctx.cacheDir, "tune1-$id.pcm")
-        read(f) ?: withContext(Dispatchers.Default) { Tunes.make(if (id in Tunes.all) id else Tunes.all[0], RATE) }.also { s -> runCatching { write(f, s) } }
+        map(f) ?: withContext(Dispatchers.Default) { Tunes.make(if (id in Tunes.all) id else Tunes.all[0], RATE) }.let { s -> runCatching { write(f, s) }; map(f) ?: ShortBuffer.wrap(s) }
     }
 
-    /** One sound of a reception. Null: nothing is to be heard, or nobody can say it. */
-    suspend fun sound(p: DeskPlan, slot: DeskSlot, direct: Boolean, language: String, patient: Boolean = false): ShortArray? = withContext(Dispatchers.IO) {
-        val main = Tongues.known(ctx).first()
-        suspend fun own(): ShortArray? = when (slot) {
-            DeskSlot.MUSIC -> tune(Tunes.all[0])
-            DeskSlot.BEEP -> Tunes.beep(RATE)
-            else -> {
-                val (t, l) = words(p, slot, direct, language)
-                // No voice on this phone for that language: better the usual one than nothing.
-                speech(t, l, patient) ?: words(p, slot, direct, main).takeIf { it.second != l }?.let { speech(it.first, it.second, patient) }
-            }
+    /** One part of what is heard there. Null: nothing, or nobody can say it. */
+    private suspend fun part(p: DeskPlan, slot: DeskSlot, s: DeskSound, direct: Boolean, language: String, patient: Boolean): ShortArray? {
+        suspend fun own(): ShortArray? {
+            if (slot == DeskSlot.BEEP) return Tunes.beep(RATE)
+            val (t, l) = words(p, slot, direct, language)
+            // No voice on this phone for that language: better the usual one than nothing.
+            return speech(t, l, patient) ?: words(p, slot, direct, Tongues.known(ctx).first()).takeIf { it.second != l }?.let { speech(it.first, it.second, patient) }
         }
-        when (val s = p.sound(slot, language, main)) {
-            DeskSound.Own -> own()
+        return when (s) {
+            DeskSound.Own, is DeskSound.Tune -> own()
             DeskSound.None -> null
             is DeskSound.Words -> speech(s.text, language, patient)
             // Not there any more, after a new phone for instance: the app's own takes its place.
             is DeskSound.Clip -> clip(s) ?: own()
-            is DeskSound.Tune -> tune(s.id)
         }
+    }
+
+    /** All that is said there, as often as the user wants. Null: nothing is to be heard, or nobody can say it. */
+    suspend fun say(p: DeskPlan, slot: DeskSlot, direct: Boolean, language: String, patient: Boolean = false): Say? = withContext(Dispatchers.IO) {
+        val how = p.play(slot)
+        Say.of(p.list(slot, language, Tongues.known(ctx).first()).mapNotNull { part(p, slot, it, direct, language, patient) }.map { Levels.louder(it, how.db) }, how.times, how.gapMs)
+    }
+
+    /** One sound of it alone, to be heard before it is chosen. */
+    suspend fun one(p: DeskPlan, slot: DeskSlot, s: DeskSound, direct: Boolean, language: String): Say? = withContext(Dispatchers.IO) { part(p, slot, s, direct, language, true)?.let { Say.of(listOf(Levels.louder(it, p.play(slot).db))) } }
+
+    /** The music, one piece after the other. */
+    suspend fun bed(p: DeskPlan, l: List<DeskSound> = p.list(DeskSlot.MUSIC, "", "")): Bed? = withContext(Dispatchers.IO) {
+        val all = l.mapNotNull { s ->
+            when (s) {
+                DeskSound.None, is DeskSound.Words -> null
+                is DeskSound.Tune -> tune(s.id)
+                is DeskSound.Clip -> map(File(dir, s.file)) ?: tune(Tunes.all[0])
+                DeskSound.Own -> tune(Tunes.all[0])
+            }
+        }
+        Bed.of(if (p.shuffle) all.shuffled() else all, Levels.factor(p.play(DeskSlot.MUSIC).db).toFloat())
     }
 
     /** All that one caller may need, the first of it first; what is not ready yet follows while the call goes on. */
     suspend fun script(p: DeskPlan, start: DeskRules.Start, language: String): DeskScript {
         val direct = start != DeskRules.Start.WELCOME
-        val s = DeskScript(start, pauseMs = p.pauseMs, ringMs = p.ringSec * 1_000, message = p.message, messageMs = p.messageSec * 1_000, keys = p.keys, under = p.under, silentRing = p.wait == DeskWait.SILENCE)
+        val s = DeskScript(
+            start, pauseMs = p.pauseMs, ringMs = p.ringSec * 1_000, burstMs = p.burstSec * 1_000, restMs = p.restSec * 1_000, holdMs = p.holdSec * 1_000, message = p.message, messageMs = p.messageSec * 1_000, quietMs = p.quietSec * 1_000,
+            keys = p.press.takeIf { p.keys }, under = p.under, behind = p.behind / 100f, silentRing = p.wait == DeskWait.SILENCE,
+        )
         if (!direct) {
-            s.music = sound(p, DeskSlot.MUSIC, false, language)
-            if (p.wait == DeskWait.TONE || p.wait == DeskWait.MUSIC && s.music == null) s.ringing = Tunes.ringing(Graph.sims.countryIso, RATE)
-            s.welcome = sound(p, DeskSlot.WELCOME, false, language)
+            s.music = bed(p)
+            if (p.wait == DeskWait.TONE || p.wait == DeskWait.MUSIC && s.music == null) s.ringing = Bed(Tunes.ringing(Graph.sims.countryIso, RATE))
+            s.welcome = say(p, DeskSlot.WELCOME, false, language)
         }
-        s.beep = sound(p, DeskSlot.BEEP, direct, language)
+        s.beep = say(p, DeskSlot.BEEP, direct, language)
         suspend fun rest() {
-            if (start != DeskRules.Start.CLOSED) s.away = sound(p, DeskSlot.AWAY, direct, language) else s.closed = sound(p, DeskSlot.CLOSED, true, language)
-            if (!direct) s.busy = sound(p, DeskSlot.BUSY, false, language)
-            if (p.message) { if (p.keys) s.again = sound(p, DeskSlot.AGAIN, direct, language); s.bye = sound(p, DeskSlot.BYE, direct, language) }
+            if (!direct && p.holdSec > 0) s.hold = say(p, DeskSlot.HOLD, false, language)
+            if (!direct && p.message && p.keys && p.press.skip != DeskKeys.NONE) s.leave = say(p, DeskSlot.LEAVE, false, language)
+            if (start != DeskRules.Start.CLOSED) s.away = say(p, DeskSlot.AWAY, direct, language) else s.closed = say(p, DeskSlot.CLOSED, true, language)
+            if (!direct) s.busy = say(p, DeskSlot.BUSY, false, language)
+            if (p.message) { if (needed(p, DeskSlot.AGAIN)) s.again = say(p, DeskSlot.AGAIN, direct, language); s.bye = say(p, DeskSlot.BYE, direct, language) }
         }
         if (direct) rest() else scope.launch { runCatching { rest() }.onFailure { Logbook.bad("desk", "the rest of the sounds", it) } }
         return s
     }
 
+    /** For somebody put on hold: music without end, and what is said over it. */
+    suspend fun waiting(p: DeskPlan, language: String): DeskScript = DeskScript(
+        DeskRules.Start.WELCOME, welcome = say(p, DeskSlot.WELCOME, false, language), music = bed(p), hold = if (p.holdSec > 0) say(p, DeskSlot.HOLD, false, language) else null,
+        holdMs = p.holdSec * 1_000, under = p.under, behind = p.behind / 100f, pauseMs = 1_000_000_000, message = false, keys = null,
+    )
+
     /** Everything spoken in advance, in every language the user expects. */
-    suspend fun prepare(plans: List<DeskPlan>) {
+    suspend fun prepare(plans: List<DeskPlan>, keep: List<DeskPlan>) {
         _state.value = State.WORKING
         var silent = false
         runCatching {
             // The user may have given the phone another voice since: everything is said again in it.
             if (!byService) studioLock.withLock { Tongues.known(ctx).forEach { studio.look(Tongues.locale(ctx, it)) } }
             for (p in plans.filter { it.on }) for (l in Tongues.known(ctx).map { Tongues.words(ctx, it).second to it }.distinctBy { it.first }.map { it.second }) {
-                for (slot in DeskSlot.entries.filter { it.words }) for (direct in listOf(false, true)) {
-                    if (direct && (slot == DeskSlot.WELCOME || slot == DeskSlot.BUSY || slot == DeskSlot.AGAIN || slot == DeskSlot.BYE)) continue
-                    if (slot == DeskSlot.CLOSED && (!direct || p.outside == DeskOutside.RING)) continue
-                    if (sound(p, slot, direct, l, true) == null && p.sound(slot, l, Tongues.known(ctx).first()) != DeskSound.None) silent = true
+                for (slot in DeskSlot.entries.filter { it.words && needed(p, it) }) for (direct in listOf(false, true)) {
+                    // Only these two are also heard by somebody who was not greeted before.
+                    if (direct && slot != DeskSlot.AWAY && slot != DeskSlot.CLOSED || !direct && slot == DeskSlot.CLOSED) continue
+                    if (say(p, slot, direct, l, true) == null && !p.silent(slot, l, Tongues.known(ctx).first())) silent = true
                 }
-                sound(p, DeskSlot.MUSIC, false, l)
+                bed(p)
             }
-            sweep(plans)
+            sweep(keep)
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Logbook.bad("desk", "sounds not prepared", it); silent = true }
         // An engine kept awake for nothing holds memory.
         studioLock.withLock { studio.close() }
         _state.value = if (silent) State.NO_VOICE else State.READY
         Logbook.add("desk", "sounds ready${if (silent) ", some without a voice" else ""}")
+    }
+
+    /** Something this reception will ever say. */
+    fun needed(p: DeskPlan, slot: DeskSlot): Boolean = if (p.id == DeskPlan.HOLD) slot == DeskSlot.WELCOME || slot == DeskSlot.MUSIC || slot == DeskSlot.HOLD && p.holdSec > 0 else when (slot) {
+        DeskSlot.WELCOME, DeskSlot.MUSIC, DeskSlot.BUSY -> p.rings
+        DeskSlot.HOLD -> p.rings && p.holdSec > 0
+        DeskSlot.LEAVE -> p.rings && p.message && p.keys && p.press.skip != DeskKeys.NONE
+        DeskSlot.AWAY -> true
+        DeskSlot.CLOSED -> !p.always && p.outside == DeskOutside.MESSAGE
+        DeskSlot.BEEP, DeskSlot.BYE -> p.message
+        DeskSlot.AGAIN -> p.message && p.keys && (p.press.again != DeskKeys.NONE || p.press.hear != DeskKeys.NONE)
+    }
+
+    /** Voices that live on this phone for a language, by their own name; and the one that speaks now. */
+    suspend fun voices(language: String): Pair<List<String>, String?> = studioLock.withLock { studio.voices(Tongues.locale(ctx, language)) }
+
+    /** How one of them would say it, at the pace the user chose. */
+    suspend fun sample(text: String, language: String, voice: String): Say? = withContext(Dispatchers.IO) {
+        val v = Voice(ctx, Voice.Wish("try:", { voice }, { settings.deskSpeed.value }, { settings.deskPitch.value }))
+        try { v.say(text, Tongues.locale(ctx, language))?.let { (s, rate) -> Say.of(listOf(shape(s, rate, false))) } } finally { v.close() }
     }
 
     // --- Files of the user

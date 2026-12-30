@@ -110,6 +110,7 @@ object Labels {
             DeskUi.State.AWAY, DeskUi.State.BUSY, DeskUi.State.CLOSED, DeskUi.State.BEEP -> R.string.desk_now_told
             DeskUi.State.MESSAGE -> R.string.desk_now_message
             DeskUi.State.AGAIN -> R.string.desk_now_bye
+            DeskUi.State.HEAR -> R.string.desk_now_hear
             DeskUi.State.BYE -> R.string.desk_now_end
         },
     )
@@ -225,6 +226,16 @@ object Labels {
     }
 
     fun seconds(ctx: Context, n: Int): String = android.icu.text.MeasureFormat.getInstance(ctx.resources.configuration.locales[0], android.icu.text.MeasureFormat.FormatWidth.SHORT).formatMeasures(android.icu.util.Measure(n, android.icu.util.MeasureUnit.SECOND))
+
+    /** "0.8 s", "25 s", "1 min 30 s". */
+    fun span(ctx: Context, ms: Int): String {
+        val f = android.icu.text.MeasureFormat.getInstance(ctx.resources.configuration.locales[0], android.icu.text.MeasureFormat.FormatWidth.SHORT)
+        fun m(n: Number, u: android.icu.util.MeasureUnit) = android.icu.util.Measure(n, u)
+        if (ms % 1_000 != 0) return f.formatMeasures(m(ms / 1_000.0, android.icu.util.MeasureUnit.SECOND))
+        val s = ms / 1_000
+        if (s < 60) return f.formatMeasures(m(s, android.icu.util.MeasureUnit.SECOND))
+        return if (s % 60 == 0) f.formatMeasures(m(s / 60, android.icu.util.MeasureUnit.MINUTE)) else f.formatMeasures(m(s / 60, android.icu.util.MeasureUnit.MINUTE), m(s % 60, android.icu.util.MeasureUnit.SECOND))
+    }
 
     fun minuteOfDay(ctx: Context, m: Int): String {
         val t = java.time.LocalTime.of(m / 60 % 24, m % 60).atDate(java.time.LocalDate.now()).atZone(java.time.ZoneId.systemDefault())

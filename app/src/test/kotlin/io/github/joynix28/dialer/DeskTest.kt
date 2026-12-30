@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer
 
+import io.github.joynix28.dialer.desk.Bed
+import io.github.joynix28.dialer.desk.DeskKeys
 import io.github.joynix28.dialer.desk.DeskNumber
 import io.github.joynix28.dialer.desk.DeskNumber.Kind
 import io.github.joynix28.dialer.desk.DeskOutside
 import io.github.joynix28.dialer.desk.DeskPlan
+import io.github.joynix28.dialer.desk.DeskPlay
 import io.github.joynix28.dialer.desk.DeskRules
 import io.github.joynix28.dialer.desk.DeskRules.Start
 import io.github.joynix28.dialer.desk.DeskScript
@@ -20,6 +23,7 @@ import io.github.joynix28.dialer.desk.KeyNames
 import io.github.joynix28.dialer.desk.Keys
 import io.github.joynix28.dialer.desk.Levels
 import io.github.joynix28.dialer.desk.Resampler
+import io.github.joynix28.dialer.desk.Say
 import io.github.joynix28.dialer.desk.Tunes
 import kotlin.math.PI
 import kotlin.math.abs
@@ -101,7 +105,24 @@ class DeskTest {
         // A sentence stays in its language, a file is for everybody.
         assertEquals(DeskSound.Own, p.sound(DeskSlot.WELCOME, "en", "fr")); assertEquals("a1.pcm", (p.sound(DeskSlot.AWAY, "en", "fr") as DeskSound.Clip).file)
         assertEquals(DeskSound.Tune("canon"), p.sound(DeskSlot.MUSIC, "en", "fr")); assertEquals(DeskSound.None, p.sound(DeskSlot.BYE, "de", "fr"))
-        assertTrue("WELCOME.fr" !in p.with(DeskSlot.WELCOME, "fr", DeskSound.Own).sounds)
+        assertTrue("WELCOME.fr" !in p.with(DeskSlot.WELCOME, "fr", "fr", listOf(DeskSound.Own)).sounds)
+    }
+
+    @Test fun severalSounds() {
+        val jingle = DeskSound.Clip("a1.pcm", 3_000, "jingle"); val mine = DeskSound.Words("Bienvenue"); val end = DeskSound.Clip("a2.pcm", 900, "")
+        val p = DeskPlan().with(DeskSlot.WELCOME, "fr", "fr", listOf(jingle, mine, end)).with(DeskSlot.MUSIC, "", "", listOf(DeskSound.Own, DeskSound.Tune("canon"), jingle))
+        assertEquals(p, DeskPlan.read(p.write())); assertEquals(listOf(jingle, mine, end), p.list(DeskSlot.WELCOME, "fr", "fr")); assertEquals(3, p.list(DeskSlot.MUSIC, "", "").size); assertEquals(setOf("a1.pcm", "a2.pcm"), p.files)
+        // Somebody who speaks another language hears the jingle too, and the app's own words between.
+        assertEquals(listOf(jingle, DeskSound.Own, end), p.list(DeskSlot.WELCOME, "en", "fr"))
+        // Fewer of them, silence alone, and back to the beginning. In another language "the app's own" has to be said.
+        assertEquals(listOf(jingle), p.with(DeskSlot.WELCOME, "fr", "fr", listOf(jingle)).list(DeskSlot.WELCOME, "fr", "fr"))
+        p.with(DeskSlot.WELCOME, "fr", "fr", listOf(DeskSound.None)).let { assertTrue(it.silent(DeskSlot.WELCOME, "en", "fr")) }
+        assertEquals(DeskPlan(), DeskPlan().with(DeskSlot.WELCOME, "fr", "fr", listOf(mine, end)).with(DeskSlot.WELCOME, "fr", "fr", listOf(DeskSound.Own)))
+        assertEquals(listOf(DeskSound.Own), p.with(DeskSlot.WELCOME, "en", "fr", listOf(DeskSound.Own)).list(DeskSlot.WELCOME, "en", "fr")); assertEquals(DeskPlan.MOST_PARTS, p.with(DeskSlot.MUSIC, "", "", List(30) { jingle }).list(DeskSlot.MUSIC, "", "").size)
+        // How it is played, and by which keys.
+        val q = p.with(DeskSlot.AWAY, DeskPlay(3, 2_500, -6)).copy(press = DeskKeys('*', '2', '3', '#'), shuffle = true, behind = 40, holdSec = 30, burstSec = 20, restSec = 40, quietSec = 0, afterSec = 10, ringSec = 600, pauseMs = 120_000)
+        assertEquals(q, DeskPlan.read(q.write())); assertEquals(DeskPlay(), q.play(DeskSlot.WELCOME)); assertEquals(p.plays, q.with(DeskSlot.AWAY, DeskPlay()).plays)
+        assertEquals(DeskPlay(20, 60_000, 9), DeskPlay.read("900:99999999:50")); assertEquals(DeskKeys('#', '1'), DeskPlan.read("id=1&press=A")!!.press)
     }
 
     // --- Sound
@@ -227,7 +248,7 @@ class DeskTest {
     // --- What a caller goes through
 
     private fun tone(hz: Double, ms: Int, level: Double = 5_000.0) = ShortArray(rate / 1000 * ms) { (sin(2 * PI * hz * it / rate) * level).toInt().toShort() }
-    private val script = DeskScript(Start.WELCOME, tone(500.0, 2_000), tone(600.0, 1_500), tone(700.0, 1_200), tone(800.0, 1_000), Tunes.beep(rate), tone(550.0, 900), tone(650.0, 800), tone(300.0, 3_000, 2_000.0), null, pauseMs = 800, ringMs = 5_000, messageMs = 20_000)
+    private val script = DeskScript(Start.WELCOME, Say(tone(500.0, 2_000)), Say(tone(600.0, 1_500)), Say(tone(700.0, 1_200)), Say(tone(800.0, 1_000)), Say(Tunes.beep(rate)), Say(tone(550.0, 900)), Say(tone(650.0, 800)), Bed(tone(300.0, 3_000, 2_000.0)), null, pauseMs = 800, ringMs = 5_000, messageMs = 20_000)
 
     private inner class Call(s: DeskScript) {
         val events = ArrayList<Event>()
@@ -324,7 +345,7 @@ class DeskTest {
     }
 
     @Test fun straightToTheMessage() {
-        fun with(start: Start, message: Boolean = true, keys: Boolean = true) = DeskScript(start, script.welcome, script.away, script.busy, script.closed, script.beep, script.again, script.bye, script.music, null, message = message, keys = keys)
+        fun with(start: Start, message: Boolean = true, keys: Boolean = true) = DeskScript(start, script.welcome, script.away, script.busy, script.closed, script.beep, script.again, script.bye, script.music, null, message = message, keys = DeskKeys().takeIf { keys })
         val c = Call(with(Start.CLOSED)); c.run(1_000); assertEquals(State.CLOSED, c.t.state); assertTrue(c.said(500, 800.0) > 4_000); assertTrue(c.said(500, 300.0) < 100); c.to(State.MESSAGE); assertFalse(Event.RING in c.events)
         // No message wanted: told, and that is all.
         val d = Call(with(Start.AWAY, message = false)); d.to(State.OVER); assertEquals(listOf(State.AWAY, State.OVER), d.states); assertEquals(Event.HANG_UP, d.events.last())
@@ -332,13 +353,60 @@ class DeskTest {
         val e = Call(with(Start.AWAY, keys = false)); e.to(State.MESSAGE); e.run(1_000, voice(1_000)); e.run(200, Keys.tone('#', rate, 200)); assertEquals(State.MESSAGE, e.t.state); e.to(State.BYE)
     }
 
+    /** The same call, with other wishes. */
+    private fun with(hold: Say? = null, holdMs: Int = 0, pauseMs: Int = 800, ringMs: Int = 5_000, burstMs: Int = 0, restMs: Int = 0, keys: DeskKeys? = DeskKeys(), welcome: Say? = script.welcome, music: Bed? = script.music, quietMs: Int = 6_000, messageMs: Int = 20_000) =
+        DeskScript(Start.WELCOME, welcome, script.away, script.busy, script.closed, script.beep, script.again, script.bye, music, null, hold = hold, holdMs = holdMs, leave = Say(tone(900.0, 700)), pauseMs = pauseMs, ringMs = ringMs, burstMs = burstMs, restMs = restMs, keys = keys, quietMs = quietMs, messageMs = messageMs)
+
+    @Test fun saidSeveralTimes() {
+        // Two sounds in a row, three times, a second apart; the music comes back for a long silence only.
+        val s = Say(listOf(tone(500.0, 400), tone(700.0, 400)), 3, 1_000); assertEquals((400 + 300 + 400) * 3 + 2_000, s.ms)
+        val c = Call(with(welcome = s)); c.to(State.PAUSE); assertEquals(1_100 + s.ms, c.ms, 80)
+        for (n in 0..2) { val at = 1_100 + n * 2_100; assertTrue(c.said(at + 120, 500.0) > 4_000); assertTrue(c.said(at + 820, 700.0) > 4_000); assertTrue(c.said(at + 820, 500.0) < 100) }
+        assertTrue(c.said(1_100 + 1_100 + 600, 300.0) < 700)
+        val far = Call(with(welcome = Say(listOf(tone(500.0, 400)), 2, 5_000))); far.to(State.PAUSE); assertTrue(far.said(1_100 + 400 + 3_000, 300.0) > 1_700); assertTrue(far.said(1_100 + 400 + 5_000 + 100, 300.0) < 700)
+    }
+
+    @Test fun pleaseHold() {
+        // It comes back every four seconds while they wait and while the phone rings, and never into the end.
+        val c = Call(with(Say(tone(900.0, 1_000)), 4_000, 6_000, 12_000)); c.to(State.PAUSE); val at = c.ms; c.to(State.AWAY); assertEquals(at + 18_000, c.ms, 60)
+        val heard = (at until c.ms step 200).filter { c.said(it, 900.0) > 3_000 }.map { (it - at) / 1_000 }.distinct()
+        assertEquals(listOf(4, 5, 9, 10, 15), heard.filter { it != 14 && it != 16 }); assertTrue(c.said(at + 2_000, 300.0) > 1_700)
+    }
+
+    @Test fun ringsByTurns() {
+        val c = Call(with(pauseMs = 200, ringMs = 10_000, burstMs = 2_000, restMs = 1_000)); c.to(State.AWAY)
+        assertEquals(listOf(Event.RING, Event.REST, Event.MORE, Event.REST, Event.MORE, Event.REST, Event.MORE, Event.QUIET), c.events.filter { it != Event.MOVED })
+    }
+
+    @Test fun otherKeys() {
+        val keys = DeskKeys('*', '2', '3', '0')
+        // No wish to wait: told how to leave a message, without the announcement for nobody there.
+        val c = Call(with(keys = keys, ringMs = 60_000)); c.to(State.RINGING); c.run(100, Keys.tone('#', rate, 100)); assertEquals(State.RINGING, c.t.state); c.run(100, Keys.tone('0', rate, 100)); c.run(60); assertEquals(State.AWAY, c.t.state); assertTrue(Event.QUIET in c.events)
+        val at = c.ms; c.run(1_200); assertTrue(c.said(at + 700, 900.0) > 3_000); assertTrue(c.said(at + 700, 600.0) < 100)
+        // Ended with a star, heard again, begun again.
+        c.to(State.MESSAGE); c.run(3_000, voice(3_000)); c.run(160, Keys.tone('*', rate, 160)); c.run(40); assertEquals(State.AGAIN, c.t.state)
+        c.run(1_300); c.run(160, Keys.tone('3', rate, 160)); c.run(40); assertEquals(State.HEAR, c.t.state); val h = c.ms; c.to(State.AGAIN); assertTrue("${c.ms - h}", c.ms - h in 2_000..4_200)
+        assertTrue((h until c.ms step 20).count { i -> c.out[i / 20]?.any { abs(it.toInt()) > 1_000 } == true } > 40)
+        c.run(1_300); c.run(160, Keys.tone('2', rate, 160)); c.run(40); assertEquals(State.BEEP, c.t.state)
+        // No key at all for beginning again or hearing: thanked at once. Silence never ends it when the user says so.
+        val d = Call(with(keys = DeskKeys('#', DeskKeys.NONE))); d.to(State.MESSAGE); d.run(2_000, voice(2_000)); d.run(160, Keys.tone('#', rate, 160)); d.run(40); assertEquals(State.BYE, d.t.state)
+        val e = Call(with(quietMs = 0, messageMs = 30_000)); e.to(State.MESSAGE); e.run(1_000, voice(1_000)); e.run(20_000, ShortArray(rate * 20)); assertEquals(State.MESSAGE, e.t.state); e.to(State.AGAIN)
+    }
+
+    @Test fun onePieceAfterTheOther() {
+        val c = Call(with(welcome = null, pauseMs = 20_000, music = Bed(listOf(java.nio.ShortBuffer.wrap(tone(300.0, 2_000, 2_000.0)), java.nio.ShortBuffer.wrap(tone(420.0, 1_000, 2_000.0))), 0.5f))); c.run(7_000)
+        for ((at, hz) in listOf(1_200 to 300.0, 2_300 to 420.0, 3_600 to 300.0, 5_400 to 420.0, 6_400 to 300.0)) { assertTrue("$at", c.said(at, hz) in 800.0..1_100.0); assertTrue("$at", c.said(at, 720 - hz) < 60) }
+        // Whoever rehearses does not wait for the end.
+        val d = Call(with(pauseMs = 600_000, ringMs = 600_000)); d.run(500); val seen = ArrayList<State>(); repeat(5) { d.t.pass(); d.run(20); seen += d.t.state }; assertEquals(listOf(State.PAUSE, State.RINGING, State.AWAY, State.BEEP, State.BEEP), seen)
+    }
+
     @Test fun nothingButSilence() {
-        val bare = DeskScript(Start.WELCOME, null, null, null, null, Tunes.beep(rate), null, null, null, Tunes.ringing("FR", rate), pauseMs = 0, ringMs = 6_000)
+        val bare = DeskScript(Start.WELCOME, null, null, null, null, Say(Tunes.beep(rate)), null, null, null, Bed(Tunes.ringing("FR", rate)), pauseMs = 0, ringMs = 6_000)
         val c = Call(bare); c.run(200); assertEquals(State.RINGING, c.t.state)
         c.run(1_000); assertTrue(c.said(c.ms - 300, 440.0) > 3_000)
         c.to(State.MESSAGE); c.run(1_000, voice(1_000)); c.run(200, Keys.tone('#', rate, 200)); c.to(State.OVER); assertNotNull(c.t.finish())
         // The far-away ringing takes the place of the music.
-        val d = Call(DeskScript(Start.WELCOME, script.welcome, script.away, null, null, script.beep, null, null, script.music, Tunes.ringing("FR", rate))); d.to(State.RINGING); d.run(1_200)
+        val d = Call(DeskScript(Start.WELCOME, script.welcome, script.away, null, null, script.beep, null, null, script.music, Bed(Tunes.ringing("FR", rate)))); d.to(State.RINGING); d.run(1_200)
         assertTrue(d.said(d.ms - 300, 440.0) > 3_000); assertTrue(d.said(d.ms - 300, 300.0) < 100)
     }
 }

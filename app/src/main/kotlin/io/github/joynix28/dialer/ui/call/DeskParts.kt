@@ -64,11 +64,13 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.assistant.Tongues
 import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.desk.DeskKeys
 import io.github.joynix28.dialer.desk.DeskPlan
 import io.github.joynix28.dialer.desk.DeskRules
 import io.github.joynix28.dialer.desk.DeskTalk
 import io.github.joynix28.dialer.desk.DeskUi
 import io.github.joynix28.dialer.desk.Rehearsal
+import io.github.joynix28.dialer.desk.Say
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
@@ -79,6 +81,7 @@ import io.github.joynix28.dialer.ui.components.LightStatusBarIcons
 import io.github.joynix28.dialer.ui.components.WhileSeen
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.screens.Bars
+import io.github.joynix28.dialer.ui.screens.reading
 import io.github.joynix28.dialer.ui.screens.rememberDeskPlayer
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.glassSource
@@ -90,10 +93,10 @@ private class Step(val icon: Int, val label: Int, vararg val states: DeskUi.Stat
 
 private val whole = listOf(
     Step(R.drawable.ic_desk, R.string.desk_step_welcome, DeskUi.State.WELCOME), Step(R.drawable.ic_music, R.string.desk_step_wait, DeskUi.State.PAUSE), Step(R.drawable.ic_notifications, R.string.desk_step_ring, DeskUi.State.RINGING),
-    Step(R.drawable.ic_voicemail, R.string.desk_step_message, DeskUi.State.AWAY, DeskUi.State.BUSY, DeskUi.State.BEEP, DeskUi.State.MESSAGE, DeskUi.State.AGAIN, DeskUi.State.BYE),
+    Step(R.drawable.ic_voicemail, R.string.desk_step_message, DeskUi.State.AWAY, DeskUi.State.BUSY, DeskUi.State.BEEP, DeskUi.State.MESSAGE, DeskUi.State.AGAIN, DeskUi.State.HEAR, DeskUi.State.BYE),
 )
 private val brief = listOf(
-    Step(R.drawable.ic_desk, R.string.desk_step_told, DeskUi.State.AWAY, DeskUi.State.CLOSED, DeskUi.State.BUSY), Step(R.drawable.ic_voicemail, R.string.desk_step_message, DeskUi.State.BEEP, DeskUi.State.MESSAGE, DeskUi.State.AGAIN, DeskUi.State.BYE),
+    Step(R.drawable.ic_desk, R.string.desk_step_told, DeskUi.State.AWAY, DeskUi.State.CLOSED, DeskUi.State.BUSY), Step(R.drawable.ic_voicemail, R.string.desk_step_message, DeskUi.State.BEEP, DeskUi.State.MESSAGE, DeskUi.State.AGAIN, DeskUi.State.HEAR, DeskUi.State.BYE),
 )
 
 /** The way of a caller through the switchboard, and where they are on it. */
@@ -205,6 +208,7 @@ fun DeskTry(plan: DeskPlan, onClose: () -> Unit) {
     val glass = rememberGlassState(Graph.settings.glass.flow.collectAsStateWithLifecycle().value)
     // The same in every language: a red one would swallow the button that hangs up.
     val tone = rememberTone("Standard")
+    val keys = if (plan.keys) plan.press else DeskKeys(DeskKeys.NONE, DeskKeys.NONE)
     val shown = DeskUi("", ui.state?.let { x -> DeskUi.State.entries.firstOrNull { it.name == x.name } }, ui.since, plan)
     CompositionLocalProvider(LocalCallGlass provides glass, LocalContentColor provides Color.White) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -221,19 +225,22 @@ fun DeskTry(plan: DeskPlan, onClose: () -> Unit) {
                 else if (!ui.over) Now(shown, { r.level }, { r.spokenMs })
                 val hint = when (ui.state) {
                     DeskTalk.State.RINGING -> R.string.desk_try_ringing
-                    DeskTalk.State.MESSAGE -> if (ui.noMic || !listens) R.string.desk_try_nomic else if (plan.keys) R.string.desk_try_speak else R.string.desk_try_speak_only
-                    DeskTalk.State.AGAIN -> R.string.desk_try_again
+                    DeskTalk.State.PAUSE -> R.string.desk_try_wait.takeIf { plan.pauseMs > 5_000 }
+                    DeskTalk.State.MESSAGE -> if (ui.noMic || !listens) R.string.desk_try_nomic else if (keys.end != DeskKeys.NONE) R.string.desk_try_speak else R.string.desk_try_speak_only
+                    DeskTalk.State.AGAIN, DeskTalk.State.HEAR -> R.string.desk_try_again
                     DeskTalk.State.TAKEN -> R.string.desk_try_taken
                     DeskTalk.State.OVER -> if (ui.left) R.string.desk_try_message else R.string.desk_try_over
                     else -> null
                 }
-                if (hint != null) Text(stringResource(hint), style = if (ui.over) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                if (hint != null) Text(if (hint == R.string.desk_try_speak) stringResource(hint, keys.end.toString()) else stringResource(hint), style = if (ui.over) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                if (ui.state?.run { greets || this == DeskTalk.State.AWAY || this == DeskTalk.State.BUSY || this == DeskTalk.State.AGAIN || this == DeskTalk.State.HEAR || this == DeskTalk.State.BYE } == true) GlassChip(R.drawable.ic_skip, stringResource(R.string.desk_pass)) { r.pass() }
                 ui.message?.takeIf { ui.over }?.let { m ->
                     val on = player.playing == "message"
-                    GlassChip(if (on) R.drawable.ic_pause else R.drawable.ic_play_arrow, stringResource(if (on) R.string.stop else R.string.desk_play) + ", " + Labels.clock((m.size / DeskTalk.RATE).toLong().coerceAtLeast(1)), on = on) { player.toggle("message") { m } }
+                    GlassChip(if (on) R.drawable.ic_pause else R.drawable.ic_play_arrow, stringResource(if (on) R.string.stop else R.string.desk_play) + ", " + Labels.clock((m.size / DeskTalk.RATE).toLong().coerceAtLeast(1)), on = on) { player.toggle("message") { reading(Say(m)) } }
                 }
             }
             @Composable fun Buttons(modifier: Modifier) = Row(modifier.widthIn(max = 460.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+                @Composable fun Key(k: Char, label: Int) { if (k != DeskKeys.NONE) RoundGlass(0, stringResource(label), Modifier.weight(1f), size = 64.dp, letter = k.toString()) { r.key(k) } }
                 if (ui.over) {
                     RoundGlass(R.drawable.ic_close, stringResource(R.string.close), Modifier.weight(1f), size = 64.dp, onClick = onClose)
                     RoundGlass(R.drawable.ic_replay, stringResource(R.string.desk_try_replay), Modifier.weight(1f), CallColors.answer, 0.86f, 64.dp) { turn++ }
@@ -244,8 +251,9 @@ fun DeskTry(plan: DeskPlan, onClose: () -> Unit) {
                             RoundGlass(R.drawable.ic_busy, stringResource(R.string.decline), Modifier.weight(1f), size = 64.dp) { r.refuse() }
                             RoundGlass(R.drawable.ic_call, stringResource(R.string.answer), Modifier.weight(1f), CallColors.answer, 0.86f, 64.dp) { r.answer() }
                         }
-                        DeskTalk.State.MESSAGE -> if (plan.keys) RoundGlass(0, stringResource(R.string.desk_key_end), Modifier.weight(1f), size = 64.dp, letter = "#") { r.key('#') }
-                        DeskTalk.State.AGAIN -> RoundGlass(0, stringResource(R.string.desk_key_again), Modifier.weight(1f), size = 64.dp, letter = "1") { r.key('1') }
+                        DeskTalk.State.WELCOME, DeskTalk.State.PAUSE -> Key(keys.skip.takeIf { plan.message } ?: DeskKeys.NONE, R.string.desk_step_message)
+                        DeskTalk.State.MESSAGE -> Key(keys.end, R.string.desk_key_end)
+                        DeskTalk.State.AGAIN, DeskTalk.State.HEAR -> { Key(keys.hear, R.string.desk_key_hear); Key(keys.again, R.string.desk_key_again) }
                         else -> Unit
                     }
                 }

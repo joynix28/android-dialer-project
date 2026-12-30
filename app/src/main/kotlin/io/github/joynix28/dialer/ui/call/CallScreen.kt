@@ -367,7 +367,7 @@ private fun Status(call: UiCall, stage: Stage) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         when (call.phase) {
             CallPhase.ACTIVE -> Text(Labels.clock(elapsed), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-            CallPhase.HOLDING -> Text(Labels.callStatus(ctx, call) + ", " + Labels.clock(elapsed), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+            CallPhase.HOLDING -> Text((if (call.connected) stringResource(R.string.hold_hearing) else Labels.callStatus(ctx, call)) + ", " + Labels.clock(elapsed), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
             CallPhase.ENDED -> Text(if (call.connectedAt > 0) stringResource(R.string.ended_after, Labels.clock(elapsed)) else Labels.callStatus(ctx, call), style = MaterialTheme.typography.titleMedium)
             else -> Text(Labels.callStatus(ctx, call), style = MaterialTheme.typography.titleMedium)
         }

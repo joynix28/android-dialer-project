@@ -2,7 +2,6 @@
 package io.github.joynix28.dialer.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,14 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,9 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
@@ -48,7 +40,6 @@ import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.AiException
 import io.github.joynix28.dialer.ai.CallSummary
 import io.github.joynix28.dialer.ai.Doors
-import io.github.joynix28.dialer.ai.Keys
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.assistant.Tongues
 import io.github.joynix28.dialer.core.AiProvider
@@ -70,7 +61,6 @@ import io.github.joynix28.dialer.ui.components.Check
 import io.github.joynix28.dialer.ui.components.CheckLine
 import io.github.joynix28.dialer.ui.components.ChoiceRow
 import io.github.joynix28.dialer.ui.components.EmptyState
-import io.github.joynix28.dialer.ui.components.Expandable
 import io.github.joynix28.dialer.ui.components.FeatureCard
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
@@ -80,7 +70,6 @@ import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.OfflineCard
 import io.github.joynix28.dialer.ui.components.Page
-import io.github.joynix28.dialer.ui.components.RadioRow
 import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.Tag
@@ -306,7 +295,7 @@ fun AssistantPage(nav: Navigator) {
                 SwitchRow(stringResource(R.string.assistant_beep), s.assistantBeep, stringResource(R.string.assistant_beep_text), R.drawable.ic_music)
                 if ((mind.takeIf { it in keyed } ?: provider) == AiProvider.GEMINI) ChoiceRow(
                     stringResource(R.string.assistant_voice_choice), s.assistantVoice,
-                    listOf(AssistantVoice.KORE to R.string.voice_1, AssistantVoice.AOEDE to R.string.voice_2, AssistantVoice.PUCK to R.string.voice_3, AssistantVoice.CHARON to R.string.voice_4).map { it.first to stringResource(it.second) },
+                    AssistantVoice.entries.map { it to stringResource(voiceName(it)) },
                     stringResource(R.string.assistant_voice_choice_text), R.drawable.ic_voice,
                 )
             }

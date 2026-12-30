@@ -16,7 +16,17 @@ enum class DeskWait { MUSIC, TONE, SILENCE }
 enum class DeskOutside { RING, MESSAGE }
 
 /** Everything the caller hears, piece by piece. @param words may be a sentence, in several languages. */
-enum class DeskSlot(val words: Boolean) { WELCOME(true), MUSIC(false), AWAY(true), BUSY(true), CLOSED(true), BEEP(false), AGAIN(true), BYE(true) }
+enum class DeskSlot(val words: Boolean) { WELCOME(true), MUSIC(false), HOLD(true), LEAVE(true), AWAY(true), BUSY(true), CLOSED(true), BEEP(false), AGAIN(true), BYE(true) }
+
+/** How it is played: how many times, how long between two, louder or softer than usual. */
+data class DeskPlay(val times: Int = 1, val gapMs: Int = 1_000, val db: Int = 0) {
+    fun write(): String = "$times:$gapMs:$db"
+    companion object {
+        fun read(s: String): DeskPlay = s.split(':').map { it.toIntOrNull() }.let { p -> DeskPlay((p.getOrNull(0) ?: 1).coerceIn(1, MOST), (p.getOrNull(1) ?: 1_000).coerceIn(0, 60_000), (p.getOrNull(2) ?: 0).coerceIn(-18, 9)) }
+        /** Times. */
+        const val MOST = 20
+    }
+}
 
 /** Where a sound comes from. */
 sealed interface DeskSound {
@@ -109,7 +119,7 @@ data class DeskPlan(
     val outside: DeskOutside = DeskOutside.RING,
     /** "DRS Info", said in the app's own sentences. */
     val business: String = "",
-    /** By slot, and by language for words: "WELCOME.fr". */
+    /** By slot, and by language for words: "WELCOME.fr". What follows it: "WELCOME.fr.2", "WELCOME.fr.3". */
     val sounds: Map<String, DeskSound> = emptyMap(),
     /** The music goes on softly behind the welcome. */
     val under: Boolean = true,
@@ -121,8 +131,23 @@ data class DeskPlan(
     val wait: DeskWait = DeskWait.MUSIC,
     val message: Boolean = true,
     val messageSec: Int = 120,
-    /** The # key ends the message, 1 begins it again. */
+    /** One key ends the message, another begins it again, see [press]. */
     val keys: Boolean = true,
+    val press: DeskKeys = DeskKeys(),
+    val plays: Map<DeskSlot, DeskPlay> = emptyMap(),
+    /** Several pieces of music in another order each time. */
+    val shuffle: Boolean = false,
+    /** How loud the music stays behind a voice, in percent. */
+    val behind: Int = 24,
+    /** "Please hold the line" comes back after so many seconds without a voice; 0: never. */
+    val holdSec: Int = 0,
+    /** The phone rings for so long, rests for so long, and rings again; 0: without a rest. */
+    val burstSec: Int = 0,
+    val restSec: Int = 0,
+    /** So much silence ends the message; 0: only a key does, or hanging up. */
+    val quietSec: Int = 6,
+    /** The phone rings as usual first, and the switchboard only answers after so many seconds. */
+    val afterSec: Int = 0,
 ) {
     fun has(day: Int): Boolean = days shr ((day + 7) % 7) and 1 == 1
     val allDay: Boolean get() = from == until
@@ -135,18 +160,44 @@ data class DeskPlan(
         else -> has(day) && minute >= from || has(day - 1) && minute < until
     }
 
-    /**
-     * @param main the user's own language. A sentence is only said in its own language; a file is played to
-     * everybody, unless there is something else for that language.
-     */
-    fun sound(slot: DeskSlot, language: String, main: String): DeskSound {
-        if (!slot.words) return sounds[slot.name] ?: DeskSound.Own
-        return sounds[slot.name + "." + language] ?: sounds[slot.name + "." + main]?.takeIf { it !is DeskSound.Words } ?: DeskSound.Own
+    fun play(slot: DeskSlot): DeskPlay = plays[slot] ?: DeskPlay()
+    fun with(slot: DeskSlot, p: DeskPlay): DeskPlan = copy(plays = if (p == DeskPlay()) plays - slot else plays + (slot to p))
+
+    private fun key(slot: DeskSlot, language: String) = if (slot.words) slot.name + "." + language else slot.name
+    /** Null: nothing was ever chosen there. */
+    private fun chosen(slot: DeskSlot, language: String): List<DeskSound>? {
+        val k = key(slot, language)
+        val more = generateSequence(2) { it + 1 }.map { sounds["$k.$it"] }.takeWhile { it != null }.filterNotNull().toList()
+        return if (more.isEmpty()) sounds[k]?.let(::listOf) else listOf(sounds[k] ?: DeskSound.Own) + more
     }
 
-    fun with(slot: DeskSlot, language: String, s: DeskSound): DeskPlan {
-        val k = if (slot.words) slot.name + "." + language else slot.name
-        return copy(sounds = if (s == DeskSound.Own) sounds - k else sounds + (k to s))
+    /**
+     * What is played there, one after the other: never empty.
+     * @param main the user's own language. A sentence is only said in its own language, and the app's own takes its
+     * place in the others; a file is played to everybody, unless there is something else for that language.
+     */
+    fun list(slot: DeskSlot, language: String, main: String): List<DeskSound> {
+        chosen(slot, language)?.let { return it }
+        var said = false
+        return (if (slot.words) chosen(slot, main) else null)?.mapNotNull { s -> if (s !is DeskSound.Words && s != DeskSound.Own) s else if (said) null else { said = true; DeskSound.Own } } ?: listOf(DeskSound.Own)
+    }
+
+    /** The first of them. */
+    fun sound(slot: DeskSlot, language: String, main: String): DeskSound = list(slot, language, main)[0]
+
+    /** Nothing at all is heard there. */
+    fun silent(slot: DeskSlot, language: String, main: String): Boolean = list(slot, language, main).all { it == DeskSound.None }
+
+    /** @param l in this order; empty, or only the app's own: as it was at the beginning. */
+    fun with(slot: DeskSlot, language: String, main: String, l: List<DeskSound>): DeskPlan {
+        val k = key(slot, language)
+        val rest = sounds.filterKeys { it != k && !(it.startsWith("$k.") && it.drop(k.length + 1).toIntOrNull() != null) }
+        // Silence has nothing before or after it.
+        val all = l.filter { it != DeskSound.None }.ifEmpty { l.take(1) }.take(MOST_PARTS)
+        val usual = all.isEmpty() || all == listOf<DeskSound>(DeskSound.Own)
+        // In another language "the app's own" has to be said, or that of the user's language would be heard.
+        if (usual && (!slot.words || language == main)) return copy(sounds = rest)
+        return copy(sounds = rest + if (usual) mapOf(k to DeskSound.Own) else all.withIndex().associate { (i, s) -> (if (i == 0) k else "$k.${i + 1}") to s })
     }
 
     /** Files still in use. */
@@ -160,7 +211,9 @@ data class DeskPlan(
         put("name", name, d.name); put("on", on, d.on); put("who", who, d.who); put("stars", sparesStars, d.sparesStars); put("line", line, d.line); put("days", days, d.days)
         put("from", from, d.from); put("until", until, d.until); put("outside", outside, d.outside); put("business", business, d.business); put("under", under, d.under)
         put("pause", pauseMs, d.pauseMs); put("rings", rings, d.rings); put("ring", ringSec, d.ringSec); put("wait", wait, d.wait)
-        put("message", message, d.message); put("max", messageSec, d.messageSec); put("keys", keys, d.keys)
+        put("message", message, d.message); put("max", messageSec, d.messageSec); put("keys", keys, d.keys); put("press", listOf(press.end, press.again, press.hear, press.skip).joinToString(""), "#1  ")
+        put("shuffle", shuffle, d.shuffle); put("behind", behind, d.behind); put("hold", holdSec, d.holdSec); put("burst", burstSec, d.burstSec); put("rest", restSec, d.restSec); put("quiet", quietSec, d.quietSec); put("after", afterSec, d.afterSec)
+        plays.forEach { (k, v) -> m["p.$k"] = v.write() }
         if (only.isNotEmpty()) m["only"] = only.joinToString(",") { it.write() }
         if (except.isNotEmpty()) m["except"] = except.joinToString(",") { it.write() }
         sounds.forEach { (k, s) -> m["s.$k"] = s.write() }
@@ -169,6 +222,12 @@ data class DeskPlan(
 
     companion object {
         const val ALL_DAYS = 127
+        /** Not a reception: what somebody hears who is put on hold in the middle of a call, see HoldLine. */
+        const val HOLD = 0
+        /** Ten minutes. */
+        const val MOST_WAIT = 600
+        /** One after the other. */
+        const val MOST_PARTS = 12
 
         /** What this version does not know is left out, what is missing has its usual value. */
         fun read(line: String): DeskPlan? {
@@ -176,14 +235,19 @@ data class DeskPlan(
             val d = DeskPlan()
             fun int(k: String, v: Int) = m[k]?.toIntOrNull() ?: v
             fun yes(k: String, v: Boolean) = m[k]?.toBooleanStrictOrNull() ?: v
+            fun key(i: Int, v: Char) = m["press"]?.getOrNull(i)?.takeIf { it == DeskKeys.NONE || it in DeskKeys.ALL } ?: v
             fun numbers(k: String) = m[k]?.split(',').orEmpty().filter { it.isNotEmpty() }.mapNotNull { DeskNumber.read(it) }
             return DeskPlan(
                 id = m["id"]?.toIntOrNull() ?: return null, name = m["name"].orEmpty(), on = yes("on", true), who = DeskWho.entries.firstOrNull { it.name == m["who"] } ?: d.who,
                 only = numbers("only"), except = numbers("except"), sparesStars = yes("stars", d.sparesStars), line = int("line", 0), days = int("days", ALL_DAYS) and ALL_DAYS,
                 from = int("from", 0).coerceIn(0, 1439), until = int("until", 0).coerceIn(0, 1439), outside = DeskOutside.entries.firstOrNull { it.name == m["outside"] } ?: d.outside,
                 business = m["business"].orEmpty(), sounds = m.filterKeys { it.startsWith("s.") }.entries.associate { it.key.drop(2) to DeskSound.read(it.value) },
-                under = yes("under", d.under), pauseMs = int("pause", d.pauseMs).coerceIn(0, 20_000), rings = yes("rings", d.rings), ringSec = int("ring", d.ringSec).coerceIn(5, 120),
-                wait = DeskWait.entries.firstOrNull { it.name == m["wait"] } ?: d.wait, message = yes("message", d.message), messageSec = int("max", d.messageSec).coerceIn(10, 600), keys = yes("keys", d.keys),
+                under = yes("under", d.under), pauseMs = int("pause", d.pauseMs).coerceIn(0, MOST_WAIT * 1_000), rings = yes("rings", d.rings), ringSec = int("ring", d.ringSec).coerceIn(5, MOST_WAIT),
+                wait = DeskWait.entries.firstOrNull { it.name == m["wait"] } ?: d.wait, message = yes("message", d.message), messageSec = int("max", d.messageSec).coerceIn(10, MOST_WAIT), keys = yes("keys", d.keys),
+                press = DeskKeys(key(0, '#'), key(1, '1'), key(2, DeskKeys.NONE), key(3, DeskKeys.NONE)),
+                plays = m.filterKeys { it.startsWith("p.") }.entries.mapNotNull { (k, v) -> DeskSlot.entries.firstOrNull { it.name == k.drop(2) }?.let { it to DeskPlay.read(v) } }.toMap(),
+                shuffle = yes("shuffle", d.shuffle), behind = int("behind", d.behind).coerceIn(0, 100), holdSec = int("hold", d.holdSec).coerceIn(0, MOST_WAIT), burstSec = int("burst", d.burstSec).coerceIn(0, 120), restSec = int("rest", d.restSec).coerceIn(0, 300),
+                quietSec = int("quiet", d.quietSec).coerceIn(0, 60), afterSec = int("after", d.afterSec).coerceIn(0, 60),
             )
         }
     }

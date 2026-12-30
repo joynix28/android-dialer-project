@@ -28,7 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,17 +48,13 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.assistant.Tongues
+import io.github.joynix28.dialer.core.AssistantVoice
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Speaker
-import io.github.joynix28.dialer.data.Sim
 import io.github.joynix28.dialer.desk.Desk
-import io.github.joynix28.dialer.desk.DeskMessages
 import io.github.joynix28.dialer.desk.DeskNumber
-import io.github.joynix28.dialer.desk.DeskOutside
 import io.github.joynix28.dialer.desk.DeskPlan
-import io.github.joynix28.dialer.desk.DeskSlot
 import io.github.joynix28.dialer.desk.DeskSounds
-import io.github.joynix28.dialer.desk.DeskWait
 import io.github.joynix28.dialer.desk.DeskWho
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
@@ -83,24 +78,20 @@ import io.github.joynix28.dialer.ui.components.Segments
 import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.TextDialog
-import io.github.joynix28.dialer.ui.components.TimeDialog
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.components.WhileSeen
-import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.format.TextStyle
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 /** What the user called it, or its number. */
 fun title(ctx: Context, p: DeskPlan): String = p.name.ifBlank { ctx.getString(R.string.desk_plan_n, p.id) }
 
 @Composable
-private fun rememberPlans(): List<DeskPlan> {
+internal fun rememberPlans(): List<DeskPlan> {
     val lines by Graph.settings.deskPlans.flow.collectAsStateWithLifecycle()
     return remember(lines) { Graph.desk.plans(lines) }
 }
@@ -109,13 +100,18 @@ private fun rememberPlans(): List<DeskPlan> {
 @Composable
 private fun summary(p: DeskPlan): String {
     val ctx = LocalContext.current
-    val who = if (p.who == DeskWho.LISTED) pluralStringResource(R.plurals.numbers_n, p.only.size, p.only.size) else stringResource(who(p.who))
-    val days = if (p.days == DeskPlan.ALL_DAYS) null else days(ctx, p.days)
-    val hours = if (p.allDay) null else stringResource(R.string.desk_from_to, Labels.minuteOfDay(ctx, p.from), Labels.minuteOfDay(ctx, p.until))
-    return listOfNotNull(who, days, hours, if (p.rings) null else stringResource(R.string.desk_no_ring)).joinToString(", ")
+    return listOfNotNull(whose(p), hours(ctx, p), if (p.rings) null else stringResource(R.string.desk_no_ring)).joinToString(", ")
 }
 
-private fun who(w: DeskWho): Int = when (w) {
+@Composable
+internal fun whose(p: DeskPlan): String = if (p.who == DeskWho.LISTED) pluralStringResource(R.plurals.numbers_n, p.only.size, p.only.size) else stringResource(who(p.who))
+
+/** Null: at any time. */
+internal fun hours(ctx: Context, p: DeskPlan): String? = listOfNotNull(
+    if (p.days == DeskPlan.ALL_DAYS) null else days(ctx, p.days), if (p.allDay) null else ctx.getString(R.string.desk_from_to, Labels.minuteOfDay(ctx, p.from), Labels.minuteOfDay(ctx, p.until)),
+).joinToString(", ").ifEmpty { null }
+
+internal fun who(w: DeskWho): Int = when (w) {
     DeskWho.EVERYONE -> R.string.desk_who_everyone; DeskWho.STRANGERS -> R.string.desk_who_strangers; DeskWho.CONTACTS -> R.string.desk_who_contacts
     DeskWho.HIDDEN -> R.string.desk_who_hidden; DeskWho.LISTED -> R.string.desk_who_listed
 }
@@ -224,12 +220,17 @@ fun DeskPage(nav: Navigator) {
                     nav.open(Dest.DESK_PLAN, n.id)
                 }
             }
-            Group { SwitchRow(stringResource(R.string.desk_car), s.deskCar, stringResource(R.string.desk_car_text), R.drawable.ic_car) }
+            Group {
+                SwitchRow(stringResource(R.string.desk_car), s.deskCar, stringResource(R.string.desk_car_text), R.drawable.ic_car)
+                NavRow(stringResource(R.string.hold_page), stringResource(R.string.hold_short), R.drawable.ic_pause) { nav.open(Dest.SET_HOLD) }
+            }
             Group(stringResource(R.string.desk_voice)) {
                 ChoiceRow(
                     stringResource(R.string.text_speaker), if (ai) speaker else Speaker.PHONE, listOfNotNull(Speaker.PHONE to stringResource(R.string.text_by_phone), (Speaker.AI to stringResource(R.string.text_by_ai)).takeIf { ai }),
                     stringResource(when (sounds) { DeskSounds.State.WORKING -> R.string.desk_sounds_working; DeskSounds.State.NO_VOICE -> R.string.desk_sounds_missing; else -> if (speaker == Speaker.AI && ai) R.string.desk_voice_ai else R.string.desk_voice_phone }), R.drawable.ic_voice,
                 ) { v -> if (v == Speaker.AI) ask { s.deskSpeaker.value = v } else s.deskSpeaker.value = v }
+                if (speaker == Speaker.AI && ai) ChoiceRow(stringResource(R.string.assistant_voice_choice), s.assistantVoice, AssistantVoice.entries.map { it to stringResource(voiceName(it)) }, null, R.drawable.ic_voice)
+                else NavRow(stringResource(R.string.desk_voice_pick), stringResource(speed(s.deskSpeed.flow.collectAsStateWithLifecycle().value)), R.drawable.ic_tune) { nav.open(Dest.DESK_VOICE) }
                 val write by s.deskWrite.flow.collectAsStateWithLifecycle()
                 SwitchRow(stringResource(R.string.desk_write), write && ai, stringResource(if (ai) R.string.desk_write_text else R.string.desk_write_needs), R.drawable.ic_notes, enabled = ai) { v -> if (v) ask { s.deskWrite.value = true } else s.deskWrite.value = false }
                 NavRow(stringResource(R.string.languages), known.joinToString(", ") { Tongues.name(ctx, it) }, R.drawable.ic_languages) { nav.open(Dest.LANGUAGES) }
@@ -267,85 +268,6 @@ private fun rememberRingerMode(): Int {
     return mode
 }
 
-/** One way of receiving people. */
-@Composable
-fun DeskPlanPage(id: Int, nav: Navigator) {
-    val ctx = LocalContext.current
-    val plans = rememberPlans()
-    val x = plans.firstOrNull { it.id == id }
-    if (x == null) { LaunchedEffect(Unit) { nav.back() }; return }
-    fun save(p: DeskPlan) = Graph.desk.save(p)
-    val sims by produceState(emptyList<Sim>()) { value = withContext(Dispatchers.IO) { Graph.sims.list() } }
-    /** 1 the name, 2 the name said, 3 from, 4 until, 5 delete. */
-    var edit by rememberSaveable { mutableIntStateOf(0) }
-    var slot by rememberSaveable { mutableStateOf<DeskSlot?>(null) }
-    val player = rememberDeskPlayer()
-
-    Page(title(ctx, x), onBack = nav::back, actions = { if (plans.size > 1) IconAction(R.drawable.ic_delete, R.string.delete) { edit = 5 } }) { p ->
-        GroupColumn(p) {
-            Group {
-                NavRow(stringResource(R.string.desk_business), x.business.ifBlank { stringResource(R.string.desk_business_text) }, R.drawable.ic_work) { edit = 2 }
-                if (plans.size > 1 || x.name.isNotBlank()) NavRow(stringResource(R.string.desk_plan_name), title(ctx, x), R.drawable.ic_edit) { edit = 1 }
-                NavRow(stringResource(R.string.desk_try), null, R.drawable.ic_play_arrow) { nav.open(Dest.DESK_TRY, x.id) }
-            }
-            Group(stringResource(R.string.desk_who)) {
-                ChoiceRow(stringResource(R.string.desk_who_calls), x.who, DeskWho.entries.map { it to stringResource(who(it)) }, stringResource(R.string.desk_who_text), R.drawable.ic_group) { save(x.copy(who = it)) }
-                if (x.who == DeskWho.LISTED) NavRow(stringResource(R.string.desk_only), numbers(x.only, R.string.desk_only_none), R.drawable.ic_dialpad) { nav.open(Dest.DESK_NUMBERS, "$id:only") }
-                NavRow(stringResource(R.string.desk_except), numbers(x.except, R.string.desk_except_none), R.drawable.ic_block) { nav.open(Dest.DESK_NUMBERS, "$id:except") }
-                if (x.who != DeskWho.HIDDEN && x.who != DeskWho.STRANGERS) SwitchRow(stringResource(R.string.desk_stars), x.sparesStars, stringResource(R.string.desk_stars_text), R.drawable.ic_star) { save(x.copy(sparesStars = it)) }
-                if (sims.size > 1 || x.line != 0) ChoiceRow(stringResource(R.string.desk_line), x.line, listOf(0 to stringResource(R.string.desk_line_any)) + sims.sortedBy { it.position }.map { it.position to it.label }, null, R.drawable.ic_sim_card) { save(x.copy(line = it)) }
-            }
-            Group(stringResource(R.string.desk_when)) {
-                Days(x.days) { save(x.copy(days = it)) }
-                SwitchRow(stringResource(R.string.desk_all_day), x.allDay, null, R.drawable.ic_schedule) { v -> save(if (v) x.copy(from = 0, until = 0) else x.copy(from = 9 * 60, until = 18 * 60)) }
-                if (!x.allDay) {
-                    NavRow(stringResource(R.string.from), Labels.minuteOfDay(ctx, x.from), chevron = false) { edit = 3 }
-                    NavRow(stringResource(R.string.until), Labels.minuteOfDay(ctx, x.until), chevron = false) { edit = 4 }
-                }
-                if (!x.always) ChoiceRow(
-                    stringResource(R.string.desk_outside), x.outside, listOf(DeskOutside.RING to stringResource(R.string.desk_outside_ring), DeskOutside.MESSAGE to stringResource(R.string.desk_outside_message)), null, R.drawable.ic_bedtime,
-                ) { save(x.copy(outside = it)) }
-            }
-            if (x.rings) Group(stringResource(R.string.desk_welcome)) {
-                SlotRow(x, DeskSlot.WELCOME, player) { slot = DeskSlot.WELCOME }
-                SlotRow(x, DeskSlot.MUSIC, player) { slot = DeskSlot.MUSIC }
-                SwitchRow(stringResource(R.string.desk_under), x.under, stringResource(R.string.desk_under_text), R.drawable.ic_layers) { save(x.copy(under = it)) }
-            }
-            Group(stringResource(R.string.desk_ring)) {
-                SwitchRow(stringResource(R.string.desk_rings), x.rings, stringResource(if (x.rings) R.string.desk_rings_text else R.string.desk_rings_not), R.drawable.ic_notifications) { save(x.copy(rings = it)) }
-                if (x.rings) {
-                    ChoiceRow(stringResource(R.string.desk_pause), x.pauseMs, (listOf(0, 500, 800, 900, 1_000, 1_500, 2_000, 3_000, 5_000) + x.pauseMs).distinct().sorted().map { it to seconds(ctx, it) }, stringResource(R.string.desk_pause_text), R.drawable.ic_schedule) { save(x.copy(pauseMs = it)) }
-                    ChoiceRow(stringResource(R.string.desk_ring_long), x.ringSec, (listOf(10, 15, 20, 25, 30, 45, 60) + x.ringSec).distinct().sorted().map { it to Labels.seconds(ctx, it) }, stringResource(R.string.desk_ring_long_text), R.drawable.ic_vibration) { save(x.copy(ringSec = it)) }
-                    ChoiceRow(
-                        stringResource(R.string.desk_wait), x.wait, listOf(DeskWait.MUSIC to stringResource(R.string.desk_wait_music), DeskWait.TONE to stringResource(R.string.desk_wait_tone), DeskWait.SILENCE to stringResource(R.string.desk_wait_nothing)), null, R.drawable.ic_hearing,
-                    ) { save(x.copy(wait = it)) }
-                }
-            }
-            Group(stringResource(R.string.desk_nobody)) {
-                SlotRow(x, DeskSlot.AWAY, player) { slot = DeskSlot.AWAY }
-                if (x.rings) SlotRow(x, DeskSlot.BUSY, player) { slot = DeskSlot.BUSY }
-                if (!x.always && x.outside == DeskOutside.MESSAGE) SlotRow(x, DeskSlot.CLOSED, player) { slot = DeskSlot.CLOSED }
-            }
-            Group(stringResource(R.string.desk_message)) {
-                SwitchRow(stringResource(R.string.desk_take), x.message, stringResource(R.string.desk_take_text), R.drawable.ic_voicemail) { save(x.copy(message = it)) }
-                if (x.message) {
-                    SlotRow(x, DeskSlot.BEEP, player) { slot = DeskSlot.BEEP }
-                    ChoiceRow(stringResource(R.string.desk_longest), x.messageSec, (listOf(30, 60, 120, 180, 300) + x.messageSec).distinct().sorted().map { it to if (it < 60) Labels.seconds(ctx, it) else Labels.delay(ctx, it / 60) }, null, R.drawable.ic_schedule) { save(x.copy(messageSec = it)) }
-                    SwitchRow(stringResource(R.string.desk_keys), x.keys, stringResource(R.string.desk_keys_text), R.drawable.ic_dialpad) { save(x.copy(keys = it)) }
-                    if (x.keys) SlotRow(x, DeskSlot.AGAIN, player) { slot = DeskSlot.AGAIN }
-                    SlotRow(x, DeskSlot.BYE, player) { slot = DeskSlot.BYE }
-                }
-            }
-        }
-    }
-    slot?.let { k -> SoundSheet(x, k, player, { player.stop(); slot = null }) { save(it) } }
-    if (edit == 1) TextDialog(stringResource(R.string.desk_plan_name), title(ctx, x), stringResource(R.string.name), { edit = 0 }) { t -> save(x.copy(name = t.trim().take(40).takeIf { it != ctx.getString(R.string.desk_plan_n, x.id) }.orEmpty())) }
-    if (edit == 2) TextDialog(stringResource(R.string.desk_business), x.business, stringResource(R.string.name), { edit = 0 }, stringResource(R.string.desk_business_help)) { save(x.copy(business = it.trim().take(60))) }
-    if (edit == 3) TimeDialog(stringResource(R.string.from), x.from, { edit = 0 }) { save(x.copy(from = it)) }
-    if (edit == 4) TimeDialog(stringResource(R.string.until), x.until, { edit = 0 }) { save(x.copy(until = it)) }
-    if (edit == 5) ConfirmDialog(stringResource(R.string.desk_plan_delete, title(ctx, x)), stringResource(R.string.desk_plan_delete_text), stringResource(R.string.delete), danger = true, onDismiss = { edit = 0 }) { edit = 0; nav.back(); Graph.desk.remove(x.id) }
-}
-
 @Composable
 fun DeskTryPage(id: Int, nav: Navigator) {
     val plans = rememberPlans()
@@ -354,11 +276,8 @@ fun DeskTryPage(id: Int, nav: Navigator) {
     io.github.joynix28.dialer.ui.call.DeskTry(x, nav::back)
 }
 
-/** "0.8 s", in the user's own way of writing it. */
-private fun seconds(ctx: Context, ms: Int): String = if (ms % 1000 == 0 && ms > 0) Labels.seconds(ctx, ms / 1000) else if (ms == 0) ctx.getString(R.string.desk_at_once) else ctx.getString(R.string.desk_seconds, NumberFormat.getInstance(ctx.resources.configuration.locales[0]).format(ms / 1000.0))
-
 @Composable
-private fun numbers(l: List<DeskNumber>, none: Int): String {
+internal fun numbers(l: List<DeskNumber>, none: Int): String {
     val ctx = LocalContext.current
     return if (l.isEmpty()) stringResource(none) else l.take(3).joinToString(", ") { shown(ctx, it) } + if (l.size > 3) "…" else ""
 }
@@ -372,7 +291,7 @@ private fun shown(ctx: Context, n: DeskNumber): String = when (n.kind) {
 
 /** Seven round buttons, Monday first: the working week is the first thing one looks for. */
 @Composable
-private fun Days(bits: Int, onChange: (Int) -> Unit) {
+internal fun Days(bits: Int, onChange: (Int) -> Unit) {
     val ctx = LocalContext.current
     val l = ctx.resources.configuration.locales[0]
     val c = MaterialTheme.colorScheme

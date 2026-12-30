@@ -52,6 +52,8 @@ class RingEffects(private val ctx: Context) {
     private val camera = ctx.getSystemService(CameraManager::class.java)
     @Volatile private var active = false
     private var over = false
+    /** Quiet for a while, on purpose. */
+    private var resting = false
     private var torchId: String? = null
     private var torchOn = false
     private var tts: TextToSpeech? = null
@@ -94,6 +96,7 @@ class RingEffects(private val ctx: Context) {
     fun start(call: UiCall) {
         if (active) return
         active = true
+        resting = false
         val s = Graph.settings
         // The switchboard has a line open: Android would not ring as usual.
         over = call.greeted || Graph.desk.active
@@ -140,10 +143,16 @@ class RingEffects(private val ctx: Context) {
         }, 700)
     }
 
+    /** Between two bursts of ringing. */
+    fun rest() { if (active) { stop(); resting = true } }
+    /** The user wanted quiet in the meantime: it stays quiet. */
+    fun more(call: UiCall) { if (resting) start(call) }
+
     /** The user has picked up one of two callers: what the app plays by itself for the other one would drown them. */
     fun talking() { if (over) stop() }
 
     fun stop() {
+        resting = false
         if (!active) return
         active = false
         ringer.stop()

@@ -1,5 +1,89 @@
 # Versions
 
+## 1.11.0
+
+À installer par-dessus la version précédente, sans rien perdre / Installs over the previous version and keeps everything.
+
+**Français**
+
+- **Mise en attente** : pendant un appel, « Attente » fait entendre votre musique, un fichier, votre voix ou un texte à la personne. À activer dans Réglages > Appels > Mise en attente. Demande Shizuku.
+- **Le parcours de l'appelant** : chaque accueil se règle étape par étape, dans l'ordre où l'appelant les vit : accueil, musique et attente, sonnerie, annonce, message.
+- **Sons à la suite** : un jingle, puis un texte, puis votre voix. Chaque son se répète jusqu'à 20 fois, avec la pause et le volume de votre choix.
+- **Plusieurs musiques**, l'une après l'autre ou dans le désordre, avec leur volume.
+- **Attente jusqu'à 10 minutes**, ou n'importe quelle durée tapée à la main. Un message « merci de patienter » peut revenir régulièrement, et le téléphone peut sonner par moments plutôt que sans arrêt.
+- **Touches au choix** : finir, recommencer, réécouter son message, ou laisser un message sans attendre.
+- **Décrocher plus tard** : le téléphone sonne d'abord comme d'habitude, et le standard répond après 3 à 20 secondes.
+- **Voix** : choix parmi celles du téléphone, vitesse et hauteur.
+- **Message** : le silence qui le termine se règle, et il peut durer 10 minutes.
+
+### Quel Android pour quoi
+
+| Fonction | À partir de | Ce qu'il faut |
+|---|---|---|
+| Appels, contacts, antispam, mode hors ligne, 18 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
+| Enregistrer par le micro (surtout votre voix) | Android 9 (API 28) | Le réglage d'accessibilité de l'appli |
+| Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
+| Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
+| Couleurs du fond d'écran | Android 12 (API 31) | Rien |
+| Icône : 12 logos, 10 couleurs | Android 9 (API 28) | Rien |
+| Atelier d'icônes | Android 9 (API 28) | Un écran d'accueil qui accepte les raccourcis |
+| Ne pas utiliser Internet | Android 9 (API 28) | Rien |
+| Mise à jour depuis l'appli | Android 9 (API 28), sans question dès Android 12 (API 31) | Autoriser l'appli à installer ses mises à jour |
+| Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
+| Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
+| Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
+| Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |
+| Parler en texte (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
+| Mode standard, répondeur, son de mise en attente (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
+| Voix modifiée pendant un appel | Android 13 (API 33), 64 bits | Shizuku, 57 Mo de voix à télécharger une fois et un téléphone qui le permet |
+| Essayer les voix modifiées sur soi | Android 9 (API 28), 64 bits | Les voix téléchargées |
+
+**Shizuku** est une appli gratuite et facultative, sans root. Elle se lance sans ordinateur dès Android 11, et il faut la relancer après chaque redémarrage. Elle permet aussi d'accorder toutes les autorisations en un geste et de régler les appels Wi-Fi depuis l'appli. **Sur Android 9, 10 et 11**, Téléphone marche sans elle : les fonctions du tableau qui en ont besoin ne commencent qu'à Android 12.
+
+**Langues** : 7, traduites en entier. Français, anglais, espagnol, allemand, italien, portugais, et arabe avec affichage de droite à gauche. Le choix se fait dans l'appli sur toutes les versions, et aussi dans les réglages d'Android dès la version 13.
+
+**Vérifié sur** : Android 9 et 16 simulés, et un Xiaomi 15. Les autres téléphones devraient marcher, sans avoir été essayés.
+
+**English**
+
+- **Putting on hold**: during a call, "Hold" plays your music, a file, your voice or a text to the other person. Turn it on in Settings > Calls > Putting somebody on hold. Needs Shizuku.
+- **The way of the caller**: every reception is set step by step, in the order the caller goes through them: welcome, music and waiting, ringing, announcement, message.
+- **Sounds in a row**: a jingle, then a text, then your voice. Each sound repeats up to 20 times, with the pause and the volume you like.
+- **Several pieces of music**, one after the other or in random order, with their own volume.
+- **Up to 10 minutes of waiting**, or any duration typed by hand. A "please hold" message can come back regularly, and the phone can ring from time to time instead of all the time.
+- **Keys of your choice**: end the message, begin again, listen to it, or leave one without waiting.
+- **Answer later**: the phone first rings as usual, and the switchboard answers after 3 to 20 seconds.
+- **Voice**: choose among those of the phone, their speed and their pitch.
+- **Message**: the silence that ends it can be set, and it may last 10 minutes.
+
+### Which Android for what
+
+| Feature | From | What it takes |
+|---|---|---|
+| Calls, contacts, spam protection, offline mode, 18 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
+| Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
+| Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
+| Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
+| Wallpaper colours | Android 12 (API 31) | Nothing |
+| Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
+| Icon studio | Android 9 (API 28) | A home screen that accepts shortcuts |
+| Doing without the internet | Android 9 (API 28) | Nothing |
+| Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
+| Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
+| Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
+| Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
+| Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
+| Speak by text (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
+| Switchboard, answering machine, sound on hold (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
+| Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
+| Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
+
+**Shizuku** is a free, optional app, without root. It starts without a computer from Android 11 on, and has to be started again after each reboot. It also grants every permission in one touch and switches Wi-Fi calling from the app. **On Android 9, 10 and 11**, Phone works without it: the features of the table that need it only begin with Android 12.
+
+**Languages**: 7, fully translated. English, French, Spanish, German, Italian, Portuguese, and Arabic laid out from right to left. Chosen in the app on every version, and in Android's settings too from version 13.
+
+**Checked on**: simulated Android 9 and 16, and a Xiaomi 15. Other phones should work, but have not been tried.
+
 ## 1.10.1
 
 À installer par-dessus la version précédente, sans rien perdre / Installs over the previous version and keeps everything.

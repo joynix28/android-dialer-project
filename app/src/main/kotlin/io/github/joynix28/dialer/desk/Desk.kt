@@ -56,7 +56,7 @@ data class DeskUi(
     /** The user has picked up, the line is on its way back to them. */
     val closing: Boolean = false,
 ) {
-    enum class State { WELCOME, PAUSE, RINGING, AWAY, BUSY, CLOSED, BEEP, MESSAGE, AGAIN, BYE }
+    enum class State { WELCOME, PAUSE, RINGING, AWAY, BUSY, CLOSED, BEEP, MESSAGE, AGAIN, HEAR, BYE }
 }
 
 /**
@@ -84,8 +84,11 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         PHONE(R.string.desk_no_phone), UNPROVEN(R.string.desk_unproven), OPEN_MIC(R.string.desk_open_mic), SHIZUKU(R.string.desk_no_shizuku), LINE(R.string.desk_no_line)
     }
 
-    private class Promise(val key: String, val at: Long, val caller: Caller?, val take: DeskRules.Take, val language: String, val script: Deferred<DeskScript>)
+    /** @param afterMs the phone rings as usual until then. */
+    private class Promise(val key: String, val at: Long, val caller: Caller?, val take: DeskRules.Take, val language: String, val afterMs: Long, val script: Deferred<DeskScript>)
     @Volatile private var promise: Promise? = null
+    /** For a call that rings as usual first, by its id. */
+    private var later: Pair<String, Promise>? = null
 
     private var job: Job? = null
     private var preparing: Job? = null
@@ -105,14 +108,14 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
 
     fun plans(): List<DeskPlan> = plans(settings.deskPlans.value)
     fun plans(lines: List<String>): List<DeskPlan> = lines.mapNotNull(DeskPlan::read).ifEmpty { listOf(DeskPlan()) }
-    fun save(p: DeskPlan) { val all = plans(); settings.deskPlans.value = (if (all.any { it.id == p.id }) all.map { if (it.id == p.id) p else it } else all + p).map { it.write() }; prepare(1_500) }
+    fun save(p: DeskPlan) { if (p.id == DeskPlan.HOLD) { settings.holdPlan.value = p.write(); prepare(1_500); return }; val all = plans(); settings.deskPlans.value = (if (all.any { it.id == p.id }) all.map { if (it.id == p.id) p else it } else all + p).map { it.write() }; prepare(1_500) }
     fun remove(id: Int) { settings.deskPlans.value = plans().filter { it.id != id }.map { it.write() }; prepare(1_500) }
 
     /** Has every sentence spoken before the first caller needs it. Any thread. */
     fun prepare(waitMs: Long = 0) {
-        if (!settings.desk.value) return
+        if (!settings.desk.value && !settings.holdSound.value) return
         preparing?.cancel()
-        preparing = scope.launch(Dispatchers.IO) { delay(waitMs); sounds.prepare(plans()) }
+        preparing = scope.launch(Dispatchers.IO) { delay(waitMs); val hold = Graph.holdLine.plan(); sounds.prepare((if (settings.desk.value) plans() else emptyList()) + (if (settings.holdSound.value) listOf(hold) else emptyList()), plans() + hold) }
     }
 
     // --- Before the phone rings. Not on the main thread.
@@ -150,20 +153,30 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         val why = withTimeoutOrNull(withinMs) { listOf(trouble()) }.let { if (it == null) Trouble.SHIZUKU else it[0] }
         if (why != null) { Journal.add("desk", "left to ring: $why", true); settings.deskTrouble.value = why.name; return false }
         val l = Tongues.greet(ctx, if (hidden) "" else number, caller != null)
-        promise = Promise(key(number), now(), caller, t, l, scope.async(Dispatchers.IO) { sounds.script(t.plan, t.start, l) })
-        Journal.add("desk", "takes it: reception ${t.plan.id}, ${t.start}, in $l, asked in ${now() - t0} ms")
-        return true
+        val after = if (t.start == DeskRules.Start.WELCOME) t.plan.afterSec * 1_000L else 0L
+        promise = Promise(key(number), now(), caller, t, l, after, scope.async(Dispatchers.IO) { sounds.script(t.plan, t.start, l) })
+        Journal.add("desk", "takes it${if (after > 0) " after ${after / 1000} s" else ""}: reception ${t.plan.id}, ${t.start}, in $l, asked in ${now() - t0} ms")
+        return after == 0L
     }
 
     /** Is this the call it said it would take? */
-    fun expects(number: String): Boolean = promise.let { it != null && now() - it.at < PROMISE_MS && it.key == key(number) }
+    fun expects(number: String): Boolean = promise.let { it != null && it.afterMs == 0L && now() - it.at < PROMISE_MS && it.key == key(number) }
+
+    /** The phone rings for this one as usual, and the user has some time to answer. @return in how many milliseconds [take] is to follow, null: it does not. */
+    fun waits(c: UiCall): Long? {
+        val p = promise?.takeIf { it.afterMs > 0 && now() - it.at < PROMISE_MS && it.key == key(c.number) } ?: return null
+        promise = null
+        later = c.id to p
+        return (p.afterMs - (now() - p.at)).coerceAtLeast(0)
+    }
 
     // --- The call
 
     /** @return false: something changed in the meantime, the phone has to ring after all. */
     fun take(c: UiCall): Boolean {
-        val p = promise
+        val p = later?.takeIf { it.first == c.id }?.second ?: promise
         promise = null
+        later = null
         if (p == null || active || c.emergency || c.conference || Graph.assistant.ui.value.active || Graph.text.active) return false
         // Only now does Android say which SIM card it came in on.
         val line = if (plans().any { it.on && it.line != 0 }) Graph.sims.find(c.simId)?.position ?: 0 else 0
@@ -200,20 +213,23 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         val s = withTimeoutOrNull(6_000) { script.await() } ?: error("no sounds")
         val said = DeskTalk(s, { Logbook.add("desk", it) }) { e -> event(id, my, e) }
         talk = said
-        if (s.keys && s.message) names = KeyLog { k -> if (turn == my) said.key(k) }
+        if (s.keys != null && s.message) names = KeyLog { k -> if (turn == my) said.key(k) }.also { if (s.keys.skip != DeskKeys.NONE) it.start() }
         Journal.add("desk", "on the line after ${now() - t0} ms: ${t1 - t0} to answer, ${t2 - t1} for the line, ${now() - t2} for the sounds")
         if (settings.deskTrouble.value.isNotEmpty()) settings.deskTrouble.value = ""
         launch(Dispatchers.IO) {
             val stand = standIn()
-            b.listen { f -> said.hear(if (stand != null && (said.state == DeskTalk.State.MESSAGE || said.state == DeskTalk.State.AGAIN)) stand() ?: f else f) }
+            b.listen { f -> said.hear(if (stand != null && (said.state == DeskTalk.State.MESSAGE || said.state == DeskTalk.State.AGAIN || said.state == DeskTalk.State.HEAR)) stand() ?: f else f) }
             // Most of the time the caller has hung up, and the app is about to hear of it.
             if (isActive && turn == my && said.state.open) { delay(900); if (turn == my) { Journal.add("desk", "the line was lost, ${b.info()}", true); fail(id, my, plan, Trouble.LINE) } }
         }
         // A little ahead of the caller's ear: a busy phone may then be late without a hole in the music.
         var sent = now()
+        var kept = sent
         while (isActive && said.state.open) {
             val t = now()
             if (sent < t) sent = t
+            // Somebody may be asked to wait for a long time.
+            if (t - kept > 300_000) { kept = t; awake(true) }
             while (sent < t + AHEAD_MS && said.state.open) {
                 val f = said.next()
                 if (f != null) {
@@ -271,6 +287,7 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
                 CallManager.ui.first { u -> turn != my || u.calls.none { it.id != id && it.phase == CallPhase.RINGING } }
                 if (turn == my && talk?.state == DeskTalk.State.RINGING) CallManager.ringFor(id)
             }
+            DeskTalk.Event.REST, DeskTalk.Event.MORE -> scope.launch(Dispatchers.Main) { if (turn == my && talk?.state == DeskTalk.State.RINGING) CallManager.rest(e == DeskTalk.Event.REST) }
             DeskTalk.Event.QUIET -> scope.launch(Dispatchers.Main) { if (turn == my && active) CallManager.hold(id, CallPhase.DESK) }
             DeskTalk.Event.HANG_UP -> scope.launch {
                 // The last words are still on their way.
@@ -293,7 +310,7 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
             val again = turn
             _ui.update { it.copy(state = DeskUi.State.RINGING, since = now(), mute = true, listening = false) }
             CallManager.ringFor(id)
-            job = scope.launch { delay(plan.ringSec * 1_000L); withContext(Dispatchers.Main) { if (turn == again && active) CallManager.hangUp(id) } }
+            job = scope.launch { delay(minOf(plan.ringSec, 60) * 1_000L); withContext(Dispatchers.Main) { if (turn == again && active) CallManager.hangUp(id) } }
         }
     }
 

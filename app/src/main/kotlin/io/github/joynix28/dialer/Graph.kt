@@ -15,6 +15,7 @@ import io.github.joynix28.dialer.data.Recents
 import io.github.joynix28.dialer.data.Sims
 import io.github.joynix28.dialer.data.Transfer
 import io.github.joynix28.dialer.desk.Desk
+import io.github.joynix28.dialer.desk.HoldLine
 import io.github.joynix28.dialer.recording.Recorder
 import io.github.joynix28.dialer.spam.SpamGuard
 import io.github.joynix28.dialer.spam.SpamPacks
@@ -43,6 +44,7 @@ object Graph {
     val assistant: Assistant by lazy { Assistant(app, scope, settings) }
     val text: TextCall by lazy { TextCall(app, scope, settings) }
     val desk: Desk by lazy { Desk(app, scope, settings) }
+    val holdLine: HoldLine by lazy { HoldLine(app, scope, settings) }
     val recorder: Recorder by lazy { Recorder(app, scope, settings, db) }
 
     fun init(context: Context) {

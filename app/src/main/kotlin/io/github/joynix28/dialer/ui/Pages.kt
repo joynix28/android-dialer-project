@@ -14,7 +14,11 @@ import io.github.joynix28.dialer.ui.screens.DeadPage
 import io.github.joynix28.dialer.ui.screens.DeskNumbersPage
 import io.github.joynix28.dialer.ui.screens.DeskPage
 import io.github.joynix28.dialer.ui.screens.DeskPlanPage
+import io.github.joynix28.dialer.ui.screens.DeskSoundPage
+import io.github.joynix28.dialer.ui.screens.DeskStepPage
 import io.github.joynix28.dialer.ui.screens.DeskTryPage
+import io.github.joynix28.dialer.ui.screens.DeskVoicePage
+import io.github.joynix28.dialer.ui.screens.HoldPage
 import io.github.joynix28.dialer.ui.screens.EasePage
 import io.github.joynix28.dialer.ui.screens.EditContactPage
 import io.github.joynix28.dialer.ui.screens.FilteredPage
@@ -58,6 +62,10 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.DESK -> DeskPage(nav)
     Dest.DESK_PLAN -> DeskPlanPage(route.arg.toIntOrNull() ?: -1, nav)
     Dest.DESK_NUMBERS -> DeskNumbersPage(route.arg, nav)
+    Dest.DESK_STEP -> DeskStepPage(route.arg, nav)
+    Dest.DESK_SOUND -> DeskSoundPage(route.arg, nav)
+    Dest.DESK_VOICE -> DeskVoicePage(nav)
+    Dest.SET_HOLD -> HoldPage(nav)
     Dest.DESK_TRY -> DeskTryPage(route.arg.toIntOrNull() ?: -1, nav)
     Dest.PROTECTION -> ProtectionPage(nav)
     Dest.RULES -> RulesPage(nav)

@@ -45,6 +45,11 @@ internal object Levels {
         return (if (v < 0) -x else x).toInt().toShort()
     }
 
+    fun factor(db: Int): Double = 10.0.pow(db / 20.0)
+
+    /** So much louder, or softer below zero. */
+    fun louder(s: ShortArray, db: Int): ShortArray = if (db == 0) s else factor(db).let { f -> ShortArray(s.size) { soft(s[it] * f) } }
+
     /** Without the silence at both ends. @param keep milliseconds of it left on each side. */
     fun trim(s: ShortArray, rate: Int, keep: Int = 60): ShortArray {
         val n = rate / 100

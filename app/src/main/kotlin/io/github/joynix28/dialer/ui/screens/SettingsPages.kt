@@ -146,6 +146,7 @@ fun CallSettingsPage(nav: Navigator) {
                 )
                 NavRow(stringResource(R.string.set_replies), stringResource(R.string.set_replies_text), R.drawable.ic_message) { nav.open(Dest.SET_REPLIES) }
                 NavRow(stringResource(R.string.set_ring), stringResource(R.string.set_ring_text), R.drawable.ic_music) { nav.open(Dest.SET_RING) }
+                NavRow(stringResource(R.string.hold_page), stringResource(R.string.hold_short), R.drawable.ic_pause) { nav.open(Dest.SET_HOLD) }
                 SwitchRow(stringResource(R.string.flip_silence), s.flipToSilence, stringResource(R.string.flip_silence_text), R.drawable.ic_screen_rotation)
                 SwitchRow(stringResource(R.string.pocket_mode), s.pocketMode, stringResource(R.string.pocket_mode_text), R.drawable.ic_touch_app)
             }

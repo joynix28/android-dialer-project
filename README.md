@@ -33,7 +33,8 @@ Appels, enregistrement, résumé par IA, antispam et verre liquide. Sans compte,
 - ✨ **Résumé des conversations par IA** : l'essentiel, les choses à faire, les dates *(votre clé API ; Shizuku pour entendre les deux voix)*
 - 🤖 **Réponse par IA si vous êtes indisponible** : un assistant décroche et note tout, expérimental *(Shizuku + clé API)*
 - ⌨️ **Parler en texte** : vous écrivez, une voix le dit dans l'appel, sans votre micro ; transcription avec ou sans IA *(Shizuku)*
-- ☎️ **Mode standard** : l'appel est pris à votre place, avec votre accueil et une musique, puis le téléphone sonne ; répondeur, horaires et filtres *(Shizuku)*
+- ☎️ **Mode standard** : l'appel est pris à votre place, avec votre accueil et une musique, puis le téléphone sonne ; répondeur, horaires, filtres, plusieurs musiques, messages répétés, touches au choix *(Shizuku)*
+- ⏸️ **Mise en attente** : pendant un appel, la personne entend votre musique, un fichier ou votre voix *(Shizuku)*
 - 🎭 **Voix modifiée pendant l'appel** : 15 voix *(Shizuku)*
 - 🛡️ **Antispam** : démarchage français reconnu d'office, listes publiques, vos propres règles
 - 🔕 **Mode silencieux** (« Mode hors ligne » dans l'appli) : refuse tous les appels pendant la durée choisie, sauf vos favoris si vous voulez. Les urgences passent toujours

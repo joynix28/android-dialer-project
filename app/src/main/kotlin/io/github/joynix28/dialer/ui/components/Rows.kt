@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Setting
 import io.github.joynix28.dialer.ui.theme.LocalLook
 
@@ -182,6 +185,14 @@ fun <T> ChoiceRow(title: String, value: T, choices: List<Pair<T, String>>, text:
 fun <T> ChoiceRow(title: String, setting: Setting<T>, choices: List<Pair<T, String>>, text: String? = null, @DrawableRes icon: Int? = null, enabled: Boolean = true) {
     val v by setting.flow.collectAsStateWithLifecycle()
     ChoiceRow(title, v, choices, text, icon, enabled) { setting.value = it }
+}
+
+/** A duration in milliseconds: the usual ones in a menu, any other one by hand. */
+@Composable
+fun SpanRow(title: String, ms: Int, choices: List<Int>, range: IntRange, text: String? = null, @DrawableRes icon: Int? = null, label: @Composable (Int) -> String = { Labels.span(LocalContext.current, it) }, onPick: (Int) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    ChoiceRow(title, ms, (choices + ms).distinct().sorted().map { it to label(it) } + (-1 to stringResource(R.string.span_other)), text, icon) { if (it < 0) open = true else onPick(it) }
+    if (open) SpanDialog(title, ms, range, { open = false }, onPick)
 }
 
 @Composable

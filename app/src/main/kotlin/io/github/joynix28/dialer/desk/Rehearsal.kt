@@ -139,6 +139,8 @@ internal class Rehearsal(private val sounds: DeskSounds, private val scope: Coro
     }
 
     fun key(c: Char) { Keys.tone(c, RATE, 200).let { t -> for (i in 0 until t.size / DeskTalk.FRAME) keys += t.copyOfRange(i * DeskTalk.FRAME, (i + 1) * DeskTalk.FRAME) } }
+    /** On to what comes next. */
+    fun pass() { talk?.pass() }
     fun answer() { talk?.answer() }
     fun refuse() { talk?.refuse() }
 

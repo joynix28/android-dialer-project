@@ -116,7 +116,7 @@ class InCall : InCallService() {
     fun present(ringing: UiCall) {
         ring.start(ringing)
         Logbook.add("ring", "phone ${if (deviceInUse()) "in use" else "asleep"}, shown as ${Graph.settings.incomingStyle.value}${if (ringing.greeted) ", greeted before" else ""}")
-        if (!ringing.greeted) assist(ringing)
+        if (!ringing.greeted) { assist(ringing); desk(ringing) }
         val fullScreen = Graph.settings.incomingStyle.value == IncomingStyle.FULL_SCREEN
         notifier.quiet = CallActivity.visible.value && CallActivity.fullSize
         if (!deviceInUse()) {
@@ -131,6 +131,23 @@ class InCall : InCallService() {
             // For somebody who is greeted already every second counts: the phone was not ringing until now.
             main.postDelayed({ ensureVisible(0) }, if (ringing.greeted) GREETED_CHECK_MS else FIRST_CHECK_MS)
         } else notifier.refresh()
+    }
+
+    /** The phone rings by turns for somebody who waits long. */
+    fun rest(on: Boolean) { if (on) ring.rest() else CallManager.ui.value.ringing?.let { ring.more(it) } }
+
+    /** The switchboard takes it when nobody has come to the phone by then. */
+    private fun desk(ringing: UiCall) {
+        val left = Graph.desk.waits(ringing) ?: return
+        main.postDelayed({
+            val all = CallManager.ui.value.calls
+            val c = all.firstOrNull { it.id == ringing.id && it.phase == CallPhase.RINGING } ?: return@postDelayed
+            // Somebody who talks already, or tries to call, is not disturbed any further.
+            if (all.size > 1) return@postDelayed
+            Logbook.add("call", "${c.id}: nobody came, the switchboard answers")
+            CallManager.hold(c.id, CallPhase.DESK)
+            if (Graph.desk.take(c)) { if (Graph.desk.rings) ring.prepare(c) } else { CallManager.letRing(c.id); CallManager.ui.value.ringing?.let(::present) }
+        }, left)
     }
 
     /** The assistant may take it after a while. */

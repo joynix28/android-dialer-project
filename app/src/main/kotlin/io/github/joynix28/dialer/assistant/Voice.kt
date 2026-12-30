@@ -32,11 +32,17 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Turns a sentence into sound, in memory. The phone's own speech engine first: free, immediate, no
  * network. Phones without one, or without this language, borrow the voice of the AI service.
  */
-internal class Voice(private val ctx: Context) {
+internal class Voice(private val ctx: Context, private val wish: Wish? = null) {
+    /** A voice, a pace and a height of its own, in percent. @param name under which what it said is kept apart. */
+    class Wish(val name: String, val voice: (Locale) -> String?, val speed: () -> Int, val pitch: () -> Int) {
+        fun now(l: Locale) = "${voice(l).orEmpty()}/${speed()}/${pitch()}"
+    }
+
     private val lock = Mutex()
     private var tts: TextToSpeech? = null
     /** The language the engine is set to: asking again for each sentence costs up to half a second. */
     private var set: Locale? = null
+    private var granted: String? = null
     @Volatile private var under: Utterance? = null
     private var number = 0
     /** Nothing was said last time because no voice here speaks that language, not because the engine was too slow. */
@@ -128,7 +134,7 @@ internal class Voice(private val ctx: Context) {
     private fun store(f: File, s: Pair<ShortArray, Int>) = runCatching { f.writeBytes(Pcm.wav(s.first, s.second)) }
 
     /** The same by the phone itself. Null: its voice for this language was never seen. */
-    private fun mine(text: String, locale: Locale) = signature(locale)?.let { File(ctx.cacheDir, "voice-own-" + Integer.toHexString((it + text).hashCode()) + ".wav") }
+    private fun mine(text: String, locale: Locale) = signature(locale, wish?.name.orEmpty())?.let { File(ctx.cacheDir, "voice-own-" + Integer.toHexString((it + text).hashCode()) + ".wav") }
 
     /**
      * Asks the service, once, to say this sentence with the voice of its live conversations. A greeting and an answer in two voices sound broken.
@@ -155,7 +161,8 @@ internal class Voice(private val ctx: Context) {
 
     /** Another language's voice reading these words would not be understood. */
     private fun speaks(t: TextToSpeech, locale: Locale): Boolean {
-        if (set == locale) return true
+        val wanted = wish?.now(locale)
+        if (set == locale && granted == wanted) return true
         val fit = t.isLanguageAvailable(locale)
         foreign = fit < TextToSpeech.LANG_AVAILABLE
         if (foreign) { Journal.add("voice", "no ${locale.language} voice ($fit)", true); return false }
@@ -167,16 +174,40 @@ internal class Voice(private val ctx: Context) {
                 .filter { !it.isNetworkConnectionRequired && it.locale.language == v.locale.language && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
                 .maxWithOrNull(compareBy({ it.locale.country == v.locale.country }, { it.quality }, { -it.latency }))?.let { t.voice = it }
         }
+        fun usual(what: String) = runCatching { Settings.Secure.getInt(ctx.contentResolver, what, 100) }.getOrDefault(100)
+        wish?.let { w ->
+            runCatching {
+                w.voice(locale)?.let { n -> local(t, locale).firstOrNull { it.name == n } }?.let { t.voice = it }
+                // On top of what the user set for the whole phone, which an app that asks for a pace leaves behind.
+                t.setSpeechRate(usual("tts_default_rate") * w.speed() / 10_000f)
+                t.setPitch(usual("tts_default_pitch") * w.pitch() / 10_000f)
+            }
+        }
         // What was kept in another voice, or at another pace, is not used any more.
         runCatching {
-            val tag = locale.toLanguageTag() + "="
-            val pace = listOf("tts_default_rate", "tts_default_pitch").joinToString("/") { Settings.Secure.getInt(ctx.contentResolver, it, 100).toString() }
-            val now = tag + listOf(t.defaultEngine, t.voice?.name, pace).joinToString("/")
+            val tag = wish?.name.orEmpty() + locale.toLanguageTag() + "="
+            val pace = listOf("tts_default_rate", "tts_default_pitch").joinToString("/") { usual(it).toString() }
+            val now = tag + listOfNotNull(t.defaultEngine, t.voice?.name.toString(), pace, wish?.run { "${speed()}/${pitch()}" }).joinToString("/")
             val all = Graph.settings.phoneVoices
             if (now !in all.value) all.value = all.value.filterNot { it.startsWith(tag) } + now
         }
         set = locale
+        granted = wanted
         return true
+    }
+
+    private fun local(t: TextToSpeech, locale: Locale) = t.voices.orEmpty().filter { !it.isNetworkConnectionRequired && it.locale.language == locale.language && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+
+    /** Those that live on this phone and speak this language, those of the same country first; and the one that speaks now. */
+    suspend fun voices(locale: Locale): Pair<List<String>, String?> = lock.withLock {
+        val t = engine() ?: return@withLock emptyList<String>() to null
+        withContext(Dispatchers.IO) {
+            if (!speaks(t, locale)) return@withContext emptyList<String>() to null
+            // The one that only bears the name of the language is one of the others under another name.
+            val all = runCatching { local(t, locale) }.getOrDefault(emptyList()).sortedWith(compareBy({ it.locale.country != locale.country }, { it.name }))
+            val real = all.filterNot { it.name.endsWith("-language") }.ifEmpty { all }
+            real.map { it.name } to t.voice?.name
+        }
     }
 
     /** Wakes the engine, and looks which voice the user gave it. */
@@ -270,7 +301,7 @@ internal class Voice(private val ctx: Context) {
         private const val FIRST_MS = 3_000L
 
         /** The phone's voice for this language, as it was seen last. */
-        fun signature(locale: Locale): String? = (locale.toLanguageTag() + "=").let { tag -> Graph.settings.phoneVoices.value.firstOrNull { it.startsWith(tag) } }
+        fun signature(locale: Locale, name: String = ""): String? = (name + locale.toLanguageTag() + "=").let { tag -> Graph.settings.phoneVoices.value.firstOrNull { it.startsWith(tag) } }
     }
 }
 

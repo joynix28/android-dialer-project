@@ -148,9 +148,14 @@ drop drop-half-bottom fill
 swatches swatches fill
 backup cloud-arrow-up fill
 heartbeat heartbeat bold
+megaphone megaphone-simple fill
+skip skip-forward fill
+shuffle shuffle bold
+repeat repeat bold
+hourglass hourglass-medium fill
 """
 # Pictures that point along the line of reading.
-MIRRORED = "arrow_back backspace call_made call_merge call_missed call_received call_split chevron_right content_copy message note notes pip send sort videocam volume_up volume_off".split()
+MIRRORED = "skip arrow_back backspace call_made call_merge call_missed call_received call_split chevron_right content_copy message note notes pip send sort videocam volume_up volume_off".split()
 
 
 def main():

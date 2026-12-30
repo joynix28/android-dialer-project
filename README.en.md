@@ -33,7 +33,8 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 - ✨ **AI summary of conversations**: the essentials, what to do, the dates *(your API key; Shizuku to hear both voices)*
 - 🤖 **AI answers when you are not available**: an assistant picks up and writes everything down, experimental *(Shizuku + API key)*
 - ⌨️ **Speak by text**: you type, a voice says it in the call, without your microphone; transcript with or without AI *(Shizuku)*
-- ☎️ **Switchboard**: calls are answered in your place with your welcome and music, then the phone rings; answering machine, hours and filters *(Shizuku)*
+- ☎️ **Switchboard**: calls are answered in your place with your welcome and music, then the phone rings; answering machine, hours, filters, several pieces of music, repeated messages, keys of your choice *(Shizuku)*
+- ⏸️ **Putting on hold**: during a call, the other person hears your music, a file or your voice *(Shizuku)*
 - 🎭 **Changed voice during a call**: 15 voices *(Shizuku)*
 - 🛡️ **Spam protection**: French telemarketing known from the start, public lists, your own rules
 - 🔕 **Silent mode** ("Offline mode" in the app): refuses every call for as long as you choose, except your favourites if you like. Emergencies always get through

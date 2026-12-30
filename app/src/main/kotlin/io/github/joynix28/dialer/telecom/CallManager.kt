@@ -129,7 +129,7 @@ object CallManager {
         if (_postDial.value?.first == t.id) _postDial.value = null
         if (recordedId == t.id) stopRecording()
         // Nobody came to the phone: missed, however long the switchboard kept the caller.
-        val gone = toUi(call, t).copy(phase = CallPhase.ENDED).let { if (t.held != null) it.copy(missed = true, connectedAt = 0) else it }
+        val gone = toUi(call, t).copy(phase = CallPhase.ENDED).let { if (t.held != null && t.held != CallPhase.HOLDING) it.copy(missed = true, connectedAt = 0) else it }
         Logbook.add("call", "${t.id}: gone, cause ${call.details.disconnectCause?.code} ${call.details.disconnectCause?.reason.orEmpty()}, ${if (gone.connectedAt > 0) "talked for ${(System.currentTimeMillis() - gone.connectedAt) / 1000} s" else "never answered"}")
         help(gone)
         if (tracked.isEmpty()) forgetSound()
@@ -257,13 +257,14 @@ object CallManager {
             connectedAt = if (t.since > 0) t.since else d.connectTimeMillis,
             conference = conf,
             children = call.children.orEmpty().mapNotNull { c -> tracked[c]?.let { toUi(c, it) } },
-            canHold = d.can(Call.Details.CAPABILITY_HOLD) || phase == CallPhase.HOLDING,
+            canHold = d.can(Call.Details.CAPABILITY_HOLD) || phase == CallPhase.HOLDING || phase == CallPhase.ACTIVE && Graph.settings.holdSound.value && Graph.assistant.proven(),
             canMerge = d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || call.conferenceableCalls.orEmpty().isNotEmpty(),
             canSwapConference = d.can(Call.Details.CAPABILITY_SWAP_CONFERENCE),
             canSplit = d.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE),
             // Only a call that was not answered can be refused with a message.
             canReplyByText = d.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT) && t.held == null,
-            canMute = d.can(Call.Details.CAPABILITY_MUTE) || phase == CallPhase.DIALING,
+            // Their microphone is not on the line then.
+            canMute = (d.can(Call.Details.CAPABILITY_MUTE) || phase == CallPhase.DIALING) && t.held != CallPhase.HOLDING,
             video = VideoProfile.isVideo(d.videoState),
             hd = d.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO),
             wifi = d.hasProperty(Call.Details.PROPERTY_WIFI),
@@ -298,6 +299,7 @@ object CallManager {
         Graph.assistant.follow(list)
         Graph.text.follow(list)
         Graph.desk.follow(list)
+        Graph.holdLine.follow(list)
     }
 
     // --- The switchboard, see desk/Desk.kt. Main thread.
@@ -308,6 +310,10 @@ object CallManager {
         t.greeted = true
         if (t.held != phase) { t.held = phase; publish() }
     }
+
+    /** On hold for the user, while the network knows nothing of it: see desk/HoldLine.kt. */
+    fun pause(id: String, on: Boolean) { tracked.values.firstOrNull { it.id == id }?.let { t -> if (on) t.held = CallPhase.HOLDING else if (t.held == CallPhase.HOLDING) t.held = null; publish() } }
+    fun holdByNetwork(id: String) { find(id)?.let { if (phaseOf(it) == CallPhase.ACTIVE) it.hold() } }
 
     /** The switchboard does not take it after all. */
     fun letRing(id: String) { tracked.values.firstOrNull { it.id == id }?.let { it.held = null; it.greeted = false; publish() } }
@@ -326,6 +332,9 @@ object CallManager {
         hold(id, CallPhase.RINGING)
         (service as? InCall)?.let { s -> _ui.value.calls.firstOrNull { it.id == id }?.let { s.present(it) } }
     }
+
+    /** A long wait: the phone does not ring all the time. */
+    fun rest(on: Boolean) { (service as? InCall)?.rest(on) }
 
     /** Answered for the network only. */
     fun pickUp(id: String) { Logbook.add("call", "$id: answered by the switchboard"); find(id)?.answer(VideoProfile.STATE_AUDIO_ONLY) }
@@ -406,6 +415,9 @@ object CallManager {
 
     fun toggleHold(id: String? = null) {
         val c = find(id) ?: first(CallPhase.ACTIVE) ?: first(CallPhase.HOLDING) ?: return
+        val u = _ui.value.calls.firstOrNull { it.id == tracked[c]?.id }
+        if (u != null && Graph.holdLine.callId.value == u.id) { Graph.holdLine.stop(); return }
+        if (u != null && Graph.holdLine.offered(u)) { Logbook.add("call", "${u.id}: put on hold, with a sound of the app"); Graph.holdLine.start(u); return }
         Logbook.add("call", "${tracked[c]?.id}: ${if (phaseOf(c) == CallPhase.HOLDING) "taken up again" else "put on hold"}")
         if (phaseOf(c) == CallPhase.HOLDING) c.unhold() else c.hold()
     }

@@ -3,6 +3,7 @@ package io.github.joynix28.dialer.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.data.Sim
 import kotlinx.coroutines.delay
 
@@ -79,6 +81,32 @@ fun TextDialog(
             }
         },
         confirmButton = { TextButton(enabled = validate(v.text), onClick = { onDismiss(); onSave(v.text) }) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Any duration, by hand. @param range in milliseconds, like [ms]. */
+@Composable
+fun SpanDialog(title: String, ms: Int, range: IntRange, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    val sign = remember { java.text.DecimalFormatSymbols.getInstance(ctx.resources.configuration.locales[0]).decimalSeparator }
+    var min by rememberSaveable { mutableStateOf(if (ms >= 60_000) (ms / 60_000).toString() else "") }
+    var sec by rememberSaveable { mutableStateOf((ms % 60_000).let { if (it == 0 && ms > 0) "" else if (it % 1_000 == 0) (it / 1_000).toString() else (it / 1_000.0).toString().replace('.', sign) }) }
+    // Any keyboard, any figures, a point or a comma.
+    fun number(t: String): Double? = t.trim().map { c -> if (c.isDigit()) Character.getNumericValue(c).toString() else if (c == ',' || c == '٫') "." else c.toString() }.joinToString("").let { if (it.isEmpty()) 0.0 else it.toDoubleOrNull() }
+    val v = number(min)?.let { m -> number(sec)?.let { s -> (m * 60_000 + s * 1_000).coerceIn(-1.0, 1e9).toInt() / 20 * 20 } }?.takeIf { (min.isNotBlank() || sec.isNotBlank()) && it in range }
+    AlertDialog(
+        modifier = Modifier.taps(), onDismissRequest = onDismiss, title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (range.last >= 60_000) OutlinedTextField(min, { min = it.take(3) }, Modifier.weight(1f), label = { Text(stringResource(R.string.span_minutes)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(sec, { sec = it.take(6) }, Modifier.weight(1f), label = { Text(stringResource(R.string.span_seconds)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                }
+                Text(stringResource(R.string.desk_from_to, Labels.span(ctx, range.first), Labels.span(ctx, range.last)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(enabled = v != null, onClick = { onDismiss(); v?.let(onSave) }) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

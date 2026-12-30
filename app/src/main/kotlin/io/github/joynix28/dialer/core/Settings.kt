@@ -360,6 +360,11 @@ class Settings(context: Context) {
     /** One line each, see DeskPlan. Empty: the usual one. */
     val deskPlans = lines("desk_plans", emptyList())
     val deskSpeaker = enum("desk_speaker", Speaker.PHONE)
+    /** Of the phone's own voices, one for each language: "fr=…". */
+    val deskVoices = lines("desk_voices", emptyList())
+    /** Pace and height of the phone's voice, in percent. */
+    val deskSpeed = int("desk_speed", 100)
+    val deskPitch = int("desk_pitch", 100)
     /** Messages are put in writing by the user's AI service. */
     val deskWrite = bool("desk_write", false)
     /** Of messages nobody has listened to yet, by call id. */
@@ -369,6 +374,9 @@ class Settings(context: Context) {
     /** Tied to a car, the phone rings there at once. */
     val deskCar = bool("desk_car", true)
     val deskConsentSeen = bool("desk_consent_seen", false)
+    /** Somebody put on hold in a call hears the app, see desk/HoldLine.kt; and what they hear, a DeskPlan. */
+    val holdSound = bool("hold_sound", false)
+    val holdPlan = text("hold_plan", "")
 
     /** Everything the app does is written down on the phone, see core/Logbook.kt. */
     val logs = bool("logs", true)
@@ -438,7 +446,7 @@ class Settings(context: Context) {
             // Nobody's phone starts to answer by itself because a backup was read.
             "desk", "desk_away", "desk_new", "desk_trouble", "desk_consent_seen",
             // Addresses that only mean something on this phone.
-            "phone_voices", "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
+            "phone_voices", "desk_voices", "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )
     }
 }
