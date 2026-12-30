@@ -488,6 +488,17 @@ def keyboard():
     gsm("cancel 0199004560"); time.sleep(4)
 
 
+def far_ring():
+    """The ringtone played by the part that holds the line, when the app's own is not heard: the line has to live on."""
+    proven(); caller(); write(desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info&ring=15"); print("  ready:", until("sounds ready", 120)); settle(); back(2)
+    sh(f"touch /data/data/{PKG}/files/ring-far; chmod 666 /data/data/{PKG}/files/ring-far")
+    n = greeted("0199004570", "rings from afar"); print("  rings:", until("now RINGING", 40, n)); print("  by itself:", until("the line rings by itself", 20, n)); time.sleep(3); shot("far-ringing"); print("  told:", until("now AWAY", 40, n), "| message:", until("now AGAIN", 40, n)); time.sleep(2); gsm("cancel 0199004570"); time.sleep(7)
+    j = "\n".join(logs().splitlines()[n:]); print("  from afar:\n" + "\n".join(l for l in j.splitlines() if re.search(r" !?(desk|ring): ", l))[-4000:])
+    if "the line rings by itself" not in j or "playing=true" not in j: problems.append("the line did not ring by itself")
+    if "the line was lost" in j or "now AGAIN" not in j: problems.append("the line did not live on while it rang by itself")
+    sh(f"rm -f /data/data/{PKG}/files/ring-far")
+
+
 def wishes():
     """What the user may change: pages walked through and saved; the switchboard after a while, by turns, with other keys; and a sound for somebody put on hold."""
     proven(); caller(keys=False); write(desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info")
@@ -829,7 +840,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report, wishes)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[attente]", shizuku), ("[attente]", wishes), ("[clavier]", shizuku), ("[clavier]", keyboard), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[attente]", shizuku), ("[attente]", wishes), ("[clavier]", shizuku), ("[clavier]", keyboard), ("[secours]", shizuku), ("[secours]", far_ring), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()
