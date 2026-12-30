@@ -7,6 +7,7 @@ Usage: deep.py <apk> <output folder> <shizuku.apk> [parts]
 The Google account is a row in the emulator's own database and the AI service is fake_google.py:
 nothing here talks to anybody.
 """
+import shutil
 import json, os, re, subprocess, sys, time
 from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, reach, see, settings, settle, sh, shot, slide, tab, tap, tree, write
 import run
@@ -880,7 +881,7 @@ def protector():
     journal = lambda: sh(f"cat /data/data/{prot}/files/journal.txt"); print(journal())
     sh(f"am start -n {trial}/.Main"); time.sleep(35); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("prot-call"); sh("cmd statusbar collapse")
     adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal())
-    said = marks("find", "mic.raw"); print("  what the other app heard:", said)
+    shutil.copy("mic.raw", f"{OUT}/mic.raw"); said = marks("find", "mic.raw"); print("  what the other app heard:", said)
     if float(said.split("\t")[1]) < 0: problems.append("the signal is not in what the other app hears: " + said); print(sh("logcat -d -v time | grep -E 'Callrec|Shield|AudioPolicy|APM' | tail -60"))
 
 

@@ -94,6 +94,9 @@ class Marker(private val strength: Float = 2.5f) {
         }
     }
 
+    /** Sound was lost on the way: the pattern goes on where the clock is, or the other side would lose its place. */
+    fun skip(samples: Int) { at += samples / hop * hop }
+
     private fun step() {
         System.arraycopy(past, hop, past, 0, Mark.N - hop)
         for (i in 0 until hop) past[Mark.N - hop + i] = waiting[i].toFloat()

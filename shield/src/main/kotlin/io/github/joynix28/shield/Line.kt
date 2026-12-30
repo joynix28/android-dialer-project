@@ -180,7 +180,14 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         // Said in place of the user, whole and loud; they speak right after.
         var words = said; var at = 0
         val marker = Marker(if (Shield.strong.value) 4f else 2.5f)
+        // A little ahead: what comes late once must not leave a hole.
+        repeat(4) { to(ShortArray(Bridge.FRAME)) }
+        val t0 = SystemClock.elapsedRealtime(); var made = 0L; var least = Long.MAX_VALUE; var turns = 0; var lost = 0L
         while (!Thread.currentThread().isInterrupted) {
+            // Behind the clock for a whole second: that much will never come.
+            least = minOf(least, (SystemClock.elapsedRealtime() - t0) * Bridge.RATE / 1000 - made)
+            if (++turns % 50 == 0) { if (least > 640) { marker.skip(least.toInt()); made += least; lost += least }; least = Long.MAX_VALUE; if (turns % 1_500 == 0) Journal.add("voice", "lost ${lost * 1000 / Bridge.RATE} ms in ${turns / 50} s") }
+            made += Bridge.FRAME
             val f = ShortArray(Bridge.FRAME)
             if (ear.read(f) < 1) { Journal.add("voice", "${ear.name} ended", true); return }
             gate(f)
