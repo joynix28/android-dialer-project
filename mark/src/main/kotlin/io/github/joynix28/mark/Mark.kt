@@ -319,7 +319,7 @@ class Finder {
         const val ALIKE = 0.62f
         const val FRESH = 120
         const val FULL = 90
-        const val BRIEF = 0.72f
+        const val BRIEF = 0.5f
         const val HALF = 3f
     }
 }
