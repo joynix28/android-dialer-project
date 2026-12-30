@@ -98,7 +98,7 @@ class ShizukuTile : TileService() {
     private fun show(state: ShizukuWatch.State) {
         val t = qsTile ?: return
         t.state = if (state == ShizukuWatch.State.READY) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        t.label = getString(if (ShizukuWatch.own) R.string.link_short else R.string.shizuku)
+        t.label = getString(if (ShizukuWatch.own) R.string.own_short else R.string.shizuku)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) t.subtitle = getString(state.brief)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t.stateDescription = getString(state.text)
         t.updateTile()

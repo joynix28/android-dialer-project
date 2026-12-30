@@ -1057,7 +1057,6 @@
     <string name="link_own_offer">Esta app puede hacerlo sola: dos minutos, nada que instalar</string>
     <string name="link_own_text">Esta app ocupa su lugar, con las mismas funciones</string>
     <string name="link_shizuku_text">Solo Shizuku, aunque esté parado</string>
-    <string name="link_short">Enlace</string>
     <string name="link_short">Shizuku, o la app por sí sola</string>
     <string name="link_title">Enlace avanzado</string>
     <string name="link_which">Quién hace el enlace</string>
@@ -1280,6 +1279,7 @@
     <string name="own_reminder_title">Reabre el enlace</string>
     <string name="own_settings">Ajustes del enlace</string>
     <string name="own_settings_text">Reinicio, depuración USB, olvidar</string>
+    <string name="own_short">Enlace</string>
     <string name="own_starting">Abriendo el enlace…</string>
     <string name="own_state_off">El enlace de la app está parado</string>
     <string name="own_step_dev">Opciones para desarrolladores</string>

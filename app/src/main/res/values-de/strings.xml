@@ -1057,7 +1057,6 @@
     <string name="link_own_offer">Diese App kann es selbst: zwei Minuten, nichts zu installieren</string>
     <string name="link_own_text">Diese App tritt an seine Stelle, mit denselben Funktionen</string>
     <string name="link_shizuku_text">Nur Shizuku, auch wenn es gestoppt ist</string>
-    <string name="link_short">Verbindung</string>
     <string name="link_short">Shizuku oder die App allein</string>
     <string name="link_title">Erweiterte Verbindung</string>
     <string name="link_which">Wer die Verbindung herstellt</string>
@@ -1280,6 +1279,7 @@
     <string name="own_reminder_title">Öffne die Verbindung wieder</string>
     <string name="own_settings">Einstellungen der Verbindung</string>
     <string name="own_settings_text">Neustart, USB-Debugging, vergessen</string>
+    <string name="own_short">Verbindung</string>
     <string name="own_starting">Verbindung wird geöffnet…</string>
     <string name="own_state_off">Die Verbindung der App ist gestoppt</string>
     <string name="own_step_dev">Entwickleroptionen</string>

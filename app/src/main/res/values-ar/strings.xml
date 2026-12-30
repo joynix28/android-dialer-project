@@ -1057,7 +1057,6 @@
     <string name="link_own_offer">يستطيع هذا التطبيق ذلك بنفسه: دقيقتان ولا شيء لتثبيته</string>
     <string name="link_own_text">يحل هذا التطبيق محله بالوظائف نفسها</string>
     <string name="link_shizuku_text">Shizuku فقط حتى عند توقفه</string>
-    <string name="link_short">الربط</string>
     <string name="link_short">Shizuku أو التطبيق وحده</string>
     <string name="link_title">الاتصال المتقدم</string>
     <string name="link_which">من يجري الاتصال</string>
@@ -1280,6 +1279,7 @@
     <string name="own_reminder_title">أعد فتح الاتصال</string>
     <string name="own_settings">إعدادات الاتصال</string>
     <string name="own_settings_text">إعادة التشغيل، تصحيح USB، النسيان</string>
+    <string name="own_short">الربط</string>
     <string name="own_starting">جارٍ فتح الاتصال…</string>
     <string name="own_state_off">اتصال التطبيق متوقف</string>
     <string name="own_step_dev">خيارات المطورين</string>
