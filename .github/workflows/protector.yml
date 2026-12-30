@@ -5,7 +5,7 @@ name: Protector
 on:
   push:
     branches: [protection]
-    paths: ["shield/**", "mark/**", "userservice/**", "aidl/**", "trialcall/**", "tools/device/deep.py", ".github/workflows/protector.yml"]
+    paths: ["shield/**", "mark/**", "userservice/**", "aidl/**", "trialcall/**", "tools/device/deep.py", "app/**", ".github/workflows/protector.yml"]
 
 concurrency:
   group: protector

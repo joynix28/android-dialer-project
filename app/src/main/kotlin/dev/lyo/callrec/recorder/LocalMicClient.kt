@@ -88,6 +88,12 @@ class LocalMicClient(private val ctx: Context) : RecorderClient {
         override fun hearApps(on: Boolean): Boolean = false
         override fun appInCall(): String = ""
         override fun hearInfo(): String = ""
+        override fun armSwap(on: Boolean): Boolean = false
+        override fun swapApp(): String = ""
+        override fun startSwap(voice: ParcelFileDescriptor): Boolean { runCatching { voice.close() }; return false }
+        override fun stopSwap() = Unit
+        override fun swapInfo(): String = ""
+        override fun emergency(): Int = -1
         override fun lend(app: String, ticket: String, port: Int, word: String): Boolean = false
         override fun setUp(what: String): String = "no shizuku"
         override fun restrictedSettings(): String = ""
