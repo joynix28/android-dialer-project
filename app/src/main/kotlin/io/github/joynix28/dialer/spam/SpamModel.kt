@@ -76,6 +76,8 @@ data class IncomingInfo(
     val isContact: Boolean = false,
     val isFavourite: Boolean = false,
     val isEmergency: Boolean = false,
+    /** Help was called from this phone a short while ago, see core/Rescue.kt. */
+    val helpAwaited: Boolean = false,
     val verificationFailed: Boolean = false,
     /** Name of the imported list holding this number, if any. */
     val listedIn: String? = null,

@@ -388,7 +388,7 @@
     <string name="dead_always">Finché non lo fermo</string>
     <string name="dead_default_text">Al momento non posso rispondere. Ti richiamo.</string>
     <string name="dead_emergency">Servizi di emergenza</string>
-    <string name="dead_emergency_text">Passano sempre</string>
+    <string name="dead_emergency_text">Passano sempre. Dopo una chiamata ai soccorsi passano tutti per un\'ora: possono richiamare da un altro numero.</string>
     <string name="dead_how_long">Per quanto tempo</string>
     <string name="dead_message">Risposta via SMS</string>
     <string name="dead_mode">Modalità offline</string>
@@ -452,6 +452,7 @@
     <string name="desk_gap">Il centralino ne ha bisogno per parlare nella chiamata. Puoi già preparare tutto.</string>
     <string name="desk_greeted">Accolta da %1$s. Se rifiuti, potrà lasciare un messaggio.</string>
     <string name="desk_greeted_short">Accolta da %1$s.</string>
+    <string name="desk_help">In pausa per un\'ora: hai chiamato i soccorsi e possono richiamarti.</string>
     <string name="desk_here">Presente</string>
     <string name="desk_intro">Ogni chiamata viene presa subito: chi chiama sente il tuo benvenuto e della musica, poi il tuo telefono squilla. Se nessuno risponde, può lasciare un messaggio.</string>
     <string name="desk_key_again">Ricomincia</string>
@@ -463,6 +464,8 @@
     <string name="desk_know_cost_text">Per la rete è già risposta dal benvenuto: da quel momento chi chiama può pagare, e la musica o il video di questo telefono va in pausa.</string>
     <string name="desk_know_headset">Con le cuffie</string>
     <string name="desk_know_headset_text">Rispondi sullo schermo: il tasto delle cuffie riattaccherebbe, perché la chiamata è già aperta.</string>
+    <string name="desk_know_help">Dopo una chiamata ai soccorsi</string>
+    <string name="desk_know_help_text">Il centralino si mette in pausa per un\'ora, così i soccorsi possono raggiungerti.</string>
     <string name="desk_know_keys">I tasti # e 1</string>
     <string name="desk_know_keys_text">Sono riconosciuti dal loro suono, che alcune reti non trasmettono. Riattaccare, o tacere, termina sempre il messaggio.</string>
     <string name="desk_know_second">Una seconda chiamata</string>
@@ -1395,7 +1398,7 @@
     <string name="shizuku_open">Apri Shizuku</string>
     <string name="shizuku_reminder">Avvisami se Shizuku si ferma</string>
     <string name="shizuku_reminder_help">Controllato dopo ogni riavvio, dopo le chiamate e più volte al giorno</string>
-    <string name="shizuku_reminder_text">Finché è fermo, le registrazioni hanno solo la tua voce e l\'assistente non può rispondere.</string>
+    <string name="shizuku_reminder_text">Finché è fermo, le registrazioni hanno solo la tua voce, e né l\'assistente né il centralino possono rispondere.</string>
     <string name="shizuku_reminder_title">Riavvia Shizuku</string>
     <string name="shizuku_short">L\'aiuto per registrare e per l\'assistente</string>
     <string name="shizuku_start_there">Shizuku è fermo. Avvialo qui.</string>

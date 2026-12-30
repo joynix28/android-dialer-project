@@ -388,7 +388,7 @@
     <string name="dead_always">Até eu parar</string>
     <string name="dead_default_text">Agora não posso atender. Ligo mais tarde.</string>
     <string name="dead_emergency">Serviços de emergência</string>
-    <string name="dead_emergency_text">Passam sempre</string>
+    <string name="dead_emergency_text">Passam sempre. Depois de uma chamada de emergência, todos passam durante uma hora: podem ligar de volta de outro número.</string>
     <string name="dead_how_long">Durante quanto tempo</string>
     <string name="dead_message">Resposta por SMS</string>
     <string name="dead_mode">Modo offline</string>
@@ -452,6 +452,7 @@
     <string name="desk_gap">A central precisa dele para falar na chamada. Já pode preparar tudo.</string>
     <string name="desk_greeted">Recebida há %1$s. Se recusar, poderá deixar uma mensagem.</string>
     <string name="desk_greeted_short">Recebida há %1$s.</string>
+    <string name="desk_help">Em pausa durante uma hora: ligou para a emergência e podem ligar de volta.</string>
     <string name="desk_here">Presente</string>
     <string name="desk_intro">Cada chamada é atendida de imediato: quem liga ouve a sua mensagem de boas-vindas e música, e depois o seu telefone toca. Se ninguém atender, pode deixar uma mensagem.</string>
     <string name="desk_key_again">Recomeçar</string>
@@ -463,6 +464,8 @@
     <string name="desk_know_cost_text">Para a rede está atendida desde as boas-vindas: quem liga pode pagar a partir desse momento, e a música ou o vídeo deste telefone fica em pausa.</string>
     <string name="desk_know_headset">Com auriculares</string>
     <string name="desk_know_headset_text">Atenda no ecrã: o botão dos auriculares desligaria, porque a chamada já está aberta.</string>
+    <string name="desk_know_help">Depois de uma chamada de emergência</string>
+    <string name="desk_know_help_text">A central faz uma pausa de uma hora, para que a ajuda consiga contactar.</string>
     <string name="desk_know_keys">As teclas # e 1</string>
     <string name="desk_know_keys_text">São reconhecidas pelo som, que algumas redes não transmitem. Desligar, ou ficar em silêncio, termina sempre a mensagem.</string>
     <string name="desk_know_second">Uma segunda chamada</string>
@@ -1395,7 +1398,7 @@
     <string name="shizuku_open">Abrir o Shizuku</string>
     <string name="shizuku_reminder">Avisar quando o Shizuku parar</string>
     <string name="shizuku_reminder_help">Verificado após cada reinício, após as chamadas e várias vezes por dia</string>
-    <string name="shizuku_reminder_text">Enquanto estiver parado, as gravações só têm a sua voz e o assistente não pode responder.</string>
+    <string name="shizuku_reminder_text">Enquanto estiver parado, as gravações só têm a sua voz, e nem o assistente nem a central podem responder.</string>
     <string name="shizuku_reminder_title">Reinicie o Shizuku</string>
     <string name="shizuku_short">A ajuda para gravar e para o assistente</string>
     <string name="shizuku_start_there">O Shizuku está parado. Inicie-o aqui.</string>

@@ -139,6 +139,7 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
     suspend fun wants(number: String, hidden: Boolean, caller: Caller?, withinMs: Long): Boolean {
         promise = null
         if (!settings.desk.value) return false
+        if (settings.helpAwaited) { Logbook.add("desk", "left to ring: help was called less than an hour ago"); return false }
         val t = choose(number, hidden, caller, 0) ?: run { Logbook.add("desk", "not for this call"); return false }
         if (CallManager.ui.value.inCall) { Logbook.add("desk", "left to ring: another call is going on"); return false }
         // A car would show an open call from the first second, and its button would end it instead of answering.

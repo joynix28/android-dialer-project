@@ -185,6 +185,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         val s = settings
         val rules = AnswerRules(s.assistantAuto.value, s.assistantCount.value, s.assistantMoment.value, s.assistantFrom.value, s.assistantUntil.value, s.assistantSpares.value)
         if (rules.who == AssistantAuto.NEVER || c.emergency || !s.assistant.value) return@withContext false
+        if (s.helpAwaited) { Journal.add("assistant", "left to ring: help was called less than an hour ago"); return@withContext false }
         val why = when { !offered.value -> "no service, no phone or no internet"; !proven() -> "not proven on this phone"; s.assistantOpenMic.value -> "the microphone stays open"; else -> null }
         if (why != null) { Journal.add("assistant", "left to ring: $why"); return@withContext false }
         val earlier = if (!rules.counts || c.hidden || c.number.isBlank()) 0 else runCatching { Graph.callLogs.callsBefore(c.number, s.assistantWindow.value * 60_000L) }.getOrDefault(0)

@@ -6,14 +6,16 @@ import io.github.joynix28.dialer.core.PhoneNumbers
 /**
  * Decides what to do with an incoming call. Pure code: no I/O, no clock, no Android.
  *
- * Priorities: emergency > dead mode > personal rules > contacts > everything else, where the
- * strictest applicable filter wins.
+ * Priorities: emergency > help expected to call back > dead mode > personal rules > contacts > everything else,
+ * where the strictest applicable filter wins.
  */
 object SpamEngine {
 
     fun evaluate(info: IncomingInfo, cfg: SpamConfig, rules: List<SpamRule>): SpamVerdict {
         if (info.isEmergency) return SpamVerdict.Allowed
         if (PhoneNumbers.isServiceCode(info.number)) return SpamVerdict.Allowed
+
+        if (info.helpAwaited) return ownRule(info, cfg, rules)?.takeIf { it.action == SpamAction.BLOCK } ?: SpamVerdict.Allowed
 
         cfg.dead?.let { pass ->
             val through = info.isFavourite && pass != DeadPass.NOBODY || info.isContact && pass == DeadPass.CONTACTS ||
@@ -32,11 +34,7 @@ object SpamEngine {
         }
         if (!cfg.enabled) return bypassIfRepeated(restricted ?: SpamVerdict.Allowed, info, cfg)
 
-        if (!info.hidden && !info.number.isNullOrBlank()) {
-            bestRule(info.number, cfg.homeIso, rules)?.let { r ->
-                return SpamVerdict(r.action, SpamReason.RULE, r.label.ifBlank { r.pattern })
-            }
-        }
+        ownRule(info, cfg, rules)?.let { return it }
         if (info.isContact || info.isFavourite) return SpamVerdict.Allowed
 
         val candidates = ArrayList<SpamVerdict>(6)
@@ -59,6 +57,11 @@ object SpamEngine {
             ?: return SpamVerdict.Allowed
         return bypassIfRepeated(worst, info, cfg)
     }
+
+    /** What the user decided about this very number, null: nothing. */
+    private fun ownRule(info: IncomingInfo, cfg: SpamConfig, rules: List<SpamRule>): SpamVerdict? =
+        if (!cfg.enabled || info.hidden || info.number.isNullOrBlank()) null
+        else bestRule(info.number, cfg.homeIso, rules)?.let { r -> SpamVerdict(r.action, SpamReason.RULE, r.label.ifBlank { r.pattern }) }
 
     /** Someone who insists may have an emergency. Never softens a block. */
     private fun bypassIfRepeated(v: SpamVerdict, info: IncomingInfo, cfg: SpamConfig): SpamVerdict =

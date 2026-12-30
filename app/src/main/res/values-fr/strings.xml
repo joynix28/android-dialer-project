@@ -388,7 +388,7 @@
     <string name="dead_always">Jusqu\'à l\'arrêt</string>
     <string name="dead_default_text">Je ne suis pas joignable pour le moment. Je vous rappelle.</string>
     <string name="dead_emergency">Services d\'urgence</string>
-    <string name="dead_emergency_text">Passent toujours</string>
+    <string name="dead_emergency_text">Passent toujours. Après un appel aux secours, tout le monde passe pendant une heure : ils peuvent rappeler d\'un autre numéro.</string>
     <string name="dead_how_long">Pendant combien de temps</string>
     <string name="dead_message">Réponse par SMS</string>
     <string name="dead_mode">Mode hors ligne</string>
@@ -452,6 +452,7 @@
     <string name="desk_gap">Le standard en a besoin pour parler dans l\'appel. Vous pouvez déjà tout préparer.</string>
     <string name="desk_greeted">Accueilli depuis %1$s. Si vous refusez, il pourra laisser un message.</string>
     <string name="desk_greeted_short">Accueilli depuis %1$s.</string>
+    <string name="desk_help">En pause pendant une heure : vous avez appelé les secours, ils peuvent rappeler.</string>
     <string name="desk_here">Présent</string>
     <string name="desk_intro">Chaque appel est pris tout de suite : l\'appelant entend votre accueil et de la musique, puis votre téléphone sonne. Si personne ne répond, il peut laisser un message.</string>
     <string name="desk_key_again">Recommencer</string>
@@ -463,6 +464,8 @@
     <string name="desk_know_cost_text">Pour le réseau, il est décroché dès l\'accueil : l\'appelant peut être facturé à partir de ce moment, et la musique ou la vidéo de ce téléphone se met en pause.</string>
     <string name="desk_know_headset">Avec un casque</string>
     <string name="desk_know_headset_text">Répondez sur l\'écran : le bouton du casque raccrocherait, car l\'appel est déjà ouvert.</string>
+    <string name="desk_know_help">Après un appel aux secours</string>
+    <string name="desk_know_help_text">Le standard se met en pause pendant une heure, pour que les secours puissent vous joindre.</string>
     <string name="desk_know_keys">Les touches # et 1</string>
     <string name="desk_know_keys_text">Elles sont reconnues à leur son, que certains réseaux ne transmettent pas. Raccrocher, ou se taire, termine toujours le message.</string>
     <string name="desk_know_second">Un deuxième appel</string>
@@ -1395,7 +1398,7 @@
     <string name="shizuku_open">Ouvrir Shizuku</string>
     <string name="shizuku_reminder">Me prévenir quand Shizuku s\'arrête</string>
     <string name="shizuku_reminder_help">Vérifié après chaque redémarrage, après les appels et plusieurs fois par jour</string>
-    <string name="shizuku_reminder_text">Tant qu\'il est arrêté, les enregistrements n\'ont que votre voix et l\'assistant ne peut pas répondre.</string>
+    <string name="shizuku_reminder_text">Tant qu\'il est arrêté, les enregistrements n\'ont que votre voix, et ni l\'assistant ni le standard ne peuvent répondre.</string>
     <string name="shizuku_reminder_title">Relancez Shizuku</string>
     <string name="shizuku_short">L\'aide pour enregistrer et pour l\'assistant</string>
     <string name="shizuku_start_there">Shizuku est arrêté. Démarrez-le ici.</string>

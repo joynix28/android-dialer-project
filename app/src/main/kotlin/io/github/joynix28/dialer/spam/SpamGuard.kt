@@ -43,6 +43,7 @@ class SpamGuard(
             isContact = caller != null,
             isFavourite = caller?.starred == true,
             isEmergency = emergency,
+            helpAwaited = settings.helpAwaited,
             verificationFailed = verificationFailed,
             listedIn = if (hidden || !cfg.enabled) null else db.findListed(PhoneNumbers.national(number, iso)),
             minuteOfDay = now.hour * 60 + now.minute,

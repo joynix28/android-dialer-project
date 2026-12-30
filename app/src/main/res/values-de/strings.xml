@@ -388,7 +388,7 @@
     <string name="dead_always">Bis ich stoppe</string>
     <string name="dead_default_text">Ich bin gerade nicht erreichbar. Ich rufe zurück.</string>
     <string name="dead_emergency">Notdienste</string>
-    <string name="dead_emergency_text">Kommen immer durch</string>
+    <string name="dead_emergency_text">Kommen immer durch. Nach einem Notruf kommt eine Stunde lang jeder durch: Der Rückruf kann von einer anderen Nummer kommen.</string>
     <string name="dead_how_long">Wie lange</string>
     <string name="dead_message">Antwort per SMS</string>
     <string name="dead_mode">Offline-Modus</string>
@@ -452,6 +452,7 @@
     <string name="desk_gap">Die Telefonzentrale braucht es, um im Anruf zu sprechen. Vorbereiten geht schon jetzt.</string>
     <string name="desk_greeted">Vor %1$s begrüßt. Lehnst du ab, kann eine Nachricht hinterlassen werden.</string>
     <string name="desk_greeted_short">Vor %1$s begrüßt.</string>
+    <string name="desk_help">Eine Stunde Pause: Du hast den Notruf gewählt, vielleicht wirst du zurückgerufen.</string>
     <string name="desk_here">Anwesend</string>
     <string name="desk_intro">Jeder Anruf wird sofort angenommen: Anrufer hören deine Begrüßung und Musik, dann klingelt dein Telefon. Geht niemand ran, können sie eine Nachricht hinterlassen.</string>
     <string name="desk_key_again">Neu anfangen</string>
@@ -463,6 +464,8 @@
     <string name="desk_know_cost_text">Für das Netz ist er ab der Begrüßung angenommen: Ab dann kann er für den Anrufer etwas kosten, und Musik oder ein Video auf diesem Telefon hält an.</string>
     <string name="desk_know_headset">Mit einem Headset</string>
     <string name="desk_know_headset_text">Nimm auf dem Bildschirm an: Die Taste des Headsets würde auflegen, weil der Anruf schon offen ist.</string>
+    <string name="desk_know_help">Nach einem Notruf</string>
+    <string name="desk_know_help_text">Die Telefonzentrale macht eine Stunde Pause, damit dich die Helfer erreichen.</string>
     <string name="desk_know_keys">Die Tasten # und 1</string>
     <string name="desk_know_keys_text">Sie werden an ihrem Ton erkannt, den manche Netze nicht übertragen. Auflegen oder Schweigen beendet die Nachricht immer.</string>
     <string name="desk_know_second">Ein zweiter Anruf</string>
@@ -1395,7 +1398,7 @@
     <string name="shizuku_open">Shizuku öffnen</string>
     <string name="shizuku_reminder">Erinnern, wenn Shizuku stoppt</string>
     <string name="shizuku_reminder_help">Geprüft nach jedem Neustart, nach Anrufen und mehrmals am Tag</string>
-    <string name="shizuku_reminder_text">Solange es steht, enthalten Aufnahmen nur deine Stimme, und der Assistent kann nicht antworten.</string>
+    <string name="shizuku_reminder_text">Solange es steht, enthalten Aufnahmen nur deine Stimme, und weder der Assistent noch die Telefonzentrale kann antworten.</string>
     <string name="shizuku_reminder_title">Shizuku neu starten</string>
     <string name="shizuku_short">Der Helfer für Aufnahmen und Assistent</string>
     <string name="shizuku_start_there">Shizuku ist gestoppt. Starte es hier.</string>

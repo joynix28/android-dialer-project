@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer
 
+import io.github.joynix28.dialer.core.Rescue
 import io.github.joynix28.dialer.spam.DeadPass
 import io.github.joynix28.dialer.spam.IncomingInfo
 import io.github.joynix28.dialer.spam.ListParser
@@ -53,6 +54,23 @@ class SpamEngineTest {
         assertEquals(SpamAction.BLOCK, action(nobody, IncomingInfo(null, repeated = true)))
         assertEquals(SpamAction.ALLOW, action(nobody.copy(deadRepeatedPass = true), IncomingInfo(null, repeated = true)))
         assertEquals(SpamAction.BLOCK, verdict(null, nobody.copy(deadRepeatedPass = true), info = IncomingInfo(null, hidden = true, repeated = true)).action)
+    }
+
+    @Test fun helpThatWasCalledMayCallBackFromAnywhere() {
+        val awaited = IncomingInfo(null, helpAwaited = true)
+        val shut = fr.copy(dead = DeadPass.NOBODY, unknown = SpamAction.BLOCK, foreign = SpamAction.BLOCK, busyMode = true)
+        for (n in listOf("0612345678", "0162001122", "+447911123456")) assertEquals(n, SpamAction.ALLOW, verdict(n, shut, info = awaited).action)
+        assertEquals(SpamAction.ALLOW, verdict(null, shut, info = awaited.copy(hidden = true)).action)
+        // Not the number they may have called the police about.
+        val rule = listOf(SpamRule(pattern = "0612345678", type = RuleType.EXACT, action = SpamAction.BLOCK))
+        assertEquals(SpamAction.BLOCK, verdict("0612345678", shut, rule, awaited).action)
+        assertEquals(SpamAction.ALLOW, verdict("0612345679", shut, rule, awaited).action)
+
+        assertTrue(Rescue.awaited(1_000, 1_000))
+        assertTrue(Rescue.awaited(1_000, Rescue.MS))
+        assertFalse(Rescue.awaited(1_000, 1_000 + Rescue.MS))
+        assertFalse(Rescue.awaited(1_000, 999))
+        assertFalse(Rescue.awaited(null, 5_000))
     }
 
     @Test fun ordinaryNumbersRing() {

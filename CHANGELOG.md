@@ -12,6 +12,7 @@
 - **Qui et quand** : autant d'accueils que vous voulez, chacun avec ses personnes (tout le monde, hors contacts, contacts, numéros masqués, certains numéros, plages de numéros, et des exceptions), ses jours et ses heures, sa carte SIM et ses sons.
 - **Présent ou absent** : d'un geste, plus rien ne sonne et chacun peut laisser un message.
 - **En voiture** : relié à une voiture, le téléphone y sonne tout de suite, comme d'habitude. Réglable.
+- **Après un appel aux secours** : pendant une heure, rien ne répond à votre place et aucun filtre ne refuse, même en mode hors ligne, car ils peuvent rappeler de n'importe quel numéro. Seuls les numéros que vous avez bloqués vous-même le restent.
 - **Plusieurs langues** : un appelant étranger entend l'accueil dans sa langue, si elle fait partie des vôtres.
 - **Essayer comme un appelant** : tout le déroulé sur votre téléphone, message compris, sans passer d'appel.
 - **Trois widgets** (Standard, Messages vocaux, Présent ou absent) et un bouton dans les réglages rapides.
@@ -55,6 +56,7 @@
 - **Who and when**: as many receptions as you like, each with its people (everybody, strangers, contacts, hidden numbers, certain numbers, ranges of numbers, and exceptions), its days and hours, its SIM card and its sounds.
 - **There or away**: in one touch nothing rings any more, and everybody may leave a message.
 - **In a car**: connected to a car, the phone rings there at once, as usual. Can be changed.
+- **After an emergency call**: for an hour nothing answers in your place and no filter refuses, not even in offline mode, because help may call back from any number. Only the numbers you blocked yourself stay blocked.
 - **Several languages**: a caller from abroad hears the welcome in their own language, if it is one of yours.
 - **Try it as a caller**: the whole course of a call on your phone, message included, without placing one.
 - **Three widgets** (Switchboard, Voice messages, There or away) and a button in the quick settings.

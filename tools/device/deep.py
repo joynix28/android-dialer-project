@@ -512,6 +512,11 @@ def desk_calls():
     j = "\n".join(logs().splitlines()[n:])
     if "now RINGING" in j or "now AWAY" not in j: problems.append("away: the phone rang, or nobody was told")
     settings("Standard"); tap("Présent", exact=True, wait=2); settings("Widgets", must=False); shot("desk-widgets"); reach("Messages vocaux", must=False, tries=4, wait=0.5); shot("desk-widgets-2")
+    # Help was called a moment ago: it may call back, and has to find a phone that rings.
+    write(help_at=sh("date +%s").strip() + "000"); settings("Standard"); time.sleep(1); shot("desk-help-page"); settle(); back(2)
+    n = len(logs().splitlines()); gsm("call 0199004535"); time.sleep(9); shot("desk-help")
+    if "left to ring: help was called" not in "\n".join(logs().splitlines()[n:]): problems.append("the switchboard stands in the way of help that calls back")
+    gsm("cancel 0199004535"); time.sleep(4); write(help_at="0")
     print("  journal:\n" + journal(" desk")[-5000:])
     # What was played and what was kept, to be listened to and measured afterwards.
     os.makedirs(f"{OUT}/desk", exist_ok=True)

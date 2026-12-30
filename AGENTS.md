@@ -33,6 +33,7 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
   AI service of their choice to summarise or to answer, after the consent dialog.
 - `system/DeadMode` refuses every call: emergency services always pass, a notification says it is on, and it is read
   through `Settings.deadNow`, never through `deadMode` alone.
+- After an emergency call (`core/Rescue`, `Settings.helpAwaited`) nothing answers in the user's place and no filter refuses for an hour, except the numbers they blocked themselves. Whatever is added that answers or refuses calls looks at it first.
 - A widget is one class in `widget/Widgets.kt`, one `res/xml/widget_*.xml`, one receiver and one line of `WidgetKind`.
   Its colours come from `widget/Skin.kt`, not from its layout.
 - Icons are written by `tools/icons/phosphor.py`: add a line there, do not draw them by hand.

@@ -5,6 +5,8 @@
 A word that belongs to the translation of another language is a fault. What stands in Latin letters in
 Arabic is listed, to be read by somebody: names and brands are right there, sentences are not.
 
+"[langues standard de es]" in the message of a commit: only the pages of the switchboard, in these languages.
+
 Usage: langs.py <apk> <output folder> [en es de it pt ar fr]
 """
 import os, re, sys, time
@@ -14,7 +16,8 @@ from run import OUT, PKG, active, adb, back, gsm, launch, problems, sh, shot, tr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASKED = re.findall(r"\[langues ([a-z ]+)\]", os.environ.get("MESSAGE", ""))
-LANGS = sys.argv[3:] or (ASKED[0].split() if ASKED else None) or ["en", "es", "de", "it", "pt", "ar", "fr"]
+DESK = bool(ASKED) and "standard" in ASKED[0].split()
+LANGS = sys.argv[3:] or ([l for l in ASKED[0].split() if l != "standard"] if ASKED else None) or ["en", "es", "de", "it", "pt", "ar", "fr"]
 ROWS = ["protection", "my_rules", "recordings", "assistant", "set_look", "widgets", "ease", "set_calls", "set_ring", "set_replies", "keypad", "network", "twins", "contacts_io", "set_backup", "shizuku", "health", "tests", "about"]
 
 
@@ -85,6 +88,46 @@ def row(lang, key):
     return False
 
 
+def down(lang, where, name, times):
+    for i in range(times):
+        sh("input swipe 540 1750 540 640 700"); time.sleep(0.9); look(lang, where); shot(f"{lang}-{name}-{i + 2}")
+
+
+def desk(lang):
+    """The pages of the switchboard, as on a phone where it works. Without Shizuku here: no call is taken."""
+    f = f"/data/data/{PKG}/shared_prefs/settings.xml"
+    if "desk_consent_seen" not in sh(f"cat {f}"):
+        from xml.sax.saxutils import escape
+        sh(f"am force-stop {PKG}"); time.sleep(1); t = sh(f"cat {f}")
+        put = dict(assistant_alone=sh("getprop ro.build.fingerprint").strip(), assistant_path="110", desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info&ring=20\nid=2&on=false")
+        t = t.replace("</map>", "".join(f'    <string name="{k}">{escape(v)}</string>\n' for k, v in put.items()) + "</map>")
+        open("settings.xml", "w", encoding="utf-8").write(t); adb("push", "settings.xml", "/data/local/tmp/settings.xml"); sh(f"cat /data/local/tmp/settings.xml > {f}")
+    page = lambda: (sh(f"am start -n {run.MAIN} -a io.github.joynix28.dialer.OPEN --es target desk"), time.sleep(3))
+    sh(f"am force-stop {PKG}; cmd locale set-app-locales {PKG} --user 0 --locales {lang}"); time.sleep(1); launch(); time.sleep(3)
+    page(); look(lang, "desk"); shot(f"{lang}-desk"); down(lang, "desk", "desk", 3)
+    launch(); page()
+    if touch(lang, "desk_try", look(lang, "desk")):
+        # Seen, not read: a screen that moves all the time is never still enough for that.
+        time.sleep(9); shot(f"{lang}-desk-try"); back(); time.sleep(1)
+    title = clean(ALL[lang]["desk_plan_n"].replace("%1$d", "1"))
+    launch(); page(); own = [(x, y) for t, x, y in look(lang, "desk") if t == title and y < 2050]
+    if not own:
+        sh("input swipe 540 1750 540 1150 700"); time.sleep(1); own = [(x, y) for t, x, y in look(lang, "desk") if t == title]
+    if not own:
+        problems.append(f"{lang}: the reception was not found"); return
+    sh(f"input tap {own[0][0]} {own[0][1]}"); time.sleep(2); look(lang, "reception"); shot(f"{lang}-plan")
+    heard = False
+    for i in range(4):
+        sh("input swipe 540 1750 540 640 700"); time.sleep(0.9); seen = look(lang, "reception"); shot(f"{lang}-plan-{i + 2}")
+        if not heard and touch(lang, "desk_slot_welcome", seen, wait=2.5):
+            heard = True; look(lang, "sound"); shot(f"{lang}-sound"); back(); time.sleep(1)
+    if not heard: problems.append(f"{lang}: the page of a sound was not reached")
+    launch(); seen = look(lang, "settings"); touch(lang, "settings", seen, True, 0.8); touch(lang, "settings", seen, True, 0.8)
+    if row(lang, "widgets"):
+        for _ in range(7): sh("input swipe 540 1800 540 300 160"); time.sleep(0.4)
+        time.sleep(1); look(lang, "widgets"); shot(f"{lang}-widgets-end")
+
+
 def tour(lang):
     print("==", lang, flush=True)
     sh(f"am force-stop {PKG}; cmd locale set-app-locales {PKG} --user 0 --locales {lang}"); time.sleep(1)
@@ -136,7 +179,7 @@ for _ in range(9):
 run.tap("Démarrer", must=False); launch()
 for l in LANGS:
     try:
-        tour(l)
+        desk(l) if DESK else tour(l)
     except Exception as e:
         problems.append(f"{l}: {e!r}"); shot(f"{l}-error")
 problems += sorted(foreign.values())

@@ -173,6 +173,7 @@ fun DeskPage(nav: Navigator) {
                         openMic -> R.string.desk_open_mic
                         on && stopped -> R.string.desk_paused
                         !on -> R.string.desk_intro
+                        s.helpAwaited -> R.string.desk_help
                         away -> R.string.desk_state_away
                         else -> R.string.desk_state_on
                     },
@@ -240,6 +241,7 @@ fun DeskPage(nav: Navigator) {
                 InfoRow(stringResource(R.string.desk_know_keys), stringResource(R.string.desk_know_keys_text), R.drawable.ic_dialpad)
                 InfoRow(stringResource(R.string.desk_know_second), stringResource(R.string.desk_know_second_text), R.drawable.ic_swap_calls)
                 InfoRow(stringResource(R.string.desk_know_headset), stringResource(R.string.desk_know_headset_text), R.drawable.ic_headphones)
+                InfoRow(stringResource(R.string.desk_know_help), stringResource(R.string.desk_know_help_text), R.drawable.ic_verified)
             }
         }
     }

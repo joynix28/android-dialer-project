@@ -111,6 +111,7 @@ object CallManager {
         // Known before anybody looks: not a moment of ringing on any screen.
         if (phaseOf(call) == CallPhase.RINGING && Graph.desk.expects(number)) { t.held = CallPhase.DESK; t.greeted = true }
         publish()
+        help(toUi(call, t))
         Graph.scope.launch {
             val caller = Graph.contacts.caller(number)
             withContext(Dispatchers.Main) {
@@ -128,10 +129,14 @@ object CallManager {
         // Nobody came to the phone: missed, however long the switchboard kept the caller.
         val gone = toUi(call, t).copy(phase = CallPhase.ENDED).let { if (t.held != null) it.copy(missed = true, connectedAt = 0) else it }
         Logbook.add("call", "${t.id}: gone, cause ${call.details.disconnectCause?.code} ${call.details.disconnectCause?.reason.orEmpty()}, ${if (gone.connectedAt > 0) "talked for ${(System.currentTimeMillis() - gone.connectedAt) / 1000} s" else "never answered"}")
+        help(gone)
         if (tracked.isEmpty()) forgetSound()
         publish(if (tracked.isEmpty() && call.parent == null) gone else null)
         if (tracked.isEmpty()) main.postDelayed(clearEnded, ENDED_VISIBLE_MS)
     }
+
+    /** From the first to the last moment of a call for help, and for a while after it, see core/Rescue.kt. */
+    private fun help(c: UiCall) { if (c.emergency && !c.incoming) Graph.settings.helpAt.value = System.currentTimeMillis().toString() }
 
     fun onCanAdd(v: Boolean) { canAdd = v; publish() }
 

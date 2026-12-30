@@ -395,10 +395,14 @@ class Settings(context: Context) {
     val heldVolume = int("held_volume", -1)
     /** Account for new contacts to put back after a copy to the phone, see Transfer. */
     val heldPlace = text("held_place", "")
+    /** When help was last called from this phone, see [Rescue]; empty: never. */
+    val helpAt = text("help_at", "")
     /** System version on which the user said the restricted settings are allowed: Android does not tell the app. */
     val restrictedDone = text("restricted_done", "")
 
     val accentColour: Int get() = accentOwn.value.takeIf { it != 0 } ?: accent.value.argb.toInt()
+
+    val helpAwaited: Boolean get() = Rescue.awaited(helpAt.value.toLongOrNull(), System.currentTimeMillis())
 
     val deadNow: Boolean get() = deadMode.value && (deadUntil.value.toLongOrNull()?.let { System.currentTimeMillis() < it } ?: true)
 
@@ -430,7 +434,7 @@ class Settings(context: Context) {
         val notExported = setOf(
             // A backup never opens the door to the internet by itself.
             "no_internet",
-            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
+            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "help_at", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Nobody's phone starts to answer by itself because a backup was read.
             "desk", "desk_away", "desk_new", "desk_trouble", "desk_consent_seen",
             // Addresses that only mean something on this phone.

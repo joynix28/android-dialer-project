@@ -388,7 +388,7 @@
     <string name="dead_always">حتى أوقفه</string>
     <string name="dead_default_text">لا يمكنني الرد الآن. سأعاود الاتصال بك.</string>
     <string name="dead_emergency">خدمات الطوارئ</string>
-    <string name="dead_emergency_text">تمر دائمًا</string>
+    <string name="dead_emergency_text">تمر دائمًا. وبعد الاتصال بالطوارئ يمر الجميع لمدة ساعة، فقد يعاودون الاتصال من رقم آخر.</string>
     <string name="dead_how_long">المدة</string>
     <string name="dead_message">الرد برسالة</string>
     <string name="dead_mode">وضع عدم الاتصال</string>
@@ -452,6 +452,7 @@
     <string name="desk_gap">تحتاجه البدالة لتتحدث في المكالمة. يمكنك تجهيز كل شيء الآن.</string>
     <string name="desk_greeted">رُحِّب به منذ %1$s. إن رفضت يمكنه ترك رسالة.</string>
     <string name="desk_greeted_short">رُحِّب به منذ %1$s.</string>
+    <string name="desk_help">متوقفة مؤقتًا لمدة ساعة: اتصلت بالطوارئ وقد يعاودون الاتصال بك.</string>
     <string name="desk_here">حاضر</string>
     <string name="desk_intro">يُرد على كل مكالمة فورًا: يسمع المتصل ترحيبك وموسيقى ثم يرن هاتفك. وإن لم يرد أحد يمكنه ترك رسالة.</string>
     <string name="desk_key_again">البدء من جديد</string>
@@ -463,6 +464,8 @@
     <string name="desk_know_cost_text">بالنسبة إلى الشبكة تُعد مجابة منذ الترحيب: قد تُحتسب على المتصل من تلك اللحظة، وتتوقف مؤقتًا الموسيقى أو الفيديو على هذا الهاتف.</string>
     <string name="desk_know_headset">مع سماعة الرأس</string>
     <string name="desk_know_headset_text">رد من الشاشة: زر السماعة سيغلق الخط لأن المكالمة مفتوحة بالفعل.</string>
+    <string name="desk_know_help">بعد الاتصال بالطوارئ</string>
+    <string name="desk_know_help_text">تتوقف البدالة ساعة كي يتمكن المسعفون من الوصول إليك.</string>
     <string name="desk_know_keys">المفتاحان # و1</string>
     <string name="desk_know_keys_text">يُتعرَّف عليهما من صوتهما الذي لا تنقله بعض الشبكات. إغلاق الخط أو الصمت ينهي الرسالة دائمًا.</string>
     <string name="desk_know_second">مكالمة ثانية</string>
@@ -1395,7 +1398,7 @@
     <string name="shizuku_open">فتح Shizuku</string>
     <string name="shizuku_reminder">تنبيهي عند توقف Shizuku</string>
     <string name="shizuku_reminder_help">يُفحص بعد كل إعادة تشغيل وبعد المكالمات وعدة مرات يوميًا</string>
-    <string name="shizuku_reminder_text">ما دام متوقفًا فلن تحتوي التسجيلات إلا على صوتك ولن يستطيع المساعد الإجابة.</string>
+    <string name="shizuku_reminder_text">ما دام متوقفًا فلن تحتوي التسجيلات إلا على صوتك، ولن يستطيع المساعد ولا البدالة الإجابة.</string>
     <string name="shizuku_reminder_title">أعد تشغيل Shizuku</string>
     <string name="shizuku_short">المساعد على التسجيل وعمل المساعد الآلي</string>
     <string name="shizuku_start_there">توقف Shizuku. شغّله من هنا.</string>

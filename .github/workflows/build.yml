@@ -311,7 +311,7 @@ jobs:
   # "[langues]" in the message of a commit, or "[langues ar pt]" for some of them: ten minutes each.
   langs:
     needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == 'main' && contains(github.event.head_commit.message, '[langues')
+    if: github.event_name != 'pull_request' && contains(github.event.head_commit.message, '[langues')
     runs-on: ubuntu-latest
     timeout-minutes: 100
     continue-on-error: true
@@ -443,8 +443,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [ -d deep-test ] || exit 0
-          zip -qr deep-test.zip deep-test
-          gh release upload joynix-phone-latest deep-test.zip --clobber --repo "$GITHUB_REPOSITORY"
+          # The two branches may be tested at the same time.
+          out="deep-test${{ github.ref_name == 'beta' && '-beta' || '' }}.zip"
+          zip -qr "$out" deep-test
+          gh release upload joynix-phone-latest "$out" --clobber --repo "$GITHUB_REPOSITORY"
 
   lint:
     runs-on: ubuntu-latest

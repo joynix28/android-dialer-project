@@ -388,7 +388,7 @@
     <string name="dead_always">Until I stop it</string>
     <string name="dead_default_text">I can\'t take calls right now. I\'ll call you back.</string>
     <string name="dead_emergency">Emergency services</string>
-    <string name="dead_emergency_text">Always get through</string>
+    <string name="dead_emergency_text">Always get through. After an emergency call everybody does for an hour: help may call back from another number.</string>
     <string name="dead_how_long">For how long</string>
     <string name="dead_message">Answer by message</string>
     <string name="dead_mode">Offline mode</string>
@@ -452,6 +452,7 @@
     <string name="desk_gap">The switchboard needs it to speak in the call. Everything can be prepared now.</string>
     <string name="desk_greeted">Welcomed %1$s ago. If you decline, they can leave a message.</string>
     <string name="desk_greeted_short">Welcomed %1$s ago.</string>
+    <string name="desk_help">Paused for an hour: you called for help, and they may call back.</string>
     <string name="desk_here">There</string>
     <string name="desk_intro">Every call is answered at once: the caller hears your welcome and some music, then your phone rings. If nobody comes, they can leave a message.</string>
     <string name="desk_key_again">Begin again</string>
@@ -463,6 +464,8 @@
     <string name="desk_know_cost_text">For the network it is answered from the welcome on: the caller may be charged from that moment, and music or a video playing on this phone pauses.</string>
     <string name="desk_know_headset">With a headset</string>
     <string name="desk_know_headset_text">Answer on the screen: the button of the headset would hang up, because the call is open already.</string>
+    <string name="desk_know_help">After an emergency call</string>
+    <string name="desk_know_help_text">The switchboard pauses for an hour, so that help can reach you.</string>
     <string name="desk_know_keys">The keys # and 1</string>
     <string name="desk_know_keys_text">They are recognised by their sound, which some networks do not carry. Hanging up, or falling silent, always ends the message.</string>
     <string name="desk_know_second">A second call</string>
@@ -1395,7 +1398,7 @@
     <string name="shizuku_open">Open Shizuku</string>
     <string name="shizuku_reminder">Remind me when Shizuku stops</string>
     <string name="shizuku_reminder_help">Checked after each restart, after calls and a few times a day</string>
-    <string name="shizuku_reminder_text">Until it runs again, recordings only hold your voice, and the assistant cannot answer.</string>
+    <string name="shizuku_reminder_text">Until it runs again, recordings only hold your voice, and neither the assistant nor the switchboard can answer.</string>
     <string name="shizuku_reminder_title">Start Shizuku again</string>
     <string name="shizuku_short">The helper for recording and the assistant</string>
     <string name="shizuku_start_there">Shizuku is stopped. Start it here.</string>
