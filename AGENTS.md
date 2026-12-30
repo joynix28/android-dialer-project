@@ -8,7 +8,7 @@ Android phone app: Kotlin, Compose, Material 3. No Google services, no account.
     ./gradlew :app:assembleRelease        # APK in app/build/outputs/apk/release
     ./gradlew :app:lintDebug
 
-JDK 21, compileSdk 37.2, minSdk 28 (Android 9); `tools/device/old.py` tries it on a virtual Android 9. New Android calls go behind a version check, lint says which.
+JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on a virtual Android 9. New Android calls go behind a version check, lint says which.
 
 ## Map
 

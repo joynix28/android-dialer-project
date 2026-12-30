@@ -1362,7 +1362,7 @@
     <string name="price_normal">Preis eines normalen Anrufs</string>
     <string name="price_surcharged">Kostenpflichtig, bis %1$s pro Minute oder %2$s pro Anruf</string>
     <string name="privacy">Datenschutz</string>
-    <string name="privacy_text">Kein Konto, keine Werbung, kein Tracking. Internet nur für Sperrlisten, Updates, die Stimmen, die du lädst, und den KI-Dienst, falls du einen wählst.</string>
+    <string name="privacy_text">Kein Konto, keine Werbung, kein Tracking. Internet nur für Sperrlisten, Updates, die Stimmen, die du lädst, und den KI-Dienst, falls du einen wählst. Kopien Ihrer Aufnahmen gehen nur in den Ordner, den Sie wählen.</string>
     <string name="private_caller">Privater Anruf</string>
     <string name="protection">Schutz</string>
     <string name="proximity">Bildschirm am Ohr aus</string>

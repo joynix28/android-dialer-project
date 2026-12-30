@@ -1362,7 +1362,7 @@
     <string name="price_normal">سعر مكالمة عادية</string>
     <string name="price_surcharged">برسوم إضافية حتى %1$s في الدقيقة أو %2$s للمكالمة</string>
     <string name="privacy">الخصوصية</string>
-    <string name="privacy_text">لا حساب ولا إعلانات ولا تتبّع. لا يُستخدم الإنترنت إلا لقوائم الحظر والتحديثات والأصوات التي تنزّلها ولخدمة الذكاء الاصطناعي إن اخترت واحدة.</string>
+    <string name="privacy_text">لا حساب ولا إعلانات ولا تتبّع. لا يُستخدم الإنترنت إلا لقوائم الحظر والتحديثات والأصوات التي تنزّلها ولخدمة الذكاء الاصطناعي إن اخترت واحدة. لا تذهب نسخ تسجيلاتك إلا إلى المجلد الذي تختاره.</string>
     <string name="private_caller">مكالمة خاصة</string>
     <string name="protection">الحماية</string>
     <string name="proximity">إطفاء الشاشة عند الأذن</string>

@@ -1362,7 +1362,7 @@
     <string name="price_normal">Price of an ordinary call</string>
     <string name="price_surcharged">Surcharged, up to %1$s per minute or %2$s per call</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_text">No account, no advertising, no tracking. The internet is used only for block lists, updates, the voices you download and the AI service, if you choose one.</string>
+    <string name="privacy_text">No account, no advertising, no tracking. The internet is used only for block lists, updates, the voices you download and the AI service, if you choose one. Copies of your recordings only go to the folder you choose.</string>
     <string name="private_caller">Private call</string>
     <string name="protection">Protection</string>
     <string name="proximity">Screen off at the ear</string>

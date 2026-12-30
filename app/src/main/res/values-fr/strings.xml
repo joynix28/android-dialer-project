@@ -1362,7 +1362,7 @@
     <string name="price_normal">Prix d\'un appel normal</string>
     <string name="price_surcharged">Surtaxé, jusqu\'à %1$s par minute ou %2$s par appel</string>
     <string name="privacy">Confidentialité</string>
-    <string name="privacy_text">Pas de compte, pas de publicité, pas de suivi. Internet ne sert qu\'aux listes antispam, aux mises à jour, aux voix que vous téléchargez et au service d\'IA, si vous en choisissez un.</string>
+    <string name="privacy_text">Pas de compte, pas de publicité, pas de suivi. Internet ne sert qu\'aux listes antispam, aux mises à jour, aux voix que vous téléchargez et au service d\'IA, si vous en choisissez un. Les copies de vos enregistrements ne vont que dans le dossier que vous choisissez.</string>
     <string name="private_caller">Appel privé</string>
     <string name="protection">Protection</string>
     <string name="proximity">Écran éteint à l\'oreille</string>
