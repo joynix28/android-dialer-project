@@ -219,7 +219,7 @@ def console(word=""):
 
 def verdict(name, wanted):
     """Presses the check of the console, and compares what it says."""
-    settings("Shizuku"); time.sleep(3); reach("Console Shizuku", wait=3); tap("Tout vérifier", exact=True, wait=5)
+    settings("Liaison avancée"); time.sleep(3); reach("Console Shizuku", wait=3); tap("Tout vérifier", exact=True, wait=5)
     for _ in range(20):
         time.sleep(3)
         said = [n.get("text") for n in run.tree() if any(w in n.get("text", "") for w in ("Tout fonctionne", "Ça fonctionne", "ne tient pas", "ne répond pas"))]
@@ -230,19 +230,19 @@ def verdict(name, wanted):
 
 def link():
     """Both ways to our own part, what happens when it dies, and what comes back after an update."""
-    settings("Shizuku"); time.sleep(4); shot("link-page")
+    settings("Liaison avancée"); time.sleep(4); shot("link-page")
     verdict("link-usual", "Tout fonctionne")
     sh("pkill -f phone:[r]ecorder"); time.sleep(8)
     if "linked" not in console().rsplit("ended", 1)[-1] or "ended" not in console(): problems.append("the lost link did not come back"); print(console()[-3000:])
     # What the phones get where Shizuku cannot start a service: our own process, and nothing else. It stays so for the parts that follow.
     reach("Chemin utilisé", wait=2); tap("Celui de l'appli", exact=True, wait=8); verdict("link-direct", "Ça fonctionne")
     print("  processes:", sh("ps -A -o USER,NAME,ARGS | grep phone: | grep -v grep").strip())
-    sh(f"am force-stop {PKG}"); time.sleep(2); settings("Shizuku"); time.sleep(3); reach("Console Shizuku", wait=3); time.sleep(6); shot("link-again")
+    sh(f"am force-stop {PKG}"); time.sleep(2); settings("Liaison avancée"); time.sleep(3); reach("Console Shizuku", wait=3); time.sleep(6); shot("link-again")
     if "linked, DIRECT" not in console()[-1500:]: problems.append("our own process does not come back with the app"); print(console()[-2500:])
     sh("pkill -f phone:[d]irect"); time.sleep(8)
     if "linked, DIRECT" not in console().rsplit("ended", 1)[-1]: problems.append("our own process did not come back"); print(console()[-3000:])
     # What the user gave comes back after an update.
-    settings("Shizuku"); time.sleep(4)
+    settings("Liaison avancée"); time.sleep(4)
     me = f"{PKG}/io.github.joynix28.dialer.system.MicAccessService"
     sh(f"appops set {PKG} ACCESS_RESTRICTED_SETTINGS allow; settings put secure enabled_accessibility_services {me}; settings put secure accessibility_enabled 1"); time.sleep(2)
     reach("Administrateur de l'appareil", wait=5); shot("link-admin"); reach("Remettre mes autorisations toute seule", wait=6); reach("Aider Shizuku à rester allumé", must=False, wait=5); shot("link-keep")
@@ -259,7 +259,7 @@ def link():
     # A start of the phone, as the app hears of it.
     sh("settings put secure enabled_accessibility_services ''"); sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -p {PKG}"); time.sleep(12)
     if "MicAccessService" not in sh("settings get secure enabled_accessibility_services"): problems.append("accessibility did not come back after a restart")
-    launch(); time.sleep(3); settings("Shizuku"); time.sleep(3); shot("link-after-update")
+    launch(); time.sleep(3); settings("Liaison avancée"); time.sleep(3); shot("link-after-update")
     reach("Administrateur de l'appareil", wait=4)
     if "system.Admin" in sh("dumpsys device_policy"): problems.append("the administrator cannot be given back")
 
@@ -689,7 +689,7 @@ def beta():
             break
     tap("Démarrer", must=False)
     # In the other app Shizuku asks again.
-    settings("Shizuku", must=False); tap("Autoriser", exact=True, must=False, wait=3); tap("Allow all the time", must=False, wait=3); shot("beta-shizuku")
+    settings("Liaison avancée", must=False); tap("Autoriser", exact=True, must=False, wait=3); tap("Allow all the time", must=False, wait=3); shot("beta-shizuku")
     voice("beta")
 
 
@@ -786,7 +786,7 @@ def root_link():
     line = f"CLASSPATH={apk} exec app_process /system/bin --nice-name={run.PKG}:root dev.lyo.callrec.userservice.RootMain {run.PKG}"
     held = subprocess.Popen(["adb", "shell", f"su 2000 sh -c '{line}' 2>&1"], stdin=subprocess.PIPE, stdout=open(f"{OUT}/root.txt", "w"))
     time.sleep(9); print("  it says:", open(f"{OUT}/root.txt").read().strip()[-300:]); print("  runs as:", sh("ps -A -o USER,NAME | grep ':root'").strip())
-    settings("Shizuku", must=False); reach("Utiliser le root au lieu de Shizuku", wait=4, must=False); shot("root-page"); see("Le root marche : pas besoin de Shizuku")
+    settings("Liaison avancée", must=False); reach("Utiliser le root au lieu de Shizuku", wait=4, must=False); shot("root-page"); see("Le root marche : pas besoin de Shizuku")
     launch(); back(); gsm("call 0639981245"); time.sleep(6); slide(must=False)
     if not active():
         gsm("accept 0639981245")

@@ -674,7 +674,7 @@ def ease():
     if tap("Affichage simple", exact=True, wait=2.5, must=False):
         shot("ease-on"); launch(); tab("Appels", must=False); shot("ease-calls"); gsm("call 0639981240"); time.sleep(5); shot("ease-ringing"); gsm("cancel 0639981240"); time.sleep(3)
         settings("Accessibilité"); tap("Affichage simple", exact=True, wait=2, must=False)
-    settings("Shizuku"); time.sleep(2); shot("shizuku-page")
+    settings("Liaison avancée"); time.sleep(2); shot("shizuku-page")
     sh(f"am start -n {PKG}/io.github.joynix28.dialer.ui.ShizukuCheckActivity"); time.sleep(3); shot("shizuku-touch"); print("  in front after the touch:", sh("dumpsys window | grep mCurrentFocus").strip()[-120:]); sh("input keyevent 3")
     launch(); tab("Favoris", must=False); shot("favourites-often")
     # A real keyboard writes the number, from any tab.
