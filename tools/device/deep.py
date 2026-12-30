@@ -289,9 +289,9 @@ def typed():
     # A few letters at a time: this slow machine throws away the keys it could not take within ten seconds.
     slowly("Je vous entends bien.", "text-typed"); shot("text-saying"); time.sleep(5); shot("text-said")
     # Android does not describe this page: touched where things are.
-    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 610"); time.sleep(12); shot("text-options"); sh("input keyevent 4"); time.sleep(6); shot("text-options-closed")
+    sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 575"); time.sleep(12); shot("text-options"); sh("input keyevent 4"); time.sleep(6); shot("text-options-closed")
     # The loudspeaker, on and off, once each: what the button shows and what is heard follow the touch.
-    sh("input tap 864 2087"); time.sleep(4); shot("text-loud-1"); sh("input tap 864 2087"); time.sleep(4); shot("text-loud-2"); sh("input tap 823 625"); time.sleep(4); shot("text-loud-3")
+    sh("input tap 864 2087"); time.sleep(4); shot("text-loud-1"); sh("input tap 864 2087"); time.sleep(4); shot("text-loud-2"); sh("input tap 823 575"); time.sleep(4); shot("text-loud-3")
     print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); sh("input tap 210 2087"); time.sleep(6); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
     gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
     j = journal(" text"); print("  journal:\n" + j[-2500:]); print("  sound:\n" + logs(" sound: ")[-3500:]); print("  text:\n" + logs(" text: ")[-3500:])
@@ -473,6 +473,19 @@ def standard():
     desk_looks()
     settings("Standard"); tap("Répondre comme un standard", wait=2)
     if saved("desk"): problems.append("the switchboard could not be switched off")
+
+
+def keyboard():
+    """The written mode with the keyboard open and away: the same screen, only the field moves. Filmed, to see what happens in between."""
+    proven(); write(text_call="true"); settle(); back(2)
+    gsm("call 0199004560"); time.sleep(6); slide(must=False)
+    if not active(): gsm("accept 0199004560")
+    time.sleep(4); tap("Parler en texte", exact=True, wait=3); tap("Allow", must=False, tries=1); tap("Autoriser", must=False, tries=1); time.sleep(9); shot("keys-open")
+    for t in ("Bonjour", "Je vous entends bien", "Un instant"): slowly(t, "keys-typed"); time.sleep(5)
+    shot("keys-lines"); sh("input keyevent 4"); time.sleep(3); shot("keys-away")
+    film = subprocess.Popen(["adb", "shell", "screenrecord --time-limit 16 --size 540x1200 --bit-rate 6000000 /data/local/tmp/keys.mp4"]); time.sleep(2.5)
+    sh("input tap 540 1900"); time.sleep(4); sh("input keyevent 4"); time.sleep(4); sh("input tap 540 1900"); film.wait(); time.sleep(1); adb("pull", "/data/local/tmp/keys.mp4", f"{OUT}/keys.mp4"); shot("keys-again")
+    gsm("cancel 0199004560"); time.sleep(4)
 
 
 def wishes():
@@ -816,7 +829,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report, wishes)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[attente]", shizuku), ("[attente]", wishes), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[attente]", shizuku), ("[attente]", wishes), ("[clavier]", shizuku), ("[clavier]", keyboard), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

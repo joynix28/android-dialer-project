@@ -2,6 +2,8 @@
 package io.github.joynix28.dialer.ui.call
 
 import android.Manifest
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,11 +13,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -30,27 +32,31 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
@@ -109,10 +115,47 @@ fun TextProblem() {
     RedNote(stringResource(why) + " " + stringResource(R.string.text_mic_shut))
 }
 
+/**
+ * For a button at the bottom that the keyboard covers: the same one up here. Its place is always kept, so that nothing
+ * moves; it is only seen while the other one is not. @param button told whether it may be pressed.
+ */
+@Composable
+internal fun UnderKeys(button: @Composable (Boolean) -> Unit) {
+    val keys = WindowInsets.ime
+    val density = LocalDensity.current
+    val up by remember(keys, density) { derivedStateOf { keys.getBottom(density) > with(density) { 120.dp.roundToPx() } } }
+    val seen by animateFloatAsState(if (up) 1f else 0f, tween(160), label = "under keys")
+    Box(Modifier.graphicsLayer { alpha = seen }.then(if (up) Modifier else Modifier.clearAndSetSemantics { })) { button(up) }
+}
+
+/**
+ * The keyboard slides over [below], which stays where it is, and carries [above] with it. Nothing is taken away and put
+ * back, and only this is laid out again while it moves. @param under what this layout has beneath it already.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OverKeys(under: Dp, above: @Composable () -> Unit, below: @Composable () -> Unit) {
+    val keys = WindowInsets.ime
+    val bars = WindowInsets.systemBarsIgnoringVisibility
+    Layout(listOf(above, below)) { (a, b), c ->
+        val free = c.copy(minHeight = 0)
+        val up = a.map { it.measure(free) }
+        val down = b.map { it.measure(free) }
+        val high = up.sumOf { it.height } + 12.dp.roundToPx()
+        val base = down.maxOfOrNull { it.height } ?: 0
+        val low = maxOf(base, keys.getBottom(this) - bars.getBottom(this) - under.roundToPx())
+        layout(c.maxWidth, high + low) {
+            var y = 0
+            up.forEach { it.placeRelative(0, y); y += it.height }
+            down.forEach { it.placeRelative(0, high + low - it.height) }
+        }
+    }
+}
+
 /** On or off at the touch, and plain to see. */
 @Composable
-private fun Loud(on: Boolean) = Box(
-    Modifier.size(48.dp).springy(0.14f).clip(CircleShape).toggleable(on, role = Role.Switch) { CallManager.setSpeaker(it) }, contentAlignment = Alignment.Center,
+private fun Loud(on: Boolean, enabled: Boolean) = Box(
+    Modifier.size(48.dp).springy(0.14f).clip(CircleShape).toggleable(on, enabled = enabled, role = Role.Switch) { CallManager.setSpeaker(it) }, contentAlignment = Alignment.Center,
 ) {
     Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) Color.White else Color.Transparent), contentAlignment = Alignment.Center) {
         AppIcon(R.drawable.ic_volume_up, stringResource(R.string.speaker), Modifier.size(24.dp), if (on) Color(0xFF14161B) else Color.White)
@@ -120,7 +163,6 @@ private fun Loud(on: Boolean) = Box(
 }
 
 /** Both sides of the conversation, the last words at the bottom. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TextTalk(ui: TextUi, loud: Boolean, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
@@ -128,9 +170,8 @@ fun TextTalk(ui: TextUi, loud: Boolean, modifier: Modifier = Modifier) {
     val keys = LocalSoftwareKeyboardController.current
     val field = LocalFocusManager.current
     val ask = ui.asking && ui.lines.any { it.mine && it.told == TextUi.Told.SAID }
-    val length by rememberUpdatedState(ui.lines.sumOf { it.text.length })
-    // The end stays in sight when a line grows, and when the keyboard takes half of the room.
-    LaunchedEffect(list) { snapshotFlow { Triple(list.layoutInfo.viewportSize.height, list.layoutInfo.totalItemsCount, length) }.collect { (_, n, _) -> if (n > 0) list.scrollToItem(n - 1, Int.MAX_VALUE / 2) } }
+    // Built from the bottom: the last words stay above the field by themselves, whatever the keyboard does. Only a new line has to be brought into sight.
+    LaunchedEffect(ui.lines.size, ask) { if (list.layoutInfo.totalItemsCount > 0) list.animateScrollToItem(0) }
     Column(modifier.padding(vertical = 10.dp).callGlass(28.dp, Color.Black, 0.24f)) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppIcon(if (ui.speaking) R.drawable.ic_volume_up else if (ui.hearing) R.drawable.ic_hearing else R.drawable.ic_mic_off, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -147,29 +188,28 @@ fun TextTalk(ui: TextUi, loud: Boolean, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (ui.speaking) IconAction(R.drawable.ic_close, R.string.text_cut) { Graph.text.cut() }
-            // The keyboard hides the buttons at the bottom: this one is then up here.
-            if (WindowInsets.isImeVisible) Loud(loud)
+            UnderKeys { up -> Loud(loud, up) }
             IconAction(R.drawable.ic_settings, R.string.text_options) { keys?.hide(); field.clearFocus(); more = true }
         }
         val note = ui.problem?.let { stringResource(it) } ?: if (ui.openMic) stringResource(R.string.text_open_mic) else null
         if (note != null) RedNote(note)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ui.lines, key = { it.id }) { l ->
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(14.dp), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+            // Among the lines: above the keyboard there is not always room for both.
+            if (ask) item(key = -1) { HeardQuestion(R.string.text_heard_alone, Graph.text::heard) }
+            items(ui.lines.asReversed(), key = { it.id }) { l ->
                 val lost = l.told == TextUi.Told.LOST
                 Bubble(l.text, l.mine, !l.sure || l.told == TextUi.Told.WAITING, if (lost) ({ Graph.text.again(l.id) }) else null) {
                     if (lost) Text(stringResource(R.string.text_not_said), style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.padding(top = 3.dp, end = 6.dp))
                 }
             }
-            // Among the lines: above the keyboard there is not always room for both.
-            if (ask) item(key = -1) { HeardQuestion(R.string.text_heard_alone, Graph.text::heard) }
         }
     }
     if (more) TextOptions(ui) { more = false }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** @param under the room beneath it on the screen. */
 @Composable
-fun TextControls(ui: TextUi, calls: CallsUi, call: UiCall) {
+fun TextControls(ui: TextUi, calls: CallsUi, call: UiCall, under: Dp) {
     var text by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val own by Graph.settings.textPhrases.flow.collectAsStateWithLifecycle()
@@ -178,11 +218,13 @@ fun TextControls(ui: TextUi, calls: CallsUi, call: UiCall) {
     fun send() { if (text.isNotBlank()) { Graph.text.say(text); text = "" } }
     // The keyboard is what this screen is for, except the first time: a question comes before it.
     LaunchedEffect(ui.asking, ui.state) { if (ui.state == TextUi.State.ON && !ui.asking) { delay(350); runCatching { focus.requestFocus() } } }
-    Column(Modifier.imePadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(phrases) { p -> GlassChip(null, p) { Graph.text.say(p, ui.language.takeIf { own.isEmpty() }) } } }
-        SpeakField(text, { if (it.length > text.length) Graph.text.typing(it); text = it.take(600); if ('\n' in it) { text = text.replace("\n", ""); send() } }, R.string.text_hint, focus = focus, onSend = ::send)
-        // Under the keyboard there is only room for what is being said.
-        if (!WindowInsets.isImeVisible) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+    OverKeys(under, {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(phrases) { p -> GlassChip(null, p) { Graph.text.say(p, ui.language.takeIf { own.isEmpty() }) } } }
+            SpeakField(text, { if (it.length > text.length) Graph.text.typing(it); text = it.take(600); if ('\n' in it) { text = text.replace("\n", ""); send() } }, R.string.text_hint, focus = focus, onSend = ::send)
+        }
+    }) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             RoundGlass(R.drawable.ic_mic, stringResource(R.string.text_back), Modifier.weight(1f), size = 64.dp) { Graph.text.stop() }
             RoundGlass(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.weight(1f), CallColors.hangUp, 0.82f, 76.dp) { CallManager.hangUp(call.id) }
             val loud = calls.audio.speaker

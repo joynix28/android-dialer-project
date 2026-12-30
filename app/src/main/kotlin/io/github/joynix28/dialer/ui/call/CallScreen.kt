@@ -28,18 +28,21 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -113,7 +116,6 @@ import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.KeypadGrid
-import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.clickableRow
@@ -129,11 +131,9 @@ import io.github.joynix28.dialer.ui.screens.report33700
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.LocalLook
-import io.github.joynix28.dialer.ui.theme.PersonTone
 import io.github.joynix28.dialer.ui.theme.Persons
 import io.github.joynix28.dialer.ui.theme.glassSource
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
-import io.github.joynix28.dialer.ui.theme.rememberTone
 import io.github.joynix28.dialer.ui.theme.rings
 import io.github.joynix28.dialer.ui.toast
 import kotlin.math.floor
@@ -143,6 +143,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The person fills the screen, in a photo or in their colours; the buttons float above it in glass. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
     val ui by CallManager.ui.collectAsStateWithLifecycle()
@@ -179,7 +180,8 @@ fun CallRoot(small: Boolean, onMinimise: () -> Unit) {
         CompositionLocalProvider(LocalCallGlass provides glass) {
             Box(Modifier.fillMaxSize()) {
                 CallBackdrop(target.copy(base = base, deep = deep), photo ?: picture.takeIf { !alert }, anchor, 52.dp, if (!waves) 0f else if (waiting) 0.24f else 0.15f, beat, Modifier.glassSource(glass))
-                BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                // Without the keyboard: every size below would change with it, and the whole screen would jump while somebody types. What it covers makes room by itself.
+                BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))) {
                     val wide = maxWidth > maxHeight && maxHeight < 560.dp
                     // Sizes follow the height so that the smallest phones keep every button on screen.
                     val tall = maxHeight >= 700.dp
@@ -270,13 +272,13 @@ private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnch
     val desk by Graph.desk.ui.collectAsStateWithLifecycle()
     val greeting = stage == Stage.DESK
     BackHandler { if (stage == Stage.ENDED) CallManager.dismissEnded() else if (stage != Stage.RINGING) onMinimise() }
-    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped || typing || greeting, anchor, tall, wide, m) }
+    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped || typing || greeting, anchor, tall && !typing, wide, m) }
     val bottom: @Composable (Modifier) -> Unit = { m ->
         AnimatedContent(stage, m, label = "stage", transitionSpec = { fadeIn(tween(240, 60)) togetherWith fadeOut(tween(120)) }, contentAlignment = Alignment.BottomCenter) { s ->
             when (s) {
                 Stage.SIM -> SimChoice(call)
                 Stage.RINGING -> RingingControls(call, ui.background, tall)
-                Stage.TALKING -> if (helped) AssistantControls(helper, call) else if (typing) TextControls(typed, ui, call) else TalkingControls(ui, call, tall)
+                Stage.TALKING -> if (helped) AssistantControls(helper, call) else if (typing) TextControls(typed, ui, call, if (tall && !wide) 26.dp else 12.dp) else TalkingControls(ui, call, tall)
                 Stage.DESK -> DeskControls(desk, call)
                 Stage.ENDED -> EndedControls(call)
             }
@@ -284,8 +286,8 @@ private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnch
     }
     Box(Modifier.fillMaxSize()) {
         if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (typing) TextTalk(typed, ui.audio.speaker, Modifier.weight(1f).fillMaxHeight().padding(top = 44.dp, end = 12.dp)) else if (greeting) DeskStage(desk, Modifier.weight(1f).padding(end = 12.dp)) else top(Modifier.weight(1f).fillMaxHeight())
-            Box(Modifier.weight(1.15f)) { bottom(Modifier) }
+            if (typing) TextTalk(typed, ui.audio.speaker, Modifier.weight(1f).fillMaxHeight().imePadding().padding(top = 44.dp, end = 12.dp)) else if (greeting) DeskStage(desk, Modifier.weight(1f).padding(end = 12.dp)) else top(Modifier.weight(1f).fillMaxHeight())
+            if (typing) Box(Modifier.weight(1.15f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) { bottom(Modifier.padding(bottom = 12.dp)) } else Box(Modifier.weight(1.15f)) { bottom(Modifier) }
         } else Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             top(if (helped || typing || greeting) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth())
             if (greeting) DeskStage(desk, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
@@ -495,8 +497,10 @@ private fun TopBar(call: UiCall, typing: Boolean, onMinimise: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         IconAction(R.drawable.ic_expand_more, R.string.minimise, onClick = onMinimise)
         Spacer(Modifier.weight(1f))
-        if (typing && WindowInsets.isImeVisible) Box(Modifier.size(48.dp).springy(0.14f).clip(CircleShape).clickableRow { CallManager.hangUp(call.id) }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(width = 46.dp, height = 36.dp).clip(CircleShape).background(CallColors.hangUp), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.size(22.dp), Color.White) }
+        if (typing) UnderKeys { up ->
+            Box(Modifier.size(48.dp).springy(0.14f).clip(CircleShape).clickableRow(enabled = up) { CallManager.hangUp(call.id) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 46.dp, height = 36.dp).clip(CircleShape).background(CallColors.hangUp), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.size(22.dp), Color.White) }
+            }
         }
         Box {
             IconAction(R.drawable.ic_more_vert, R.string.more_options) { menu = true }
