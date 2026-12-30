@@ -230,7 +230,9 @@ class RecorderService : IRecorderService.Stub() {
         return swap.start(voice)
     }
     override fun stopSwap() { verifyCaller(); swap.stop() }
-    override fun swapInfo(): String { verifyCaller(); return swap.info }
+    override fun swapInfo(): String { verifyCaller(); return swap.info + synchronized(earLock) { ear?.helped?.let { ", $it" } ?: "" } }
+    override fun widenSwap(on: Boolean): Boolean { verifyCaller(); return swap.widen(on) }
+    override fun swapOther(): String { verifyCaller(); return swap.other() }
     override fun emergency(): Int { verifyCaller(); return swap.emergency() }
 
     private val booster by lazy { CallBooster(captureContext) }
@@ -248,7 +250,7 @@ class RecorderService : IRecorderService.Stub() {
         try { verifyCaller() } catch (t: Throwable) { runCatching { pcmFd.close() }; throw t }
         synchronized(earLock) {
             ear?.stop(); ear = null
-            val job = AudioRecorderJob("ear", source, sampleRate, AudioFormat.CHANNEL_IN_MONO, pcmFd, captureContext)
+            val job = AudioRecorderJob("ear", source, sampleRate, AudioFormat.CHANNEL_IN_MONO, pcmFd, captureContext, live = true)
             if (!job.init()) { runCatching { pcmFd.close() }; return 0 }
             ear = job
             job.start()

@@ -108,7 +108,7 @@ STARTS = {"stumbling, AMR-WB": stumble, **WAYS, "AMR-NB saving silence": lambda 
 def start(c):
     i, (n, x) = c; x = x[24_000:24_000 + 160_000]; f = []; r = []
     for lead in (0, 16_000, 160_000):
-        y = np.concatenate([np.zeros(lead), x])[:160_000]; save(f"{n}.sx", y); java("mark", f"{n}.sx", f"{n}.sm", "2.5", str((i * 7013) % 122_880), "50"); m = np.fromfile(f"{n}.sm", np.int16).astype(float)
+        y = np.concatenate([np.zeros(lead), x])[:160_000]; save(f"{n}.sx", y); java("mark", f"{n}.sx", f"{n}.sm", "2.5", str((i * 7013) % 122_880), "20"); m = np.fromfile(f"{n}.sm", np.int16).astype(float)
         f = [save(f"{n}-s{k}.raw", way(m, f"{n}-s{k}")) for k, way in enumerate(STARTS.values())]; r.append([float(l.split("\t")[1]) for l in java("find", *f).splitlines()])
     return r
 z = np.array(list(pool.map(start, enumerate(calls))))
@@ -127,7 +127,7 @@ odd.append(save("odd-ring.raw", 4000 * np.sin(2 * np.pi * 440 * T) * (T % 5 < 1.
 o = [l.split("\t") for l in java("find", *odd).splitlines()]; print(f"music, tones and noise: {sum(float(r[1]) >= 0 for r in o)} found in {len(o)}; best {max(float(r[2]) for r in o):.2f}, most alike {max(float(r[6]) for r in o):.3f}", flush=True)
 # Hours of people who never asked for anything: nothing may be found.
 res = [l.split("\t") for i in range(0, len(quiet), 40) for l in java("find", *quiet[i:i + 40]).splitlines()]
-z = np.array([float(r[2]) for r in res]); print(f"never marked: {sum(float(r[1]) >= 0 for r in res)} found in {len(res)} pieces, {len(res) / 120:.1f} h; best scores {np.sort(z)[-8:].round(2)}; most alike {np.sort([float(r[6]) for r in res])[-12:].round(3)}; in two seconds {np.sort([float(r[7]) for r in res])[-20:].round(3)}")
+z = np.array([float(r[2]) for r in res]); print(f"never marked: {sum(float(r[1]) >= 0 for r in res)} found in {len(res)} pieces, {len(res) / 120:.1f} h; best scores {np.sort(z)[-8:].round(2)}; most alike {np.sort([float(r[6]) for r in res])[-12:].round(3)}; in two seconds {np.sort([float(r[7]) for r in res])[-6:].round(3)}; in the first second {np.sort([float(r[8]) for r in res])[-6:].round(3)}")
 # The same, one after the other, as in long calls.
 long = [];
 for i in range(0, len(quiet) - 40, 40): long.append(save(f"long-{i}.raw", np.concatenate([np.fromfile(q, np.int16).astype(float) for q in quiet[i:i + 40]])))

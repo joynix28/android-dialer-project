@@ -83,6 +83,8 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     private val chance = java.util.Random(28)
     /** The breath is nobody's voice: it may be moved much further. */
     private val deep = 9f
+    /** Less where the ear is keenest: a breath, not a hiss. */
+    private val soft = FloatArray(Mark.N / 2 + 1) { i -> (800f / (i * Mark.RATE / Mark.N.toFloat()).coerceAtLeast(320f)).pow(0.75f) }
     private val hop = Mark.N / 4
     private val window = FloatArray(Mark.N) { sqrt(0.5f - 0.5f * cos(2 * PI * it / Mark.N).toFloat()) }
     private val fourier = Fourier()
@@ -123,6 +125,8 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
             if (loud > SPOKEN || minute < 60L * Mark.RATE) minute -= hop
             if (breath > 0f) breath = max(breath * 1.6f, loud * UNDER)
         }
+        // After the first seconds, half of the time hardly there at all: on a good line that is enough.
+        if (at > FULLY && at / TURN % 2 == 1L) breath *= STEALTH
         fourier.run(re, im)
         val place = at.toDouble() / (Mark.LOOKS * Mark.HOP)
         val now = Mark.signs[(place.toLong() % Mark.STEPS).toInt()]; val next = Mark.signs[((place.toLong() + 1) % Mark.STEPS).toInt()]
@@ -135,7 +139,7 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
             if (db != 0f) {
                 val g = 10f.pow(strength * db / 20)
                 re[i] *= g; im[i] *= g
-                if (breath > 0f) { val h = breath * AIR * 10f.pow(deep * db / 20); re[i] += h * chance.nextGaussian().toFloat(); im[i] += h * chance.nextGaussian().toFloat() }
+                if (breath > 0f) { val h = breath * AIR * soft[i] * 10f.pow(deep * db / 20); re[i] += h * chance.nextGaussian().toFloat(); im[i] += h * chance.nextGaussian().toFloat() }
                 if (i in 1 until Mark.N / 2) { re[Mark.N - i] = re[i]; im[Mark.N - i] = -im[i] }
             }
         }
@@ -147,7 +151,8 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     }
 
     /** From a loudness, as 16-bit samples have it, to that of one frequency. */
-    private companion object { const val AIR = 17f; const val EARLY = 6f; const val FIRST = 4f; const val UNDER = 0.12f; const val SPOKEN = 300f }
+    private companion object { const val AIR = 17f; const val EARLY = 6f; const val FIRST = 4f; const val UNDER = 0.12f; const val SPOKEN = 300f
+        const val FULLY = 5L * Mark.RATE; const val TURN = 5L * Mark.RATE / 2; const val STEALTH = 0.4f }
 }
 
 /**
@@ -163,6 +168,9 @@ class Finder {
     /** How much it looks like the pattern, 1 being the pattern itself. */
     private var like = 0f
     var most = 0f
+        private set
+    /** The same in the very first second, when chance is more generous. */
+    var first = 0f
         private set
     private var alike = 0
     @Volatile var found = false
@@ -212,7 +220,7 @@ class Finder {
 
     /** Nothing more will come: what was heard so far decides. */
     fun end(): Boolean {
-        if (!found && seen > 2 * Mark.LOOKS) { twice = 2; judge() }
+        if (!found && seen > 2 * Mark.LOOKS) { twice = 4; judge() }
         return found
     }
 
@@ -271,17 +279,19 @@ class Finder {
             for (v in a) q += v * v
             if (q > 0f) { rows++; mine += q; for (v in wanted[(t - top + Mark.PERIOD) % Mark.PERIOD]) its += v * v }
         }
-        like = if (rows >= SHORT && mine > 0f) whole[top] / sqrt(mine * its) else 0f
+        val near = if (rows >= TINY && mine > 0f) whole[top] / sqrt(mine * its) else 0f
+        like = if (rows >= SHORT) near else 0f
         most = max(most, like)
+        if (rows < SHORT) first = max(first, near)
         val soon = lately()
         brief = max(brief, soon)
         briefly = if (soon > BRIEF) briefly + 1 else 0
         // A chance meeting does not stay, and is seldom seen by both halves.
         twice = if (score > ENOUGH && above(top) { even[it] } > HALF && above(top) { whole[it] - even[it] } > HALF) twice + 1 else 0
-        alike = if (like > ALIKE) alike + 1 else 0
-        if (twice >= 3 || twice >= 1 && score > SURE || alike >= 2 || briefly >= 2) found = true
+        alike = if (like > ALIKE || near > PLAIN) alike + 1 else 0
+        if (twice >= 5 || twice >= 1 && score > SURE || alike >= 2 || briefly >= 2) found = true
         // Lines slip and clocks drift: what is half a minute old counts for half.
-        for (r in sums) for (b in r.indices) r[b] *= 0.9954f
+        for (r in sums) for (b in r.indices) r[b] *= 0.9977f
     }
 
     /** Like [like], for [fresh] alone. */
@@ -312,11 +322,13 @@ class Finder {
     }
 
     private companion object {
-        const val EVERY = 10
+        const val EVERY = 5
         const val ENOUGH = 6.4f
         const val SURE = 7.5f
         const val SHORT = 6 * Mark.LOOKS
         const val ALIKE = 0.62f
+        const val TINY = 4 * Mark.LOOKS
+        const val PLAIN = 0.78f
         const val FRESH = 120
         const val FULL = 90
         const val BRIEF = 0.5f

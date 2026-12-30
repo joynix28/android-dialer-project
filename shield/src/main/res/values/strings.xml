@@ -29,7 +29,7 @@
     <string name="need_shizuku">Shizuku, a free app</string>
     <string name="need_start">Shizuku is stopped</string>
     <string name="need_allow">Shizuku has to allow this app</string>
-    <string name="need_phone">Install the Téléphone app, 1.13.1 or newer</string>
+    <string name="need_phone">Install the Téléphone app, 1.13.4 or newer</string>
     <string name="allow">Allow</string>
     <string name="install">Install</string>
     <string name="open">Open</string>
@@ -60,7 +60,7 @@
     <string name="by_phone">Linked by the Téléphone app</string>
     <string name="ask_phone">Ask the Téléphone app</string>
     <string name="asking">Asking…</string>
-    <string name="phone_refused">The Téléphone app has no link itself, or is older than 1.13.1. Open it and check its advanced link.</string>
+    <string name="phone_refused">The Téléphone app has no link itself, or is older than 1.13.4. Open it and check its advanced link.</string>
     <string name="app">App</string>
     <string name="admin">Device administrator</string>
     <string name="admin_text">Asks for no power. Keeps the app from being removed by mistake.</string>
@@ -92,7 +92,7 @@
     <string name="hear_plain">Without</string>
     <string name="hear_marked">With</string>
     <string name="good_to_know">Good to know</string>
-    <string name="k_who">Only the Téléphone app, 1.13.1 or newer, obeys the signal. Another recorder goes on recording.</string>
+    <string name="k_who">Only the Téléphone app, 1.13.4 or newer, obeys the signal. Another recorder goes on recording.</string>
     <string name="k_time">It takes a few seconds of your voice. What was recorded before is deleted too.</string>
     <string name="k_apps">Turn it on before the call: an app that already has the microphone keeps it.</string>
     <string name="report">Copy the report</string>

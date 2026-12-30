@@ -38,11 +38,17 @@ internal class AudioRecorderJob(
     private val context: Context,
     /** For the voices of other apps, which come from a place of their own. */
     private val apps: AppCallTap? = null,
+    /** Somebody waits for this sound: little of it at a time, and without what the phone itself plays. */
+    private val live: Boolean = false,
 ) {
     private val running = AtomicBoolean(false)
     private val lastError = AtomicReference<String?>(null)
     private var record: AudioRecord? = null
     private var thread: Thread? = null
+    private var help: List<android.media.audiofx.AudioEffect> = emptyList()
+    /** For the logs: what Android gave against the echo. */
+    var helped = ""
+        private set
 
     val errorMessage: String? get() = lastError.get()
 
@@ -67,6 +73,10 @@ internal class AudioRecorderJob(
             return false
         }
         record = rec
+        // An app that calls asks for these on its own microphone, and has ours instead: they are asked for here.
+        if (live) help = listOf(
+            "echo" to { android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId) }, "noise" to { android.media.audiofx.NoiseSuppressor.create(rec.audioSessionId) },
+        ).mapNotNull { (n, make) -> runCatching { make()?.apply { enabled = true } }.onFailure { helped += "$n=${it.javaClass.simpleName} " }.getOrNull().also { if (it != null) helped += "$n=${it.enabled} " else if (n !in helped) helped += "$n=none " } }
         Log.i(TAG, "AudioRecord OK src=$source sr=$sampleRate ch=$channelMask buf=$bufSize")
         return true
     }
@@ -164,13 +174,14 @@ internal class AudioRecorderJob(
             thread?.let { runCatching { it.join(joinMs) } }
         }
         thread = null
+        help.forEach { runCatching { it.release() } }; help = emptyList()
         runCatching { record?.release() }
         record = null
     }
 
     private fun pump(rec: AudioRecord) {
         val out = FileOutputStream(outFd.fileDescriptor)
-        val buf = ByteArray(8 * 1024)
+        val buf = ByteArray(if (live) sampleRate / 50 * 2 else 8 * 1024)
         try {
             rec.startRecording()
             while (running.get()) {

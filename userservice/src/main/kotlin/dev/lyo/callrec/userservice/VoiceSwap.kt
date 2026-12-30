@@ -33,6 +33,8 @@ import java.util.concurrent.TimeUnit
 internal class VoiceSwap(private val ctx: Context) {
     private var policy: Any? = null
     private var mix: Any? = null
+    /** Every microphone, not only that of calls: for an app that calls with an ordinary one, and only while it does. */
+    @Volatile private var wide = false
     private var track: AudioTrack? = null
     private var pipe: ParcelFileDescriptor? = null
     @Volatile private var fedAt = 0L
@@ -66,6 +68,7 @@ internal class VoiceSwap(private val ctx: Context) {
             rules.getMethod("setTargetMixRole", INT).invoke(b, INJECTOR)
             val mark = AudioAttributes.Builder().also { AudioAttributes.Builder::class.java.getMethod("setInternalCapturePreset", INT).invoke(it, MediaRecorder.AudioSource.VOICE_COMMUNICATION) }.build()
             rules.getMethod("addMixRule", INT, Any::class.java).invoke(b, MATCH_PRESET, mark)
+            if (wide) for (source in OTHERS) rules.getMethod("addMixRule", INT, Any::class.java).invoke(b, MATCH_PRESET, AudioAttributes.Builder().also { AudioAttributes.Builder::class.java.getMethod("setInternalCapturePreset", INT).invoke(it, source) }.build())
             if (own) rules.getMethod("excludeMixRule", INT, Any::class.java).invoke(b, MATCH_UID, Process.myUid())
         }.let { rules.getMethod("build").invoke(it) }
         val mixes = Class.forName("android.media.audiopolicy.AudioMix\$Builder")
@@ -154,10 +157,23 @@ internal class VoiceSwap(private val ctx: Context) {
         runCatching { AudioManager::class.java.getDeclaredMethod("unregisterAudioPolicyAsyncStatic", p.javaClass).apply { isAccessible = true }.invoke(null, p) }.onFailure { Log.w(TAG, "swap: not disarmed, ${cause(it)}") }
     }
 
+    @Synchronized
+    fun widen(on: Boolean): Boolean {
+        if (on == wide) return policy != null
+        wide = on; disarm()
+        return arm()
+    }
+
+    /** Somebody who records during a call, but not as calls do. */
+    fun other(): String = runCatching {
+        val c = audio?.activeRecordingConfigurations?.firstOrNull { it.clientAudioSource in OTHERS && uid(it) % 100_000 >= 10_000 }
+        if (c == null) "" else ServiceContext.get().packageManager.getPackagesForUid(uid(c))?.firstOrNull().orEmpty()
+    }.getOrDefault("")
+
     fun listening(): String {
         val a = audio ?: return ""
         val c = runCatching {
-            a.activeRecordingConfigurations.filter { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }.firstOrNull { uid(it) % 100_000 >= 10_000 }
+            a.activeRecordingConfigurations.filter { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION || wide && it.clientAudioSource in OTHERS }.firstOrNull { uid(it) % 100_000 >= 10_000 }
         }.onFailure { info = "recorders: " + cause(it) }.getOrNull() ?: return ""
         val name = runCatching { ServiceContext.get().packageManager.getPackagesForUid(uid(c))?.firstOrNull() }.getOrNull() ?: return ""
         // Android often does not name a microphone that does not exist: only another one, named, is not ours.
@@ -189,6 +205,7 @@ internal class VoiceSwap(private val ctx: Context) {
         const val TAG = "Callrec"
         val INT = Int::class.javaPrimitiveType
         const val INJECTOR = 1        // AudioMixingRule.MIX_ROLE_INJECTOR
+        val OTHERS = listOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.DEFAULT)
         const val MATCH_PRESET = 2    // AudioMixingRule.RULE_MATCH_ATTRIBUTE_CAPTURE_PRESET
         const val MATCH_UID = 4       // AudioMixingRule.RULE_MATCH_UID
         const val LOOP_BACK = 2       // AudioMix.ROUTE_FLAG_LOOP_BACK

@@ -93,7 +93,7 @@ class Guard : Service() {
     private suspend fun wait() {
         while (kotlin.coroutines.coroutineContext.isActive) {
             val s = Shell.get(this)
-            val ok = s != null && runCatching { s.armSwap(true) }.getOrDefault(false)
+            val ok = s != null && runCatching { s.widenSwap(false); s.armSwap(true) }.getOrDefault(false)
             if (s != null && !ok) Journal.add("app", "not armed: ${runCatching { s.swapInfo() }.getOrDefault("")}", true)
             Shield.now.value = Now(if (s == null) Step.NO_LINK else Step.WAITING, sure = ok)
             delay(if (s == null) 20_000 else 60_000)
@@ -106,8 +106,13 @@ class Guard : Service() {
         val line = Line(this, s).also(::tell)
         while (true) {
             // The app opens its microphone when somebody answers, and again each time the sound moves.
-            var who = ""
-            while (who.isEmpty()) { who = runCatching { s.swapApp() }.getOrDefault("").removePrefix("!"); if (who.isEmpty()) delay(60) }
+            var who = ""; var turns = 0
+            while (who.isEmpty()) {
+                who = runCatching { s.swapApp() }.getOrDefault("").removePrefix("!")
+                if (who.isEmpty()) delay(60)
+                // A few apps call with an ordinary microphone.
+                if (who.isEmpty() && ++turns % 25 == 0) runCatching { s.swapOther().takeIf { it.isNotEmpty() && !it.startsWith("io.github.joynix28.phone") }?.let { Journal.add("app", "$it calls with an ordinary microphone, widened ${s.widenSwap(true)}") } }
+            }
             if (!line.app(who)) { Shield.now.value = Now(Step.NO_WAY, who); return }
             Shield.now.value = Now(Step.OPENING, who)
             runCatching { s.armSwap(true) }

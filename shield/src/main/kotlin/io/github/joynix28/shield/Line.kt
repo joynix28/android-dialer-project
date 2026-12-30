@@ -101,7 +101,7 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         var heard = false
         try {
             // What comes out of the phone must not go back as if the user had said it, nor their words come back from the other phone.
-            val here = EchoGate(30); val there = EchoGate(60)
+            val here = EchoGate(30, if (route() == RouteKind.SPEAKER) 0.6f else 0.2f); val there = EchoGate(60)
             b.shape = { f -> there.own(f); if (there.echoing) for (i in f.indices) f[i] = (f[i] / 12).toShort() }
             b.hearOn(route(), false, false)
             coroutineScope {
@@ -198,7 +198,7 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         // Said in place of the user, whole and loud; they speak right after.
         var words = said; var at = 0
-        val marker = Marker(if (Shield.strong.value) 4f else 2.5f, 50f).apply { open() }
+        val marker = Marker(if (Shield.strong.value) 4f else 2.5f, if (Shield.strong.value) 50f else 20f).apply { open() }
         // A little ahead: what comes late once must not leave a hole.
         repeat(4) { to(ShortArray(Bridge.FRAME)) }
         val t0 = SystemClock.elapsedRealtime(); var made = 0L; var least = Long.MAX_VALUE; var turns = 0; var lost = 0L

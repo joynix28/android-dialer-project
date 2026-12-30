@@ -47,7 +47,7 @@ class Main : Activity() {
     private fun listen() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         Thread {
-            val r = android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, 32_000)
+            val r = android.media.AudioRecord(intent.getIntExtra("source", android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION), 16_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, 32_000)
             r.startRecording(); val b = ByteArray(3_200)
             java.io.File(getExternalFilesDir(null), "mic.raw").outputStream().use { o -> while (going) { val n = r.read(b, 0, b.size); if (n > 0) o.write(b, 0, n) else break } }
             r.release()

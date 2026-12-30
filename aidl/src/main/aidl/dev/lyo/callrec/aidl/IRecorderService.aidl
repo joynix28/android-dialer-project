@@ -217,6 +217,12 @@ interface IRecorderService {
 
     String swapInfo() = 114;
 
+    /** For an app that calls with an ordinary microphone: every microphone while [on], only that of calls otherwise. */
+    boolean widenSwap(boolean on) = 116;
+
+    /** Package of the app that records during a call with such a microphone, "" for none. */
+    String swapOther() = 117;
+
     /** An emergency call: 1 yes, 0 no, -1 when the phone does not say. */
     int emergency() = 115;
 
