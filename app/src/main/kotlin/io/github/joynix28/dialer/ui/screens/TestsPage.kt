@@ -3,7 +3,6 @@ package io.github.joynix28.dialer.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -13,10 +12,8 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.ToneGenerator
-import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
-import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -225,7 +222,7 @@ internal suspend fun report(ctx: android.content.Context): String = buildString 
     appendLine("${Device.model}, ${Build.MODEL} (${Device.skin}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
     appendLine("SIM: ${Graph.sims.list().size}, ${Graph.sims.countryIso}")
-    appendLine("Shizuku: ${ShizukuWatch.state(ctx)}, way ${Graph.settings.shizukuWay.value} by ${Graph.recorder.shizuku.way}, why not ${Graph.recorder.shizuku.trouble.value}, administrator ${io.github.joynix28.dialer.system.Admin.active(ctx)}, root asked ${Graph.settings.useRoot.value}, linked ${io.github.joynix28.dialer.system.RootLink.service.value != null}")
+    appendLine("Shizuku: ${ShizukuWatch.state(ctx)}, way ${Graph.settings.shizukuWay.value} by ${Graph.recorder.shizuku.way}, why not ${Graph.recorder.shizuku.trouble.value}, administrator ${io.github.joynix28.dialer.system.Admin.active(ctx)}, root asked ${Graph.settings.useRoot.value}, linked ${io.github.joynix28.dialer.system.RootLink.service.value != null}, own link: paired ${io.github.joynix28.dialer.system.OwnLink.paired.value}, there ${io.github.joynix28.dialer.system.OwnLink.service.value != null}, ${io.github.joynix28.dialer.system.OwnLink.status.value.why}")
     appendLine("Recording: ${runCatching { Graph.recorder.readiness().name }.getOrDefault("?")}")
     appendLine("AI: first ${Graph.settings.aiProvider.value}; " + io.github.joynix28.dialer.ai.Doors.all().joinToString { d -> "$d " + (io.github.joynix28.dialer.ai.Doors.said.value[d]?.let { it.why?.kind?.name ?: "works" } ?: "not asked yet") })
     val a = Graph.settings

@@ -253,7 +253,7 @@ class ShizukuWidget : BaseWidget() {
         val ready = st == ShizukuWatch.State.READY
         val fix = when (st) {
             ShizukuWatch.State.READY -> null
-            ShizukuWatch.State.STOPPED -> ctx.getString(R.string.w_start)
+            ShizukuWatch.State.STOPPED, ShizukuWatch.State.OWN_OFF -> ctx.getString(R.string.w_start)
             ShizukuWatch.State.NOT_INSTALLED -> ctx.getString(R.string.w_install)
             ShizukuWatch.State.NOT_ALLOWED -> ctx.getString(R.string.allow)
             ShizukuWatch.State.NO_LINK -> ctx.getString(R.string.test)

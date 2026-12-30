@@ -242,5 +242,6 @@ object Labels {
         return time(ctx, t.toInstant().toEpochMilli())
     }
 
+    fun percent(ctx: Context, part: Float): String = java.text.NumberFormat.getPercentInstance(ctx.resources.configuration.locales[0]).format(part)
     fun size(bytes: Long, ctx: Context): String = android.text.format.Formatter.formatShortFileSize(ctx, bytes)
 }

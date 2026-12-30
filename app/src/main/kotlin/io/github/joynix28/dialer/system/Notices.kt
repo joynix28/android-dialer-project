@@ -20,6 +20,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.CallSummary
 import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.recording.AppCalls
 import io.github.joynix28.dialer.data.CallEntry
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.desk.MessagePlayer
@@ -42,6 +43,7 @@ object Notices {
     private const val CH_ASSISTANT = "assistant"
     private const val CH_SUMMARIES = "summaries"
     private const val CH_MESSAGES = "messages"
+    private const val CH_LINK = "link"
 
     const val ID_CALL = 1
     const val ID_RINGING = 11
@@ -54,6 +56,11 @@ object Notices {
     const val ID_WORKING = 8
     private const val ID_DEAD = 9
     private const val ID_UPDATE = 10
+    const val ID_PAIRING = 12
+    const val ID_PAIRED = 13
+    const val ID_APPS = 14
+    const val ID_COPY = 15
+    private const val ID_APP_CALL = 16
     private const val ID_SUMMARY = 0x20000
     private const val ID_REMINDER = 0x10000
     private const val ID_MESSAGE = 0x30000
@@ -79,6 +86,8 @@ object Notices {
                 ch(CH_MESSAGES, R.string.desk_messages, NotificationManager.IMPORTANCE_HIGH) { setShowBadge(true) },
                 ch(CH_VOICEMAIL, R.string.voicemail, NotificationManager.IMPORTANCE_DEFAULT) { setShowBadge(true) },
                 ch(CH_ASSISTANT, R.string.channel_assistant, NotificationManager.IMPORTANCE_HIGH) { enableVibration(true); vibrationPattern = longArrayOf(0, 400, 150, 400, 150, 400) },
+                // The code is typed in it, over the settings of the phone: it has to come forward.
+                ch(CH_LINK, R.string.link_title, NotificationManager.IMPORTANCE_HIGH) { setSound(null, null); enableVibration(false); setShowBadge(false) },
                 ch(CH_SERVICE, R.string.channel_service, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
             ),
         )
@@ -150,12 +159,41 @@ object Notices {
         val go = PendingIntent.getActivity(ctx, 53, ShizukuCheckActivity.intent(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         show(
             ctx, ID_SHIZUKU,
-            NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_bolt).setContentTitle(ctx.getString(R.string.shizuku_reminder_title))
+            NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_bolt).setContentTitle(ctx.getString(if (state == ShizukuWatch.State.OWN_OFF) R.string.own_reminder_title else R.string.shizuku_reminder_title))
                 .setContentText(ctx.getString(state.text)).setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(state.text) + "\n" + ctx.getString(R.string.shizuku_reminder_text)))
                 .setContentIntent(page).setOnlyAlertOnce(true).setAutoCancel(true)
-                .addAction(R.drawable.ic_bolt, ctx.getString(if (state == ShizukuWatch.State.NOT_ALLOWED) R.string.allow else R.string.shizuku_open), go),
+                .addAction(R.drawable.ic_bolt, ctx.getString(if (state == ShizukuWatch.State.NOT_ALLOWED) R.string.allow else if (state == ShizukuWatch.State.OWN_OFF) R.string.open else R.string.shizuku_open), go),
         )
     }
+
+    /** While the settings of the phone show the six digits, see PairService. */
+    fun pairing(ctx: Context, step: PairService.Step): Notification {
+        val (title, text) = when (step) {
+            PairService.Step.WAITING -> R.string.pair_waiting to R.string.pair_waiting_text
+            PairService.Step.WORKING -> R.string.pair_working to R.string.pair_working_text
+            PairService.Step.REFUSED -> R.string.pair_refused to R.string.pair_refused_text
+            else -> R.string.pair_code to R.string.pair_code_text
+        }
+        val b = NotificationCompat.Builder(ctx, CH_LINK).setSmallIcon(R.drawable.ic_bolt).setContentTitle(ctx.getString(title)).setContentText(ctx.getString(text)).setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(text)))
+            .setOngoing(true).setShowWhen(false).setPriority(NotificationCompat.PRIORITY_MAX).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setContentIntent(open(ctx, 55, MainActivity.TARGET_LINK))
+        if (step == PairService.Step.WORKING) b.setProgress(0, 0, true)
+        if (step == PairService.Step.CODE) b.addAction(
+            NotificationCompat.Action.Builder(
+                R.drawable.ic_edit, ctx.getString(R.string.pair_type),
+                // What was typed is put into it by Android: it has to be open to changes.
+                PendingIntent.getForegroundService(ctx, 56, PairService.intent(ctx), PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0),
+            ).addRemoteInput(androidx.core.app.RemoteInput.Builder(PairService.CODE).setLabel(ctx.getString(R.string.pair_code)).build()).build(),
+        )
+        return b.build()
+    }
+
+    fun paired(ctx: Context, step: PairService.Step) = show(
+        ctx, ID_PAIRED,
+        NotificationCompat.Builder(ctx, CH_LINK).setSmallIcon(if (step == PairService.Step.DONE) R.drawable.ic_verified else R.drawable.ic_bolt)
+            .setContentTitle(ctx.getString(when (step) { PairService.Step.DONE -> R.string.own_works; PairService.Step.LATE -> R.string.pair_late; else -> R.string.pair_failed }))
+            .setContentText(ctx.getString(when (step) { PairService.Step.DONE -> R.string.own_works_text; PairService.Step.LATE -> R.string.pair_late_text; else -> R.string.pair_failed_text }))
+            .setAutoCancel(true).setContentIntent(open(ctx, 55, MainActivity.TARGET_LINK)),
+    )
 
     /** Stays as long as the phone refuses calls: nobody should find out by accident. */
     fun dead(ctx: Context, on: Boolean, until: Long?) {
@@ -298,8 +336,8 @@ object Notices {
     }
 
     /** For the minute a summary takes. Without a name: it may be read on a locked phone. */
-    fun summaryWorking(ctx: Context, name: String?): Notification = NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_ai)
-        .setContentTitle(if (name.isNullOrBlank()) ctx.getString(R.string.summary_working) else ctx.getString(R.string.notif_summary, name)).setContentText(ctx.getString(R.string.summary_wait))
+    fun summaryWorking(ctx: Context, name: String?, here: Boolean): Notification = NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_ai)
+        .setContentTitle(if (name.isNullOrBlank()) ctx.getString(R.string.summary_working) else ctx.getString(R.string.notif_summary, name)).setContentText(ctx.getString(if (here) R.string.ear_wait else R.string.summary_wait))
         .setProgress(0, 0, true).setOngoing(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setContentIntent(open(ctx, 42, MainActivity.TARGET_RECORDINGS)).build()
 
@@ -318,13 +356,31 @@ object Notices {
             .setContentIntent(PendingIntent.getActivity(ctx, 70, io.github.joynix28.dialer.ui.call.CallActivity.intent(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)),
     )
 
+    /** As long as calls of other apps are watched for. @param at when the recording began, on the clock that never jumps; 0 without one. */
+    fun appCalls(ctx: Context, state: AppCalls.State, app: String?, at: Long, action: PendingIntent?): Notification {
+        val b = NotificationCompat.Builder(ctx, CH_SERVICE).setSmallIcon(R.drawable.ic_record).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(at > 0).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentTitle(if (at > 0) ctx.getString(R.string.app_calls_recording, app ?: ctx.getString(R.string.app_calls)) else if (app != null) ctx.getString(R.string.app_call_of, app) else ctx.getString(R.string.app_calls))
+            .setContentText(ctx.getString(when (state) { AppCalls.State.READY -> R.string.app_calls_ready; AppCalls.State.REFUSED -> R.string.app_calls_refused; AppCalls.State.ASLEEP -> R.string.app_calls_asleep; AppCalls.State.OFF -> R.string.app_calls_starting }))
+            .setContentIntent(open(ctx, 57, MainActivity.TARGET_APPS))
+        if (at > 0) b.setUsesChronometer(true).setWhen(System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - at))
+        if (action != null) b.addAction(if (at > 0) R.drawable.ic_close else R.drawable.ic_record, ctx.getString(if (at > 0) R.string.stop else R.string.record), action)
+        return b.build()
+    }
+
+    fun appCallAsk(ctx: Context, app: String?, record: PendingIntent) = show(
+        ctx, ID_APP_CALL,
+        NotificationCompat.Builder(ctx, CH_LINK).setSmallIcon(R.drawable.ic_record).setContentTitle(ctx.getString(R.string.app_call_of, app ?: "")).setContentText(ctx.getString(R.string.app_call_ask)).setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_MAX).setTimeoutAfter(30_000).setContentIntent(record).addAction(R.drawable.ic_record, ctx.getString(R.string.record), record),
+    )
+    fun hideAppCallAsk(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_APP_CALL)
+
     fun recorded(ctx: Context, r: Recording, micOnly: Boolean) {
         show(
             ctx, ID_RECORDED,
             NotificationCompat.Builder(ctx, CH_RECORDINGS)
                 .setSmallIcon(R.drawable.ic_record)
                 .setContentTitle(ctx.getString(R.string.notif_recorded, r.name ?: Labels.number(r.number).ifBlank { ctx.getString(R.string.hidden_number) }))
-                .setContentText(Labels.clock(r.durationMs / 1000) + if (micOnly) " · " + ctx.getString(R.string.rec_method_mic) else "")
+                .setContentText(Labels.clock(r.durationMs / 1000) + if (micOnly) " · " + ctx.getString(if (AppCalls.appOf(r.method) != null) R.string.app_call_alone else R.string.rec_method_mic) else "")
                 .setAutoCancel(true)
                 .setContentIntent(open(ctx, 40, MainActivity.TARGET_RECORDINGS)),
         )

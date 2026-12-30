@@ -57,6 +57,7 @@ interface AiClient {
         fun owner(key: String): AiProvider? = key.trim().let {
             when {
                 it.startsWith("gsk_") -> AiProvider.GROQ
+                it.startsWith("xai-") -> AiProvider.GROK
                 it.startsWith("AIza") || it.startsWith("AQ.") -> AiProvider.GEMINI
                 it.length == 32 && it.all { c -> c.isLetterOrDigit() } && it.any { c -> c.isUpperCase() } -> AiProvider.MISTRAL
                 else -> null
@@ -68,6 +69,7 @@ interface AiClient {
             AiProvider.GEMINI -> counts[Keys.Name.GEMINI] ?: 0
             AiProvider.GROQ -> counts[Keys.Name.GROQ] ?: 0
             AiProvider.MISTRAL -> counts[Keys.Name.MISTRAL] ?: 0
+            AiProvider.GROK -> counts[Keys.Name.GROK] ?: 0
             AiProvider.CLOUDFLARE -> minOf(counts[Keys.Name.CLOUDFLARE_ACCOUNT] ?: 0, counts[Keys.Name.CLOUDFLARE_TOKEN] ?: 0)
         }
 
@@ -294,8 +296,10 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
     }
 }
 
-/** Services that speak the OpenAI dialect: speech to text first, then a text model. */
-abstract class TwoSteps : AiClient {
+/** Services that speak the OpenAI dialect: speech to text first, then a text model. @param models the best first; the next one answers when it cannot. */
+abstract class TwoSteps(private val base: String, key: String, private val models: List<String>) : AiClient {
+    protected val headers = mapOf("Authorization" to "Bearer $key")
+
     protected abstract suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written
 
     override suspend fun summarise(audio: File, mime: String, prompt: String): CallSummary = io {
@@ -310,6 +314,16 @@ abstract class TwoSteps : AiClient {
         if (ear.doubts(w)) listen(wav, "speech.wav", "audio/wav", ear.copy(free = false)) else w
     }
 
+    override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io { firstOf(models) { completion(it, messages, json) } }
+    override suspend fun test(): String = io { firstOf(models) { completion(it, listOf("user" to "Answer with the single word: ok"), false); it } }
+
+    /** What fails for one model may work with the next. A wrong key or a dead line would fail with all of them. */
+    protected suspend fun <T> firstOf(of: List<String>, ask: suspend (String) -> T): T {
+        var last: AiException? = null
+        for (m in of) try { return ask(m) } catch (e: java.io.IOException) { last = AiException.of(e); if (last.kind == AiException.Kind.KEY || last.kind == AiException.Kind.NETWORK || last.kind == AiException.Kind.SLOW) throw last }
+        throw last ?: AiException(AiException.Kind.SERVICE)
+    }
+
     /** Whisper's own answer, wherever it runs: its doubts tell speech from noise. */
     protected fun written(r: JSONObject, language: String?): Written {
         val s = r.optJSONArray("segments")
@@ -317,86 +331,63 @@ abstract class TwoSteps : AiClient {
         return if (p.isEmpty()) Written(r.optString("text").trim(), language) else Written(Recogniser.clean(p), language, Recogniser.sure(p))
     }
 
-    protected suspend fun completion(url: String, headers: Map<String, String>, model: String, messages: List<Pair<String, String>>, json: Boolean): String {
+    /** The words alone, from a service that says nothing of its doubts. */
+    protected fun plain(r: JSONObject) = Written(r.optString("text").trim(), r.optString("language").takeIf { it.isNotBlank() && it != "null" })
+
+    private suspend fun completion(model: String, messages: List<Pair<String, String>>, json: Boolean): String {
         val body = JSONObject().put("model", model).put("temperature", 0.2)
             .put("messages", JSONArray(messages.map { (r, t) -> JSONObject().put("role", r).put("content", t) }))
         // These think before they answer, and somebody is waiting.
-        if ("gpt-oss" in model) body.put("reasoning_effort", "low")
+        if ("gpt-oss" in model || "grok" in model) body.put("reasoning_effort", "low")
         if ("qwen3" in model) body.put("reasoning_effort", "none").put("reasoning_format", "hidden")
         if (json) body.put("response_format", JSONObject().put("type", "json_object"))
-        return Http.json(url, headers, body, patience(45_000)).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() }
+        return Http.json("$base/chat/completions", headers, body, patience(45_000)).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() }
             ?: throw AiException(AiException.Kind.ANSWER)
     }
 }
 
-class Groq(key: String) : TwoSteps() {
-    private val headers = mapOf("Authorization" to "Bearer $key")
-    private val models = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
+class Groq(key: String) : TwoSteps(BASE, key, listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")) {
     /** The one that errs least, then the other: each has its own free requests, few of them. */
-    private val ears = listOf("whisper-large-v3", "whisper-large-v3-turbo")
-
-    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written {
-        var last: AiException? = null
-        for (m in ears) try {
-            val r = Http.form(
-                "$BASE/audio/transcriptions", headers,
-                buildMap { put("model", m); put("response_format", "verbose_json"); put("temperature", "0"); if (ear != null && !ear.free) put("language", ear.language); if (ear != null && ear.hint.isNotBlank()) put("prompt", ear.hint) },
-                name, mime, audio, patience(60_000),
-            )
-            return written(r, r.optString("language").ifBlank { null })
-        } catch (e: AiException) { last = e; if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK || e.kind == AiException.Kind.SLOW) throw e }
-        throw last ?: AiException(AiException.Kind.SERVICE)
+    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written = firstOf(listOf("whisper-large-v3", "whisper-large-v3-turbo")) { m ->
+        val r = Http.form(
+            "$BASE/audio/transcriptions", headers,
+            buildMap { put("model", m); put("response_format", "verbose_json"); put("temperature", "0"); if (ear != null && !ear.free) put("language", ear.language); if (ear != null && ear.hint.isNotBlank()) put("prompt", ear.hint) },
+            name, mime, audio, patience(60_000),
+        )
+        written(r, r.optString("language").ifBlank { null })
     }
-
-    override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
-        var last: AiException? = null
-        for (m in models) try { return@io completion("$BASE/chat/completions", headers, m, messages, json) } catch (e: AiException) { last = e; if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK) throw e }
-        throw last ?: AiException(AiException.Kind.SERVICE)
-    }
-
-    override suspend fun test(): String = io { chat(listOf("user" to "Answer with the single word: ok"), false); models.first() }
 
     private companion object { const val BASE = "https://api.groq.com/openai/v1" }
 }
 
 /** Mistral, in Europe. */
-class Mistral(key: String) : TwoSteps() {
-    private val headers = mapOf("Authorization" to "Bearer $key")
-    private val models = listOf("mistral-small-latest", "ministral-8b-latest")
-
-    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written =
-        Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", "voxtral-mini-latest"); if (ear != null && !ear.free) put("language", ear.language) }, name, mime, audio, patience(60_000))
-            .let { Written(it.optString("text").trim(), it.optString("language").takeIf { l -> l.isNotBlank() && l != "null" }) }
-
-    override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
-        var last: AiException? = null
-        for (m in models) try { return@io completion("$BASE/chat/completions", headers, m, messages, json) } catch (e: AiException) { last = e; if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK) throw e }
-        throw last ?: AiException(AiException.Kind.SERVICE)
+class Mistral(key: String) : TwoSteps(BASE, key, listOf("mistral-small-latest", "ministral-8b-latest")) {
+    /** The new ears first; the old name lives until the spring of 2027. */
+    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written = firstOf(listOf("voxtral-small-transcribe-3-1", "voxtral-mini-transcribe-3-1", "voxtral-mini-latest")) { m ->
+        plain(Http.form("$BASE/audio/transcriptions", headers, buildMap { put("model", m); if (ear != null && !ear.free) put("language", ear.language) }, name, mime, audio, patience(60_000)))
     }
-
-    override suspend fun test(): String = io { chat(listOf("user" to "Answer with the single word: ok"), false); models.first() }
 
     private companion object { const val BASE = "https://api.mistral.ai/v1" }
 }
 
-class Cloudflare(private val account: String, token: String) : TwoSteps() {
-    private val headers = mapOf("Authorization" to "Bearer $token")
-    private val base get() = "https://api.cloudflare.com/client/v4/accounts/$account/ai"
-    private val models = listOf("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-20b")
+/** Grok, by xAI. Not to be taken for Groq: nothing is free here. */
+class Grok(key: String) : TwoSteps(BASE, key, listOf("grok-4.7", "grok-4.6")) {
+    override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written =
+        plain(Http.form("$BASE/stt", headers, buildMap { if (ear != null && !ear.free) put("language", ear.language) }, name, mime, audio, patience(60_000)))
+
+    private companion object { const val BASE = "https://api.x.ai/v1" }
+}
+
+class Cloudflare(account: String, token: String) : TwoSteps("${home(account)}/v1", token, listOf("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-20b")) {
+    private val ears = "${home(account)}/run/@cf/openai/whisper-large-v3-turbo"
 
     override suspend fun listen(audio: ByteArray, name: String, mime: String, ear: Ear?): Written {
         val body = JSONObject().put("audio", Base64.encodeToString(audio, Base64.NO_WRAP))
         if (ear != null && !ear.free) body.put("language", ear.language)
         if (ear != null && ear.hint.isNotBlank()) body.put("initial_prompt", ear.hint)
-        val r = Http.json("$base/run/@cf/openai/whisper-large-v3-turbo", headers, body, patience(60_000)).optJSONObject("result") ?: return Written("")
+        val r = Http.json(ears, headers, body, patience(60_000)).optJSONObject("result") ?: return Written("")
         return written(r, r.optJSONObject("transcription_info")?.optString("language")?.ifBlank { null })
     }
 
-    override suspend fun chat(messages: List<Pair<String, String>>, json: Boolean): String = io {
-        var last: AiException? = null
-        for (m in models) try { return@io completion("$base/v1/chat/completions", headers, m, messages, json) } catch (e: AiException) { last = e; if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.NETWORK) throw e }
-        throw last ?: AiException(AiException.Kind.SERVICE)
-    }
-
-    override suspend fun test(): String = io { completion("$base/v1/chat/completions", headers, models.last(), listOf("user" to "Answer with the word ok."), false); models.first() }
+    private companion object { fun home(account: String) = "https://api.cloudflare.com/client/v4/accounts/$account/ai" }
 }

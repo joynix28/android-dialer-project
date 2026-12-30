@@ -7,7 +7,6 @@ import android.content.Intent
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.spam.ListUpdateJob
-import io.github.joynix28.dialer.widget.Widgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -27,6 +26,8 @@ class BootReceiver : BroadcastReceiver() {
                 Reminders.restore(ctx)
                 ListUpdateJob.schedule(ctx)
                 Graph.recorder.warmUp()
+                OwnLink.soon(ctx)
+                io.github.joynix28.dialer.recording.AppCalls.follow(ctx)
                 runCatching { Rights.look(ctx, told = true) }
                 ShizukuWatch.schedule(ctx)
                 ShizukuWatch.soon(ctx, if (intent.action == Intent.ACTION_BOOT_COMPLETED) 4 else 1)

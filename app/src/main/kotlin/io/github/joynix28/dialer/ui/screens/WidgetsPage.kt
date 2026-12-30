@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +51,7 @@ import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.Plate
 import io.github.joynix28.dialer.ui.components.Segments
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.noTouch
@@ -116,7 +116,7 @@ private fun Sample(k: WidgetKind, look: String, onAdd: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val accent = Color(LocalLook.current.accent)
     val views by produceState<RemoteViews?>(null, look, k) { value = withContext(Dispatchers.IO) { runCatching { k.make().draw(ctx, -1, k.w, k.h) }.getOrNull() } }
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
+    Plate(shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth()) {
             // A home screen has a picture behind it: a see-through widget has to be judged on one.
             Box(

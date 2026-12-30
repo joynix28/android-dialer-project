@@ -11,23 +11,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/**
- * Delegates to Shizuku by default, or to integrated ADB when the user selects
- * it in Settings. The rest of the app only sees the selected transport.
- */
+/** The privileged service, whoever brings it, or the microphone alone. The rest of the app only sees the selected transport. */
 class SwitchingRecorderClient(
     private val mode: StateFlow<TransportMode>,
     private val shizuku: ShizukuClient,
-    private val adb: AdbClient,
     private val mic: RecorderClient,
     private val scope: CoroutineScope,
 ) : RecorderClient {
 
     override val health: StateFlow<DaemonHealth> =
-        combine(mode, shizuku.health, adb.health, mic.health) { selected, shizukuHealth, adbHealth, micHealth ->
+        combine(mode, shizuku.health, mic.health) { selected, shizukuHealth, micHealth ->
             when (selected) {
                 TransportMode.SHIZUKU -> shizukuHealth
-                TransportMode.ADB -> adbHealth
                 TransportMode.MIC -> micHealth
             }
         }.stateIn(scope, SharingStarted.Eagerly, DaemonHealth.NotRunning)
@@ -54,7 +49,6 @@ class SwitchingRecorderClient(
     private fun clientFor(selected: TransportMode): RecorderClient =
         when (selected) {
             TransportMode.SHIZUKU -> shizuku
-            TransportMode.ADB -> adb
             TransportMode.MIC -> mic
         }
 

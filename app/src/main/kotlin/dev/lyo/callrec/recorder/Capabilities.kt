@@ -51,7 +51,7 @@ data class Capabilities(
 }
 
 /** Optional fallback families tried after the cellular VOICE_* sources. */
-enum class FallbackGroup { CORE, REMOTE_SUBMIX, VOICE_COMMUNICATION, RAW_MIC, MIC }
+enum class FallbackGroup { CORE, REMOTE_SUBMIX, VOICE_COMMUNICATION, RAW_MIC, MIC, /** Never tried by itself, see [Strategy.AppCall]. */ APP }
 
 data class FallbackOptions(
     val remoteSubmix: Boolean = true,
@@ -63,6 +63,7 @@ data class FallbackOptions(
         FallbackGroup.REMOTE_SUBMIX -> remoteSubmix
         FallbackGroup.VOICE_COMMUNICATION -> voiceCommunication
         FallbackGroup.RAW_MIC -> rawMic
+        FallbackGroup.APP -> false
     }
 }
 
@@ -113,7 +114,10 @@ enum class Strategy(
     SingleUnprocessed(null, null, AudioSource.UNPROCESSED, false, false, FallbackGroup.RAW_MIC),
     SingleCamcorder(null, null, AudioSource.CAMCORDER, false, false, FallbackGroup.RAW_MIC),
 
-    SingleMic(null, null, AudioSource.MIC, false, false, FallbackGroup.MIC);
+    SingleMic(null, null, AudioSource.MIC, false, false, FallbackGroup.MIC),
+
+    /** A call of another app: the microphone on one side, the copy of what that app plays on the other. The number is AppCallTap.SOURCE. */
+    AppCall(AudioSource.MIC, 1_001, null, false, true, FallbackGroup.APP);
 
     /** Short description shown next to a recording. */
     val label: Int get() = when (this) {
@@ -122,6 +126,7 @@ enum class Strategy(
         SingleVoiceCallStereo, SingleVoiceCallMono -> R.string.rec_method_call
         DualUnprocessedRemoteSubmix, DualMicRemoteSubmix, SingleRemoteSubmixStereo -> R.string.rec_method_submix
         SingleVoiceCommunication, SingleUnprocessed, SingleCamcorder, SingleMic -> R.string.rec_method_mic
+        AppCall -> R.string.rec_method_app
     }
 
     /** Only the microphone was heard: the other person is missing unless on speaker. */

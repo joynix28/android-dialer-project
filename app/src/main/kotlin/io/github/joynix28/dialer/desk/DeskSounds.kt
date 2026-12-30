@@ -2,10 +2,6 @@
 package io.github.joynix28.dialer.desk
 
 import android.content.Context
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.net.Uri
 import android.os.SystemClock
 import io.github.joynix28.dialer.Graph
@@ -17,6 +13,7 @@ import io.github.joynix28.dialer.assistant.Voice
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.core.Speaker
+import io.github.joynix28.dialer.recording.SoundFile
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -293,61 +290,13 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
 
     /** One channel, at the rate of the line. The first ten minutes are plenty for anybody who waits. */
     private fun decode(uri: Uri, to: Int = RATE, mostS: Int = MOST_S): ShortArray? {
-        val x = MediaExtractor()
-        var codec: MediaCodec? = null
-        try {
-            x.setDataSource(ctx, uri, null)
-            val track = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
-            x.selectTrack(track)
-            val f = x.getTrackFormat(track)
-            val c = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME) ?: return null).also { codec = it }
-            c.configure(f, null, null, 0)
-            c.start()
-            var rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            var channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            var coding = AudioFormat.ENCODING_PCM_16BIT
-            var fit: Resampler? = null
-            val out = ArrayList<ShortArray>()
-            var got = 0
-            val info = MediaCodec.BufferInfo()
-            var fed = false
-            var idle = 0
-            while (got < mostS * to && idle < 400) {
-                if (!fed) {
-                    val i = c.dequeueInputBuffer(5_000)
-                    if (i >= 0) {
-                        val n = x.readSampleData(c.getInputBuffer(i)!!, 0)
-                        if (n < 0) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true } else { c.queueInputBuffer(i, 0, n, x.sampleTime, 0); x.advance() }
-                    }
-                }
-                val o = c.dequeueOutputBuffer(info, 5_000)
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    val g = c.outputFormat
-                    rate = g.getInteger(MediaFormat.KEY_SAMPLE_RATE); channels = g.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    if (g.containsKey(MediaFormat.KEY_PCM_ENCODING)) coding = g.getInteger(MediaFormat.KEY_PCM_ENCODING)
-                    fit = null
-                } else if (o >= 0) {
-                    idle = 0
-                    val b = c.getOutputBuffer(o)
-                    if (b != null && info.size > 0) {
-                        val bytes = ByteArray(info.size)
-                        b.position(info.offset); b.get(bytes)
-                        val r = fit ?: Resampler(rate, to).also { fit = it }
-                        r.push(Pcm.samples(bytes, coding, channels)).let { if (it.isNotEmpty()) { out += it; got += it.size } }
-                    }
-                    c.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                } else idle++
-            }
-            fit?.end()?.let { if (it.isNotEmpty()) { out += it; got += it.size } }
-            val all = ShortArray(got)
-            var i = 0
-            for (s in out) { s.copyInto(all, i); i += s.size }
-            return all
-        } finally {
-            codec?.let { runCatching { it.stop() }; it.release() }
-            x.release()
-        }
+        val out = ArrayList<ShortArray>()
+        var got = 0
+        if (!SoundFile.read(ctx, uri, to) { (s) -> out += s; got += s.size; got < mostS * to }) return null
+        val all = ShortArray(got)
+        var i = 0
+        for (s in out) { s.copyInto(all, i); i += s.size }
+        return all
     }
 
     companion object { private const val RATE = DeskTalk.RATE; private const val MOST_S = 600; const val RING_RATE = 44_100 }

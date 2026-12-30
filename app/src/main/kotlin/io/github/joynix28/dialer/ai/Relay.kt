@@ -29,7 +29,7 @@ internal object Doors {
     fun services(first: AiProvider = Graph.settings.aiProvider.value): List<AiProvider> = (listOf(first) + AiProvider.entries).distinct() - AiProvider.NONE
 
     /** Those made for writing speech down come first, unless the user chose. */
-    fun writers(first: AiProvider): List<AiProvider> = (listOf(first, AiProvider.GROQ, AiProvider.MISTRAL, AiProvider.CLOUDFLARE, AiProvider.GEMINI)).distinct() - AiProvider.NONE
+    fun writers(first: AiProvider): List<AiProvider> = (listOf(first, AiProvider.GROQ, AiProvider.MISTRAL, AiProvider.CLOUDFLARE, AiProvider.GROK, AiProvider.GEMINI)).distinct() - AiProvider.NONE
 
     fun all(of: List<AiProvider> = services()): List<Door> = of.flatMap { p -> List(AiClient.count(p, Graph.keys.counts.value)) { Door(p.name, it) } }
     fun next(first: AiProvider = AiProvider.NONE, write: Boolean = false): List<Door> =
@@ -43,6 +43,7 @@ internal object Doors {
             AiProvider.GEMINI -> k.get(Keys.Name.GEMINI, d.key)?.let { Gemini(it, others) }
             AiProvider.GROQ -> k.get(Keys.Name.GROQ, d.key)?.let { Groq(it) }
             AiProvider.MISTRAL -> k.get(Keys.Name.MISTRAL, d.key)?.let { Mistral(it) }
+            AiProvider.GROK -> k.get(Keys.Name.GROK, d.key)?.let { Grok(it) }
             AiProvider.CLOUDFLARE -> k.get(Keys.Name.CLOUDFLARE_ACCOUNT, d.key)?.let { a -> k.get(Keys.Name.CLOUDFLARE_TOKEN, d.key)?.let { Cloudflare(a, it) } }
         }
     }

@@ -50,13 +50,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lyo.callrec.recorder.Strategy
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
-import io.github.joynix28.dialer.ai.AiClient
+import io.github.joynix28.dialer.ai.LocalEar
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.desk.DeskMessages
+import io.github.joynix28.dialer.recording.AppCalls
 import io.github.joynix28.dialer.recording.Player
 import io.github.joynix28.dialer.recording.PlayerUi
 import io.github.joynix28.dialer.recording.RecordingFiles
@@ -115,9 +116,9 @@ fun RecordingsPage(nav: Navigator, messages: Boolean = false, first: String = ""
     var consent by remember { mutableStateOf<Recording?>(null) }
     fun summarise(r: Recording) {
         when {
-            Net.missing() -> Unit
-            !AiClient.ready(Graph.keys.counts.value) -> nav.open(Dest.SET_AI)
-            !Graph.settings.aiConsentSeen.value -> consent = r
+            !LocalEar.on && Net.missing() -> Unit
+            !Graph.summaries.ready() -> nav.open(Dest.SET_AI)
+            !Graph.summaries.agreed() -> consent = r
             else -> Graph.summaries.request(r)
         }
     }
@@ -212,7 +213,8 @@ private fun RecordingItem(
                 .padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(r.name.orEmpty(), null, 44.dp)
+            val app = AppCalls.appOf(r.method)
+            if (app != null) AppFace(app, 44.dp) else Avatar(r.name.orEmpty(), null, 44.dp)
             HSpace(14.dp)
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = if (fresh) FontWeight.Bold else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -238,7 +240,7 @@ private fun RecordingItem(
                         Text(stringResource(if (state is Summaries.State.Working) R.string.summary_working else if (summary != null) R.string.summary_open else R.string.summary_button))
                     }
                 }
-                if (state is Summaries.State.Working) Text(stringResource(R.string.summary_wait), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                if (state is Summaries.State.Working) Text(state.part?.let { stringResource(R.string.ear_part, Labels.percent(ctx, it)) } ?: stringResource(R.string.summary_wait), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 if (state is Summaries.State.Failed) Text(why(ctx, state), style = MaterialTheme.typography.bodyMedium, color = c.error)
                 val total = (playing?.durationMs?.takeIf { it > 0 } ?: r.durationMs.toInt()).coerceAtLeast(1)
                 val at = playing?.positionMs ?: 0
@@ -248,7 +250,7 @@ private fun RecordingItem(
                     TextButton(onClick = { player.cycleSpeed() }) { Text(stringResource(R.string.speed_x, java.text.NumberFormat.getInstance().format(playing?.speed ?: 1f))) }
                 }
                 if (playing?.error == true) Text(stringResource(R.string.play_failed), style = MaterialTheme.typography.bodyMedium, color = c.error)
-                val method = remember(r.method) { Strategy.entries.firstOrNull { it.name == r.method }?.label }
+                val method = remember(r.method) { Strategy.entries.firstOrNull { it.name == r.method.substringBefore(':') }?.label }
                 val size by produceState(0L, r.path) { value = withContext(Dispatchers.IO) { RecordingFiles.size(ctx, r.path) } }
                 Text(
                     listOfNotNull(if (r.method == DeskMessages.METHOD) stringResource(R.string.desk_message_kind) else method?.let { stringResource(it) }, Labels.size(size, ctx)).joinToString(", "), style = MaterialTheme.typography.bodyMedium,

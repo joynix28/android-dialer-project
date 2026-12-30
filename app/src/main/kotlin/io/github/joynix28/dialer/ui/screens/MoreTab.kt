@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,12 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,6 +58,7 @@ import io.github.joynix28.dialer.core.Accent
 import io.github.joynix28.dialer.core.AnswerStyle
 import io.github.joynix28.dialer.core.Backdrop
 import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.core.Level
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.TextSearch
@@ -73,6 +77,7 @@ import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconTile
 import io.github.joynix28.dialer.ui.components.NoInternetRow
 import io.github.joynix28.dialer.ui.components.OnToTop
+import io.github.joynix28.dialer.ui.components.Plate
 import io.github.joynix28.dialer.ui.components.RowDivider
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.SwitchRow
@@ -88,6 +93,7 @@ import io.github.joynix28.dialer.ui.theme.LocalDark
 import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.homeBackdrop
 import io.github.joynix28.dialer.ui.theme.rememberPersonShape
+import io.github.joynix28.dialer.ui.theme.show
 import io.github.joynix28.dialer.ui.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -134,7 +140,7 @@ private val data = listOf(
 )
 
 private val system = listOf(
-    Section(Dest.SHIZUKU, R.string.shizuku, R.string.shizuku_short, R.drawable.ic_bolt, Hue.widgets),
+    Section(Dest.SHIZUKU, R.string.link_title, R.string.link_short, R.drawable.ic_bolt, Hue.widgets),
     Section(Dest.HEALTH, R.string.health, R.string.health_text, R.drawable.ic_heartbeat, Hue.health),
     Section(Dest.TESTS, R.string.tests, R.string.tests_text, R.drawable.ic_checklist, Hue.tests),
     Section(Dest.ABOUT, R.string.about, R.string.about_text, R.drawable.ic_info, Hue.about),
@@ -187,7 +193,8 @@ private fun Menu(nav: Navigator) {
     val consent by s.recordConsentSeen.flow.collectAsStateWithLifecycle()
     val until by s.deadUntil.flow.collectAsStateWithLifecycle()
     val dead = rememberDead()
-    val ai = rememberAiReady()
+    val own = rememberOwnEar()
+    val ai = rememberAiReady() || own
     val offline = rememberOffline()
     val week = remember(filtered) { filtered.count { it.dateMillis > System.currentTimeMillis() - WEEK_MS } }
     val missing = rememberMissing()
@@ -198,6 +205,7 @@ private fun Menu(nav: Navigator) {
     if (!sent) GlassCard { s.glassHintSeen.value = true }
 
     val recording = consent && mode != RecordMode.OFF && mode != RecordMode.MANUAL
+    val short by s.menuShort.flow.collectAsStateWithLifecycle()
     Pair2(
         { m ->
             Tile(
@@ -222,12 +230,12 @@ private fun Menu(nav: Navigator) {
         },
         { m ->
             Tile(
-                R.string.ai_tile, stringResource(if (offline) R.string.net_stopped else if (!ai) R.string.ai_tile_key else if (auto) R.string.ai_tile_on else R.string.off), R.drawable.ic_ai, Hue.ai, ai && auto, m,
-                { if (!Net.missing()) { if (ai) s.aiAutoSummary.value = it else nav.open(Dest.SET_AI) } },
+                R.string.ai_tile, stringResource(if (offline && !own) R.string.net_stopped else if (!ai) R.string.ai_tile_key else if (auto) R.string.ai_tile_on else R.string.off), R.drawable.ic_ai, Hue.ai, ai && auto, m,
+                { if (own || !Net.missing()) { if (ai) s.aiAutoSummary.value = it else nav.open(Dest.SET_AI) } },
             ) { nav.open(Dest.SET_AI) }
         },
     )
-    Group {
+    Fold(short, R.string.set_group_tools, R.drawable.ic_widgets, Hue.protection, plain = true) {
         TileRow(stringResource(R.string.my_rules), stringResource(R.string.my_rules_text), R.drawable.ic_block, Hue.dead) { nav.open(Dest.RULES) }
         TileRow(stringResource(R.string.voicemail), stringResource(R.string.voicemail_call), R.drawable.ic_voicemail, Hue.network) { if (Placer.voicemail(ctx) != Placer.Result.Done) ctx.toast(R.string.voicemail_none) }
         TileRow(stringResource(R.string.recordings), if (recordings.isEmpty()) stringResource(R.string.recordings_none) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size), R.drawable.ic_notes, Hue.recordings) { nav.open(Dest.RECORDINGS) }
@@ -245,10 +253,10 @@ private fun Menu(nav: Navigator) {
         TileRow(stringResource(R.string.text_call), stringResource(if (off) R.string.needs_shizuku else if (typed) R.string.text_on else R.string.text_short), R.drawable.ic_keyboard, Hue.assistant, faded = off) { nav.open(Dest.SET_TEXT) }
     }
     LookCard(nav)
-    Group(stringResource(R.string.set_group_calls)) { calling.forEach { x -> TileRow(stringResource(x.title), current(x.dest) ?: stringResource(x.text), x.icon, x.color) { nav.open(x.dest) } } }
-    Group(stringResource(R.string.set_group_data)) { data.forEach { x -> SectionRow(x, nav) } }
-    Group(stringResource(R.string.application)) { system.forEach { x -> SectionRow(x, nav) }; RowDivider(); NoInternetRow(); RowDivider(); SectionRow(updates, nav) }
-    Group(stringResource(R.string.log_title)) {
+    Fold(short, R.string.set_group_calls, R.drawable.ic_call, Hue.calls) { calling.forEach { x -> TileRow(stringResource(x.title), current(x.dest) ?: stringResource(x.text), x.icon, x.color) { nav.open(x.dest) } } }
+    Fold(short, R.string.set_group_data, R.drawable.ic_contacts, Hue.contacts) { data.forEach { x -> SectionRow(x, nav) } }
+    Fold(short, R.string.application, R.drawable.ic_info, Hue.about) { system.forEach { x -> SectionRow(x, nav) }; RowDivider(); NoInternetRow(); RowDivider(); SectionRow(updates, nav) }
+    Fold(short, R.string.log_title, R.drawable.ic_notes, Hue.tests) {
         SectionRow(logs, nav)
         val keep by s.logs.flow.collectAsStateWithLifecycle()
         SwitchRow(stringResource(R.string.log_keep), keep, stringResource(R.string.log_keep_text), R.drawable.ic_history) { on ->
@@ -256,6 +264,25 @@ private fun Menu(nav: Navigator) {
             s.logs.value = on
             Logbook.on = on
             if (on) Logbook.add("app", "logs switched on")
+        }
+    }
+}
+
+/** A group of the menu. In the short one it is a line that opens. @param plain without a title when it is always open. */
+@Composable
+private fun Fold(short: Boolean, title: Int, icon: Int, color: Color, plain: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    if (!short) { Group(if (plain) null else stringResource(title), content = content); return }
+    var open by rememberSaveable { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "turn")
+    Plate(Modifier.fillMaxWidth()) {
+        Column {
+            val said = stringResource(if (open) R.string.fold_open else R.string.fold_closed)
+            Row(Modifier.fillMaxWidth().clickableRow { open = !open }.semantics { stateDescription = said }.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(icon, color)
+                Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+                AppIcon(R.drawable.ic_expand_more, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = turn })
+            }
+            androidx.compose.animation.AnimatedVisibility(open) { Column(Modifier.padding(bottom = 4.dp), content = content) }
         }
     }
 }
@@ -345,6 +372,8 @@ private fun LookCard(nav: Navigator) {
                 }
             }
             RowDivider()
+            val level by Graph.settings.level.flow.collectAsStateWithLifecycle()
+            SwitchRow(stringResource(R.string.lv_switch), level == Level.LIGHT, stringResource(R.string.lv_switch_text), R.drawable.ic_swatches) { Graph.settings.show(if (it) Level.LIGHT else Level.RICH) }
             TileRow(stringResource(R.string.widgets), stringResource(R.string.widgets_text), R.drawable.ic_widgets, Hue.widgets) { nav.open(Dest.WIDGETS) }
             TileRow(stringResource(R.string.ease), stringResource(R.string.ease_text), R.drawable.ic_accessibility, Hue.contacts) { nav.open(Dest.EASE) }
         }
@@ -358,6 +387,7 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.SET_LOOK to listOf(
         R.string.theme, R.string.dynamic_colour, R.string.accent_title, R.string.pure_black, R.string.glass, R.string.strong_contrast, R.string.text_size, R.string.language, R.string.open_on,
         R.string.number_style, R.string.call_photo, R.string.st_font, R.string.st_background, R.string.st_bar_names, R.string.st_bar_size, R.string.st_order, R.string.st_calm, R.string.st_density, R.string.st_corners,
+        R.string.lv_title, R.string.lv_light, R.string.st_mine, R.string.st_force, R.string.st_second, R.string.st_bar_shape, R.string.st_cards, R.string.st_rows, R.string.st_filters, R.string.st_icons, R.string.st_menu, R.string.st_panel,
         R.string.st_pictures, R.string.st_swipe, R.string.st_icon, R.string.st_styles, R.string.back_low, R.string.key_shape, R.string.key_weight, R.string.ring_buttons, R.string.answer_left, R.string.call_waves, R.string.call_face,
     ),
     Dest.SET_KEYPAD to listOf(R.string.key_size, R.string.second_alphabet, R.string.key_tones, R.string.key_haptics, R.string.keypad_at_start, R.string.keypad_full, R.string.speed_dial),
@@ -367,8 +397,11 @@ private val index: List<Pair<Int, Dest>> = listOf(
     ),
     Dest.SET_RING to listOf(R.string.ring_contacts, R.string.ring_favourites, R.string.ring_unknown, R.string.ring_suspicious, R.string.ring_rise, R.string.ring_vibration, R.string.flash_ring, R.string.speak_caller),
     Dest.SET_REPLIES to listOf(R.string.quick_replies, R.string.reply_at_once, R.string.remind_delays, R.string.remind_tell),
-    Dest.SET_RECORDING to listOf(R.string.record_when, R.string.slip, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.adb_title),
+    Dest.SET_RECORDING to listOf(R.string.record_when, R.string.slip, R.string.rec_folder, R.string.keep_for, R.string.shizuku, R.string.link_own),
     Dest.SET_AI to listOf(R.string.ai_auto, R.string.ai_your_key, R.string.ai_services, R.string.ai_add),
+    Dest.SET_EAR to listOf(R.string.ear_title, R.string.ear_language),
+    Dest.SET_APPS to listOf(R.string.app_calls),
+    Dest.SET_COPY to listOf(R.string.copy_title, R.string.copy_drive),
     Dest.SET_ASSISTANT to listOf(R.string.assistant, R.string.assistant_auto, R.string.assistant_pace, R.string.assistant_beep, R.string.assistant_count, R.string.assistant_moment, R.string.assistant_writer),
     Dest.SET_TEXT to listOf(R.string.text_call, R.string.text_speaker, R.string.text_writer, R.string.text_hello, R.string.text_phrases),
     Dest.DESK to listOf(R.string.desk, R.string.desk_on, R.string.desk_messages, R.string.desk_plans),
@@ -384,7 +417,7 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.RULES to listOf(R.string.my_rules, R.string.kw_block),
     Dest.EASE to listOf(R.string.ease, R.string.ease_simple, R.string.text_size, R.string.kw_ease),
     Dest.TWINS to listOf(R.string.twins, R.string.join),
-    Dest.SHIZUKU to listOf(R.string.shizuku, R.string.shizuku_reminder, R.string.admin_title, R.string.keep_rights),
+    Dest.SHIZUKU to listOf(R.string.shizuku, R.string.link_title, R.string.link_own, R.string.shizuku_reminder, R.string.admin_title, R.string.keep_rights),
     Dest.CONSOLE to listOf(R.string.con_title, R.string.con_way),
     Dest.LOGS to listOf(R.string.log_title, R.string.log_row),
     Dest.NETWORK to listOf(R.string.wifi_calling, R.string.voicemail, R.string.call_forwarding, R.string.call_waiting, R.string.codes),
@@ -425,6 +458,15 @@ fun rememberMissing(): List<Health.Item> {
         value = withContext(Dispatchers.IO) { Health.check(ctx) }.filter { it.status == Health.Status.MISSING }.map { it.item }
     }
     return m
+}
+
+/** Calls are written down by the phone itself, see LocalEar. */
+@Composable
+fun rememberOwnEar(): Boolean {
+    val on by Graph.settings.ear.flow.collectAsStateWithLifecycle()
+    val model by Graph.settings.earModel.flow.collectAsStateWithLifecycle()
+    val here by io.github.joynix28.dialer.ai.LocalEar.here.collectAsStateWithLifecycle()
+    return on && model in here && io.github.joynix28.dialer.ai.LocalEar.possible
 }
 
 /** A service is chosen and its key is there. */

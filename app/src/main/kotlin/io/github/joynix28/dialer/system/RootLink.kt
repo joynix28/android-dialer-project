@@ -77,9 +77,14 @@ object RootLink {
     fun close() { runCatching { su?.outputStream?.close() }; runCatching { su?.destroy() }; su = null; _service.value = null }
 }
 
-/** Where the service started by root presents itself. Nobody else is listened to. */
+/** Where the service started by a command presents itself: by root, by Shizuku or by the app's own link. Nobody else is listened to. */
 class RootDoor : ContentProvider() {
-    companion object { /** Those started through Shizuku, by the ticket they were given. */ internal val waiting = java.util.concurrent.ConcurrentHashMap<String, (IBinder) -> Unit>() }
+    companion object {
+        /** Those that were asked for with a ticket. Without one it is root's. */
+        internal val waiting = java.util.concurrent.ConcurrentHashMap<String, (IBinder) -> Unit>()
+        /** Dies with this process: the service then puts back what it changed in a call. */
+        private val life = Binder()
+    }
 
     override fun onCreate() = true
 
@@ -89,7 +94,7 @@ class RootDoor : ContentProvider() {
         val b = extras?.getBinder(RootMain.KEY) ?: return Bundle()
         val ticket = extras.getString(RootMain.TICKET)
         if (ticket == null) RootLink.arrived(b) else waiting.remove(ticket)?.invoke(b)
-        return Bundle()
+        return Bundle().apply { putBinder(RootMain.LIFE, life) }
     }
 
     override fun query(uri: Uri, projection: Array<String>?, selection: String?, selectionArgs: Array<String>?, sortOrder: String?): Cursor? = null

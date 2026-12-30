@@ -18,13 +18,13 @@ class NetTest {
         val doors = Regex("""openConnection\(|openStream\(|\.createSocket\(|\bSocket\(|DownloadManager|WebView\(|DatagramSocket|SocketChannel|URL\([^)]*\)\.read""")
         val found = files().filter { f -> f.readLines().any { l -> doors.containsMatchIn(l.substringBefore("//")) } }.map { it.name }.toSortedSet()
         // WebSocket opens one, and only Engines asks it to, after Net.
-        // The two others talk to the phone itself, for the recorder: see below.
-        assertEquals(sortedSetOf("AdbManager.kt", "AdbRecorderService.kt", "Net.kt", "WebSocket.kt"), found)
+        // The two others talk to the phone itself, for the privileged service: see below.
+        assertEquals(sortedSetOf("AdbManager.kt", "Net.kt", "OwnLink.kt", "WebSocket.kt"), found)
     }
 
-    @Test fun recorderStaysInThePhone() {
+    @Test fun linkStaysInThePhone() {
         assumeTrue(main != null)
-        val f = files().first { it.name == "AdbRecorderService.kt" }.readText()
+        val f = files().first { it.name == "OwnLink.kt" }.readText()
         Regex("""InetSocketAddress\(([^,]+),""").findAll(f).forEach { assertEquals("\"127.0.0.1\"", it.groupValues[1]) }
     }
 

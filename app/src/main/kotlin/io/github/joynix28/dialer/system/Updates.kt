@@ -21,7 +21,6 @@ import io.github.joynix28.dialer.ui.MainActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -29,7 +28,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
 import java.io.IOException
-import kotlin.coroutines.coroutineContext
 
 /**
  * New versions, from the releases of the project: looked for once a day, fetched and installed over this one when the
@@ -126,7 +124,7 @@ object Updates {
         _state.value = State.Fetching(r, 0f)
         val f = File(ctx.cacheDir, "update.apk")
         try {
-            download(r, f)
+            Http.download(r.url, f, r.size) { _state.value = State.Fetching(r, it) }
             val why = check(ctx, f)
             if (why != null) { f.delete(); _state.value = State.Failed(r, why); return@withContext }
             // A call that came meanwhile must not be cut.
@@ -136,26 +134,6 @@ object Updates {
         } catch (e: CancellationException) { f.delete(); throw e
         } catch (e: IOException) { Journal.add("update", "fetch: ${e.message}"); _state.value = State.Failed(r, Problem.NETWORK)
         } catch (e: Exception) { Journal.add("update", "install: $e"); _state.value = State.Failed(r, Problem.INSTALL) }
-    }
-
-    private suspend fun download(r: Release, f: File) {
-        Net.use(r.url) { c ->
-            c.connectTimeout = 15_000; c.readTimeout = 30_000
-            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            val all = c.contentLengthLong.takeIf { it > 0 } ?: r.size
-            var got = 0L; var told = 0
-            c.inputStream.use { i -> f.outputStream().use { o ->
-                val b = ByteArray(64 * 1024)
-                while (true) {
-                    val n = i.read(b); if (n < 0) break
-                    coroutineContext.ensureActive()
-                    o.write(b, 0, n); got += n
-                    val pc = if (all > 0) (got * 100 / all).toInt() else 0
-                    if (pc != told) { told = pc; _state.value = State.Fetching(r, pc / 100f) }
-                }
-            } }
-            if (all > 0 && got != all) throw IOException("$got of $all bytes")
-        }
     }
 
     /** @return null when it is this app, newer, signed by the same hand. */

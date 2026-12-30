@@ -7,12 +7,16 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.system.Net
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
 
 /** What went wrong, in words the user can act on. [detail] is the service's own sentence. */
@@ -21,7 +25,7 @@ class AiException(val kind: Kind, val detail: String = "") : IOException(kind.na
         /** Nothing was entered. */
         NONE(R.string.ai_err_none),
         KEY(R.string.ai_err_key), QUOTA(R.string.ai_err_quota), SIZE(R.string.ai_err_size), NETWORK(R.string.ai_err_network), SLOW(R.string.ai_err_slow),
-        REGION(R.string.ai_err_region), /** Too many people at once: it passes. */ BUSY(R.string.ai_err_busy), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer), /** The user does without the internet. */ OFFLINE(R.string.net_stopped_text), SILENCE(R.string.ai_err_silence), FILE(R.string.ai_err_file),
+        REGION(R.string.ai_err_region), /** Too many people at once: it passes. */ BUSY(R.string.ai_err_busy), SERVICE(R.string.ai_err_service), ANSWER(R.string.ai_err_answer), /** The user does without the internet. */ OFFLINE(R.string.net_stopped_text), /** The one on the phone. */ EAR(R.string.ear_err), SILENCE(R.string.ai_err_silence), FILE(R.string.ai_err_file),
     }
 
     /** Worth asking again in a few minutes. */
@@ -148,6 +152,36 @@ internal object Http {
     fun parse(s: String): JSONObject = runCatching { JSONObject(s) }.getOrElse { throw AiException(AiException.Kind.ANSWER, s.take(120)) }
 
     /** One file and a few fields, as browsers send forms. */
+    /**
+     * A file, piece by piece. @param on goes on from what an earlier try left in [f]. @param told how much of it is there, each time a hundredth more is.
+     */
+    suspend fun download(url: String, f: File, size: Long, on: Boolean = false, told: (Float) -> Unit) {
+        val had = if (on) f.length() else 0
+        Net.use(url) { c ->
+            c.connectTimeout = 15_000; c.readTimeout = 30_000
+            if (had > 0) c.setRequestProperty("Range", "bytes=$had-")
+            val code = c.responseCode
+            // Nothing after its last byte: it was whole.
+            if (had > 0 && code == 416) return
+            if (code != 200 && code != 206) throw IOException("HTTP $code")
+            val from = if (code == 206) had else 0
+            val all = c.contentLengthLong.takeIf { it > 0 }?.plus(from) ?: size
+            var got = from
+            var last = -1
+            c.inputStream.use { i -> FileOutputStream(f, from > 0).use { o ->
+                val b = ByteArray(64 * 1024)
+                while (true) {
+                    val n = i.read(b); if (n < 0) break
+                    currentCoroutineContext().ensureActive()
+                    o.write(b, 0, n); got += n
+                    val pc = if (all > 0) (got * 100 / all).toInt() else 0
+                    if (pc != last) { last = pc; told(pc / 100f) }
+                }
+            } }
+            if (all > 0 && got != all) throw IOException("$got of $all bytes")
+        }
+    }
+
     fun form(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray, timeoutMs: Int = 90_000): JSONObject {
         val edge = "----joynix" + java.lang.Long.toHexString(System.nanoTime())
         val head = ByteArrayOutputStream()

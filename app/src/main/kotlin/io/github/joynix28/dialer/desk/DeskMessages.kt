@@ -15,13 +15,13 @@ import android.os.IBinder
 import dev.lyo.callrec.codec.AacEncoder
 import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.Graph
-import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.assistant.Pcm
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.CallGroup
+import io.github.joynix28.dialer.data.Copies
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.widget.Widgets
@@ -61,7 +61,7 @@ class DeskMessages(private val ctx: Context, private val scope: CoroutineScope, 
             if (!found) Logbook.bad("desk", "not found in the call log")
             if (r == null) { val l = Graph.callLogs.missed(); Notices.missed(ctx, l, l.size.coerceAtLeast(1), number.ifBlank { null }) }
             Widgets.refresh(ctx)
-            if (r != null && settings.deskWrite.value && settings.aiConsentSeen.value && AiClient.ready(Graph.keys.counts.value)) Graph.summaries.request(r)
+            if (r != null && settings.deskWrite.value && Graph.summaries.agreed() && Graph.summaries.ready()) Graph.summaries.request(r)
         }
     }
 
@@ -78,6 +78,7 @@ class DeskMessages(private val ctx: Context, private val scope: CoroutineScope, 
         if (size < 200) error("an empty file")
         val r = Recording(0, callId, number, name, startedAt, sound.size * 1000L / DeskTalk.RATE, true, f.path, null, METHOD, false)
         Graph.db.saveRecording(r)
+        Copies.soon(ctx)
         settings.deskNew.value = (settings.deskNew.value + callId).takeLast(200)
         Logbook.add("desk", "message kept: ${r.durationMs / 1000} s, ${size / 1024} kB")
         Graph.db.recordingsNow().firstOrNull { it.callId == callId } ?: r

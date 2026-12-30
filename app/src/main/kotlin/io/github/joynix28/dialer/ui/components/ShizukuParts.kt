@@ -73,7 +73,7 @@ fun ShizukuGap(state: ShizukuWatch.State?, @StringRes missed: Int, onOpen: () ->
         Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             AppIcon(R.drawable.ic_bolt, tint = c.onSurfaceVariant)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(if (state == ShizukuWatch.State.NOT_INSTALLED) R.string.gap_missing else if (state == ShizukuWatch.State.STOPPED) R.string.gap_stopped else if (state == ShizukuWatch.State.NO_LINK) R.string.shizuku_state_nolink else R.string.gap_refused), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (state == ShizukuWatch.State.NOT_INSTALLED) R.string.gap_missing else if (state == ShizukuWatch.State.STOPPED) R.string.gap_stopped else if (state == ShizukuWatch.State.NO_LINK) R.string.shizuku_state_nolink else if (state == ShizukuWatch.State.OWN_OFF) R.string.own_state_off else R.string.gap_refused), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(missed), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             }
             AppIcon(R.drawable.ic_chevron_right, tint = c.outline, modifier = Modifier.size(20.dp))
@@ -83,10 +83,10 @@ fun ShizukuGap(state: ShizukuWatch.State?, @StringRes missed: Int, onOpen: () ->
 
 /** The next thing to do to have it. */
 @StringRes
-fun shizukuAction(s: ShizukuWatch.State): Int = when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; else -> R.string.shizuku_open }
+fun shizukuAction(s: ShizukuWatch.State): Int = when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; ShizukuWatch.State.OWN_OFF -> R.string.start; else -> R.string.shizuku_open }
 
 suspend fun shizukuGo(ctx: Context, s: ShizukuWatch.State) {
-    if (s == ShizukuWatch.State.NOT_ALLOWED) runCatching { Graph.recorder.shizuku.testAndRepair() }
+    if (s == ShizukuWatch.State.NOT_ALLOWED || s == ShizukuWatch.State.OWN_OFF) runCatching { Graph.recorder.shizuku.testAndRepair() }
     else ctx.open(ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent())
     if (ShizukuWatch.state(ctx) == ShizukuWatch.State.READY) Graph.settings.shizukuUsed.value = true
 }

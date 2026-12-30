@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,6 +69,7 @@ import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.OfflineCard
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.Plate
 import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.Tag
@@ -90,10 +90,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal fun name(p: AiProvider) = when (p) { AiProvider.NONE -> ""; AiProvider.MISTRAL -> "Mistral"; AiProvider.GEMINI -> "Google Gemini"; AiProvider.GROQ -> "Groq"; AiProvider.CLOUDFLARE -> "Cloudflare Workers AI" }
+internal fun name(p: AiProvider) = when (p) { AiProvider.NONE -> ""; AiProvider.MISTRAL -> "Mistral"; AiProvider.GEMINI -> "Google Gemini"; AiProvider.GROQ -> "Groq"; AiProvider.GROK -> "Grok (xAI)"; AiProvider.CLOUDFLARE -> "Cloudflare Workers AI" }
 internal fun keyPage(p: AiProvider) = when (p) {
     AiProvider.MISTRAL -> "https://console.mistral.ai/api-keys"
     AiProvider.GROQ -> "https://console.groq.com/keys"
+    AiProvider.GROK -> "https://console.x.ai"
     AiProvider.CLOUDFLARE -> "https://dash.cloudflare.com/profile/api-tokens"
     else -> "https://aistudio.google.com/apikey"
 }
@@ -116,10 +117,12 @@ fun AiPage(nav: Navigator) {
     val said by Doors.said.collectAsStateWithLifecycle()
     var legal by remember { mutableStateOf(false) }
     val offline = rememberOffline()
-    val ready = AiClient.keyed(counts) && !offline
+    val own = rememberOwnEar()
+    val keyed = AiClient.keyed(counts) && !offline
+    val ready = keyed || own
     // One service that answers is enough for everything to work.
     val doors = remember(counts) { Doors.all() }
-    val down = ready && doors.all { said[it]?.why != null }
+    val down = keyed && !own && doors.all { said[it]?.why != null }
 
     Page(stringResource(R.string.set_ai), onBack = nav::back) { p ->
         GroupColumn(p) {
@@ -127,13 +130,14 @@ fun AiPage(nav: Navigator) {
             FeatureCard(
                 R.drawable.ic_ai, Hue.ai, stringResource(R.string.ai_auto),
                 when {
-                    offline -> stringResource(R.string.net_stopped_text)
+                    offline && !own -> stringResource(R.string.net_stopped_text)
                     !ready -> stringResource(R.string.ai_need_key)
                     down -> said[doors.first()]?.why?.let { why(ctx, it) }.orEmpty()
                     !auto -> stringResource(R.string.ai_auto_text)
+                    own -> stringResource(R.string.ear_ready)
                     else -> stringResource(R.string.ai_ready_text)
                 },
-                ready && auto && !down, { if (!Net.missing()) s.aiAutoSummary.value = it }, enabled = ready || offline,
+                ready && auto && !down, { if (own || !Net.missing()) s.aiAutoSummary.value = it }, enabled = ready || offline,
             )
             AiServices()
             Group(stringResource(R.string.ai_uses)) {
@@ -154,7 +158,11 @@ fun AiPage(nav: Navigator) {
                 NavRow(stringResource(R.string.recordings), stringResource(R.string.ai_all_text), R.drawable.ic_notes) { nav.open(Dest.RECORDINGS) }
                 NavRow(stringResource(R.string.assistant), stringResource(R.string.assistant_text), R.drawable.ic_assistant) { nav.open(Dest.SET_ASSISTANT) }
             }
-            Group { InfoRow(stringResource(R.string.ai_privacy), stringResource(R.string.ai_privacy_text), R.drawable.ic_lock) }
+            Group {
+                // Low on the page: the key does more, sooner. This one is for those who want nobody in between.
+                NavRow(stringResource(R.string.ear_title), stringResource(if (own) R.string.ear_ready else R.string.ear_short), R.drawable.ic_mic) { nav.open(Dest.SET_EAR) }
+                InfoRow(stringResource(R.string.ai_privacy), stringResource(R.string.ai_privacy_text), R.drawable.ic_lock)
+            }
         }
     }
     if (legal) LegalDialog(first = true, onDismiss = { legal = false }) { legal = false; s.recordConsentSeen.value = true; s.recordMode.value = RecordMode.ALL }
@@ -350,7 +358,7 @@ fun SummaryPage(callId: String, nav: Navigator) {
         },
     ) { p ->
         GroupColumn(p) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Plate(shape = MaterialTheme.shapes.extraLarge) {
                 SelectionContainer {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

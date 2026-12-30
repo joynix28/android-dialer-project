@@ -3,71 +3,41 @@ package io.github.joynix28.dialer.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings as SystemSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.BuildConfig
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
-import io.github.joynix28.dialer.core.Accent
 import io.github.joynix28.dialer.core.AnswerStyle
 import io.github.joynix28.dialer.core.CallerIdMode
 import io.github.joynix28.dialer.core.FloatingMode
-import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.IncomingStyle
 import io.github.joynix28.dialer.core.KeyBuzz
 import io.github.joynix28.dialer.core.KeySound
 import io.github.joynix28.dialer.core.KeypadScript
-import io.github.joynix28.dialer.core.KeypadSize
-import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.LockInfo
 import io.github.joynix28.dialer.core.Louder
-import io.github.joynix28.dialer.core.NumberStyle
 import io.github.joynix28.dialer.core.RowSwipe
-import io.github.joynix28.dialer.core.StartTab
-import io.github.joynix28.dialer.core.ThemeMode
 import io.github.joynix28.dialer.data.Backup
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.Navigator
-import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.ChoiceRow
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
@@ -77,18 +47,12 @@ import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.NoInternetRow
 import io.github.joynix28.dialer.ui.components.Page
-import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
-import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.rememberKeyTones
 import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.glass
-import io.github.joynix28.dialer.ui.theme.glassSource
-import io.github.joynix28.dialer.ui.theme.rememberGlassState
-import io.github.joynix28.dialer.ui.theme.rememberPowerSaving
 import java.time.LocalDate
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -209,6 +173,7 @@ fun BackupPage(nav: Navigator) {
         GroupColumn(p) {
             Group {
                 NavRow(stringResource(R.string.backup), stringResource(R.string.backup_text), R.drawable.ic_upload, chevron = false) { save.launch("telephone-${LocalDate.now()}.json") }
+                NavRow(stringResource(R.string.copy_title), stringResource(R.string.copy_short), R.drawable.ic_folder) { nav.open(Dest.SET_COPY) }
                 NavRow(stringResource(R.string.restore), stringResource(R.string.restore_text), R.drawable.ic_download, chevron = false) { load.launch(arrayOf("application/json", "application/octet-stream", "text/*")) }
             }
             Text(

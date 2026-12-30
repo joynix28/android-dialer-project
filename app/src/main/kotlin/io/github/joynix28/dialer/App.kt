@@ -61,6 +61,8 @@ class App : Application() {
         io.github.joynix28.dialer.core.Console.open(filesDir)
         io.github.joynix28.dialer.core.Console.add("app", "started, ${BuildConfig.VERSION_NAME}")
         runCatching { if (Graph.recorder.privilegedSupported) Graph.recorder.shizuku.listen() }
+        // Its own process may be living since long before this one: it only has to be asked.
+        if (io.github.joynix28.dialer.system.OwnLink.wanted) Graph.scope.launch { io.github.joynix28.dialer.system.OwnLink.within(this@App, 5_000) }
         Notices.createChannels(this)
         // Switches changed in the app are seen at once on the home screen and in the quick settings.
         val s = Graph.settings
@@ -80,6 +82,8 @@ class App : Application() {
         Graph.scope.launch(Dispatchers.IO) {
             delay(5_000)
             Hush.recover(this@App)
+            io.github.joynix28.dialer.data.Copies.schedule(this@App)
+            if (io.github.joynix28.dialer.recording.AppCalls.on) io.github.joynix28.dialer.recording.AppCalls.follow(this@App)
             // The voices are ready before the first caller of the day.
             Graph.desk.prepare(10_000)
             runCatching { io.github.joynix28.dialer.system.Rights.look(this@App) }

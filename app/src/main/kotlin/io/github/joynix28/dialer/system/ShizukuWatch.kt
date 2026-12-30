@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.annotation.StringRes
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.LinkWay
 import io.github.joynix28.dialer.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,7 +31,9 @@ object ShizukuWatch {
         NOT_INSTALLED(R.string.shizuku_state_missing, R.string.shizuku_brief_missing), STOPPED(R.string.shizuku_state_stopped, R.string.shizuku_brief_stopped),
         NOT_ALLOWED(R.string.shizuku_state_refused, R.string.shizuku_brief_refused),
         /** It runs and is allowed, but our own part does not come. */
-        NO_LINK(R.string.shizuku_state_nolink, R.string.shizuku_brief_nolink), READY(R.string.shizuku_state_ready, R.string.shizuku_brief_ready)
+        NO_LINK(R.string.shizuku_state_nolink, R.string.shizuku_brief_nolink), READY(R.string.shizuku_state_ready, R.string.shizuku_brief_ready),
+        /** The app does without Shizuku, and its own link is not there now: after a restart of the phone, until the next Wi-Fi. */
+        OWN_OFF(R.string.own_state_off, R.string.own_brief_off)
     }
 
     const val PACKAGE = "moe.shizuku.privileged.api"
@@ -43,6 +46,8 @@ object ShizukuWatch {
     suspend fun state(ctx: Context, waitMs: Long = 0): State = withContext(Dispatchers.IO) {
         // Root does the same work: the rest of the app need not know which of the two it is.
         if (RootLink.wanted && RootLink.open(ctx)) return@withContext State.READY
+        if (OwnLink.within(ctx, waitMs)) return@withContext State.READY
+        if (OwnLink.leads && (Graph.settings.linkWay.value == LinkWay.OWN || !installed(ctx))) return@withContext State.OWN_OFF
         // Asked first: some builds of Shizuku carry another name.
         if (!Shizuku.pingBinder()) {
             if (!installed(ctx)) return@withContext State.NOT_INSTALLED
@@ -62,6 +67,11 @@ object ShizukuWatch {
         val s = Graph.settings
         val state = state(ctx, 4_000)
         if (state == State.READY) { s.shizukuUsed.value = true; hide(ctx); Rights.restore(ctx); return }
+        if (state == State.OWN_OFF) {
+            // It comes back by itself where it may. Only what the user has to do is worth a word.
+            OwnLink.soon(ctx)
+            if (!s.shizukuReminder.value || OwnLink.canSwitch(ctx) && OwnLink.status.value.why != OwnLink.Trouble.PAIR_AGAIN) { hide(ctx); return }
+        }
         if (s.shizukuUsed.value && s.shizukuReminder.value && state != State.NOT_INSTALLED && state != State.NO_LINK) Notices.shizuku(ctx, state) else hide(ctx)
     }
 

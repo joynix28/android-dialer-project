@@ -26,8 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -38,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.CardStyle
 import io.github.joynix28.dialer.core.RowSwipe
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.LocalLook
@@ -52,7 +58,14 @@ import kotlin.math.roundToInt
 fun CardItem(first: Boolean, last: Boolean, modifier: Modifier = Modifier, lineInset: Dp = 74.dp, content: @Composable () -> Unit) {
     val r = 22.dp * LocalLook.current.corners.scale
     val shape = RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
-    Column(modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    // The line around the card, of which each row draws its part: the rest of it lies outside, cut off.
+    val edge = if (LocalLook.current.cards != CardStyle.OUTLINED) Modifier else Modifier.drawBehind {
+        val k = r.toPx()
+        val up = if (first) 0f else 2 * k
+        drawRoundRect(line, Offset(0f, -up), Size(size.width, size.height + up + if (last) 0f else 2 * k), CornerRadius(k), Stroke(2.dp.toPx()))
+    }
+    Column(modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(shape).background(plateColor()).then(edge)) {
         content()
         if (!last) HorizontalDivider(Modifier.padding(start = if (LocalLook.current.photos) lineInset else 18.dp), thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
@@ -92,7 +105,7 @@ fun SwipeRow(enabled: Boolean, onCall: () -> Unit, onMessage: () -> Unit, modifi
             }
         }
         Box(
-            Modifier.offset { IntOffset(if (rtl) -x.value.roundToInt() else x.value.roundToInt(), 0) }.background(MaterialTheme.colorScheme.surfaceContainer)
+            Modifier.offset { IntOffset(if (rtl) -x.value.roundToInt() else x.value.roundToInt(), 0) }.background(plateColor().let { if (it == Color.Transparent && x.value != 0f) MaterialTheme.colorScheme.background else it })
                 .draggable(drag, Orientation.Horizontal, onDragStopped = {
                     val act = armed
                     val calling = (if (rtl) -x.value else x.value) > 0

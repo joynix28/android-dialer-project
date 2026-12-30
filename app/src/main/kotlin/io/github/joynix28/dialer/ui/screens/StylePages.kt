@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -40,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,8 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -80,23 +79,32 @@ import io.github.joynix28.dialer.core.AvatarInk
 import io.github.joynix28.dialer.core.AvatarShape
 import io.github.joynix28.dialer.core.Backdrop
 import io.github.joynix28.dialer.core.BarLabels
+import io.github.joynix28.dialer.core.BarShape
 import io.github.joynix28.dialer.core.BarSize
 import io.github.joynix28.dialer.core.CallAvatar
+import io.github.joynix28.dialer.core.CallPanel
 import io.github.joynix28.dialer.core.CallScene
+import io.github.joynix28.dialer.core.CardStyle
 import io.github.joynix28.dialer.core.Corners
 import io.github.joynix28.dialer.core.Density
+import io.github.joynix28.dialer.core.FilterStyle
 import io.github.joynix28.dialer.core.GlassLevel
+import io.github.joynix28.dialer.core.IconInk
 import io.github.joynix28.dialer.core.KeyShape
 import io.github.joynix28.dialer.core.KeyWeight
 import io.github.joynix28.dialer.core.KeypadSize
+import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.LauncherIcon
 import io.github.joynix28.dialer.core.LauncherLogo
+import io.github.joynix28.dialer.core.Level
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.core.NumberStyle
 import io.github.joynix28.dialer.core.RingButton
+import io.github.joynix28.dialer.core.RowStyle
 import io.github.joynix28.dialer.core.RowSwipe
 import io.github.joynix28.dialer.core.Setting
 import io.github.joynix28.dialer.core.StartTab
+import io.github.joynix28.dialer.core.Styles
 import io.github.joynix28.dialer.core.ThemeMode
 import io.github.joynix28.dialer.system.CallPicture
 import io.github.joynix28.dialer.system.Launcher
@@ -106,6 +114,7 @@ import io.github.joynix28.dialer.ui.call.CallPreview
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Avatar
 import io.github.joynix28.dialer.ui.components.ChoiceRow
+import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.GroupColumn
 import io.github.joynix28.dialer.ui.components.HSpace
@@ -114,14 +123,17 @@ import io.github.joynix28.dialer.ui.components.KeypadGrid
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
-import io.github.joynix28.dialer.ui.components.PhotoSheet
+import io.github.joynix28.dialer.ui.components.Plate
+import io.github.joynix28.dialer.ui.components.SectionTitle
 import io.github.joynix28.dialer.ui.components.Segments
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
+import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.activity
+import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.shine
 import io.github.joynix28.dialer.ui.components.taps
-import io.github.joynix28.dialer.ui.theme.CallColors
+import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.LocalDark
 import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.PersonShape
@@ -132,6 +144,8 @@ import io.github.joynix28.dialer.ui.theme.graphicsScale
 import io.github.joynix28.dialer.ui.theme.homeBackdrop
 import io.github.joynix28.dialer.ui.theme.rememberGlassState
 import io.github.joynix28.dialer.ui.theme.rememberPowerSaving
+import io.github.joynix28.dialer.ui.theme.show
+import io.github.joynix28.dialer.ui.theme.turned
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -148,7 +162,7 @@ fun LookPage(nav: Navigator) {
     val c = MaterialTheme.colorScheme
     Page(stringResource(R.string.set_look), onBack = nav::back, large = false) { p ->
         Column(Modifier.fillMaxSize().padding(top = p.calculateTopPadding())) {
-            if (part != Part.ICON) Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(208.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(26.dp)).clearAndSetSemantics { }) {
+            if (part != Part.ICON) Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(232.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(26.dp)).clearAndSetSemantics { }) {
                 when (part) { Part.CALL -> CallPreview(); Part.KEYS -> Keys(); else -> HomePreview() }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,26 +236,34 @@ private fun HomePreview() {
     val c = MaterialTheme.colorScheme
     val level by Graph.settings.glass.flow.collectAsStateWithLifecycle()
     val names by Graph.settings.barLabels.flow.collectAsStateWithLifecycle()
+    val filters by Graph.settings.filterStyle.flow.collectAsStateWithLifecycle()
+    val form by Graph.settings.barShape.flow.collectAsStateWithLifecycle()
     val look = LocalLook.current
     val glass = rememberGlassState(level)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().glassSource(glass).homeBackdrop().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(stringResource(R.string.tab_calls), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
-            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.surfaceContainer)) {
+            if (filters == FilterStyle.WORDS) Row(Modifier.padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf(R.string.filter_all, R.string.filter_missed, R.string.filter_incoming).forEachIndexed { i, t ->
+                    Text(stringResource(t), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, color = if (i == 0) c.onPrimary else c.onSurface, modifier = Modifier.clip(CircleShape).background(if (i == 0) c.primary else c.surfaceContainer).padding(horizontal = 9.dp, vertical = 4.dp))
+                }
+            }
+            Plate(Modifier.fillMaxWidth()) { Column {
                 listOf("Léa Martin" to R.drawable.ic_call_received, "Hugo Bernard" to R.drawable.ic_call_made).forEach { (n, i) ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp + look.room / 2), verticalAlignment = Alignment.CenterVertically) {
                         if (look.photos) { Avatar(n, null, 38.dp); HSpace(12.dp) }
                         Column(Modifier.weight(1f)) {
                             Text(n, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                            Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(i, tint = c.onSurfaceVariant, modifier = Modifier.size(13.dp)); Text(" 14:32", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
+                            Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(i, tint = c.onSurfaceVariant, modifier = Modifier.size(13.dp)); Text(if (look.rows == RowStyle.LIGHT) " 06 12 34 56 78" else " 14:32", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
                         }
-                        AppIcon(R.drawable.ic_call, tint = c.primary, modifier = Modifier.size(20.dp))
+                        if (look.rows == RowStyle.LIGHT) Text("14:32", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        else AppIcon(R.drawable.ic_call, tint = c.primary, modifier = Modifier.size(20.dp))
                     }
                 }
-            }
+            } }
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 8.dp).fillMaxWidth().height(48.dp).glass(glass, 24.dp, c.surfaceContainer, c.outlineVariant, veil = (level.veil + 0.26f).coerceAtMost(0.88f)), verticalAlignment = Alignment.CenterVertically,
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 8.dp).widthIn(max = if (form == BarShape.PILL) 226.dp else 520.dp).fillMaxWidth().height(48.dp).glass(glass, 24.dp, c.surfaceContainer, c.outlineVariant, veil = (level.veil + 0.26f).coerceAtMost(0.88f)), verticalAlignment = Alignment.CenterVertically,
         ) {
             @Composable fun tab(icon: Int, label: Int, on: Boolean) = Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 AppIcon(icon, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(19.dp))
@@ -275,6 +297,7 @@ private class Preset(
     val black: Boolean = false, val density: Density = Density.NORMAL, val labels: BarLabels = BarLabels.ALWAYS,
 ) {
     fun apply() = Graph.settings.run {
+        keep(lookBefore, Styles.KEYS)
         accentOwn.value = 0; dynamicColor.value = false
         this.accent.value = this@Preset.accent; this.theme.value = this@Preset.theme; this.backdrop.value = this@Preset.backdrop; this.glass.value = this@Preset.glass; this.font.value = this@Preset.font
         this.corners.value = this@Preset.corners; avatarShape.value = shape; avatarInk.value = ink; callScene.value = scene; keyShape.value = keys; keyWeight.value = weight; keyTint.value = tint
@@ -299,6 +322,9 @@ private fun ColumnScope.Styles() {
     val c = MaterialTheme.colorScheme
     val messages = LocalMessages.current
     val ctx = LocalContext.current
+    Levels()
+    OwnStyles()
+    SectionTitle(stringResource(R.string.st_ready))
     presets.chunked(2).forEach { l ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             l.forEach { p ->
@@ -327,6 +353,83 @@ private fun ColumnScope.Styles() {
     Text(stringResource(R.string.st_styles_text), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
 }
 
+/** How much there is to see at once: the question that comes before colours. */
+@Composable
+private fun Levels() {
+    val s = Graph.settings
+    val now by s.level.flow.collectAsStateWithLifecycle()
+    Group(stringResource(R.string.lv_title)) {
+        Pictures(listOf(Level.RICH to R.string.lv_rich, Level.CALM to R.string.lv_calm, Level.LIGHT to R.string.lv_light), now, { s.show(it) }, 104.dp, fill = true) { LevelPicture(it) }
+        Text(
+            stringResource(when (now) { Level.RICH -> R.string.lv_rich_text; Level.CALM -> R.string.lv_calm_text; Level.LIGHT -> R.string.lv_light_text }), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        )
+    }
+}
+
+/** The list of calls reduced to its shapes. */
+@Composable
+private fun LevelPicture(l: Level) {
+    val c = MaterialTheme.colorScheme
+    val dark = LocalDark.current
+    @Composable fun line(w: Dp, h: Dp, ink: Color) = Box(Modifier.size(w, h).clip(CircleShape).background(ink))
+    Column(Modifier.fillMaxSize().homeBackdrop(Backdrop.GLOW, LocalLook.current.accent, c.background, dark, force = if (l == Level.LIGHT) 0.45f else 1f).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (l == Level.RICH) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { line(20.dp, 8.dp, c.primary); line(17.dp, 8.dp, c.surfaceContainerHighest); line(17.dp, 8.dp, c.surfaceContainerHighest) }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(if (l == Level.LIGHT) Color.Transparent else c.surfaceContainer).padding(6.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            repeat(2) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.55f)))
+                    Column(Modifier.weight(1f).padding(start = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { line(30.dp, 4.dp, c.onSurface.copy(alpha = 0.7f)); line(18.dp, 3.dp, c.onSurfaceVariant.copy(alpha = 0.5f)) }
+                    if (l == Level.RICH) Box(Modifier.size(9.dp).clip(CircleShape).background(c.primary)) else line(9.dp, 3.dp, c.onSurfaceVariant.copy(alpha = 0.6f))
+                }
+            }
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        Box(Modifier.align(Alignment.CenterHorizontally).then(if (l == Level.LIGHT) Modifier.width(40.dp) else Modifier.fillMaxWidth()).height(11.dp).clip(CircleShape).background(c.surfaceContainerHighest), contentAlignment = Alignment.Center) { Box(Modifier.size(9.dp).clip(CircleShape).background(c.primary)) }
+    }
+}
+
+/** Looks the user made: kept under a name, taken again in one touch, sent as a line of text. */
+@Composable
+private fun OwnStyles() {
+    val ctx = LocalContext.current
+    val s = Graph.settings
+    val messages = LocalMessages.current
+    val lines by s.ownStyles.flow.collectAsStateWithLifecycle()
+    val before by s.lookBefore.flow.collectAsStateWithLifecycle()
+    val mine = remember(lines) { lines.mapNotNull { l -> Styles.read(l)?.let { l to it } } }
+    // 1: a name for this look, 2: one received, 3: back to the first day.
+    var ask by rememberSaveable { mutableStateOf(0) }
+    fun take(x: Styles.Style) { s.keep(s.lookBefore, Styles.KEYS); s.import(x.values); messages.show(ctx.getString(R.string.st_applied, x.name)) }
+    fun add(x: Styles.Style) { s.ownStyles.value = (listOf(Styles.write(x)) + lines.filter { Styles.read(it)?.name != x.name }).take(30) }
+    Group(stringResource(R.string.st_mine)) {
+        mine.forEach { (l, x) ->
+            Row(Modifier.fillMaxWidth().clickableRow { take(x) }.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val own = x.values["accent_own"]?.toIntOrNull() ?: 0
+                Box(Modifier.size(26.dp).clip(CircleShape).background(shine(Color(if (own != 0) own else (Accent.entries.firstOrNull { it.name == x.values["accent"] } ?: Accent.GREEN).argb.toInt()))))
+                Text(x.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 14.dp))
+                IconAction(R.drawable.ic_share, R.string.share) { ctx.open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l), null)) }
+                IconAction(R.drawable.ic_delete, R.string.delete) { s.ownStyles.value = lines - l }
+            }
+        }
+        NavRow(stringResource(R.string.st_keep), if (mine.isEmpty()) stringResource(R.string.st_keep_text) else null, R.drawable.ic_add, chevron = false) { ask = 1 }
+        NavRow(stringResource(R.string.st_paste), null, R.drawable.ic_download, chevron = false) { ask = 2 }
+        if (before.isNotEmpty()) NavRow(stringResource(R.string.st_undo), null, R.drawable.ic_replay, chevron = false) { s.back(s.lookBefore) }
+        NavRow(stringResource(R.string.st_reset), null, R.drawable.ic_restart, chevron = false) { ask = 3 }
+    }
+    when (ask) {
+        1 -> TextDialog(stringResource(R.string.st_keep), "", stringResource(R.string.st_name), onDismiss = { ask = 0 }) { n ->
+            ask = 0
+            if (n.isNotBlank()) { add(Styles.Style(n.trim().take(40), s.export().filterKeys { it in Styles.KEYS })); messages.show(ctx.getString(R.string.st_kept, n.trim())) }
+        }
+        2 -> TextDialog(stringResource(R.string.st_paste), "", stringResource(R.string.st_paste_text), onDismiss = { ask = 0 }) { t ->
+            ask = 0
+            Styles.read(t)?.let { add(it); take(it) } ?: messages.show(ctx.getString(R.string.st_paste_bad))
+        }
+        3 -> ConfirmDialog(stringResource(R.string.st_reset), stringResource(R.string.st_reset_text), stringResource(R.string.st_reset_go), onDismiss = { ask = 0 }) { ask = 0; s.keep(s.lookBefore, Styles.KEYS); s.reset(Styles.KEYS) }
+    }
+}
+
 private fun familyOf(f: AppFont): FontFamily = f.family?.let { FontFamily(Font(DeviceFontFamilyName(it), FontWeight.Medium)) } ?: FontFamily.Default
 
 @Composable
@@ -335,6 +438,9 @@ private fun ColumnScope.Colours() {
     val dynamic by s.dynamicColor.flow.collectAsStateWithLifecycle()
     val theme by s.theme.flow.collectAsStateWithLifecycle()
     val backdrop by s.backdrop.flow.collectAsStateWithLifecycle()
+    val force by s.backdropForce.flow.collectAsStateWithLifecycle()
+    val second by s.backdropSecond.flow.collectAsStateWithLifecycle()
+    var free by remember { mutableStateOf(false) }
     val canDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     Group(stringResource(R.string.theme)) {
         Segs(s.theme, ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark)
@@ -350,9 +456,15 @@ private fun ColumnScope.Colours() {
         val dark = LocalDark.current
         val accent = LocalLook.current.accent
         Pictures(listOf(Backdrop.PLAIN to R.string.st_plain, Backdrop.GLOW to R.string.st_glow, Backdrop.AURORA to R.string.st_aurora, Backdrop.MESH to R.string.st_mesh), backdrop, { s.backdrop.value = it }, 92.dp) { b ->
-            Box(Modifier.fillMaxSize().homeBackdrop(b, accent, base, dark))
+            Box(Modifier.fillMaxSize().homeBackdrop(b, accent, base, dark, force = force / 100f, second = second))
+        }
+        if (backdrop != Backdrop.PLAIN) {
+            SliderRow(stringResource(R.string.st_force), force.toFloat(), 20f..180f, 15, Labels.percent(LocalContext.current, force / 100f)) { s.backdropForce.value = (it / 10).roundToInt() * 10 }
+            NavRow(stringResource(R.string.st_second), stringResource(if (second == 0) R.string.st_second_auto else R.string.accent_own), R.drawable.ic_drop, chevron = false) { free = true }
+            if (second != 0) NavRow(stringResource(R.string.st_second_drop), null, R.drawable.ic_replay, chevron = false) { s.backdropSecond.value = 0 }
         }
     }
+    if (free) ColourDialog(if (second != 0) second else Color(LocalLook.current.accent).turned(60f).toArgb(), { free = false }) { s.backdropSecond.value = it }
 }
 
 /** Twelve colours, and any other. */
@@ -436,6 +548,7 @@ private fun ColumnScope.GlassAndBar() {
         )
     }
     Group(stringResource(R.string.st_bar_names)) { Segs(s.barLabels, BarLabels.ALWAYS to R.string.st_always, BarLabels.SELECTED to R.string.st_current, BarLabels.NEVER to R.string.st_never) }
+    Group(stringResource(R.string.st_bar_shape)) { Segs(s.barShape, BarShape.WIDE to R.string.st_bar_wide, BarShape.PILL to R.string.st_bar_pill) }
     Group(stringResource(R.string.st_bar_size)) { Segs(s.barSize, BarSize.COMPACT to R.string.size_compact, BarSize.NORMAL to R.string.size_normal, BarSize.LARGE to R.string.size_large) }
     Group(stringResource(R.string.st_order)) { Order() }
     Group(stringResource(R.string.st_moves)) {
@@ -496,6 +609,7 @@ private fun ColumnScope.Lists() {
     val s = Graph.settings
     val shape by s.avatarShape.flow.collectAsStateWithLifecycle()
     val ink by s.avatarInk.flow.collectAsStateWithLifecycle()
+    val filters by s.filterStyle.flow.collectAsStateWithLifecycle()
     val look = LocalLook.current
     Group(stringResource(R.string.st_pictures)) {
         SwitchRow(stringResource(R.string.st_photos), s.listPhotos, null, R.drawable.ic_account_circle)
@@ -506,6 +620,15 @@ private fun ColumnScope.Lists() {
         Pictures(listOf(AvatarInk.PERSON to R.string.ink_person, AvatarInk.ACCENT to R.string.ink_accent, AvatarInk.GREY to R.string.ink_grey), ink, { s.avatarInk.value = it }, 64.dp) { k ->
             Centred { Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) { listOf("Léa Martin", "Hugo Bernard", "Inès Petit").forEach { Face(it, 34.dp, PersonShape(shape), k) } } }
         }
+    }
+    Group(stringResource(R.string.st_cards)) { Segs(s.cards, CardStyle.FILLED to R.string.st_cards_full, CardStyle.OUTLINED to R.string.st_cards_line, CardStyle.BARE to R.string.none_f) }
+    Group(stringResource(R.string.st_rows)) {
+        Segs(s.rowStyle, RowStyle.FULL to R.string.st_rows_full, RowStyle.LIGHT to R.string.st_rows_light)
+        SwitchRow(stringResource(R.string.st_filters), filters == FilterStyle.BUTTON, stringResource(R.string.st_filters_text), R.drawable.ic_tune) { s.filterStyle.value = if (it) FilterStyle.BUTTON else FilterStyle.WORDS }
+    }
+    Group(stringResource(R.string.st_icons)) {
+        Segs(s.iconInk, IconInk.COLOUR to R.string.st_icons_colour, IconInk.ACCENT to R.string.st_icons_accent, IconInk.PLAIN to R.string.st_icons_plain)
+        SwitchRow(stringResource(R.string.st_menu), s.menuShort, stringResource(R.string.st_menu_text), R.drawable.ic_sort)
     }
     Group(stringResource(R.string.st_density)) { Segs(s.density, Density.COMPACT to R.string.st_tight, Density.NORMAL to R.string.size_normal, Density.AIRY to R.string.st_airy) }
     Group(stringResource(R.string.st_corners)) { Segs(s.corners, Corners.SHARP to R.string.st_sharp, Corners.SOFT to R.string.st_soft, Corners.ROUND to R.string.st_round) }
@@ -584,6 +707,7 @@ private fun ColumnScope.CallPart(nav: Navigator) {
         SwitchRow(stringResource(R.string.call_waves), s.callWaves, stringResource(R.string.call_waves_text), R.drawable.ic_waves)
     }
     Group(stringResource(R.string.call_face)) { Segs(s.callAvatar, CallAvatar.NONE to R.string.none_f, CallAvatar.SMALL to R.string.size_small, CallAvatar.NORMAL to R.string.size_normal, CallAvatar.LARGE to R.string.size_large) }
+    Group(stringResource(R.string.st_panel)) { Segs(s.callPanel, CallPanel.GLASS to R.string.st_panel_glass, CallPanel.BARE to R.string.st_panel_bare) }
     Group(stringResource(R.string.answer_with)) {
         Segs(s.answerStyle, AnswerStyle.SLIDE to R.string.answer_slide, AnswerStyle.BUTTONS to R.string.answer_buttons)
         SwitchRow(stringResource(R.string.answer_left), s.answerLeft, stringResource(R.string.answer_left_text), R.drawable.ic_swipe)
@@ -650,12 +774,12 @@ private fun <T> Segs(setting: Setting<T>, vararg options: Pair<T, Int>) {
 
 /** Choices one has to see: a line of small pictures with their names. */
 @Composable
-internal fun <T> Pictures(options: List<Pair<T, Int>>, value: T, onPick: (T) -> Unit, height: Dp, picture: @Composable (T) -> Unit) {
+internal fun <T> Pictures(options: List<Pair<T, Int>>, value: T, onPick: (T) -> Unit, height: Dp, /** They share the whole width: few of them, seen together. */ fill: Boolean = false, picture: @Composable (T) -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().then(if (fill) Modifier else Modifier.horizontalScroll(rememberScrollState())).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (v, label) ->
             val on = v == value
-            Column(Modifier.width(88.dp).clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.RadioButton) { onPick(v) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column((if (fill) Modifier.weight(1f) else Modifier.width(88.dp)).clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.RadioButton) { onPick(v) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(height).border(if (on) 2.5.dp else 1.dp, if (on) c.primary else c.outlineVariant, RoundedCornerShape(18.dp)).padding(if (on) 4.dp else 0.dp).clip(RoundedCornerShape(if (on) 14.dp else 18.dp))) { picture(v) }
                 Text(
                     stringResource(label), style = MaterialTheme.typography.labelMedium, color = if (on) c.primary else c.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,

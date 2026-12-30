@@ -28,6 +28,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Watching for calls of other apps, once the user asked for it: see recording/AppCalls.kt. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- A message left with the switchboard, played from its notification: see desk/DeskMessages.kt. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -98,6 +100,21 @@
         <package android:name="com.viber.voip" />
         <package android:name="com.google.android.apps.tachyon" />
         <package android:name="ch.threema.app" />
+        <!-- Whose calls can be recorded, see recording/AppCalls.kt -->
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="com.discord" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.snapchat.android" />
+        <package android:name="com.facebook.orca" />
+        <package android:name="com.google.android.apps.meetings" />
+        <package android:name="com.microsoft.teams" />
+        <package android:name="us.zoom.videomeetings" />
+        <package android:name="com.skype.raider" />
+        <package android:name="jp.naver.line.android" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="im.vector.app" />
+        <package android:name="io.element.android.x" />
+        <package android:name="io.github.joynix28.trialcall" />
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="smsto" />
@@ -1600,9 +1617,38 @@
         <service
             android:name=".ai.SummaryService"
             android:exported="false"
-            android:foregroundServiceType="shortService" />
+            android:foregroundServiceType="shortService|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Writes a recorded call down on the phone itself, without any service: minutes of work the user asked for" />
+        </service>
+        <service
+            android:name=".ai.EarJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
             android:name=".ai.SummaryJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".recording.AppCallService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Records the calls that other apps make, both sides, only when the user has switched it on" />
+        </service>
+        <service
+            android:name=".data.CopyJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- The six digits of the wireless debugging, typed in a notification: see system/PairService.kt -->
+        <service
+            android:name=".system.PairService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+        <service
+            android:name=".system.OwnLinkJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

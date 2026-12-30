@@ -65,7 +65,8 @@ class RecorderController(
     sealed interface Outcome {
         /** Both voices, one per side of a single stereo file. */
         data class Dual(val file: RecordingFile, val strategy: Strategy) : Outcome
-        data class Single(val file: RecordingFile, val strategy: Strategy) : Outcome
+        /** @param alone of the two sides asked for, only the user's was ever heard. */
+        data class Single(val file: RecordingFile, val strategy: Strategy, val alone: Boolean = false) : Outcome
         data class Failed(val reason: String) : Outcome
     }
 
@@ -83,12 +84,6 @@ class RecorderController(
         /** True iff there's an active downlink/remote-side track. */
         val hasDownlink: Boolean = false,
         val totalFrames: Long = 0L,
-        /**
-         * Voice-memo session — there is no remote party at all. UI suppresses
-         * the second meter row entirely (instead of greying it out) so the
-         * user is not led to believe "the other side exists but is silent".
-         */
-        val voiceMemo: Boolean = false,
     )
 
     private val _state = MutableStateFlow<RecordingState>(RecordingState.Idle)
@@ -121,16 +116,18 @@ class RecorderController(
      *
      * The whole flow runs on [scope] — the call site fires-and-forgets and
      * subscribes to [state] / [levels].
+     *
+     * @param only the one way that makes sense here: no other is tried, and nothing is learned from it.
      */
-    fun start(callId: String, voiceMemo: Boolean = false) {
+    fun start(callId: String, only: Strategy? = null) {
         // Here and not in the coroutine: a stop that comes first must win.
         stopping = false
-        startJob = scope.launch { startInternal(callId, voiceMemo) }
+        startJob = scope.launch { startInternal(callId, only) }
     }
 
     private var startJob: Job? = null
 
-    private suspend fun startInternal(callId: String, voiceMemo: Boolean) {
+    private suspend fun startInternal(callId: String, only: Strategy?) {
         if (activeOutcome != null) { L.w("Recorder", "start() while already active — ignored"); return }
         val svc = client.service.value
         if (svc == null) {
@@ -138,12 +135,7 @@ class RecorderController(
             _state.value = RecordingState.Failed(tr(R.string.rec_err_not_connected))
             return
         }
-        // Voice-memo mode is mic-only by design: no call → no remote-side
-        // audio path → dual/voicecall strategies will all fall through to
-        // SingleMic anyway, just slower and with a misleading "downlink
-        // silent" UI flash. Surface that intent to the UI immediately so the
-        // status banner hides the second meter row before levels arrive.
-        _levels.value = Levels(voiceMemo = voiceMemo)
+        _levels.value = Levels()
         // Bypass health gate — refuse early on Failed (avoids cache poison),
         // proceed but don't mutate cache on Degraded, normal flow on Full.
         val bypassHealth = try {
@@ -159,19 +151,12 @@ class RecorderController(
             return
         }
         // What a changed voice puts in the file says nothing about this phone's captures.
-        val mutateCache = bypassHealth == 2 /* Full */ && !CallTap.on
+        val mutateCache = bypassHealth == 2 /* Full */ && !CallTap.on && only == null
         cacheMutable = mutateCache
 
         val caps = capabilities.current() ?: Capabilities(android.os.Build.FINGERPRINT, null)
         L.i("Recorder", "caps preferred=${caps.preferredStrategy?.name ?: "-"} silent=${caps.knownSilent.map { it.name }} failedInit=${caps.knownFailedInit.map { it.name }}")
-        if (voiceMemo) {
-            // No call audio path — pin to MIC and skip both the device
-            // capability cache and the silence watchdog (mic ambient is
-            // expected to be quiet at start).
-            L.i("Recorder", "voiceMemo=true → MIC-only ladder")
-            startVoiceMemo(svc, callId)
-            return
-        }
+        if (only != null) { startOnly(svc, callId, only); return }
         val ladder = orderedLadder(caps).ifEmpty {
             // All strategies blacklisted — likely the cache got polluted from
             // prior attempts that failed for transient reasons (Shizuku not
@@ -303,24 +288,12 @@ class RecorderController(
         _state.value = RecordingState.Failed(tr(R.string.rec_err_silent))
     }
 
-    private suspend fun startVoiceMemo(
-        svc: dev.lyo.callrec.aidl.IRecorderService,
-        callId: String,
-    ) {
-        _state.value = RecordingState.Probing(Strategy.SingleMic)
-        when (val result = openStrategy(svc, callId, Strategy.SingleMic)) {
-            is OpenResult.Transient -> {
-                L.w("Recorder", "voice-memo TRANSIENT: ${result.reason}")
-                _state.value = RecordingState.Failed(result.reason)
-            }
-            is OpenResult.InitFailure -> {
-                L.w("Recorder", "voice-memo INIT_FAIL: ${result.reason}")
-                _state.value = RecordingState.Failed(result.reason)
-            }
-            is OpenResult.Success -> {
-                adopt(result.outcome)
-                startWatchdog()
-            }
+    private fun startOnly(svc: dev.lyo.callrec.aidl.IRecorderService, callId: String, only: Strategy) {
+        _state.value = RecordingState.Probing(only)
+        when (val result = openStrategy(svc, callId, only)) {
+            is OpenResult.Transient -> { L.w("Recorder", "${only.name} TRANSIENT: ${result.reason}"); _state.value = RecordingState.Failed(result.reason) }
+            is OpenResult.InitFailure -> { L.w("Recorder", "${only.name} INIT_FAIL: ${result.reason}"); _state.value = RecordingState.Failed(tr(R.string.rec_err_silent)) }
+            is OpenResult.Success -> { adopt(result.outcome); startWatchdog() }
         }
     }
 
@@ -610,7 +583,7 @@ class RecorderController(
             }
             dnSilent && !upSilent -> {
                 L.i("Recorder", "downgrade: downlink silent (max=$dnMax)")
-                Outcome.Single(out.file, out.strategy)
+                Outcome.Single(out.file, out.strategy, alone = true)
             }
             else -> out
         }

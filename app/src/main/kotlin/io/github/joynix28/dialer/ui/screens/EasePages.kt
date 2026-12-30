@@ -45,6 +45,7 @@ import io.github.joynix28.dialer.core.Density
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.KeyWeight
 import io.github.joynix28.dialer.core.KeypadSize
+import io.github.joynix28.dialer.system.OwnLink
 import io.github.joynix28.dialer.system.RootLink
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.ui.Dest
@@ -65,7 +66,6 @@ import io.github.joynix28.dialer.widget.Widgets
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 // --- The same person twice
 
@@ -82,11 +82,11 @@ fun ShizukuPage(nav: Navigator) {
         // "It works" is only said once our own part has answered.
         if (seen == ShizukuWatch.State.READY || seen == ShizukuWatch.State.NO_LINK) Graph.recorder.shizuku.recompute()
         val link = Graph.recorder.shizuku
-        val now = if (Graph.recorder.privilegedSupported && seen == ShizukuWatch.State.READY && link.service.value == null && RootLink.service.value == null) null else seen
+        val now = if (Graph.recorder.privilegedSupported && seen == ShizukuWatch.State.READY && link.service.value == null && RootLink.service.value == null && OwnLink.service.value == null) null else seen
         if (now != state) { state = now; if (now != null) ShizukuWatch.check(ctx); Widgets.refresh(ctx) }; delay(if (now == null) 400 else 1_500) } }
     val s = state
     val ready = s == ShizukuWatch.State.READY
-    Page(stringResource(R.string.shizuku), onBack = nav::back) { p ->
+    Page(stringResource(R.string.link_title), onBack = nav::back) { p ->
         GroupColumn(p) {
             val c = MaterialTheme.colorScheme
             val color = if (s == null) c.surfaceContainer else if (ready) Color(0xFF15803D) else Color(0xFFC62828)
@@ -97,7 +97,7 @@ fun ShizukuPage(nav: Navigator) {
                         if (s == null) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp) else AppIcon(if (ready) R.drawable.ic_check else R.drawable.ic_bolt, tint = ink, modifier = Modifier.size(28.dp))
                     }
                     Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Text(stringResource(when (s) { null -> R.string.shizuku_looking; ShizukuWatch.State.READY -> R.string.shizuku_works; else -> s.text }), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(when (s) { null -> R.string.shizuku_looking; ShizukuWatch.State.READY -> if (OwnLink.service.value != null) R.string.own_works else R.string.shizuku_works; else -> s.text }), style = MaterialTheme.typography.titleLarge)
                         Text(stringResource(if (ready) R.string.shizuku_nothing else R.string.shizuku_what), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -106,6 +106,7 @@ fun ShizukuPage(nav: Navigator) {
                 val steps = when (s) {
                     ShizukuWatch.State.NOT_INSTALLED -> listOf(R.string.shizuku_step_install, R.string.shizuku_step_start, R.string.shizuku_step_back)
                     ShizukuWatch.State.STOPPED -> listOf(R.string.shizuku_step_open, R.string.shizuku_step_start, R.string.shizuku_step_back)
+                    ShizukuWatch.State.OWN_OFF -> listOf(R.string.own_state_off)
                     ShizukuWatch.State.NO_LINK -> listOf(R.string.nolink_step_test, R.string.nolink_step_restart, R.string.nolink_step_send)
                     else -> listOf(R.string.shizuku_step_allow)
                 }
@@ -115,15 +116,18 @@ fun ShizukuPage(nav: Navigator) {
                         when (s) {
                             ShizukuWatch.State.NOT_ALLOWED -> scope.launch { runCatching { Graph.recorder.shizuku.testAndRepair() }; state = ShizukuWatch.state(ctx) }
                             ShizukuWatch.State.NO_LINK -> nav.open(Dest.CONSOLE)
+                            ShizukuWatch.State.OWN_OFF -> nav.open(Dest.SET_ADB)
                             else -> ctx.open(ShizukuWatch.openIntent(ctx) ?: ShizukuWatch.installIntent())
                         }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text(stringResource(when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; ShizukuWatch.State.NO_LINK -> R.string.con_title; else -> R.string.shizuku_open }), style = MaterialTheme.typography.titleMedium) }
+                ) { Text(stringResource(when (s) { ShizukuWatch.State.NOT_INSTALLED -> R.string.w_install; ShizukuWatch.State.NOT_ALLOWED -> R.string.allow; ShizukuWatch.State.NO_LINK -> R.string.con_title; ShizukuWatch.State.OWN_OFF -> R.string.open; else -> R.string.shizuku_open }), style = MaterialTheme.typography.titleMedium) }
             }
+            LinkChoice { nav.open(Dest.SET_ADB) }
             if (Graph.recorder.privilegedSupported) {
                 KeepGroup(s)
-                StopsGroup()
+                // Only about Shizuku: of no use to those who do without.
+                if (OwnLink.service.value == null && s != ShizukuWatch.State.OWN_OFF) StopsGroup()
                 Group { NavRow(stringResource(R.string.con_title), stringResource(R.string.con_short), R.drawable.ic_history) { nav.open(Dest.CONSOLE) } }
             }
             if (RootLink.possible) {
@@ -166,14 +170,10 @@ fun Steps(steps: List<String>) = Column(Modifier.padding(16.dp), verticalArrange
 internal fun simple(on: Boolean) = with(Graph.settings) {
     val touched = setOf("text_scale", "strong_contrast", "keypad_size", "key_weight", "bar_size", "bar_labels", "answer_style", "density", "calm", "glass_level", "backdrop", "favourite_size")
     if (on) {
-        simpleBefore.value = JSONObject(export().filterKeys { it in touched } as Map<*, *>).toString()
+        keep(simpleBefore, touched)
         textScale.value = 1.25f; strongContrast.value = true; keypadSize.value = KeypadSize.LARGE; keyWeight.value = KeyWeight.BOLD; barSize.value = BarSize.LARGE; barLabels.value = BarLabels.ALWAYS
         answerStyle.value = AnswerStyle.BUTTONS; density.value = Density.AIRY; calm.value = true; glass.value = GlassLevel.OFF; backdrop.value = Backdrop.PLAIN
-    } else {
-        val o = runCatching { JSONObject(simpleBefore.value) }.getOrDefault(JSONObject())
-        import(o.keys().asSequence().associateWith { o.getString(it) })
-        simpleBefore.value = ""
-    }
+    } else back(simpleBefore)
 }
 
 @Composable

@@ -31,6 +31,7 @@ class ShizukuCheckActivity : ComponentActivity() {
             Graph.scope.launch { runCatching { ShizukuWatch.check(ctx) }; Widgets.refresh(ctx); Tiles.refresh(ctx) }
             when (state) {
                 ShizukuWatch.State.READY -> toast(R.string.shizuku_works)
+                ShizukuWatch.State.OWN_OFF -> startActivity(MainActivity.intent(this@ShizukuCheckActivity, MainActivity.TARGET_LINK))
                 ShizukuWatch.State.NOT_ALLOWED -> startActivity(MainActivity.intent(this@ShizukuCheckActivity, MainActivity.TARGET_SHIZUKU))
                 else -> {
                     toast(if (state == ShizukuWatch.State.STOPPED) R.string.shizuku_start_there else R.string.shizuku_state_missing)

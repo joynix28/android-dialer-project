@@ -134,6 +134,8 @@ class MainActivity : ComponentActivity() {
             TARGET_DEAD -> ShellRequest.Open(null, Dest.DEAD)
             TARGET_UPDATES -> ShellRequest.Open(null, Dest.UPDATES)
             TARGET_SHIZUKU -> ShellRequest.Open(null, Dest.SHIZUKU)
+            TARGET_LINK -> ShellRequest.Open(null, Dest.SET_ADB)
+            TARGET_APPS -> ShellRequest.Open(null, Dest.SET_APPS)
             TARGET_PROTECTION -> ShellRequest.Open(null, Dest.PROTECTION)
             TARGET_RECORDINGS -> ShellRequest.Open(null, Dest.RECORDINGS)
             TARGET_NEW_CONTACT -> ShellRequest.Open(Tab.CONTACTS, Dest.EDIT_CONTACT, "new:" + i.getStringExtra(EXTRA_NUMBER).orEmpty())
@@ -160,6 +162,8 @@ class MainActivity : ComponentActivity() {
         const val TARGET_DEAD = "dead"
         const val TARGET_UPDATES = "updates"
         const val TARGET_SHIZUKU = "shizuku"
+        const val TARGET_LINK = "link"
+        const val TARGET_APPS = "apps"
         const val TARGET_PROTECTION = "protection"
         const val TARGET_RECORDINGS = "recordings"
         const val TARGET_NEW_CONTACT = "new_contact"

@@ -3,7 +3,9 @@ package io.github.joynix28.dialer.ui
 
 import androidx.compose.runtime.Composable
 import io.github.joynix28.dialer.ui.screens.AboutPage
-import io.github.joynix28.dialer.ui.screens.AdbPage
+import io.github.joynix28.dialer.ui.screens.AppCallsPage
+import io.github.joynix28.dialer.ui.screens.CopyPage
+import io.github.joynix28.dialer.ui.screens.LocalEarPage
 import io.github.joynix28.dialer.ui.screens.AiPage
 import io.github.joynix28.dialer.ui.screens.AssistantPage
 import io.github.joynix28.dialer.ui.screens.BackupPage
@@ -31,6 +33,7 @@ import io.github.joynix28.dialer.ui.screens.ListsPage
 import io.github.joynix28.dialer.ui.screens.LookPage
 import io.github.joynix28.dialer.ui.screens.NetworkPage
 import io.github.joynix28.dialer.ui.screens.NumberPage
+import io.github.joynix28.dialer.ui.screens.OwnLinkPage
 import io.github.joynix28.dialer.ui.screens.PLAY_NOW
 import io.github.joynix28.dialer.ui.screens.PickContactPage
 import io.github.joynix28.dialer.ui.screens.ProtectionPage
@@ -58,6 +61,9 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.PICK_CONTACT -> PickContactPage(route.arg, nav)
     Dest.SPEED_DIAL -> SpeedDialPage(route.arg, nav)
     Dest.RECORDINGS -> RecordingsPage(nav)
+    Dest.SET_APPS -> AppCallsPage(nav)
+    Dest.SET_COPY -> CopyPage(nav)
+    Dest.SET_EAR -> LocalEarPage(nav)
     Dest.MESSAGES -> RecordingsPage(nav, messages = true, first = route.arg.removePrefix(PLAY_NOW), at = route.arg.startsWith(PLAY_NOW))
     Dest.DESK -> DeskPage(nav)
     Dest.DESK_PLAN -> DeskPlanPage(route.arg.toIntOrNull() ?: -1, nav)
@@ -78,7 +84,7 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.SET_KEYPAD -> KeypadSettingsPage(nav)
     Dest.SET_CALLS -> CallSettingsPage(nav)
     Dest.SET_RECORDING -> RecorderPage(nav)
-    Dest.SET_ADB -> AdbPage(nav)
+    Dest.SET_ADB -> OwnLinkPage(nav::back) { nav.open(Dest.CONSOLE) }
     Dest.SET_BACKUP -> BackupPage(nav)
     Dest.ABOUT -> AboutPage(nav)
     Dest.TRANSFER -> TransferPage(route.arg, nav)

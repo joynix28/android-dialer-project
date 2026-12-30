@@ -31,6 +31,9 @@ internal object Pcm {
         return if (channels <= 1) all else ShortArray(all.size / channels) { k -> var s = 0; for (c in 0 until channels) s += all[k * channels + c]; (s / channels).toShort() }
     }
 
+    /** The two sides of a stereo sound. */
+    fun split(s: ShortArray): Array<ShortArray> = Array(2) { side -> ShortArray(s.size / 2) { s[2 * it + side] } }
+
     fun bytes(s: ShortArray): ByteArray = ByteArray(s.size * 2).also { b -> for (i in s.indices) { b[2 * i] = s[i].toByte(); b[2 * i + 1] = (s[i].toInt() shr 8).toByte() } }
     fun shorts(b: ByteArray, n: Int = b.size): ShortArray = ShortArray(n / 2) { ((b[2 * it + 1].toInt() shl 8) or (b[2 * it].toInt() and 0xFF)).toShort() }
 

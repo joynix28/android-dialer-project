@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -63,7 +62,7 @@ fun FeatureCard(
     val lit by animateFloatAsState(if (checked) 1f else 0f, tween(320), label = "lit")
     val ink = lerp(c.onSurface, Color.White, lit)
     val brush = shine(color)
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
+    Plate(shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().drawBehind { drawRect(brush, alpha = lit) }) {
             Row(
                 Modifier.fillMaxWidth().then(if (onChange == null) Modifier else Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)).padding(20.dp),
@@ -106,7 +105,7 @@ fun <T> Segments(options: List<Pair<T, String>>, value: T, modifier: Modifier = 
 fun Expandable(title: String, text: String? = null, content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "turn")
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Plate(Modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.fillMaxWidth().clickableRow { open = !open }.heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

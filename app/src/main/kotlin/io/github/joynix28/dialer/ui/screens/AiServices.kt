@@ -48,7 +48,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.AiClient
-import io.github.joynix28.dialer.ai.AiException
 import io.github.joynix28.dialer.ai.Door
 import io.github.joynix28.dialer.ai.Doors
 import io.github.joynix28.dialer.ai.Keys
@@ -138,6 +137,7 @@ private fun names(p: AiProvider): List<Keys.Name> = when (p) {
     AiProvider.GEMINI -> listOf(Keys.Name.GEMINI)
     AiProvider.GROQ -> listOf(Keys.Name.GROQ)
     AiProvider.MISTRAL -> listOf(Keys.Name.MISTRAL)
+    AiProvider.GROK -> listOf(Keys.Name.GROK)
     AiProvider.CLOUDFLARE -> listOf(Keys.Name.CLOUDFLARE_ACCOUNT, Keys.Name.CLOUDFLARE_TOKEN)
 }
 
@@ -203,10 +203,10 @@ private fun AddKey(none: Boolean, counts: Map<Keys.Name, Int>, onAdded: (AiProvi
     Group(stringResource(if (none) R.string.ai_your_key else R.string.ai_add)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AiProvider.entries.filter { it != AiProvider.NONE }.forEach { x -> Chip(name(x).removePrefix("Google ").removeSuffix(" Workers AI"), p == x) { picked = x } }
+                AiProvider.entries.filter { it != AiProvider.NONE }.forEach { x -> Chip(name(x).removePrefix("Google ").removeSuffix(" Workers AI").removeSuffix(" (xAI)"), p == x) { picked = x } }
             }
             Text(
-                stringResource(when (p) { AiProvider.GROQ -> R.string.ai_groq_text; AiProvider.MISTRAL -> R.string.ai_mistral_text; AiProvider.CLOUDFLARE -> R.string.ai_cloudflare_text; else -> R.string.ai_gemini_text }),
+                stringResource(when (p) { AiProvider.GROQ -> R.string.ai_groq_text; AiProvider.MISTRAL -> R.string.ai_mistral_text; AiProvider.CLOUDFLARE -> R.string.ai_cloudflare_text; AiProvider.GROK -> R.string.ai_grok_text; else -> R.string.ai_gemini_text }),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             AnimatedVisibility(p == AiProvider.CLOUDFLARE) {

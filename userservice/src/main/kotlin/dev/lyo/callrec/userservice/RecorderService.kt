@@ -98,7 +98,7 @@ class RecorderService : IRecorderService.Stub() {
         }
 
         val up = AudioRecorderJob("uplink", uplinkSource, sampleRate, AudioFormat.CHANNEL_IN_MONO, uplinkFd, captureContext)
-        val dn = AudioRecorderJob("downlink", downlinkSource, sampleRate, AudioFormat.CHANNEL_IN_MONO, downlinkFd, captureContext)
+        val dn = AudioRecorderJob("downlink", downlinkSource, sampleRate, AudioFormat.CHANNEL_IN_MONO, downlinkFd, captureContext, apps)
 
         val upOk = up.init()
         val dnOk = dn.init()
@@ -160,8 +160,9 @@ class RecorderService : IRecorderService.Stub() {
         return 1
     }
 
-    override fun stop() {
-        verifyCaller()
+    override fun stop() { verifyCaller(); halt() }
+
+    private fun halt() {
         // Drop state first so any lingering pump exits its loop on next read.
         state.set(STATE_IDLE)
         uplinkJob?.stop()
@@ -204,6 +205,13 @@ class RecorderService : IRecorderService.Stub() {
     override fun restrictedSettings(): String { verifyCaller(); return SetUp.restricted() }
     override fun getImsSetting(subId: Int, what: Int): Int { verifyCaller(); return ImsSettings.get(subId, what) }
     override fun setImsSetting(subId: Int, what: Int, on: Boolean): Boolean { verifyCaller(); return ImsSettings.set(subId, what, on) }
+
+    /** Calls of other apps. */
+    private val apps by lazy { AppCallTap(captureContext) }
+
+    override fun hearApps(on: Boolean): Boolean { verifyCaller(); if (on) return apps.arm(); apps.disarm(); return false }
+    override fun appInCall(): String { verifyCaller(); return apps.talking() }
+    override fun hearInfo(): String { verifyCaller(); return apps.info }
 
     private val booster by lazy { CallBooster(captureContext) }
 
@@ -285,8 +293,10 @@ class RecorderService : IRecorderService.Stub() {
 
     @Suppress("unused")
     fun onDestroy() {
-        runCatching { stop() }
-        runCatching { stopEar() }
+        // Straight to the work: nobody calls here, so there is nobody to recognise.
+        runCatching { halt() }
+        runCatching { apps.disarm() }
+        runCatching { synchronized(earLock) { ear?.stop(); ear = null } }
         runCatching { bridge.stop() }
         runCatching { booster.stop() }
     }

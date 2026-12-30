@@ -190,4 +190,15 @@ interface IRecorderService {
 
     /** Android 13 and later: may this app, installed by hand, use the restricted settings? "allow", "deny", "" when unknown. */
     String restrictedSettings() = 61;
+
+    // --- Calls of other apps, see AppCallTap. Recorded with startDualRecord and the source 1001 as the other side.
+
+    /** Asks Android for a copy of the voices that other apps play in a call, or no longer. Before the call: later is too late. @return false when it refuses */
+    boolean hearApps(boolean on) = 100;
+
+    /** Package of the app that is in a call right now, "" for none. */
+    String appInCall() = 101;
+
+    /** For the logs: what the two above were answered. */
+    String hearInfo() = 102;
 }

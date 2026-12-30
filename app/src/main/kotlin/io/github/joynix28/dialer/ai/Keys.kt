@@ -19,7 +19,7 @@ import javax.crypto.spec.GCMParameterSpec
  * they belong to.
  */
 class Keys(ctx: Context) {
-    enum class Name { GEMINI, GROQ, MISTRAL, CLOUDFLARE_ACCOUNT, CLOUDFLARE_TOKEN, PHONEBLOCK }
+    enum class Name { GEMINI, GROQ, MISTRAL, CLOUDFLARE_ACCOUNT, CLOUDFLARE_TOKEN, PHONEBLOCK, GROK }
 
     private val sp = ctx.getSharedPreferences("keys", Context.MODE_PRIVATE)
     private val _known = MutableStateFlow(Name.entries.filter { sp.contains(it.name) }.toSet())

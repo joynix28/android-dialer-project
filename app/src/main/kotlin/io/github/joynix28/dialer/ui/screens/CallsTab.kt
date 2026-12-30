@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,12 +70,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.FilterStyle
 import io.github.joynix28.dialer.core.FrenchNumbers
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.KeypadSearch
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Palette
 import io.github.joynix28.dialer.core.PhoneNumbers
+import io.github.joynix28.dialer.core.RowStyle
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.data.CallKind
 import io.github.joynix28.dialer.data.CallRow
@@ -262,6 +262,8 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
                             IconAction(R.drawable.ic_close, R.string.close) { searching = false; query = "" }
                         }
                         else -> TabHeader(stringResource(R.string.tab_calls)) {
+                            val one by Graph.settings.filterStyle.flow.collectAsStateWithLifecycle()
+                            if (one == FilterStyle.BUTTON) FilterButton(filter) { filter = it; scope.launch { list.scrollToItem(0) } }
                             IconAction(R.drawable.ic_search, R.string.search) { searching = true }
                             CallsMenu(nav, canClear = !rows.isNullOrEmpty()) { askClear = true }
                         }
@@ -354,13 +356,29 @@ private fun CallsMenu(nav: Navigator, canClear: Boolean, onClear: () -> Unit) {
     }
 }
 
+/** The same choice behind one button, for a lighter screen. */
+@Composable
+private fun FilterButton(value: CallFilter, onPick: (CallFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconAction(R.drawable.ic_tune, R.string.filter_calls, tint = if (value == CallFilter.ALL) Color.Unspecified else MaterialTheme.colorScheme.primary) { open = true }
+        DropdownMenu(open, { open = false }, Modifier.taps()) {
+            CallFilter.entries.forEach { f -> DropdownMenuItem(text = { Text(stringResource(f.label)) }, onClick = { open = false; onPick(f) }, trailingIcon = { if (f == value) AppIcon(R.drawable.ic_check, stringResource(R.string.selected_item)) }) }
+        }
+    }
+}
+
 @Composable
 private fun Filters(value: CallFilter, sims: List<Sim>, sim: String?, onSim: (String?) -> Unit, onPick: (CallFilter) -> Unit) {
+    val style by Graph.settings.filterStyle.flow.collectAsStateWithLifecycle()
+    val one = style == FilterStyle.BUTTON
+    // Behind the button, only what is sorted out now is worth a line, and a touch ends it.
+    if (one && value == CallFilter.ALL && sims.isEmpty()) return
     LazyRow(
         Modifier.fillMaxWidth().padding(bottom = 2.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(CallFilter.entries, key = { it.name }) { f -> Chip(stringResource(f.label), f == value) { onPick(f) } }
+        items(if (one) listOf(value) - CallFilter.ALL else CallFilter.entries, key = { it.name }) { f -> Chip(stringResource(f.label), f == value) { onPick(if (one) CallFilter.ALL else f) } }
         items(sims, key = { "sim" + it.id }) { l -> Chip(l.label, l.id == sim, { SimBadge(l) }) { onSim(if (l.id == sim) null else l.id) } }
     }
 }
@@ -473,6 +491,8 @@ fun CallItem(
     val look = LocalLook.current
     val e = r.entry
     val missed = e.kind == CallKind.MISSED
+    // A name, a direction, an hour: the button to call back is then in what the row opens.
+    val light = look.rows == RowStyle.LIGHT
     val title = r.name ?: if (e.hidden) stringResource(R.string.hidden_number) else remember(e.number) { Labels.number(e.number) }
     SwipeRow(!e.hidden && !selecting, onCall, { ctx.sendMessage(e.number) }, modifier) {
         Row(
@@ -503,7 +523,7 @@ fun CallItem(
                     AppIcon(kindIcon(e.kind), stringResource(Labels.kind(e.kind)), Modifier.size(16.dp), if (missed) c.error else c.onSurfaceVariant)
                     HSpace(5.dp)
                     val country = if (r.name == null && !e.hidden) remember(e.number) { Labels.country(ctx, e.number) } else null
-                    val line = listOf(r.label.ifBlank { country ?: e.location.orEmpty() }, Labels.time(ctx, e.dateMillis)).filter { it.isNotBlank() }.joinToString(", ")
+                    val line = listOf(r.label.ifBlank { country ?: e.location.orEmpty() }, if (light) "" else Labels.time(ctx, e.dateMillis)).filter { it.isNotBlank() }.joinToString(", ")
                     Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     sims[e.accountId]?.let { HSpace(6.dp); SimBadge(it) }
                     said?.let { m ->
@@ -521,7 +541,8 @@ fun CallItem(
                     }
                 }
             }
-            if (!e.hidden && !selecting) {
+            if (light) Text(Labels.time(ctx, e.dateMillis), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp))
+            else if (!e.hidden && !selecting) {
                 val label = stringResource(R.string.call_someone, title)
                 androidx.compose.material3.IconButton(onClick = onCall) { AppIcon(R.drawable.ic_call, label, tint = c.primary) }
             }
@@ -535,10 +556,12 @@ private fun CallActions(r: CallRow, nav: Navigator, onDetails: () -> Unit, onSav
     val ctx = LocalContext.current
     val number = r.entry.number
     val known = r.contactId != null
+    val caller = LocalCaller.current
     var remind by remember { mutableStateOf(false) }
     val (blocked, setBlocked) = rememberBlocked(number)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
         val m = Modifier.weight(1f)
+        if (LocalLook.current.rows == RowStyle.LIGHT) RoundAction(R.drawable.ic_call, stringResource(R.string.call), m) { caller.call(number) }
         RoundAction(R.drawable.ic_message, stringResource(R.string.message), m) { ctx.sendMessage(number) }
         if (known) RoundAction(R.drawable.ic_person, stringResource(R.string.contact_card), m, onClick = onDetails)
         else RoundAction(R.drawable.ic_person_add, stringResource(R.string.add), m, onClick = onSave)

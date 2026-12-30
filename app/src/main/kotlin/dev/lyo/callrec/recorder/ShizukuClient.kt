@@ -20,6 +20,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Console
 import io.github.joynix28.dialer.core.ShizukuWay
 import io.github.joynix28.dialer.system.RootDoor
+import io.github.joynix28.dialer.system.OwnLink
 import io.github.joynix28.dialer.system.RootLink
 import io.github.joynix28.dialer.system.ShizukuShell
 import kotlin.concurrent.thread
@@ -231,6 +232,7 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
 
     /** Our part, opened when needed. @return null when it did not come in [ms]. */
     suspend fun link(ms: Long): IRecorderService? {
+        if (other == null && OwnLink.leads) withTimeoutOrNull(ms) { OwnLink.open(ctx) }
         recompute()
         return withTimeoutOrNull(ms) {
             while (true) {
@@ -288,15 +290,20 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
         Shizuku.removeBinderDeadListener(binderDeadListener)
     }
 
+    /** The same service, brought by root or by the app itself: the rest of the app need not know which of them it is. */
+    private val other: IRecorderService? get() = RootLink.service.value ?: OwnLink.service.value
+
     /** Re-derive [health] from current Shizuku/binding state. Idempotent; safe to call often. */
     override fun recompute() {
-        RootLink.service.value?.let { s -> if ((_health.value as? DaemonHealth.Bound)?.service !== s) _health.value = DaemonHealth.Bound(s); return }
+        other?.let { s -> if ((_health.value as? DaemonHealth.Bound)?.service !== s) _health.value = DaemonHealth.Bound(s); return }
         val current = _health.value
         // A Bound state is only trustworthy while the Shizuku binder itself
         // still answers. When the phone kills wireless ADB, the Shizuku
         // server dies without always delivering onServiceDisconnected, and
         // keeping Bound would display "associated" for a dead service.
-        if (current is DaemonHealth.Bound) {
+        // What the others had brought is gone with them.
+        if (current is DaemonHealth.Bound && way == null) _health.value = DaemonHealth.Idle
+        else if (current is DaemonHealth.Bound) {
             val alive = runCatching { current.service.asBinder().isBinderAlive }.getOrDefault(false)
             if (alive && Shizuku.pingBinder()) return
             L.w("Shizuku", if (alive) "server gone, link dropped" else "our part is dead, link dropped")
@@ -350,6 +357,7 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
      */
     suspend fun testAndRepair(): String {
         if (RootLink.wanted && RootLink.open(ctx, again = true)) { recompute(); return tr(R.string.root_works) }
+        if (OwnLink.leads && OwnLink.open(ctx, again = true)) { recompute(); return tr(R.string.own_works) }
         if (!Shizuku.pingBinder() && isShizukuInstalled()) { ShizukuShell.ask(ctx); var ms = 0; while (ms < 2_000 && !Shizuku.pingBinder()) { delay(100); ms += 100 } }
         if (!Shizuku.pingBinder()) {
             _health.value = if (isShizukuInstalled()) DaemonHealth.NotRunning else DaemonHealth.NotInstalled
@@ -412,7 +420,7 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
      */
     override fun unbind(remove: Boolean) {
         // Our own process lives with the app: started again for each call it would cost more than it does.
-        if (RootLink.service.value != null || way == ShizukuWay.DIRECT) { recompute(); return }
+        if (other != null || way == ShizukuWay.DIRECT) { recompute(); return }
         way = null
         runCatching { Shizuku.unbindUserService(args, conn, remove) }
         _health.value = when {

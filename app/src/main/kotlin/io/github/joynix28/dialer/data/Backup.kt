@@ -23,31 +23,38 @@ object Backup {
 
     suspend fun write(ctx: Context, target: Uri): Boolean = withContext(Dispatchers.IO) {
         Logbook.add("app", "backup being written")
-        runCatching {
-            val db = Graph.db
-            val o = JSONObject()
-            o.put("format", FORMAT)
-            o.put("app", "joynix-phone")
-            o.put("settings", JSONObject(Graph.settings.export()))
-            o.put("rules", JSONArray().apply {
-                db.rulesNow().forEach { r ->
-                    put(JSONObject().put("pattern", r.pattern).put("type", r.type.name).put("action", r.action.name).put("label", r.label).put("enabled", r.enabled))
-                }
-            })
-            o.put("speedDial", JSONArray().apply {
-                db.speedDialNow().forEach { put(JSONObject().put("slot", it.slot).put("number", it.number).put("name", it.name)) }
-            })
-            o.put("notes", JSONObject(db.notesNow()))
-            o.put("lists", JSONArray().apply { db.listsNow().filter { it.url.isNotBlank() }.forEach { put(it.url) } })
-            ctx.contentResolver.openOutputStream(target, "wt")?.use { it.write(o.toString(2).toByteArray()) } ?: error("no stream")
-        }.isSuccess
+        runCatching { ctx.contentResolver.openOutputStream(target, "wt")?.use { it.write(text().toByteArray()) } ?: error("no stream") }.isSuccess
+    }
+
+    /** The whole of it, as it is written in the file. */
+    suspend fun text(): String = withContext(Dispatchers.IO) {
+        val db = Graph.db
+        val o = JSONObject()
+        o.put("format", FORMAT)
+        o.put("app", "joynix-phone")
+        o.put("settings", JSONObject(Graph.settings.export()))
+        o.put("rules", JSONArray().apply {
+            db.rulesNow().forEach { r ->
+                put(JSONObject().put("pattern", r.pattern).put("type", r.type.name).put("action", r.action.name).put("label", r.label).put("enabled", r.enabled))
+            }
+        })
+        o.put("speedDial", JSONArray().apply {
+            db.speedDialNow().forEach { put(JSONObject().put("slot", it.slot).put("number", it.number).put("name", it.name)) }
+        })
+        o.put("notes", JSONObject(db.notesNow()))
+        o.put("lists", JSONArray().apply { db.listsNow().filter { it.url.isNotBlank() }.forEach { put(it.url) } })
+        o.toString(2)
     }
 
     /** Adds to what exists; the same rule is never added twice. @return false when the file is not a backup. */
     suspend fun read(ctx: Context, source: Uri): Boolean = withContext(Dispatchers.IO) {
+        runCatching { ctx.contentResolver.openInputStream(source)?.bufferedReader()?.use { it.readText() } ?: error("no stream") }.map { take(it) }.getOrDefault(false)
+    }
+
+    /** The same from the text of the file. */
+    suspend fun take(text: String): Boolean = withContext(Dispatchers.IO) {
         Logbook.add("app", "backup being read")
         runCatching {
-            val text = ctx.contentResolver.openInputStream(source)?.bufferedReader()?.use { it.readText() } ?: error("no stream")
             val o = JSONObject(text)
             require(o.optString("app") == "joynix-phone" && o.optInt("format") in 1..FORMAT)
             o.optJSONObject("settings")?.let { s -> Graph.settings.import(s.keys().asSequence().associateWith { s.getString(it) }) }

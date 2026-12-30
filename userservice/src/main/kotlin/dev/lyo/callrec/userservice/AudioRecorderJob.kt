@@ -36,6 +36,8 @@ internal class AudioRecorderJob(
     private val channelMask: Int,
     private val outFd: ParcelFileDescriptor,
     private val context: Context,
+    /** For the voices of other apps, which come from a place of their own. */
+    private val apps: AppCallTap? = null,
 ) {
     private val running = AtomicBoolean(false)
     private val lastError = AtomicReference<String?>(null)
@@ -112,6 +114,7 @@ internal class AudioRecorderJob(
 
     @android.annotation.SuppressLint("MissingPermission")  // RECORD_AUDIO held via signature on shell UID
     private fun tryCtor(src: Int, sr: Int, ch: Int, enc: Int, buf: Int): AudioRecord? {
+        if (src == AppCallTap.SOURCE) return apps?.open(sr) ?: run { lastError.set("app call: ${apps?.info}"); null }
         return try {
             // Builder API (≥ API 31) is the only way to make AudioRecord pick
             // up our [WrappedShellContext]'s AttributionSource. The legacy

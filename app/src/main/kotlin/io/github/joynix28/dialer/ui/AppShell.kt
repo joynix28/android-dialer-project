@@ -31,7 +31,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -132,6 +131,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.BarLabels
+import io.github.joynix28.dialer.core.BarShape
 import io.github.joynix28.dialer.core.BarSize
 import io.github.joynix28.dialer.core.GlassLevel
 import io.github.joynix28.dialer.core.Labels
@@ -411,6 +411,7 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
     val view = LocalView.current
     val calm = LocalLook.current.calm
     val names by Graph.settings.barLabels.flow.collectAsStateWithLifecycle()
+    val form by Graph.settings.barShape.flow.collectAsStateWithLifecycle()
     val tall = bar.height.dp
     val main = tall - 8.dp
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -447,7 +448,7 @@ private fun BottomBar(tabs: List<TabItem>, bar: BarSize, pager: PagerState, dial
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.25f))) {
         BoxWithConstraints(
             modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
-                .widthIn(max = 520.dp).fillMaxWidth().height(tall),
+                .widthIn(max = if (form == BarShape.PILL) tall * 5.1f else 520.dp).fillMaxWidth().height(tall),
         ) {
             val wide = constraints.maxWidth.toFloat()
             val high = constraints.maxHeight.toFloat()

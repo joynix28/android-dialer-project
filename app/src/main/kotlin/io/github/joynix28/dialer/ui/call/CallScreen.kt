@@ -96,6 +96,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.Summaries
 import io.github.joynix28.dialer.core.AnswerStyle
 import io.github.joynix28.dialer.core.CallAvatar
+import io.github.joynix28.dialer.core.CallPanel
 import io.github.joynix28.dialer.core.KeypadScript
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.PhoneNumbers
@@ -127,6 +128,7 @@ import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.screens.LegalDialog
 import io.github.joynix28.dialer.ui.screens.MenuEntry
 import io.github.joynix28.dialer.ui.screens.rememberAiReady
+import io.github.joynix28.dialer.ui.screens.rememberOwnEar
 import io.github.joynix28.dialer.ui.screens.report33700
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
@@ -553,6 +555,7 @@ private fun ConferenceSheet(call: UiCall, onDismiss: () -> Unit) {
 private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
     var keypad by rememberSaveable { mutableStateOf(false) }
     BackHandler(keypad) { keypad = false }
+    val panel by Graph.settings.callPanel.flow.collectAsStateWithLifecycle()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 14.dp else 10.dp)) {
         if (!keypad) SummaryChip(call)
         if (!keypad) TextProblem()
@@ -563,7 +566,7 @@ private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
             TextChip(call)
         }
         Column(
-            Modifier.fillMaxWidth().callGlass(34.dp, veil = 0.1f).padding(horizontal = 6.dp, vertical = if (tall) 20.dp else 12.dp),
+            Modifier.fillMaxWidth().then(if (panel == CallPanel.GLASS) Modifier.callGlass(34.dp, veil = 0.1f) else Modifier).padding(horizontal = 6.dp, vertical = if (tall) 20.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 22.dp else 12.dp),
         ) {
             AnimatedContent(keypad, label = "keypad", transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(110)) }, contentAlignment = Alignment.BottomCenter) { open ->
@@ -585,7 +588,7 @@ private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
 @Composable
 private fun SummaryChip(call: UiCall) {
     val ctx = LocalContext.current
-    if (!rememberAiReady() || call.emergency || call.number.isBlank() && !call.hidden) return
+    if (!rememberAiReady() && !rememberOwnEar() || call.emergency || call.number.isBlank() && !call.hidden) return
     val mode by Graph.settings.recordMode.flow.collectAsStateWithLifecycle()
     if (mode == RecordMode.OFF) return
     val rec by Graph.recorder.ui.collectAsStateWithLifecycle()
@@ -595,13 +598,15 @@ private fun SummaryChip(call: UiCall) {
     fun go() {
         when {
             wanted -> CallManager.wantSummary(false)
-            !Graph.settings.recordConsentSeen.value || !Graph.settings.aiConsentSeen.value -> ask = true
+            !Graph.settings.recordConsentSeen.value || !Graph.summaries.agreed() -> ask = true
             !Health.granted(ctx, Manifest.permission.RECORD_AUDIO) -> mic(listOf(Manifest.permission.RECORD_AUDIO))
             else -> CallManager.wantSummary(true)
         }
     }
     if (call.phase == CallPhase.ACTIVE || rec.busy) GlassChip(R.drawable.ic_ai, stringResource(if (wanted) R.string.summary_wanted else R.string.summary_button), on = wanted, onClick = ::go)
-    if (ask) io.github.joynix28.dialer.ui.screens.AiConsent({ ask = false }) {
+    // Written on the phone, only the law on recordings has something to say.
+    if (ask) if (rememberOwnEar()) LegalDialog(first = true, onDismiss = { ask = false }) { ask = false; Graph.settings.recordConsentSeen.value = true; go() }
+    else io.github.joynix28.dialer.ui.screens.AiConsent({ ask = false }) {
         ask = false
         Graph.settings.recordConsentSeen.value = true
         Graph.settings.aiConsentSeen.value = true

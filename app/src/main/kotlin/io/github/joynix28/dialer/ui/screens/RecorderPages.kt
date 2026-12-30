@@ -12,35 +12,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.AppCallMode
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.recording.Recorder
 import io.github.joynix28.dialer.recording.RecordingFiles
@@ -99,9 +91,14 @@ fun RecorderPage(nav: Navigator) {
                     stringResource(R.string.slip_text),
                 )
             }
+            if (Graph.recorder.privilegedSupported) Group {
+                val apps by s.appCalls.flow.collectAsStateWithLifecycle()
+                NavRow(stringResource(R.string.app_calls), stringResource(when (apps) { AppCallMode.OFF -> R.string.app_calls_short; AppCallMode.ASK -> R.string.app_calls_ask; AppCallMode.ALL -> R.string.app_calls_all }), R.drawable.ic_bubble) { nav.open(Dest.SET_APPS) }
+                NavRow(stringResource(R.string.copy_title), stringResource(R.string.copy_short), R.drawable.ic_upload) { nav.open(Dest.SET_COPY) }
+            }
             Group(stringResource(R.string.record_how)) {
                 ShizukuTest { version++ }
-                NavRow(stringResource(R.string.adb_title), stringResource(R.string.adb_text), R.drawable.ic_wifi_call, enabled = Graph.recorder.privilegedSupported) { nav.open(Dest.SET_ADB) }
+                NavRow(stringResource(R.string.link_own), stringResource(R.string.link_own_text), R.drawable.ic_link, enabled = Graph.recorder.privilegedSupported) { nav.open(Dest.SET_ADB) }
                 val access by produceState(false, resumed) { value = withContext(Dispatchers.IO) { MicAccessService.isEnabled(ctx) } }
                 NavRow(stringResource(R.string.mic_access), stringResource(if (access) R.string.mic_access_on else R.string.mic_access_text), R.drawable.ic_accessibility) {
                     ctx.open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -200,76 +197,3 @@ fun LegalDialog(first: Boolean, onDismiss: () -> Unit, onAccept: () -> Unit) = A
     confirmButton = { TextButton(onClick = if (first) onAccept else onDismiss) { Text(stringResource(if (first) R.string.understood else R.string.close)) } },
     dismissButton = { if (first) TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
 )
-
-/** Pairs the app with the phone's own wireless debugging: call recording without Shizuku or a computer. */
-@Composable
-fun AdbPage(nav: Navigator) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val adb = Graph.recorder.adb
-    val link = Graph.recorder.link
-    val status by adb.status.collectAsStateWithLifecycle()
-    val pairPort by link.adbPairPort.collectAsStateWithLifecycle(0)
-    var code by rememberSaveable { mutableStateOf("") }
-    var port by rememberSaveable { mutableStateOf("") }
-    var message by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { adb.refresh() }
-    LaunchedEffect(pairPort) { if (pairPort > 0 && port.isBlank()) port = pairPort.toString() }
-
-    fun work(block: suspend () -> Result<String>) {
-        if (busy) return
-        busy = true
-        scope.launch { message = runCatching { block() }.getOrElse { Result.failure(it) }.fold({ it }, { it.message.orEmpty() }); busy = false }
-    }
-    Page(stringResource(R.string.adb_title), onBack = nav::back) { p ->
-        GroupColumn(p) {
-            Group {
-                InfoRow(
-                    stringResource(if (status.daemonAlive) R.string.adb_state_ready else if (status.paired) R.string.adb_state_paired else R.string.adb_state_none),
-                    message.ifBlank { status.message }.ifBlank { null }, if (status.daemonAlive) R.drawable.ic_verified else R.drawable.ic_info,
-                ) { if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp) }
-            }
-            Step(1, R.string.adb_step1, R.string.adb_step1_text) {
-                FilledTonalButton(onClick = { ctx.open(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }) { Text(stringResource(R.string.open_dev_options)) }
-            }
-            Step(2, R.string.adb_step2, R.string.adb_step2_text) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        code, { code = it.filter(Char::isDigit).take(6) }, label = { Text(stringResource(R.string.pair_code)) }, singleLine = true, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
-                    OutlinedTextField(
-                        port, { port = it.filter(Char::isDigit).take(5) }, label = { Text(stringResource(R.string.port)) }, singleLine = true, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(enabled = !busy, onClick = { work { adb.discoverPorts() } }) { Text(stringResource(R.string.find_port)) }
-                    Button(enabled = !busy && code.length == 6 && port.length >= 4, onClick = { work { adb.pair("127.0.0.1", port.toInt(), code).also { if (it.isSuccess) code = "" } } }) {
-                        Text(stringResource(R.string.pair))
-                    }
-                }
-            }
-            Step(3, R.string.adb_step3, R.string.adb_step3_text) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(enabled = !busy && status.paired, onClick = { work { adb.discoverPorts(); adb.ensureDaemon() } }) { Text(stringResource(R.string.start)) }
-                    FilledTonalButton(enabled = !busy && status.daemonAlive, onClick = { adb.unbind(remove = true) }) { Text(stringResource(R.string.stop)) }
-                }
-            }
-            Text(
-                stringResource(R.string.adb_reboot_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun Step(n: Int, title: Int, text: Int, content: @Composable () -> Unit) = Group {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("$n. " + stringResource(title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        content()
-    }
-}

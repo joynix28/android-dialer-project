@@ -11,6 +11,7 @@ import io.github.joynix28.dialer.spam.SpamConfig
 import io.github.joynix28.dialer.spam.SpamPacks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
 
 /** One preference: a hot value for the UI and a synchronous one for call-time code. */
 class Setting<T> internal constructor(
@@ -36,6 +37,8 @@ class Setting<T> internal constructor(
 
     fun export(): String = encode(value)
 
+    fun reset() { value = default }
+
     /** Ignores values this version cannot read. */
     fun import(raw: String): Boolean {
         val v = decode(raw) ?: return false
@@ -56,6 +59,8 @@ enum class IncomingStyle { FULL_SCREEN, BANNER }
 enum class AnswerStyle { BUTTONS, SLIDE }
 enum class FloatingMode { OFF, PIP, BUBBLE }
 enum class RecordMode { OFF, MANUAL, ALL, UNKNOWN, CONTACTS, CHOSEN }
+/** Calls of other apps, WhatsApp and the like: nothing, a question in a notification, or all of them. */
+enum class AppCallMode { OFF, ASK, ALL }
 enum class CallerIdMode { NETWORK, HIDE, SHOW }
 
 /** @param blur radius in dp of what shows through; @param veil opacity of the tint above it. */
@@ -75,6 +80,20 @@ enum class AvatarInk { PERSON, ACCENT, GREY }
 /** What stands behind the lists. */
 enum class Backdrop { PLAIN, GLOW, AURORA, MESH }
 enum class BarLabels { ALWAYS, SELECTED, NEVER }
+/** From edge to edge, or no wider than it needs. */
+enum class BarShape { WIDE, PILL }
+/** What rows lie on: a plate, a thin line around them, or the background itself. */
+enum class CardStyle { FILLED, OUTLINED, BARE }
+/** Pictures of the menus: each subject its colour, that of the app, or none. */
+enum class IconInk { COLOUR, ACCENT, PLAIN }
+/** A call in the list: all of it, or a name and an hour. */
+enum class RowStyle { FULL, LIGHT }
+/** What sorts the calls: a line of words, or one button. */
+enum class FilterStyle { WORDS, BUTTON }
+/** The buttons of a call: on a pane of glass, or alone. */
+enum class CallPanel { GLASS, BARE }
+/** How much there is to see at once, see ui/theme/Level.kt. */
+enum class Level { RICH, CALM, LIGHT }
 enum class BarSize(val height: Float) { COMPACT(58f), NORMAL(68f), LARGE(78f) }
 /** @param dp narrowest a tile may be. */
 enum class FavouriteSize(val dp: Int) { SMALL(104), NORMAL(148), LARGE(260) }
@@ -96,6 +115,8 @@ enum class Speaker { PHONE, AI }
 enum class Writer { NONE, PHONE, AI }
 /** How the part that Shizuku runs is started: found out by the app, by Shizuku itself, or by a command of ours. */
 enum class ShizukuWay { AUTO, SERVICE, DIRECT }
+/** Who brings the privileged service: Shizuku when it is there and the app itself otherwise, or only one of them. See system/OwnLink.kt. */
+enum class LinkWay { AUTO, SHIZUKU, OWN }
 enum class WidgetLook { AUTO, LIGHT, DARK, ACCENT }
 /** Names are those of the entry points in the manifest, see tools/icons/launcher.py. */
 /** What is done each day about new versions. */
@@ -103,7 +124,13 @@ enum class UpdateMode { TELL, SELF, OFF }
 enum class LauncherIcon { GREEN, BLUE, SUNSET, VIOLET, NIGHT, SNOW, PINK, TEAL, GOLD, RED }
 enum class LauncherLogo { DISC, HANDSET, WAVES, BUBBLE, KEYPAD, DIAL, HEART, STAR, CAT, GHOST, ROCKET, CROWN }
 
-enum class AiProvider { NONE, GEMINI, GROQ, MISTRAL, CLOUDFLARE }
+enum class AiProvider { NONE, GEMINI, GROQ, MISTRAL, CLOUDFLARE, GROK }
+/** What writes calls down on the phone itself, from the lightest to the best. @param mega its size, in millions of bytes. */
+enum class EarModel(val file: String, val mega: Int, val sha: String) {
+    LIGHT("ggml-base-q5_1.bin", 60, "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"),
+    GOOD("ggml-small-q5_1.bin", 190, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
+    BEST("ggml-large-v3-turbo-q5_0.bin", 574, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
+}
 /** How long a silence means that the caller has finished. */
 enum class AssistantPace(val silenceMs: Int) { QUICK(450), CALM(750), PATIENT(1_300) }
 /** Voices of the service that speaks by itself. */
@@ -146,6 +173,24 @@ class Settings(context: Context) {
     val backdrop = enum("backdrop", Backdrop.GLOW)
     val barLabels = enum("bar_labels", BarLabels.ALWAYS)
     val barSize = enum("bar_size", BarSize.NORMAL)
+    val barShape = enum("bar_shape", BarShape.WIDE)
+    val cards = enum("cards", CardStyle.FILLED)
+    val iconInk = enum("icon_ink", IconInk.COLOUR)
+    val rowStyle = enum("row_style", RowStyle.FULL)
+    val filterStyle = enum("filter_style", FilterStyle.WORDS)
+    val callPanel = enum("call_panel", CallPanel.GLASS)
+    /** The settings as a few headings that open, instead of everything at once. */
+    val menuShort = bool("menu_short", false)
+    val level = enum("level", Level.RICH)
+    /** What a lighter level replaced, to give it back. */
+    val levelBefore = text("level_before", "")
+    /** The look before the last style was taken, for one step back. */
+    val lookBefore = text("look_before", "")
+    /** Looks of the user's own, one a line, see core/Styles.kt. */
+    val ownStyles = lines("own_styles", emptyList())
+    /** Strength of the lights behind the lists, in percent; and their second colour, 0 for one drawn from the first. */
+    val backdropForce = int("backdrop_force", 100)
+    val backdropSecond = int("backdrop_second", 0)
     /** Tabs from the first to the last, by name; the settings always close the line. */
     val barOrder = lines("bar_order", listOf("PHONE", "CONTACTS", "FAVOURITES"))
     /** Screens change at once, nothing swells or stretches. */
@@ -296,7 +341,17 @@ class Settings(context: Context) {
     val recordNotify = bool("record_notify", true)
     /** Folder picked by the user (document tree); empty: inside the app. */
     val recordFolder = text("record_folder", "")
+    /** The folder of copies (document tree), see data/Copies.kt; empty: none. */
+    val copyFolder = text("copy_folder", "")
+    val copyRecordings = bool("copy_recordings", true)
+    val copySettings = bool("copy_settings", true)
+    val copyWifi = bool("copy_wifi", true)
+    /** When all of it was last there, in milliseconds. */
+    val copyAt = text("copy_at", "")
     val shizukuReminder = bool("shizuku_reminder", true)
+    /** Calls of other apps, see recording/AppCalls.kt; and the packages left alone. */
+    val appCalls = enum("app_calls", AppCallMode.OFF)
+    val appCallsSkip = lines("app_calls_skip", emptyList())
 
     // --- Artificial intelligence. Keys live in [io.github.joynix28.dialer.ai.Keys], never here.
     // On from the start: the key is the switch. Without one nothing is sent.
@@ -306,6 +361,13 @@ class Settings(context: Context) {
     val aiVerified = text("ai_verified", "")
     /** Keys already tried once, as "GEMINI#1". Never the keys themselves. */
     val aiTried = lines("ai_tried", emptyList())
+    /** Calls written down by the phone itself, see LocalEar: nothing of their sound leaves it. */
+    val ear = bool("ear", false)
+    val earModel = enum("ear_model", EarModel.LIGHT)
+    /** "" for the language heard, whichever it is. */
+    val earLanguage = text("ear_language", "")
+    /** The words, once written here, may go to the service of the key for a summary. */
+    val earThenAi = bool("ear_then_ai", true)
     val assistant = bool("assistant", false)
     val assistantAuto = enum("assistant_auto", AssistantAuto.NEVER)
     /** Which of the calls of one person, counted over so many minutes. */
@@ -331,6 +393,7 @@ class Settings(context: Context) {
     val languages = lines("languages", emptyList())
     val languageFirst = text("language_first", "")
 
+    val linkWay = enum("link_way", LinkWay.AUTO)
     val shizukuWay = enum("shizuku_way", ShizukuWay.AUTO)
     /** The phone (its fingerprint) where only the second way worked. */
     val shizukuDirect = text("shizuku_direct", "")
@@ -434,6 +497,15 @@ class Settings(context: Context) {
     fun export(): Map<String, String> =
         registry.filterKeys { it !in notExported }.mapValues { it.value.export() }
 
+    /** Sets aside what [keys] hold, in [where], until [back]. */
+    fun keep(where: Setting<String>, keys: Set<String>) { where.value = JSONObject(registry.filterKeys { it in keys }.mapValues { it.value.export() } as Map<*, *>).toString() }
+    fun back(where: Setting<String>) {
+        val o = runCatching { JSONObject(where.value) }.getOrDefault(JSONObject())
+        o.keys().forEach { registry[it]?.import(o.getString(it)) }
+        where.value = ""
+    }
+    fun reset(keys: Set<String>) = keys.forEach { registry[it]?.reset() }
+
     fun import(values: Map<String, String>): Int =
         values.count { (k, v) -> k !in notExported && registry[k]?.import(v) == true }
 
@@ -442,11 +514,11 @@ class Settings(context: Context) {
         val notExported = setOf(
             // A backup never opens the door to the internet by itself.
             "no_internet",
-            "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "help_at", "restricted_done", "arcep_prefixes", "arcep_updated_at",
+            "onboarding_done", "record_consent_seen", "app_calls", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "help_at", "restricted_done", "arcep_prefixes", "arcep_updated_at",
             // Nobody's phone starts to answer by itself because a backup was read.
             "desk", "desk_away", "desk_new", "desk_trouble", "desk_consent_seen",
             // Addresses that only mean something on this phone.
-            "phone_voices", "desk_voices", "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
+            "phone_voices", "desk_voices", "link_way", "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "copy_folder", "copy_at", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )
     }
 }

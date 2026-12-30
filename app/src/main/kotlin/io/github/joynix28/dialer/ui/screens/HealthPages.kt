@@ -277,6 +277,8 @@ private enum class Step { WELCOME, DEFAULT, PERMISSIONS, SYSTEM, BACKGROUND, INT
 fun Onboarding(onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var version by remember { mutableIntStateOf(0) }
+    var own by rememberSaveable { mutableStateOf(false) }
+    if (own) { BackHandler { own = false; version++ }; OwnLinkPage({ own = false; version++ }, null); return }
     val checks = rememberChecks(version)
     val fix = rememberFix(null) { version++ }
     val c = MaterialTheme.colorScheme
@@ -333,6 +335,7 @@ fun Onboarding(onDone: () -> Unit) {
                             checks.filter { it.item in items }.forEach { k -> CheckRow(k) { fix(k.item) } }
                         }
                         if (s == Step.INTERNET) Group { NoInternetRow() }
+                        if (s == Step.SHIZUKU) LinkOffer(shizuku) { own = true }
                         if (s == Step.SHIZUKU) Group(stringResource(if (shizuku == ShizukuWatch.State.READY) R.string.perks_on else R.string.perks_off)) { Perks(shizuku == ShizukuWatch.State.READY) }
                     }
                 }

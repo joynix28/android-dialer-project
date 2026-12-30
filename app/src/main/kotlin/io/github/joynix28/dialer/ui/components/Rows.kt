@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -47,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.CardStyle
+import io.github.joynix28.dialer.core.IconInk
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Setting
 import io.github.joynix28.dialer.ui.theme.LocalLook
@@ -72,14 +76,21 @@ private fun Modifier.rightClick(enabled: Boolean, action: () -> Unit): Modifier 
 /** Lets nothing through to what stands under it. */
 fun Modifier.noTouch(): Modifier = pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { if (it.pressed && !it.previousPressed) it.consume() } } }
 
+/** What rows lie on, in the style the user chose. */
+@Composable
+fun plateColor(): Color = if (LocalLook.current.cards == CardStyle.FILLED) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
+
+@Composable
+fun Plate(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.large, content: @Composable () -> Unit) = Surface(
+    modifier, shape, plateColor(), MaterialTheme.colorScheme.onSurface, border = if (LocalLook.current.cards == CardStyle.OUTLINED) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null, content = content,
+)
+
 /** Rounded card holding related rows, with an optional heading above. */
 @Composable
 fun Group(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier) {
         if (title != null) SectionTitle(title)
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(vertical = 4.dp), content = content)
-        }
+        Plate(Modifier.fillMaxWidth()) { Column(Modifier.padding(vertical = 4.dp), content = content) }
     }
 }
 
@@ -128,11 +139,13 @@ fun TileRow(title: String, text: String?, @DrawableRes icon: Int, color: Color, 
     }
 }
 
+/** @param color that of the subject, for those who like them all. */
 @Composable
-fun IconTile(@DrawableRes icon: Int, color: Color, size: androidx.compose.ui.unit.Dp = 38.dp) =
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(color), contentAlignment = Alignment.Center) {
-        AppIcon(icon, tint = Color.White, modifier = Modifier.size(size * 0.58f))
-    }
+fun IconTile(@DrawableRes icon: Int, color: Color, size: androidx.compose.ui.unit.Dp = 38.dp) {
+    val c = MaterialTheme.colorScheme
+    val (back, ink) = when (LocalLook.current.icons) { IconInk.COLOUR -> color to Color.White; IconInk.ACCENT -> c.primaryContainer to c.onPrimaryContainer; IconInk.PLAIN -> Color.Transparent to c.onSurfaceVariant }
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(back), contentAlignment = Alignment.Center) { AppIcon(icon, tint = ink, modifier = Modifier.size(size * if (back == Color.Transparent) 0.68f else 0.58f)) }
+}
 
 /** Plain information. */
 @Composable

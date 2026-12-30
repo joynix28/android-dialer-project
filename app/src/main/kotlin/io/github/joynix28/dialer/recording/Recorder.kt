@@ -7,15 +7,14 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
-import dev.lyo.callrec.recorder.AdbClient
 import dev.lyo.callrec.recorder.CapabilitiesStore
 import dev.lyo.callrec.recorder.DaemonHealth
 import dev.lyo.callrec.recorder.FallbackOptions
 import dev.lyo.callrec.recorder.LocalMicClient
 import dev.lyo.callrec.recorder.RecorderController
 import dev.lyo.callrec.recorder.ShizukuClient
+import dev.lyo.callrec.recorder.Strategy
 import dev.lyo.callrec.recorder.SwitchingRecorderClient
-import dev.lyo.callrec.settings.AppSettings
 import dev.lyo.callrec.settings.RecordingFormat
 import dev.lyo.callrec.settings.TransportMode
 import dev.lyo.callrec.storage.RecordingStorage
@@ -26,10 +25,12 @@ import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.Settings
+import io.github.joynix28.dialer.data.Copies
 import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.system.MicAccessService
 import io.github.joynix28.dialer.system.Notices
+import io.github.joynix28.dialer.system.OwnLink
 import io.github.joynix28.dialer.ui.toast
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -57,12 +58,12 @@ data class RecorderUi(
 }
 
 /** Which call is being recorded; copied so it survives the end of the call. */
-data class RecordedCall(val number: String, val name: String?, val incoming: Boolean)
+data class RecordedCall(val number: String, val name: String?, val incoming: Boolean, /** Package of another app, when the call is one of its own. */ val app: String? = null)
 
 /**
  * Records the current call with Androcord's engine and files the result.
  *
- * Transport order: Shizuku, then the built-in ADB link, then the microphone.
+ * Transport order: the privileged service (Shizuku, root or the app's own link), then the microphone.
  * All public functions are safe to call from any thread.
  */
 class Recorder(private val ctx: Context, private val scope: CoroutineScope, private val settings: Settings, private val db: Db) {
@@ -71,13 +72,10 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     val privilegedSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     private val transport = MutableStateFlow(if (privilegedSupported) TransportMode.SHIZUKU else TransportMode.MIC)
-    /** Ports and pairing of the built-in ADB link. */
-    val link = AppSettings(ctx)
     val shizuku: ShizukuClient by lazy { ShizukuClient(ctx) }
-    val adb: AdbClient by lazy { AdbClient(ctx, link, scope) }
     val capabilities: CapabilitiesStore by lazy { CapabilitiesStore(ctx) }
     private val mic by lazy { LocalMicClient(ctx) }
-    private val client by lazy { SwitchingRecorderClient(transport, shizuku, adb, mic, scope) }
+    private val client by lazy { SwitchingRecorderClient(transport, shizuku, mic, scope) }
     private val storage by lazy { RecordingStorage(ctx) }
 
     private val controller by lazy {
@@ -144,6 +142,8 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
 
     /** @param auto nobody pressed anything: it can be taken back, see [stop]. */
     fun start(c: RecordedCall, auto: Boolean = false) {
+        // The telephone rings through a call of another app: its recording ends there, and the new one has its turn.
+        if (c.app == null && app != null && _ui.value.busy) { val done = stop(); scope.launch { done.join(); start(c, auto) }; return }
         if (starting?.isActive == true || _ui.value.busy) return
         Logbook.add("recording", "asked for${if (auto) " by the settings" else ""}")
         this.auto = auto
@@ -155,34 +155,36 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 callId = storage.newCallId() + "-" + java.lang.Long.toString(System.currentTimeMillis(), 36)
                 startedWall = System.currentTimeMillis()
                 startedTick = SystemClock.elapsedRealtime()
-                if (!pickTransport()) {
+                if (!pickTransport(c.app == null)) {
                     call = null
                     _ui.value = RecorderUi(RecorderUi.Phase.FAILED, error = ctx.getString(R.string.rec_err_no_method))
                     return@withLock
                 }
                 awaitCallAudio()
-                controller.start(callId)
+                controller.start(callId, if (c.app != null) Strategy.AppCall else null)
             }
         }
     }
 
     /** First transport that answers wins; the slow ones only get a moment to connect. */
-    private suspend fun pickTransport(): Boolean {
+    /** @param mic our own microphone will do when there is nothing better. */
+    private suspend fun pickTransport(mic: Boolean): Boolean {
         val order = buildList {
-            if (privilegedSupported) { add(TransportMode.SHIZUKU); add(TransportMode.ADB) }
-            add(TransportMode.MIC)
+            if (privilegedSupported) add(TransportMode.SHIZUKU)
+            if (mic) add(TransportMode.MIC)
         }
         for (mode in order) {
-            if (mode == TransportMode.ADB && !link.adbPaired.first()) continue
             // Without the accessibility switch Android feeds silence to our microphone during calls.
             if (mode == TransportMode.MIC && !MicAccessService.isEnabled(ctx)) continue
+            // Without Shizuku, the app's own link: there in an instant when its process lives.
+            if (mode == TransportMode.SHIZUKU && OwnLink.leads) OwnLink.within(ctx, 6_000)
             transport.value = mode
             client.attach()
             client.refresh()
             if (mode == TransportMode.SHIZUKU && shizuku.health.value.let { it is DaemonHealth.NotInstalled || it is DaemonHealth.NotRunning || it is DaemonHealth.NoPermission || it is DaemonHealth.Unhealthy }) {
                 continue
             }
-            val ready = withTimeoutOrNull(if (mode == TransportMode.MIC) 1_500L else if (mode == TransportMode.SHIZUKU) 9_000L else 6_000L) {
+            val ready = withTimeoutOrNull(if (mode == TransportMode.MIC) 1_500L else 9_000L) {
                 client.service.first { it != null }
             }
             if (ready != null) return true
@@ -204,7 +206,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
      * @param summary send it to the artificial intelligence once it is saved.
      * @param byHand the user pressed stop. Soon after an automatic start it means "not this one": nothing is kept.
      */
-    fun stop(summary: Boolean = false, byHand: Boolean = false) {
+    fun stop(summary: Boolean = false, byHand: Boolean = false): Job {
         // As the person saw it: the time the capture takes to close does not count.
         val ui = _ui.value
         val lasted = if (ui.phase == RecorderUi.Phase.RECORDING) SystemClock.elapsedRealtime() - ui.startedAt else 0
@@ -212,7 +214,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         if (ui.busy) Logbook.add("recording", "stopped after ${lasted / 1000} s${if (byHand) " by the user" else ""}")
         if (ui.busy) { closing = true; _ui.value = RecorderUi() }
         val opening = starting
-        scope.launch {
+        return scope.launch {
             opening?.join()
             try { lock.withLock {
                 val c = call ?: run { if (_ui.value.phase != RecorderUi.Phase.IDLE) _ui.value = RecorderUi(); return@withLock }
@@ -220,7 +222,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 val out = controller.stop()
                 val (file, method, micOnly) = when (out) {
                     is RecorderController.Outcome.Dual -> Triple(out.file, out.strategy.name, false)
-                    is RecorderController.Outcome.Single -> Triple(out.file, out.strategy.name, out.strategy.micOnly)
+                    is RecorderController.Outcome.Single -> Triple(out.file, out.strategy.name, out.strategy.micOnly || out.alone)
                     // Stopped before any source was open.
                     else -> { _ui.value = RecorderUi(); client.unbind(false); if (drop) withContext(Dispatchers.Main) { ctx.toast(R.string.slip_done) }; return@withLock }
                 }
@@ -238,19 +240,23 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                     f.delete()
                     return@withLock
                 }
-                var rec = Recording(0, callId, c.number, c.name, startedWall, duration, c.incoming, f.path, null, method, false)
+                var rec = Recording(0, callId, c.number, c.name, startedWall, duration, c.incoming, f.path, null, if (c.app != null) "$method:${c.app}" else method, false)
                 val folder = settings.recordFolder.value
                 if (folder.isNotEmpty()) withContext(Dispatchers.IO) { RecordingFiles.moveToFolder(ctx, rec, folder) }?.let { rec = rec.copy(path = it) }
                 db.saveRecording(rec)
+                Copies.soon(ctx)
                 Logbook.add("recording", "kept: $method, ${f.length() / 1024} KB, ${duration / 1000} s${if (micOnly) ", microphone only" else ""}")
-                val sent = summary || settings.aiAutoSummary.value && settings.aiConsentSeen.value && Graph.summaries.ready() && duration >= AUTO_SUMMARY_MS
+                val sent = summary || settings.aiAutoSummary.value && Graph.summaries.agreed() && Graph.summaries.ready() && duration >= AUTO_SUMMARY_MS
                 if (sent) Graph.summaries.request(rec)
-                else Journal.add("summary", "not asked: on=${settings.aiAutoSummary.value} agreed=${settings.aiConsentSeen.value} key=${Graph.summaries.ready()} ${duration / 1000} s of call")
+                else Journal.add("summary", "not asked: on=${settings.aiAutoSummary.value} agreed=${Graph.summaries.agreed()} key=${Graph.summaries.ready()} ${duration / 1000} s of call")
                 // The summary brings its own notification.
                 if (settings.recordNotify.value && !sent) Notices.recorded(ctx, rec, micOnly)
             } } finally { closing = false }
         }
     }
+
+    /** Package of the app whose call is being recorded, null for an ordinary call or none. */
+    val app: String? get() = call?.app
 
     fun toggle(c: RecordedCall) { if (_ui.value.busy) stop() else start(c) }
 
@@ -261,20 +267,17 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         if (privilegedSupported) {
             shizuku.recompute()
             val s = shizuku.health.value
-            if (s is DaemonHealth.Bound || s is DaemonHealth.Idle || adb.health.value is DaemonHealth.Bound || adb.health.value is DaemonHealth.Idle) {
-                return Readiness.BOTH_SIDES
-            }
+            if (s is DaemonHealth.Bound || s is DaemonHealth.Idle) return Readiness.BOTH_SIDES
         }
         val mic = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED && MicAccessService.isEnabled(ctx)
         return if (mic) Readiness.MIC_ONLY else Readiness.NOTHING
     }
 
-    /** After a reboot: reconnects the ADB daemon if the user paired it. */
+    /** After a reboot. */
     fun warmUp() {
         if (!privilegedSupported || settings.recordMode.value == RecordMode.OFF) return
         scope.launch {
             runCatching { shizuku.attach() }
-            if (link.adbPaired.first()) runCatching { adb.refresh() }
         }
     }
 

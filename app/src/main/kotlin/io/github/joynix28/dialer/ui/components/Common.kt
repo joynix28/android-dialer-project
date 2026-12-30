@@ -138,8 +138,8 @@ fun AppIcon(@DrawableRes id: Int, label: String? = null, modifier: Modifier = Mo
 }
 
 @Composable
-fun IconAction(@DrawableRes id: Int, @StringRes label: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = modifier.springy(0.14f, enabled), enabled = enabled) { AppIcon(id, stringResource(label)) }
+fun IconAction(@DrawableRes id: Int, @StringRes label: Int, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = Color.Unspecified, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = modifier.springy(0.14f, enabled), enabled = enabled) { if (tint == Color.Unspecified) AppIcon(id, stringResource(label)) else AppIcon(id, stringResource(label), tint = tint) }
 }
 
 /** Back, on its own round ground: a bare arrow is easy to miss. */

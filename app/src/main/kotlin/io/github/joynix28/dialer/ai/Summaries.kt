@@ -24,6 +24,7 @@ import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.data.SummaryRow
 import io.github.joynix28.dialer.desk.DeskMessages
+import io.github.joynix28.dialer.recording.AppCalls
 import io.github.joynix28.dialer.recording.RecordingFiles
 import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.Notices
@@ -51,8 +52,8 @@ import kotlinx.coroutines.withContext
  */
 class Summaries(private val ctx: Context, private val settings: Settings, private val db: Db) {
     sealed interface State {
-        /** @param since on the elapsed-time clock. */
-        data class Working(val since: Long) : State
+        /** @param since on the elapsed-time clock. @param part of the call already written down, by the phone itself; null when a service does it, in one go. */
+        data class Working(val since: Long, val part: Float? = null) : State
         /** @param again the app tries again by itself when the network is back. */
         data class Failed(val why: AiException, val again: Boolean = false) : State
     }
@@ -69,7 +70,9 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
 
     private fun set(id: String, s: State?) = _states.update { if (s == null) it - id else it + (id to s) }
 
-    fun ready(): Boolean = AiClient.ready(Graph.keys.counts.value)
+    fun ready(): Boolean = LocalEar.on || AiClient.ready(Graph.keys.counts.value)
+    /** What stays on the phone asks for nobody's agreement. */
+    fun agreed(): Boolean = LocalEar.on || settings.aiConsentSeen.value
 
     /** A new call begins: the end of the previous one is no longer the news. */
     fun forgetLatest() { _latest.value = null }
@@ -79,7 +82,7 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
         _latest.value = r.callId
         if (!ready()) { fail(r.callId, AiException(if (Net.closed) AiException.Kind.OFFLINE else AiException.Kind.NONE)); return }
         set(r.callId, State.Working(SystemClock.elapsedRealtime()))
-        Journal.add("summary", "asked, ${r.durationMs / 1000} s of call, ${settings.aiProvider.value}")
+        Journal.add("summary", "asked, ${r.durationMs / 1000} s of call, ${if (LocalEar.on) settings.earModel.value else settings.aiProvider.value}")
         SummaryService.start(ctx, r.callId, r.name)
     }
 
@@ -115,12 +118,12 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
 
     private suspend fun once(callId: String, left: Long) {
         val r = withContext(Dispatchers.IO) { db.recordingsNow() }.firstOrNull { it.callId == callId } ?: throw AiException(AiException.Kind.FILE)
-        val client = AiClient.current() ?: throw AiException(AiException.Kind.NONE)
         val at = Instant.ofEpochMilli(r.startedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
         val message = r.method == DeskMessages.METHOD
         val locale = ctx.resources.configuration.locales[0]
-        val prompt = if (message) Prompts.message(locale, r.name, at) else Prompts.summary(locale, r.name, r.incoming, at, words = r.durationMs < WORDS_MS)
-        val s = withContext(Dispatchers.IO + Deadline.after(left)) {
+        val prompt = if (message) Prompts.message(locale, r.name, at) else Prompts.summary(locale, r.name.takeIf { AppCalls.appOf(r.method) == null }, r.incoming, at, words = r.durationMs < WORDS_MS)
+        val s = if (LocalEar.on) own(r, message, prompt) else withContext(Dispatchers.IO + Deadline.after(left)) {
+            val client = AiClient.current() ?: throw AiException(AiException.Kind.NONE)
             val copy = if (r.path.startsWith("content:")) File(ctx.cacheDir, "ai-$callId").also { f -> RecordingFiles.open(ctx, r.path)?.use { i -> f.outputStream().use { i.copyTo(it) } } } else null
             val f = copy ?: File(r.path)
             try {
@@ -128,10 +131,23 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
                 client.summarise(f, RecordingFiles.mime(r.path), prompt)
             } finally { copy?.delete() }
         }
-        db.saveSummary(SummaryRow(0, callId, r.number, r.name, r.startedAt, r.durationMs, s.title, s.summary, s.toJson().toString(), false))
+        // Written here and nothing more: the first words stand for the summary in the lists.
+        val text = s.summary.ifBlank { s.transcript.firstOrNull { it.who != CallSummary.Who.ME }?.text.orEmpty().take(200) }
+        db.saveSummary(SummaryRow(0, callId, r.number, r.name, r.startedAt, r.durationMs, s.title, text, s.toJson().toString(), false))
         set(callId, null)
         // Of a message one wants to read what was said; its notification already has the rest.
-        if (message) Notices.messageWritten(ctx, r, s.transcript.joinToString(" ") { it.text }.ifBlank { s.summary }) else Notices.summary(ctx, callId, r.name, r.number, s)
+        if (message) Notices.messageWritten(ctx, r, s.transcript.joinToString(" ") { it.text }.ifBlank { s.summary }) else Notices.summary(ctx, callId, r.name, r.number, s.copy(summary = text))
+    }
+
+    /** Written down by the phone. The words, not the sound, then go to the service for a summary, if there is one and the user agreed. */
+    private suspend fun own(r: Recording, message: Boolean, prompt: String): CallSummary {
+        val turns = LocalEar.write(ctx, r, if (message) CallSummary.Who.OTHER else null) { set(r.callId, State.Working(SystemClock.elapsedRealtime(), it)) }
+        val made = if (!settings.earThenAi.value || !settings.aiConsentSeen.value) null else AiClient.current()?.let { c ->
+            try {
+                withContext(Deadline.after(LIMIT_MS)) { CallSummary.parse(c.chat(listOf("system" to prompt, "user" to "Transcript, ME is the user of this phone:\n" + turns.joinToString("\n") { (if (it.who == CallSummary.Who.UNKNOWN) "" else it.who.name + ": ") + it.text }), true)) }
+            } catch (e: CancellationException) { throw e } catch (t: Throwable) { Journal.add("summary", "words only: ${AiException.of(t).kind}", true); null }
+        }
+        return (made ?: CallSummary(ctx.getString(R.string.ear_written), "")).copy(transcript = turns)
     }
 
     /** A call held in writing: kept as it is, nothing is asked of any service. */
@@ -165,6 +181,8 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
 class SummaryService : Service() {
     private var left = 0
     private var lock: PowerManager.WakeLock? = null
+    /** The phone writes by itself: minutes, and more than Android gives to a short service. */
+    private var long = false
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
     override fun onBind(intent: Intent?): IBinder? = null
@@ -173,13 +191,14 @@ class SummaryService : Service() {
         val id = intent?.getStringExtra(CALL)
         // Android ends an app that promised a visible service and shows nothing.
         val shown = runCatching {
-            val n = Notices.summaryWorking(this, intent?.getStringExtra(NAME))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(Notices.ID_WORKING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(Notices.ID_WORKING, n)
+            long = long || LocalEar.on
+            val n = Notices.summaryWorking(this, intent?.getStringExtra(NAME), long)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(Notices.ID_WORKING, n, if (long) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(Notices.ID_WORKING, n)
         }.onFailure { Journal.add("summary", "service hidden: ${it.javaClass.simpleName}", true) }.isSuccess
         if (id == null) { if (left == 0) stopSelf(); return START_NOT_STICKY }
         left++
         if (lock == null) lock = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "telephone:summary")?.apply { setReferenceCounted(false) }
-        lock?.acquire(Summaries.LIMIT_MS + 15_000)
+        lock?.acquire(if (long) 3 * 3_600_000L else Summaries.LIMIT_MS + 15_000)
         Graph.scope.launch {
             try { Graph.summaries.run(id) } finally {
                 withContext(Dispatchers.Main) { if (--left == 0) { lock?.release(); if (shown) stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
@@ -216,7 +235,7 @@ class SummaryJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val id = params.extras.getString(CALL) ?: return false
         val tries = params.extras.getInt(TRIES)
-        if (Net.closed) return false
+        if (Net.closed && !LocalEar.on) return false
         job = Graph.scope.launch {
             // The first try may have succeeded in the meantime.
             if (withContext(Dispatchers.IO) { Graph.db.summaryNow(id) } == null) Graph.summaries.run(id, last = tries >= 3)
