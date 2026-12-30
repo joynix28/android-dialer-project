@@ -171,6 +171,12 @@ class Finder {
         return found
     }
 
+    /** Nothing more will come: what was heard so far decides. */
+    fun end(): Boolean {
+        if (!found && seen > 2 * Mark.LOOKS) { twice = 1; judge() }
+        return found
+    }
+
     private fun look() {
         for (i in 0 until Mark.N) { re[i] = past[i] * window[i]; im[i] = 0f }
         fourier.run(re, im)

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Is the mark found through real telephone codecs and poor microphones, how soon, and is it ever found where it is not?
 
-Usage: measure.py. Needs kotlinc, Java, ffmpeg, gstreamer (AMR) and the internet: FLEURS (Google, CC BY 4.0), 7 languages.
+Usage: measure.py. Needs kotlinc, Java, ffmpeg, libopencore-amrnb, libvo-amrwbenc and the internet: FLEURS (Google, CC BY 4.0), 7 languages.
 """
-import csv, os, subprocess, sys, tarfile
+import csv, ctypes, os, subprocess, sys, tarfile
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
@@ -46,10 +46,19 @@ def ff(x, out, fmt, *pre):
     return np.frombuffer(run("ffmpeg", "-v", "error", "-f", fmt, "-i", "-", *RAW, "-", input=run("ffmpeg", "-v", "error", *RAW, "-i", "-", *pre, *out, "-f", fmt, "-", input=b)), np.int16).astype(float)
 
 
+NB, WB = ctypes.CDLL("libopencore-amrnb.so.0"), ctypes.CDLL("libvo-amrwbenc.so.0")
+NB.Encoder_Interface_init.restype = WB.E_IF_init.restype = ctypes.c_void_p
+
+
 def amr(x, wide, n):
-    save(n + ".in", x); rate, enc, dec = (16000, "voamrwbenc band-mode=2", "amrwbdec") if wide else (8000, "amrnbenc band-mode=7", "amrnbdec")
-    run("bash", "-c", f"gst-launch-1.0 -q filesrc location={n}.in ! rawaudioparse format=pcm pcm-format=s16le sample-rate=16000 num-channels=1 ! audioconvert ! audioresample ! audio/x-raw,rate={rate},channels=1 ! {enc} ! {dec} ! audioconvert ! audioresample ! audio/x-raw,format=S16LE,rate=16000,channels=1 ! filesink location={n}.out")
-    y = np.fromfile(n + ".out", np.int16).astype(float); os.remove(n + ".in"); os.remove(n + ".out"); return y
+    """The codecs of mobile networks: 12.2 kbit/s for the old ones, 12.65 for the newer."""
+    if not wide: x = np.frombuffer(run("ffmpeg", "-v", "error", *RAW, "-i", "-", "-ar", "8000", "-f", "s16le", "-", input=np.clip(x, -32768, 32767).astype(np.int16).tobytes()), np.int16)
+    x = np.clip(x, -32768, 32767).astype(np.int16); size = 320 if wide else 160; x = np.pad(x, (0, -len(x) % size)); o = ctypes.create_string_buffer(500); out = [b"#!AMR-WB\n" if wide else b"#!AMR\n"]
+    e = ctypes.c_void_p(WB.E_IF_init() if wide else NB.Encoder_Interface_init(0))
+    for i in range(0, len(x), size):
+        f = x[i:i + size].ctypes.data_as(ctypes.c_void_p); k = WB.E_IF_encode(e, 2, f, o, 0) if wide else NB.Encoder_Interface_Encode(e, 7, f, o, 0); out.append(o.raw[:k])
+    (WB.E_IF_exit if wide else NB.Encoder_Interface_exit)(e)
+    return np.frombuffer(run("ffmpeg", "-v", "error", "-f", "amr", "-i", "-", *RAW, "-", input=b"".join(out)), np.int16).astype(float)
 
 
 rnd = np.random.RandomState(3)
