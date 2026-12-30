@@ -1431,6 +1431,7 @@
     <string name="rec_method_mic_downlink">Microphone and their voice</string>
     <string name="rec_method_submix">Sound output</string>
     <string name="rec_mic_only">Microphone only. Use the speaker to record the other person.</string>
+    <string name="rec_refused">Recording stopped, refused by the person</string>
     <string name="rec_starting">Starting…</string>
     <string name="rec_tell_them">Tell the other person that you are recording</string>
     <string name="record">Record</string>

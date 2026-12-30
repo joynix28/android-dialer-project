@@ -201,4 +201,7 @@ interface IRecorderService {
 
     /** For the logs: what the two above were answered. */
     String hearInfo() = 102;
+
+    /** Starts the same service for another app of this family, which it goes to by itself, see RootMain.command. @return false when the app is not one of them */
+    boolean lend(String app, String ticket, int port, String word) = 103;
 }

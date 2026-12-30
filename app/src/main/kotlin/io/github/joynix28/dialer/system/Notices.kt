@@ -374,6 +374,12 @@ object Notices {
     )
     fun hideAppCallAsk(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_APP_CALL)
 
+    /** @param who name or number, empty for a hidden one. */
+    fun notRecorded(ctx: Context, who: String) = show(
+        ctx, ID_RECORDED,
+        NotificationCompat.Builder(ctx, CH_RECORDINGS).setSmallIcon(R.drawable.ic_record).setContentTitle(who.ifBlank { ctx.getString(R.string.hidden_number) }).setContentText(ctx.getString(R.string.rec_refused)).setAutoCancel(true),
+    )
+
     fun recorded(ctx: Context, r: Recording, micOnly: Boolean) {
         show(
             ctx, ID_RECORDED,

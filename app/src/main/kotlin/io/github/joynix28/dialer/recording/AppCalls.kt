@@ -146,7 +146,7 @@ class AppCallService : Service() {
         Notices.hideAppCallAsk(this)
         if (app != null) Logbook.add("apps", "the call is over")
         app = null
-        if (Graph.recorder.app != null) Graph.recorder.stop()
+        if (Graph.recorder.app != null || Graph.recorder.forbidden) Graph.recorder.stop()
         show()
     }
 

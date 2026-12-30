@@ -1431,6 +1431,7 @@
     <string name="rec_method_mic_downlink">Microfone e voz remota</string>
     <string name="rec_method_submix">Saída de áudio</string>
     <string name="rec_mic_only">Só microfone. Use o alta-voz para gravar a outra pessoa.</string>
+    <string name="rec_refused">Gravação interrompida, recusada pela pessoa</string>
     <string name="rec_starting">A iniciar…</string>
     <string name="rec_tell_them">Avise a outra pessoa de que está a gravar</string>
     <string name="record">Gravar</string>

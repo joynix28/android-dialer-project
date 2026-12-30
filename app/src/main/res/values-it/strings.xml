@@ -1431,6 +1431,7 @@
     <string name="rec_method_mic_downlink">Microfono e voce remota</string>
     <string name="rec_method_submix">Uscita audio</string>
     <string name="rec_mic_only">Solo microfono. Usa il vivavoce per registrare l\'altra persona.</string>
+    <string name="rec_refused">Registrazione interrotta, rifiutata dalla persona</string>
     <string name="rec_starting">Avvio…</string>
     <string name="rec_tell_them">Avvisa l\'altra persona che stai registrando</string>
     <string name="record">Registra</string>

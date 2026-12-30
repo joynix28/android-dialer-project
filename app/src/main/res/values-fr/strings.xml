@@ -1431,6 +1431,7 @@
     <string name="rec_method_mic_downlink">Micro et voix distante</string>
     <string name="rec_method_submix">Sortie audio</string>
     <string name="rec_mic_only">Micro seul. Passez en haut-parleur pour enregistrer l\'autre personne.</string>
+    <string name="rec_refused">Enregistrement arrêté, refusé par la personne</string>
     <string name="rec_starting">Démarrage…</string>
     <string name="rec_tell_them">Prévenez votre correspondant que vous enregistrez</string>
     <string name="record">Enregistrer</string>
