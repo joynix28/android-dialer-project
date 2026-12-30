@@ -21,6 +21,7 @@ import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
@@ -88,6 +89,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
             fallbackOptionsProvider = {
                 FallbackOptions(settings.recordRemoteSubmix.value, settings.recordVoiceComm.value, settings.recordRawMic.value)
             },
+            refused = ::refuse,
         ).also { observe(it) }
     }
 
@@ -102,6 +104,8 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     private var startedTick = 0L
     private var starting: Job? = null
     private var auto = false
+    /** The other person forbade it, until the end of this call. */
+    @Volatile private var refused = false
     /** Being closed: the button already says so, whatever the capture still tells. */
     @Volatile private var closing = false
 
@@ -145,6 +149,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         // The telephone rings through a call of another app: its recording ends there, and the new one has its turn.
         if (c.app == null && app != null && _ui.value.busy) { val done = stop(); scope.launch { done.join(); start(c, auto) }; return }
         if (starting?.isActive == true || _ui.value.busy) return
+        if (refused) { _ui.value = RecorderUi(RecorderUi.Phase.FAILED, error = ctx.getString(R.string.rec_refused)); return }
         Logbook.add("recording", "asked for${if (auto) " by the settings" else ""}")
         this.auto = auto
         _ui.value = RecorderUi(RecorderUi.Phase.STARTING, SystemClock.elapsedRealtime())
@@ -206,7 +211,18 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
      * @param summary send it to the artificial intelligence once it is saved.
      * @param byHand the user pressed stop. Soon after an automatic start it means "not this one": nothing is kept.
      */
-    fun stop(summary: Boolean = false, byHand: Boolean = false): Job {
+    fun stop(summary: Boolean = false, byHand: Boolean = false): Job = close(summary, byHand, over = !byHand)
+
+    /** Nothing of this call is kept, not even what was recorded before it was known. */
+    private fun refuse() {
+        if (refused) return
+        refused = true
+        Logbook.add("recording", "forbidden by the other person")
+        close(summary = false, byHand = false, over = false)
+    }
+
+    /** @param over the call has ended: the next one starts from nothing. */
+    private fun close(summary: Boolean, byHand: Boolean, over: Boolean): Job {
         // As the person saw it: the time the capture takes to close does not count.
         val ui = _ui.value
         val lasted = if (ui.phase == RecorderUi.Phase.RECORDING) SystemClock.elapsedRealtime() - ui.startedAt else 0
@@ -217,7 +233,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         return scope.launch {
             opening?.join()
             try { lock.withLock {
-                val c = call ?: run { if (_ui.value.phase != RecorderUi.Phase.IDLE) _ui.value = RecorderUi(); return@withLock }
+                val c = call ?: run { if (_ui.value.phase != RecorderUi.Phase.IDLE && (over || !refused)) _ui.value = RecorderUi(); return@withLock }
                 call = null
                 val out = controller.stop()
                 val (file, method, micOnly) = when (out) {
@@ -229,6 +245,14 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 client.unbind(false)
                 _ui.value = RecorderUi()
                 val f = File(file.path)
+                if (refused) {
+                    f.delete()
+                    val why = ctx.getString(R.string.rec_refused)
+                    if (!over) _ui.value = RecorderUi(RecorderUi.Phase.FAILED, error = why)
+                    withContext(Dispatchers.Main) { ctx.toast(why) }
+                    if (settings.recordNotify.value) Notices.notRecorded(ctx, c.name ?: Labels.number(c.number))
+                    return@withLock
+                }
                 if (drop) {
                     f.delete()
                     Journal.add("recording", "taken back after $lasted ms")
@@ -251,12 +275,13 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 else Journal.add("summary", "not asked: on=${settings.aiAutoSummary.value} agreed=${Graph.summaries.agreed()} key=${Graph.summaries.ready()} ${duration / 1000} s of call")
                 // The summary brings its own notification.
                 if (settings.recordNotify.value && !sent) Notices.recorded(ctx, rec, micOnly)
-            } } finally { closing = false }
+            } } finally { closing = false; if (over) refused = false }
         }
     }
 
     /** Package of the app whose call is being recorded, null for an ordinary call or none. */
     val app: String? get() = call?.app
+    val forbidden: Boolean get() = refused
 
     fun toggle(c: RecordedCall) { if (_ui.value.busy) stop() else start(c) }
 
