@@ -21,6 +21,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -39,15 +40,17 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     suspend fun app(app: String): Boolean {
         var heard = false
         val p = ParcelFileDescriptor.createPipe()
-        val ear = withContext(Dispatchers.IO) { trial() ?: listOf(CALL, RECOGNITION, MIC).firstNotNullOfOrNull { open(it) } }
-        if (ear == null) { Journal.add("app", "no microphone", true); p.forEach { it.close() }; return false }
         val ok = runCatching { service.startSwap(p[0]) }.getOrDefault(false)
         p[0].close()
-        if (!ok) { Journal.add("app", "refused: ${info()}", true); ear.close(); p[1].close(); return false }
-        Journal.add("app", "$app, through ${ear.name}, ${info()}")
+        if (!ok) { Journal.add("app", "refused: ${info()}", true); p[1].close(); return false }
+        val own = Own()
         try {
             coroutineScope {
-                val talk = launch(Dispatchers.IO) { runInterruptible { FileOutputStream(p[1].fileDescriptor).use { out -> mark(ear) { out.write(Pcm.bytes(it)) } } } }
+                // The signal goes first: the microphone joins as soon as it is open.
+                val talk = launch(Dispatchers.IO) { runInterruptible { FileOutputStream(p[1].fileDescriptor).use { out -> mark(own) { out.write(Pcm.bytes(it)) } } } }
+                val ear = withContext(Dispatchers.IO) { (trial() ?: listOf(CALL, RECOGNITION, MIC).firstNotNullOfOrNull { open(it) }).also { own.ear = it } }
+                if (ear == null) { Journal.add("app", "no microphone", true); talk.cancel(); return@coroutineScope }
+                Journal.add("app", "$app, through ${ear.name}, ${info()}")
                 var gone = 0; var other = 0
                 while (isActive && talk.isActive && gone < 8) {
                     delay(250)
@@ -60,7 +63,7 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                 talk.cancel()
             }
         } catch (e: CancellationException) { throw e } catch (t: Throwable) { Journal.add("app", "${t.javaClass.simpleName} ${t.message}", true) } finally {
-            withContext(NonCancellable + Dispatchers.IO) { runCatching { service.stopSwap() }; ear.close(); runCatching { p[1].close() }; Journal.add("app", "over, ${info()}") }
+            withContext(NonCancellable + Dispatchers.IO) { runCatching { service.stopSwap() }; own.ear?.close(); runCatching { p[1].close() }; Journal.add("app", "over, ${info()}") }
         }
         return heard
     }
@@ -79,64 +82,78 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
      */
     suspend fun call(out: MutableSet<Int>, again: () -> Boolean): Boolean {
         val good = Shield.good
-        var bridge: Bridge? = null; var ear: Ear? = null; var way = 0
+        for (w in ways.filter { it !in out }.sortedByDescending { it == good?.first }) {
+            if (!inCall()) return false
+            val b = Bridge(ctx, service).apply { solo = true }
+            if (!withContext(Dispatchers.IO) { b.open(w) }) { withContext(NonCancellable + Dispatchers.IO) { b.close() }; out += w; continue }
+            if (through(b, w, good?.second.orEmpty(), out, again)) return true
+            out += w
+        }
+        return false
+    }
+
+    /** @return false when no microphone hears this way. */
+    private suspend fun through(b: Bridge, way: Int, first: String, out: MutableSet<Int>, again: () -> Boolean): Boolean {
+        val own = Own()
+        val t0 = SystemClock.elapsedRealtime()
+        var heard = false
         try {
-            withContext(Dispatchers.IO) {
-                for (w in ways.filter { it !in out }.sortedByDescending { it == good?.first }) {
-                    if (!isActive || !inCall()) return@withContext
-                    val b = Bridge(ctx, service).apply { solo = true }
-                    if (!b.open(w)) { out += w; continue }
-                    val muted = w % 1000 >= 100
-                    if (muted) delay(300) else unmute()
-                    val e = trial() ?: Ears.find(service, good?.second.orEmpty())?.let { x -> if (x.name.startsWith("shell-2") && Ears.echoes(b, x)) { x.close(); null } else x }
-                    if (e == null) { Journal.add("call", "way $w: nobody hears", true); b.close(); out += w; continue }
-                    bridge = b; ear = e; way = w
-                    return@withContext
-                }
-            }
-            val b = bridge ?: return false; val e = ear ?: return false
-            Journal.add("call", "way $way through ${e.name}, ${b.info()}")
             // What comes out of the phone must not go back as if the user had said it, nor their words come back from the other phone.
             val here = EchoGate(30); val there = EchoGate(60)
             b.shape = { f -> there.own(f); if (there.echoing) for (i in f.indices) f[i] = (f[i] / 12).toShort() }
             b.hearOn(route(), false, false)
-            val t0 = SystemClock.elapsedRealtime()
             coroutineScope {
                 val listen = launch(Dispatchers.IO) { b.listen { here.reference(it) } }
                 var most = 0
+                // The signal goes first, while the microphones are still being tried.
                 val talk = launch(Dispatchers.IO) {
                     runInterruptible {
-                        mark(e, gate = { f -> if (!here.own(f)) f.fill(0) }) { f ->
-                            most = maxOf(most, f.maxOf { kotlin.math.abs(it.toInt()) })
+                        mark(own, gate = { f -> if (!here.own(f)) f.fill(0) }) { f ->
+                            if (own.ear != null) most = maxOf(most, f.maxOf { kotlin.math.abs(it.toInt()) })
                             if (b.until - SystemClock.elapsedRealtime() > 400) b.flush()
                             there.reference(f); b.say(f)
                         }
                     }
                 }
-                Shield.now.value = Now(Step.ON)
-                // What leaves for the network, listened to like the other phone will hear it.
-                val proof = launch(Dispatchers.IO) { runInterruptible { prove(t0) { Shield.now.value = Now(Step.ON, sure = true) } } }
-                var on = route(); var checked = false
-                while (isActive && listen.isActive && talk.isActive && inCall() && !again()) {
-                    delay(250)
-                    route().let { if (it != on) { on = it; b.hearOn(it, false, false) } }
-                    // The user has spoken, and nothing left the phone: this way leads nowhere.
-                    if (!checked && most > 2_500) {
-                        checked = true
-                        val left = withContext(Dispatchers.IO) { b.uplink() }
-                        Journal.add("call", "way $way: loudest sound out $left, ${b.info()}")
-                        if (left in 0..30) { out += way; break }
+                val e = withContext(Dispatchers.IO) {
+                    if (way % 1000 >= 100) delay(300) else unmute()
+                    (trial() ?: Ears.find(service, first)?.let { x -> if (x.name.startsWith("shell-2") && Ears.echoes(b, x)) { x.close(); null } else x }).also { own.ear = it }
+                }
+                var proof: Job? = null
+                if (e == null) Journal.add("call", "way $way: nobody hears", true)
+                else {
+                    heard = true
+                    Journal.add("call", "way $way through ${e.name}, after ${SystemClock.elapsedRealtime() - t0} ms, ${b.info()}")
+                    Shield.now.value = Now(Step.ON)
+                    // What leaves for the network, listened to like the other phone will hear it.
+                    proof = launch(Dispatchers.IO) { runInterruptible { prove(t0) { Shield.good = way to e.name.substringBefore('/'); Shield.now.value = Now(Step.ON, sure = true) } } }
+                    var on = route(); var checked = false
+                    while (isActive && listen.isActive && talk.isActive && inCall() && !again()) {
+                        delay(250)
+                        route().let { if (it != on) { on = it; b.hearOn(it, false, false) } }
+                        // The user has spoken, and nothing left the phone: this way leads nowhere.
+                        if (!checked && most > 2_500) {
+                            checked = true
+                            val left = withContext(Dispatchers.IO) { b.uplink() }
+                            Journal.add("call", "way $way: loudest sound out $left, ${b.info()}")
+                            if (left in 0..30) { out += way; break }
+                        }
                     }
                 }
                 // Before anything waits for them: both only end once the line is given back.
                 withContext(NonCancellable + Dispatchers.IO) { b.close() }
-                talk.cancel(); listen.cancel(); proof.cancel(); runCatching { service.stop() }
+                talk.cancel(); listen.cancel(); proof?.cancel(); runCatching { service.stop() }
+                if (e != null) {
+                    // A few seconds and no complaint: tried first next time.
+                    if (again()) out += way else if (SystemClock.elapsedRealtime() - t0 > 8_000 && way !in out) Shield.good = way to e.name.substringBefore('/')
+                }
             }
-            // Half a minute and no complaint: tried first next time.
-            if (again()) out += way else if (SystemClock.elapsedRealtime() - t0 > 30_000 && way !in out) Shield.good = way to e.name.substringBefore('/')
-            return true
-        } finally { withContext(NonCancellable + Dispatchers.IO) { bridge?.close(); ear?.close(); unmute() } }
+            return heard
+        } finally { withContext(NonCancellable + Dispatchers.IO) { b.close(); own.ear?.close(); unmute() } }
     }
+
+    /** The microphone of the user, once there is one. */
+    private class Own { @Volatile var ear: Ear? = null }
 
     /** Heard by the other person from the moment it is set. A new array each time: the same sentence may be said again. */
     @Volatile private var said: ShortArray? = null
@@ -175,11 +192,11 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     // --- The voice
 
     /** Blocking, until interrupted or the microphone ends. Frames of 20 ms. */
-    private fun mark(ear: Ear, gate: (ShortArray) -> Unit = {}, to: (ShortArray) -> Unit) {
+    private fun mark(own: Own, gate: (ShortArray) -> Unit = {}, to: (ShortArray) -> Unit) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         // Said in place of the user, whole and loud; they speak right after.
         var words = said; var at = 0
-        val marker = Marker(if (Shield.strong.value) 4f else 2.5f)
+        val marker = Marker(if (Shield.strong.value) 4f else 2.5f, 50f).apply { open() }
         // A little ahead: what comes late once must not leave a hole.
         repeat(4) { to(ShortArray(Bridge.FRAME)) }
         val t0 = SystemClock.elapsedRealtime(); var made = 0L; var least = Long.MAX_VALUE; var turns = 0; var lost = 0L
@@ -189,8 +206,9 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
             if (++turns % 50 == 0) { if (least > 640) { marker.skip(least.toInt()); made += least; lost += least }; least = Long.MAX_VALUE; if (turns % 1_500 == 0) Journal.add("voice", "lost ${lost * 1000 / Bridge.RATE} ms in ${turns / 50} s") }
             made += Bridge.FRAME
             val f = ShortArray(Bridge.FRAME)
-            if (ear.read(f) < 1) { Journal.add("voice", "${ear.name} ended", true); return }
-            gate(f)
+            val ear = own.ear
+            if (ear == null) (t0 + made * 1000 / Bridge.RATE - SystemClock.elapsedRealtime()).let { if (it > 0) Thread.sleep(it) }
+            else { if (ear.read(f) < 1) { Journal.add("voice", "${ear.name} ended", true); return }; gate(f) }
             if (words !== said) { words = said; at = 0 }
             words?.let { w -> if (at < w.size) { for (i in f.indices) f[i] = if (at + i < w.size) w[at + i] else 0; at += f.size } }
             marker.write(f); to(f)

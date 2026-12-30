@@ -36,7 +36,9 @@ import kotlinx.coroutines.launch
 /** Waits for calls, in plain sight. Android announces them all in the same way: by the mode of the phone. */
 class Guard : Service() {
     private val mode = MutableStateFlow(AudioManager.MODE_NORMAL)
-    private val listener = AudioManager.OnModeChangedListener { mode.value = it }
+    /** The call that begins was coming in. */
+    @Volatile private var rang = false
+    private val listener = AudioManager.OnModeChangedListener { m -> if (m == AudioManager.MODE_RINGTONE) rang = true else if (m == AudioManager.MODE_NORMAL) rang = false; mode.value = m }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private var work: Job? = null
     private var shown: Job? = null
@@ -105,7 +107,7 @@ class Guard : Service() {
         while (true) {
             // The app opens its microphone when somebody answers, and again each time the sound moves.
             var who = ""
-            while (who.isEmpty()) { who = runCatching { s.swapApp() }.getOrDefault("").removePrefix("!"); if (who.isEmpty()) delay(120) }
+            while (who.isEmpty()) { who = runCatching { s.swapApp() }.getOrDefault("").removePrefix("!"); if (who.isEmpty()) delay(60) }
             if (!line.app(who)) { Shield.now.value = Now(Step.NO_WAY, who); return }
             Shield.now.value = Now(Step.OPENING, who)
             runCatching { s.armSwap(true) }
@@ -114,7 +116,8 @@ class Guard : Service() {
 
     private suspend fun call(s: IRecorderService, asked: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) { Shield.now.value = Now(Step.NO_WAY); return }
-        delay(1_200)
+        // Somebody who calls is no emergency service being called: a moment is enough. Before a call that begins here, Android gets the time to know.
+        delay(if (rang) 200 else 1_200)
         when (runCatching { s.emergency() }.getOrDefault(-1)) {
             1 -> { Shield.now.value = Now(Step.LEFT_ALONE); return }
             // The phone does not say who is called: only when the user asks, who knows.
@@ -128,8 +131,8 @@ class Guard : Service() {
             deaf = false
             if (!line.call(out) { deaf }) {
                 // Nobody has answered yet, perhaps: the line opens then.
-                if (++rounds > 12 || out.size > 12 && deaf) break
-                out.clear(); delay(4_000)
+                if (++rounds > 60 || out.size > 12 && deaf) break
+                out.clear(); delay(700)
             }
         }
         if (line.inCall()) Shield.now.value = Now(Step.NO_WAY)
