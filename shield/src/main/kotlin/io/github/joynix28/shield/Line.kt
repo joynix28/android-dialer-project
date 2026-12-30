@@ -78,11 +78,13 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     /**
      * Lasts as long as the call, or until [again] says that the other person hears nothing.
      * @param out ways that were tried and not good; the one that just failed is added.
+     * @param quick only the way that was good last time: all of them take half a minute, and the line may open meanwhile.
      * @return false when none is left.
      */
-    suspend fun call(out: MutableSet<Int>, again: () -> Boolean): Boolean {
-        val good = Shield.good
-        for (w in ways.filter { it !in out }.sortedByDescending { it == good?.first }) {
+    suspend fun call(out: MutableSet<Int>, quick: Boolean, again: () -> Boolean): Boolean {
+        // On a Xiaomi 15 the first ones are refused, each after more than a second: that one was not.
+        val good = Shield.good ?: if (android.os.Build.MANUFACTURER.equals("xiaomi", true)) 111 to "" else null
+        for (w in (if (quick && good != null) listOf(good.first) else ways).filter { it !in out }.sortedByDescending { it == good?.first }) {
             if (!inCall()) return false
             val b = Bridge(ctx, service).apply { solo = true }
             if (!withContext(Dispatchers.IO) { b.open(w) }) { withContext(NonCancellable + Dispatchers.IO) { b.close() }; out += w; continue }

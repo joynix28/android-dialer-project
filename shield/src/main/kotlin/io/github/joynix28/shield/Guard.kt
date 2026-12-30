@@ -125,11 +125,12 @@ class Guard : Service() {
         }
         val line = Line(this, s).also(::tell)
         val out = HashSet<Int>()
-        var rounds = 0
+        var rounds = 0; var deafOnce = false
         while (line.inCall()) {
             Shield.now.value = Now(Step.OPENING)
+            if (deaf) deafOnce = true
             deaf = false
-            if (!line.call(out) { deaf }) {
+            if (!line.call(out, quick = !deafOnce && rounds % 6 < 4) { deaf }) {
                 // Nobody has answered yet, perhaps: the line opens then.
                 if (++rounds > 60 || out.size > 12 && deaf) break
                 out.clear(); delay(700)
