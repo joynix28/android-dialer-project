@@ -17,7 +17,7 @@ val betaVersion = "1.12.0-beta1"
 
 android {
     namespace = "io.github.joynix28.dialer"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         // Must match appPackageId in :userservice, which refuses any other caller.
