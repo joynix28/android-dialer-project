@@ -91,6 +91,8 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
     private var preparing: Job? = null
     @Volatile private var talk: DeskTalk? = null
     @Volatile private var bridge: Bridge? = null
+    /** Keys that come by their name, not by their sound. */
+    @Volatile private var names: KeyLog? = null
     /** Grows with each call and each end: work begun for an earlier one then knows it is not wanted any more. */
     @Volatile private var turn = 0
     private var sound: Any? = null
@@ -196,8 +198,9 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         val b = open(service, my) ?: run { if (turn == my) fail(id, my, plan, Trouble.LINE); return@coroutineScope }
         val t2 = now()
         val s = withTimeoutOrNull(6_000) { script.await() } ?: error("no sounds")
-        val said = DeskTalk(s) { e -> event(id, my, e) }
+        val said = DeskTalk(s, { Logbook.add("desk", it) }) { e -> event(id, my, e) }
         talk = said
+        if (s.keys && s.message) names = KeyLog { k -> if (turn == my) said.key(k) }
         Journal.add("desk", "on the line after ${now() - t0} ms: ${t1 - t0} to answer, ${t2 - t1} for the line, ${now() - t2} for the sounds")
         if (settings.deskTrouble.value.isNotEmpty()) settings.deskTrouble.value = ""
         launch(Dispatchers.IO) {
@@ -259,10 +262,15 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         when (e) {
             DeskTalk.Event.MOVED -> {
                 Logbook.add("desk", "now $st")
+                if (st == DeskTalk.State.AWAY || st == DeskTalk.State.BUSY || st == DeskTalk.State.CLOSED) names?.start()
                 val s = st?.let { x -> DeskUi.State.entries.firstOrNull { it.name == x.name } } ?: return
                 _ui.update { if (it.callId == id) it.copy(state = s, since = now()) else it }
             }
-            DeskTalk.Event.RING -> scope.launch(Dispatchers.Main) { if (turn == my) CallManager.ringFor(id) }
+            DeskTalk.Event.RING -> scope.launch(Dispatchers.Main) {
+                // Somebody else is ringing: the two would change places under the user's finger. The music goes on meanwhile.
+                CallManager.ui.first { u -> turn != my || u.calls.none { it.id != id && it.phase == CallPhase.RINGING } }
+                if (turn == my && talk?.state == DeskTalk.State.RINGING) CallManager.ringFor(id)
+            }
             DeskTalk.Event.QUIET -> scope.launch(Dispatchers.Main) { if (turn == my && active) CallManager.hold(id, CallPhase.DESK) }
             DeskTalk.Event.HANG_UP -> scope.launch {
                 // The last words are still on their way.
@@ -331,6 +339,8 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
 
     /** For a telephone that rings while this line is open, see CallBridge.silence. Blocking. */
     fun room(on: Boolean) { bridge?.silence(on) }
+    /** The line on which the phone can ring, null when none is open. */
+    internal val line: Bridge? get() = bridge
 
     /** 0 to 1, of the message being left; and how long it is. */
     val level: Float get() = talk?.level ?: 0f
@@ -363,6 +373,8 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         val b = synchronized(this) { turn++; bridge.also { bridge = null } }
         val s = sound
         sound = null
+        names?.stop()
+        names = null
         scope.launch(Dispatchers.IO) {
             if (b != null) { Journal.add("desk", "closed, ${b.info()}"); b.close() }
             Hush.set(ctx, false)

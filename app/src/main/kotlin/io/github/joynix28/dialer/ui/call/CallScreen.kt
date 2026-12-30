@@ -334,7 +334,7 @@ private fun Identity(ui: CallsUi, call: UiCall, stage: Stage, noAvatar: Boolean,
                 Text(Labels.reason(ctx, v.reason, v.detail), style = MaterialTheme.typography.titleSmall)
             }
         }
-        if (ringing) GreetedNote(call)
+        if (ringing) GreetedNote(call, ui.background)
         if (stage == Stage.TALKING) RecordingChip()
         val face by Graph.settings.callAvatar.flow.collectAsStateWithLifecycle()
         if (!noAvatar && face == CallAvatar.NONE && !wide) Spacer(Modifier.weight(1f))

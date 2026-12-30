@@ -1,0 +1,4 @@
+- Touches # et 1 : détection refaite, un appui court ou faible est pris, une voix jamais.
+- Dièse pendant l'annonce : directement au bip.
+- Sonnerie après l'accueil : vérifiée, et relancée si elle sort trop faible.
+- La page Standard rappelle quand le téléphone est en vibreur.

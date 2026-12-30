@@ -20,6 +20,7 @@ import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamReason
 import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Reminders
+import io.github.joynix28.dialer.system.ShizukuShell
 import io.github.joynix28.dialer.ui.call.CallActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import rikka.shizuku.Shizuku
 
 /** Bound by Telecom while calls exist and this app is the default phone app. */
 class InCall : InCallService() {
@@ -66,7 +68,7 @@ class InCall : InCallService() {
 
     private fun onPhase(calls: CallsUi) {
         val p = calls.primary?.phase
-        if (calls.ringing == null) ring.stop()
+        if (calls.ringing == null) ring.stop() else if (calls.calls.any { it.phase == CallPhase.ACTIVE }) ring.talking()
         if (p == lastPhase) return
         val before = lastPhase
         lastPhase = p
@@ -89,7 +91,8 @@ class InCall : InCallService() {
             if (Graph.desk.take(c)) { if (Graph.desk.rings) ring.prepare(c); return }
             CallManager.letRing(id)
         }
-        val ringing = CallManager.ui.value.ringing
+        val now = CallManager.ui.value
+        val ringing = now.calls.firstOrNull { it.id == id && it.phase == CallPhase.RINGING } ?: now.ringing
         if (ringing == null) {
             openScreen()
             return
@@ -104,6 +107,8 @@ class InCall : InCallService() {
         if (ringing.verdict?.action == SpamAction.SILENCE) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) CallManager.silence()
             notifier.quiet = true; notifier.refresh(); return }
+        // The phone rings for somebody already: this one is shown beside them, and nothing begins again.
+        if (now.ringing?.id.let { it != null && it != ringing.id }) { notifier.refresh(); return }
         present(ringing)
     }
 
@@ -123,7 +128,8 @@ class InCall : InCallService() {
             notifier.refresh()
             openScreen()
             // HyperOS, ColorOS and others may silently refuse to open a window from the background.
-            main.postDelayed({ ensureVisible(0) }, FIRST_CHECK_MS)
+            // For somebody who is greeted already every second counts: the phone was not ringing until now.
+            main.postDelayed({ ensureVisible(0) }, if (ringing.greeted) GREETED_CHECK_MS else FIRST_CHECK_MS)
         } else notifier.refresh()
     }
 
@@ -143,7 +149,11 @@ class InCall : InCallService() {
 
     private fun ensureVisible(attempt: Int) {
         if (CallManager.ui.value.ringing == null || CallActivity.visible.value) return
-        if (CallActivity.created && attempt < 2) {
+        // Shizuku may open any window, whatever the maker of the phone thinks of windows that open by themselves.
+        if (!CallActivity.created && attempt == 0 && runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+            Graph.scope.launch(Dispatchers.IO) { Logbook.bad("ring", "the call screen did not open, asked again through Shizuku: " + ShizukuShell.run("am start --user current -n $packageName/${CallActivity::class.java.name} -f 0x10040000", 3_000).lines().last()) }
+            main.postDelayed({ ensureVisible(1) }, NEXT_CHECK_MS)
+        } else if (CallActivity.created && attempt < 2) {
             main.postDelayed({ ensureVisible(attempt + 1) }, NEXT_CHECK_MS)
         } else {
             Logbook.bad("ring", "the call screen did not open, the notification takes over")
@@ -209,6 +219,7 @@ class InCall : InCallService() {
 
     private companion object {
         const val FIRST_CHECK_MS = 1_800L
+        const val GREETED_CHECK_MS = 1_000L
         const val NEXT_CHECK_MS = 1_000L
     }
 }

@@ -86,6 +86,20 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
     /** The call's own volume at zero, while the phone rings over it. Blocking. */
     fun silence(on: Boolean) { runCatching { service.silenceCall(on) }.onFailure { Logbook.bad("sound", "silence of the call", it) } }
 
+    /**
+     * The phone rings over this line, played by the part that holds it. Blocking.
+     * @return false: this sound does not open, or the phone does not let it play.
+     */
+    fun ring(sound: android.net.Uri, volume: Float): Boolean = runCatching {
+        val f = ctx.contentResolver.openAssetFileDescriptor(sound, "r") ?: return false
+        f.use { service.startRing(it.parcelFileDescriptor, it.startOffset, it.length.coerceAtLeast(0), volume) }
+    }.onFailure { Logbook.bad("ring", "by the part that holds the line", it) }.getOrDefault(false)
+    fun ringVolume(v: Float) { runCatching { service.setRing(v) } }
+    fun ringStop() { runCatching { service.stopRing() } }
+    fun ringInfo(): String = runCatching { service.ringInfo() }.getOrNull().orEmpty()
+    /** What the phone makes of a ringtone the app plays itself, "weak" in it when it is held down. Blocking. */
+    fun ringHeard(session: Int): String = runCatching { service.ringHeard(session) }.getOrNull().orEmpty()
+
     fun flush() { until = SystemClock.elapsedRealtime(); synchronized(mine) { mine.clear() }; runCatching { service.flushBridge() } }
 
     fun close() { runCatching { service.stopBridge() }; forget() }

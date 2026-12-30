@@ -71,6 +71,7 @@ import io.github.joynix28.dialer.desk.DeskUi
 import io.github.joynix28.dialer.desk.Rehearsal
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.telecom.CallManager
+import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.IconAction
@@ -163,19 +164,23 @@ fun DeskControls(ui: DeskUi, call: UiCall) = Row(Modifier.fillMaxWidth(), horizo
     ) { Graph.desk.listen(!ui.listening) }
 }
 
-/** On the ringing screen: this one has been greeted already, and what "decline" means for them. */
+/** On the ringing screen: this one has been greeted already, and what "decline" means for them. Or somebody else is there. */
 @Composable
-fun GreetedNote(call: UiCall) {
+fun GreetedNote(call: UiCall, other: UiCall?) {
     val ui by Graph.desk.ui.collectAsStateWithLifecycle()
+    if (other?.phase == CallPhase.DESK) { Note(stringResource(R.string.desk_other)); return }
     if (!call.greeted || ui.callId != call.id) return
     fun long() = if (call.connectedAt > 0) (System.currentTimeMillis() - call.connectedAt) / 1000 else 0L
     // Right from the first picture: the caller has been there for a while.
     var s by remember(call.connectedAt) { mutableLongStateOf(long()) }
     WhileSeen(call.connectedAt) { while (true) { s = long(); delay(500) } }
-    Row(Modifier.padding(top = 12.dp).callGlass(18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AppIcon(R.drawable.ic_desk, tint = Color.White, modifier = Modifier.size(20.dp))
-        Text(if (ui.mute) stringResource(R.string.desk_mute) else stringResource(if (ui.plan?.message == false) R.string.desk_greeted_short else R.string.desk_greeted, Labels.clock(s)), style = MaterialTheme.typography.bodyMedium)
-    }
+    Note(if (ui.mute) stringResource(R.string.desk_mute) else stringResource(if (ui.plan?.message == false) R.string.desk_greeted_short else R.string.desk_greeted, Labels.clock(s)))
+}
+
+@Composable
+private fun Note(text: String) = Row(Modifier.padding(top = 12.dp).callGlass(18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    AppIcon(R.drawable.ic_desk, tint = Color.White, modifier = Modifier.size(20.dp))
+    Text(text, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** The user plays the caller, on their own phone: everything is heard, nothing is dialled. */

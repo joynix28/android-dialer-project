@@ -130,6 +130,19 @@ interface IRecorderService {
      */
     void silenceCall(boolean on) = 47;
 
+    /**
+     * While a bridge is open: the phone rings with this sound, on the loudspeaker, again and again until told to stop.
+     * @param length 0: the whole file. @param volume 0 to 1, on top of the volume of the ringtone.
+     * @return false when it does not play: the app has to ring by itself then.
+     */
+    boolean startRing(in ParcelFileDescriptor sound, long offset, long length, float volume) = 48;
+    oneway void setRing(float volume) = 49;
+    oneway void stopRing() = 50;
+    /** Where the ringtone comes out, how loud it is and how loud it should be. For the logs. */
+    String ringInfo() = 51;
+    /** The same about a ringtone that the app plays itself, by its audio session. "weak": something holds it down. */
+    String ringHeard(int session) = 52;
+
     /** What went wrong, or which routes are used and how much sound went through. For the test page. */
     @nullable
     String bridgeInfo() = 44;

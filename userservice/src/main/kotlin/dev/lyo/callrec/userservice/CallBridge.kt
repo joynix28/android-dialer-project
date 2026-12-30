@@ -249,19 +249,54 @@ internal class CallBridge(private val ctx: Context) {
     }
 
     private var silenced = false
+    private var led = false
+    private val ringer = RingOver(ctx, { audio }, ::raise)
+
+    /** What [silence] could do, for the logs. */
+    @Volatile private var room = ""
 
     /**
      * The call's own volume at zero, which an app may not ask for. While a call lasts Android keeps every other sound
      * under its volume: only then does a telephone that has to ring over it ring as loud as usual.
      */
     fun silence(on: Boolean): Unit = synchronized(modeLock) {
-        // The ways without the redirection have done it already, for as long as they last.
-        if (turnedDown || on == silenced || on && !running) return@synchronized
+        if (on == silenced || on && !running) return@synchronized
         silenced = on
-        runCatching { audio?.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, if (on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0) }.onFailure { note = "silence: " + cause(it) }
+        val a = audio ?: return@synchronized
+        // The ways without the redirection have done it already, for as long as they last.
+        if (!turnedDown) runCatching { a.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, if (on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0) }.onFailure { note = "silence: " + cause(it) }
+        if (!on) unlead()
+        if (on) room = "call silent=${runCatching { a.isStreamMute(AudioManager.STREAM_VOICE_CALL) }.getOrNull()} redirected=$redirected mode=${a.mode}"
     }
 
+    /**
+     * The call goes to the loudspeaker too, without a sound: some drivers know one way out at a time, and send the
+     * ringtone to the ear. Only the owner of the mode may move a call: otherwise that is up to the app, through Telecom.
+     */
+    private fun lead(): Unit = synchronized(modeLock) {
+        val a = audio ?: return@synchronized
+        if (!running || !redirected || led || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@synchronized
+        led = runCatching { a.setCommunicationDevice(a.availableCommunicationDevices.first { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }) }.getOrDefault(false)
+        room += " led=$led"
+    }
+
+    private fun unlead() { if (led) { led = false; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { audio?.clearCommunicationDevice() } } }
+
+    /** Muted, the call held the ringtone down all the same: at its loudest it cannot, and with the line off the earpiece nobody hears it. */
+    private fun raise(a: AudioManager): Unit = synchronized(modeLock) {
+        if (!running || !redirected || turnedDown) return@synchronized
+        runCatching { a.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, AudioManager.ADJUST_UNMUTE, 0); a.setStreamVolume(AudioManager.STREAM_VOICE_CALL, a.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL), 0) }.onFailure { note = "raise: " + cause(it) }
+    }
+
+    /** Only while a line is open here: it falls silent with it, whatever becomes of the app. */
+    fun ring(sound: ParcelFileDescriptor, offset: Long, length: Long, volume: Float): Boolean = if (running) { lead(); ringer.start(sound, offset, length, volume) } else { runCatching { sound.close() }; false }
+    fun ringHeard(session: Int): String = ringer.heard(session)
+    fun ringVolume(v: Float) = ringer.volume(v)
+    fun ringStop() = ringer.stop()
+    val ringInfo: String get() = listOf(ringer.info, room).filter { !it.isNullOrBlank() }.joinToString(", ")
+
     private fun restore() = synchronized(modeLock) {
+        unlead()
         if (silenced) { silenced = false; runCatching { audio?.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, AudioManager.ADJUST_UNMUTE, 0) } }
         if (rerouted) { rerouted = false; runCatching { AudioManager::class.java.getMethod("clearPreferredDevicesForCapturePreset", Int::class.javaPrimitiveType).invoke(audio, MediaRecorder.AudioSource.VOICE_COMMUNICATION) } }
         if (muted) { muted = false; runCatching { audio?.isMicrophoneMute = false } }
@@ -403,6 +438,7 @@ internal class CallBridge(private val ctx: Context) {
     fun stop() {
         if (!running && record == null && track == null && !redirected && !turnedDown && !micOff && !muted && !silenced) return
         running = false
+        ringer.stop()
         queue.clear()
         runCatching { record?.stop() }
         runCatching { track?.pause() }

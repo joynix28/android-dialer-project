@@ -20,6 +20,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.provider.Settings.System as SystemSettings
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.assistant.Bridge
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RingVibration
@@ -44,7 +45,8 @@ class Ringer(private val ctx: Context) {
     private var focus: AudioFocusRequest? = null
     private var vibrating = false
     private var startedAt = 0L
-    /** In place of [tone] while another line is open. */
+    /** In place of [tone] while another line is open: the part that holds it rings, see RingOver, or else [player]. */
+    @Volatile private var far: Bridge? = null
     private var player: MediaPlayer? = null
     @Volatile private var turn = 0
     /** Opened before it is needed, for the call it is meant for: the phone then rings at the very moment it was told to. */
@@ -53,11 +55,12 @@ class Ringer(private val ctx: Context) {
 
     private val rise = object : Runnable {
         override fun run() {
-            if (tone == null && player == null) return
+            if (tone == null && player == null && far == null) return
             val part = ((SystemClock.elapsedRealtime() - startedAt) / RISE_MS.toFloat()).coerceIn(0f, 1f)
             val v = 0.08f + 0.92f * part * part
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tone?.volume = v
             runCatching { player?.setVolume(v, v) }
+            far?.ringVolume(v)
             if (part < 1f) main.postDelayed(this, 200)
         }
     }
@@ -119,17 +122,36 @@ class Ringer(private val ctx: Context) {
         // The phone's own sound is open to everybody, a file of the user may not be.
         val p = early ?: if (uri == null) null else listOf(uri, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).distinct().firstNotNullOfOrNull(::open)
         if (uri != null && p == null) Logbook.bad("ring", "no ringtone could be opened")
-        if (p == null) return
-        val t0 = SystemClock.elapsedRealtime()
+        if (uri == null) return
+        val v = if (s.ringRise.value) 0.08f else 1f
         synchronized(this) {
-            if (turn != my) { p.release(); return }
+            if (turn != my) { p?.release(); return }
             player = p
-            startedAt = t0
-            runCatching { val v = if (s.ringRise.value) 0.08f else 1f; p.setVolume(v, v); p.start() }.onFailure { Logbook.bad("ring", "ringtone refused", it) }
+            startedAt = SystemClock.elapsedRealtime()
+            runCatching { p?.setVolume(v, v); p?.start() }.onFailure { Logbook.bad("ring", "ringtone refused", it) }
         }
         val late = SystemClock.elapsedRealtime() - asked
         if (s.ringRise.value) main.post(rise)
-        main.postDelayed({ if (player === p) Logbook.add("ring", "the ringtone comes out of ${runCatching { p.routedDevice?.type }.getOrNull()}, ${if (runCatching { p.isPlaying }.getOrDefault(false)) "playing" else "not playing"}, begun after $late ms${if (early != null) ", opened ahead" else ""}") }, 1_200)
+        // Told to ring is not rung: Android 17 silences an app that is not on the screen, and a phone may send this to the ear.
+        Thread.sleep(500)
+        val line = Graph.desk.line
+        if (turn != my) return
+        val playing = p != null && runCatching { p.isPlaying }.getOrDefault(false)
+        val out = runCatching { p?.routedDevice?.type }.getOrNull()
+        val heard = if (p == null) "" else line?.ringHeard(runCatching { p.audioSessionId }.getOrDefault(0)).orEmpty()
+        if (turn != my) return
+        val good = playing && (out == null || out == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || out == 24 /* the same, kept from breaking */) && (s.ringRise.value || "weak" !in heard)
+        Logbook.add("ring", "the ringtone comes out of $out, ${if (playing) "playing" else "not playing"}, begun after $late ms${if (early != null) ", opened ahead" else ""}, $heard")
+        if (good || line == null) return
+        // The part that holds the line rings then, see RingOver. Android keeps a copy of the phone's own ringtone that every app may read.
+        if (!listOfNotNull(uri, Uri.parse("content://settings/system/ringtone_cache"), address(ctx, "")).distinct().any { line.ring(it, v) }) { Logbook.bad("ring", "the line cannot ring by itself either: ${line.ringInfo()}"); return }
+        val here = synchronized(this) {
+            if (turn == my) { far = line; player = null; p?.let { runCatching { it.stop() }; it.release() } }
+            turn == my
+        }
+        if (!here) { line.ringStop(); return }
+        Thread.sleep(900)
+        if (turn == my) Logbook.bad("ring", "not heard as it should be, the line rings by itself: ${line.ringInfo()}")
     }
 
     private fun open(uri: Uri): MediaPlayer? {
@@ -173,6 +195,8 @@ class Ringer(private val ctx: Context) {
         main.removeCallbacks(again)
         synchronized(this) {
             turn++
+            far?.ringStop()
+            far = null
             player?.let { runCatching { it.stop() }; it.release() }
             player = null
         }

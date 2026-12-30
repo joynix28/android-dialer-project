@@ -23,7 +23,7 @@ internal class DeskScript(
  * It knows neither the clock nor Android: [next] is asked for each piece of sound to send, [hear] is given each
  * piece that arrives. Safe from any thread. Pure code.
  */
-internal class DeskTalk(private val s: DeskScript, private val tell: (Event) -> Unit = {}) {
+internal class DeskTalk(private val s: DeskScript, private val note: (String) -> Unit = {}, private val tell: (Event) -> Unit = {}) {
     enum class State {
         WELCOME, PAUSE, RINGING, AWAY, BUSY, CLOSED, BEEP, MESSAGE, AGAIN, BYE, TAKEN, OVER;
         /** The user may still come to the phone. */
@@ -39,7 +39,12 @@ internal class DeskTalk(private val s: DeskScript, private val tell: (Event) -> 
     /** Pieces since this state began. */
     private var ticks = 0
     private val mix = Mixer()
-    private val ear = KeyEar(RATE)
+    private val ear = KeyEar(RATE).apply {
+        over = { h -> note((if (h.sure) "a key heard" else "something like a key, not taken") + ": ${if (h.key == '#' || h.key == '1' || h.key == '*') h.key else "a figure"}, ${h.ms} ms, ${h.share} % of the sound, ${h.db} dB") }
+    }
+    /** Pieces since the beginning, and when a key was last taken. */
+    private var clock = 0
+    private var pressed = 0 to ' '
     private var take = Take()
     private var kept: Take? = null
     private var after = 0
@@ -59,7 +64,7 @@ internal class DeskTalk(private val s: DeskScript, private val tell: (Event) -> 
         val told = ArrayList<Event>(2)
         val f = synchronized(this) {
             if (!begun) { begun = true; enter(when (s.start) { DeskRules.Start.WELCOME -> State.WELCOME; DeskRules.Start.AWAY -> State.AWAY; DeskRules.Start.CLOSED -> State.CLOSED }, told) }
-            if (!state.open) null else { ticks++; move(told); mix.next() }
+            if (!state.open) null else { ticks++; clock++; move(told); mix.next() }
         }
         told.forEach(tell)
         return f
@@ -112,19 +117,29 @@ internal class DeskTalk(private val s: DeskScript, private val tell: (Event) -> 
         val told = ArrayList<Event>(2)
         synchronized(this) {
             val key = ear.add(f)
-            when (state) {
-                // The echo of the beep, not a word of the caller: nobody answers that fast.
-                State.MESSAGE -> if (skip > 0) skip-- else {
-                    take.add(f)
-                    level = take.level
-                    if (s.keys && key == '#') { take.cut(ear.lasting + 2); done(told) }
-                    else if (take.voiceMs > 0 && take.quietMs >= QUIET_MS || take.voiceMs == 0 && take.ms >= NOBODY_MS || take.ms >= s.messageMs) done(told)
-                }
-                State.AGAIN -> if (key == '1') enter(State.BEEP, told) else if (key == '#') enter(State.BYE, told)
-                else -> Unit
-            }
+            // The echo of the beep, not a word of the caller: nobody answers that fast.
+            if (state == State.MESSAGE) if (skip > 0) skip-- else { take.add(f); level = take.level }
+            if (key != null) press(key, told, ear.lasting + 2)
+            if (state == State.MESSAGE && (take.voiceMs > 0 && take.quietMs >= QUIET_MS || take.voiceMs == 0 && take.ms >= NOBODY_MS || take.ms >= s.messageMs)) done(told)
         }
         told.forEach(tell)
+    }
+
+    /** The phone was told the name of a key: its sound never came, or comes as well. */
+    fun key(k: Char) { val told = ArrayList<Event>(2); synchronized(this) { press(k, told, 0) }; told.forEach(tell) }
+
+    /** @param tail the pieces of the message that hold the sound of the key. */
+    private fun press(k: Char, told: MutableList<Event>, tail: Int) {
+        // One touch may come twice, by its sound and by its name, or with a hole in the middle.
+        if (!s.keys || pressed.second == k && clock - pressed.first < TWICE_MS / MS) return
+        pressed = clock to k
+        when (state) {
+            State.MESSAGE -> if (k == '#' && skip == 0) { take.cut(tail); done(told) }
+            State.AGAIN -> if (k == '1') enter(State.BEEP, told) else if (k == '#') enter(State.BYE, told)
+            // They know the rest of the announcement: straight to the beep.
+            State.AWAY, State.BUSY, State.CLOSED -> if (k == '#' && s.message) enter(State.BEEP, told)
+            else -> Unit
+        }
     }
 
     /** The message is complete, or there is none. */
@@ -275,6 +290,7 @@ internal class DeskTalk(private val s: DeskScript, private val tell: (Event) -> 
         const val QUIET_MS = 6_000
         /** Nobody speaks at all. */
         const val NOBODY_MS = 9_000
+        const val TWICE_MS = 1_200
         /** To press 1. */
         const val CHOICE_MS = 7_000
     }

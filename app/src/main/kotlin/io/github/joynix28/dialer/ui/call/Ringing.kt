@@ -110,6 +110,7 @@ import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.RingButton
 import io.github.joynix28.dialer.system.Reminders
 import io.github.joynix28.dialer.telecom.CallManager
+import io.github.joynix28.dialer.telecom.CallPhase
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.ui.components.AppIcon
 import io.github.joynix28.dialer.ui.components.Glide
@@ -159,7 +160,8 @@ fun RingingControls(call: UiCall, other: UiCall?, tall: Boolean, modifier: Modif
     fun decline() { view.felt(false); CallManager.decline(call.id) }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 28.dp else 18.dp)) {
-        if (other != null) GlassChip(R.drawable.ic_swap_calls, stringResource(R.string.end_and_answer)) {
+        // Whoever is with the switchboard is let go in any case, see [GreetedNote].
+        if (other != null && other.phase != CallPhase.DESK) GlassChip(R.drawable.ic_swap_calls, stringResource(R.string.end_and_answer)) {
             CallManager.hangUp(other.id)
             CallManager.answer(call.id)
         }

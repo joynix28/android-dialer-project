@@ -140,6 +140,9 @@ class RingEffects(private val ctx: Context) {
         }, 700)
     }
 
+    /** The user has picked up one of two callers: what the app plays by itself for the other one would drown them. */
+    fun talking() { if (over) stop() }
+
     fun stop() {
         if (!active) return
         active = false

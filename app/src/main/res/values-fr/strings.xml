@@ -512,6 +512,7 @@
     <string name="desk_only">Ces numéros</string>
     <string name="desk_only_none">Aucun numéro : personne n\'est accueilli</string>
     <string name="desk_open_mic">Sur ce téléphone, le micro reste ouvert pendant ces appels. Le standard reste arrêté, pour que personne ne vous entende.</string>
+    <string name="desk_other">Un autre appelant est au standard. Répondre ici met fin à son appel.</string>
     <string name="desk_outside">En dehors de ces horaires</string>
     <string name="desk_outside_message">Annoncer la fermeture, prendre un message</string>
     <string name="desk_outside_ring">Sonner comme d\'habitude</string>
@@ -554,6 +555,8 @@
     <string name="desk_say_welcome_name">Bonjour et bienvenue chez %1$s. Merci de patienter, nous allons prendre votre appel.</string>
     <string name="desk_seconds">%1$s s</string>
     <string name="desk_short">Accueille les appelants, puis fait sonner le téléphone</string>
+    <string name="desk_silent">Téléphone en silencieux</string>
+    <string name="desk_silent_text">Après l\'accueil, l\'appel s\'affichera sans bruit.</string>
     <string name="desk_slot_again">Après la touche #</string>
     <string name="desk_slot_away">Personne ne répond</string>
     <string name="desk_slot_beep">Bip</string>
@@ -600,6 +603,8 @@
     <string name="desk_under">Musique sous la voix</string>
     <string name="desk_under_text">En douceur, puis plus fort quand la voix a fini</string>
     <string name="desk_unproven">Vérifiez d\'abord qu\'on entend ce téléphone : prenez un appel avec « Parler en texte », puis répondez à la question à l\'écran.</string>
+    <string name="desk_vibrates">Téléphone en vibreur</string>
+    <string name="desk_vibrates_text">Après l\'accueil, il vibrera sans sonner.</string>
     <string name="desk_voice">Voix et écriture</string>
     <string name="desk_voice_ai">La voix de votre service IA, préparée à l\'avance</string>
     <string name="desk_voice_phone">La voix du téléphone, préparée à l\'avance</string>

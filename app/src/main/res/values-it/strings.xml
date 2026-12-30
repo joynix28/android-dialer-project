@@ -512,6 +512,7 @@
     <string name="desk_only">Questi numeri</string>
     <string name="desk_only_none">Ancora nessun numero: nessuno viene accolto</string>
     <string name="desk_open_mic">Su questo telefono il microfono resta aperto in queste chiamate. Il centralino resta spento, così nessuno ti sente.</string>
+    <string name="desk_other">Un\'altra persona è al centralino. Se rispondi qui, la sua chiamata finisce.</string>
     <string name="desk_outside">Fuori da questi orari</string>
     <string name="desk_outside_message">Annunciare la chiusura, prendere un messaggio</string>
     <string name="desk_outside_ring">Squillare come sempre</string>
@@ -554,6 +555,8 @@
     <string name="desk_say_welcome_name">Buongiorno e benvenuti da %1$s. Restate in linea, risponderemo tra un momento.</string>
     <string name="desk_seconds">%1$s s</string>
     <string name="desk_short">Accoglie chi chiama, poi fa squillare il telefono</string>
+    <string name="desk_silent">Telefono in silenzioso</string>
+    <string name="desk_silent_text">Dopo il benvenuto la chiamata apparirà senza suono.</string>
     <string name="desk_slot_again">Dopo il tasto #</string>
     <string name="desk_slot_away">Nessuno risponde</string>
     <string name="desk_slot_beep">Segnale</string>
@@ -600,6 +603,8 @@
     <string name="desk_under">Musica sotto la voce</string>
     <string name="desk_under_text">Piano, poi più forte quando la voce ha finito</string>
     <string name="desk_unproven">Controlla prima che questo telefono si senta: prendi una chiamata con «Parlare per iscritto», poi rispondi alla domanda sullo schermo.</string>
+    <string name="desk_vibrates">Telefono in vibrazione</string>
+    <string name="desk_vibrates_text">Dopo il benvenuto vibrerà senza squillare.</string>
     <string name="desk_voice">Voce e scrittura</string>
     <string name="desk_voice_ai">La voce del tuo servizio IA, preparata in anticipo</string>
     <string name="desk_voice_phone">La voce del telefono, preparata in anticipo</string>

@@ -73,6 +73,11 @@ class LocalMicClient(private val ctx: Context) : RecorderClient {
         override fun bridgeInfo(): String? = null
         override fun bridgeUplink(): Int = -1
         override fun silenceCall(on: Boolean) = Unit
+        override fun startRing(sound: ParcelFileDescriptor, offset: Long, length: Long, volume: Float): Boolean { runCatching { sound.close() }; return false }
+        override fun setRing(volume: Float) = Unit
+        override fun stopRing() = Unit
+        override fun ringInfo(): String = ""
+        override fun ringHeard(session: Int): String = ""
         override fun startBoost(db: Int, device: Int, owner: android.os.IBinder): Int = 0
         override fun openBoost(on: Boolean) = Unit
         override fun boostPeak(): Int = -1

@@ -16,6 +16,7 @@ import io.github.joynix28.dialer.desk.DeskTalk.State
 import io.github.joynix28.dialer.desk.DeskWait
 import io.github.joynix28.dialer.desk.DeskWho
 import io.github.joynix28.dialer.desk.KeyEar
+import io.github.joynix28.dialer.desk.KeyNames
 import io.github.joynix28.dialer.desk.Keys
 import io.github.joynix28.dialer.desk.Levels
 import io.github.joynix28.dialer.desk.Resampler
@@ -148,6 +149,29 @@ class DeskTest {
         // One of the two notes weaker, as some networks deliver it.
         val a = Keys.tone('#', rate, 200); val weak = ShortArray(a.size) { i -> (a[i] - (sin(2 * PI * 1477 * i / rate) * 0.22 * 32_767 * 0.6)).toInt().toShort() }
         assertEquals("#", keys(gap + weak + gap))
+        // A quick finger, wherever the press falls between two pieces of sound; and a generator that is a little off its height.
+        for (at in 0 until 320 step 40) for (ms in listOf(45, 60, 80, 150)) for (key in "#1*") if (ms >= 60 || key != '1') assertEquals("$key $ms ms at $at", "$key", keys(ShortArray(rate / 5 + at) + Keys.tone(key, rate, ms, 0.05) + gap + gap))
+        fun off(by: Double) = ShortArray(rate / 10) { i -> ((sin(2 * PI * 941 * by * i / rate) + sin(2 * PI * 1477 * by * i / rate)) * 4_000).toInt().toShort() }
+        assertEquals("#", keys(gap + off(1.013) + gap)); assertEquals("#", keys(gap + off(0.987) + gap)); assertEquals("", keys(gap + off(1.05) + gap))
+        // A hole in the middle of a press does not make two of it; and what was heard is told, for the logs.
+        val t = Keys.tone('#', rate, 200, 0.1); for (i in t.size / 2 until t.size / 2 + rate / 50) t[i] = 0
+        assertEquals("#", keys(gap + t + gap + gap))
+        val said = ArrayList<KeyEar.Heard>(); KeyEar(rate).let { e -> e.over = { said += it }; frames(gap + Keys.tone('#', rate, 100) + gap + gap).forEach { e.add(it) } }
+        assertTrue(said.single().run { key == '#' && sure && ms in 80..140 && share > 90 && db in -20..-8 })
+    }
+
+    @Test fun aKeyByItsName() {
+        for ((line, key) in listOf(
+            "D/ImsPhoneCallTracker( 2643): [0] onCallSessionDtmfReceived digit=#" to '#', "I/Telephony( 2643): TelephonyConnection: onReceivedDtmfDigit: digit=1" to '1',
+            "D/ImsCall( 2643): callSessionDtmfReceived :: digit = '#'" to '#', "D/QImsService( 1900): ImsSenderRxr : [UNSL]< UNSOL_INCOMING_DTMF_START dtmf: # callId: 1" to '#',
+            "I/RTP( 900): received DTMF event 11, duration 160" to '#', "I/RTP( 900): received telephone-event dtmf, event=1" to '1', "D/ims( 900): onDtmfReceived: digit = *" to '*',
+        )) assertEquals(line, key, KeyNames.find(line))
+        // What this phone sends, what is about something else, and figures that are no key.
+        for (line in listOf(
+            "D/Telecom( 2240): Call: playDtmfTone digit=1", "D/RILJ( 2643): [0213]> DTMF_START # [PHONE0]", "I/ImsPhoneCallTracker( 2643): sendDtmf digit=#", "D/Foo( 1): received digit=#", "D/Ims( 1): onDtmfReceived at 12:30:11.200",
+            "D/Ims( 1): received dtmf duration=160 volume=10", "I/AudioPolicy( 602): getOutputForAttr DTMF stream rx 1",
+        )) assertNull(line, KeyNames.find(line))
+        assertEquals("D/x(99): from 9999999999 digit=#", KeyNames.shape("D/x(12): from 0612345678 digit=#"))
     }
 
     @Test fun aVoiceIsNoKey() {
@@ -255,6 +279,23 @@ class DeskTest {
         val m = c.t.finish()!!.sound()
         // The second one, without the key.
         assertTrue("${m.size}", m.size in rate * 14 / 10..rate * 25 / 10); assertEquals("", keys(m)); assertEquals(Levels.VOICE, Levels.of(m, rate)!!, 1.0)
+    }
+
+    @Test fun aKeyHoweverItComes() {
+        // By its name, while nothing of it is heard.
+        val c = Call(script); c.to(State.MESSAGE); c.run(2_000, voice(2_000)); c.t.key('#'); assertEquals(State.AGAIN, c.t.state)
+        // The same touch, heard a moment later, is not a second one; and 1 begins again.
+        c.run(300, Keys.tone('#', rate, 300)); assertEquals(State.AGAIN, c.t.state); c.t.key('1'); assertEquals(State.BEEP, c.t.state)
+        c.to(State.MESSAGE); c.run(2_000, voice(2_000, 5)); c.run(60, Keys.tone('#', rate, 60)); c.run(60); assertEquals(State.AGAIN, c.t.state)
+        // Another one, on purpose: enough.
+        c.run(1_500, ShortArray(rate * 3 / 2)); c.run(100, Keys.tone('#', rate, 100)); assertEquals(State.BYE, c.t.state)
+        // Somebody who knows the announcement goes straight to the beep, and no other key does anything there.
+        val d = Call(script); d.to(State.AWAY); d.run(300); d.run(100, Keys.tone('1', rate, 100)); d.run(200); assertEquals(State.AWAY, d.t.state); d.run(100, Keys.tone('#', rate, 100)); d.run(20); assertEquals(State.BEEP, d.t.state)
+        d.to(State.MESSAGE); d.run(1_500, voice(1_500)); d.run(100, Keys.tone('0', rate, 100)); d.run(200, voice(200)); assertEquals(State.MESSAGE, d.t.state)
+        // While it greets and rings, keys are nobody's business.
+        val e = Call(script); e.run(1_000); e.t.key('#'); e.run(500, Keys.tone('#', rate, 200)); assertEquals(State.WELCOME, e.t.state)
+        val said = ArrayList<String>(); val f = DeskTalk(script, { said += it }); repeat(600) { f.next() }; frames(ShortArray(rate / 10) + Keys.tone('#', rate, 120) + Keys.tone('5', rate, 120) + ShortArray(rate / 5)).forEach { f.hear(it) }
+        assertEquals(2, said.size); assertTrue(said[0], said[0].startsWith("a key heard: #, ")); assertTrue(said[1], said[1].startsWith("a key heard: a figure, "))
     }
 
     @Test fun hungUpInTheMiddle() {

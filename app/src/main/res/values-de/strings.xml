@@ -512,6 +512,7 @@
     <string name="desk_only">Diese Nummern</string>
     <string name="desk_only_none">Noch keine Nummer: Niemand wird begrüßt</string>
     <string name="desk_open_mic">Auf diesem Telefon bleibt das Mikrofon bei solchen Anrufen offen. Die Telefonzentrale bleibt aus, damit niemand mithört.</string>
+    <string name="desk_other">Ein anderer Anrufer ist in der Telefonzentrale. Wenn du hier rangehst, endet sein Anruf.</string>
     <string name="desk_outside">Außerhalb dieser Zeiten</string>
     <string name="desk_outside_message">Schließung ansagen, Nachricht aufnehmen</string>
     <string name="desk_outside_ring">Wie gewohnt klingeln</string>
@@ -554,6 +555,8 @@
     <string name="desk_say_welcome_name">Guten Tag und herzlich willkommen bei %1$s. Bitte bleiben Sie dran, wir sind gleich für Sie da.</string>
     <string name="desk_seconds">%1$s s</string>
     <string name="desk_short">Begrüßt Anrufer und lässt dann das Telefon klingeln</string>
+    <string name="desk_silent">Telefon auf Lautlos</string>
+    <string name="desk_silent_text">Nach der Begrüßung erscheint der Anruf ohne Ton.</string>
     <string name="desk_slot_again">Nach der Taste #</string>
     <string name="desk_slot_away">Niemand geht ran</string>
     <string name="desk_slot_beep">Signalton</string>
@@ -600,6 +603,8 @@
     <string name="desk_under">Musik hinter der Stimme</string>
     <string name="desk_under_text">Leise, und lauter, sobald die Stimme fertig ist</string>
     <string name="desk_unproven">Prüfe zuerst, ob man dieses Telefon hört: Nimm einen Anruf mit „Per Text sprechen“ an und beantworte die Frage auf dem Bildschirm.</string>
+    <string name="desk_vibrates">Telefon auf Vibration</string>
+    <string name="desk_vibrates_text">Nach der Begrüßung vibriert es, ohne zu klingeln.</string>
     <string name="desk_voice">Stimme und Schrift</string>
     <string name="desk_voice_ai">Die Stimme deines KI-Dienstes, im Voraus vorbereitet</string>
     <string name="desk_voice_phone">Die Stimme des Telefons, im Voraus vorbereitet</string>

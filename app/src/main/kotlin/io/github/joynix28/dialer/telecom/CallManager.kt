@@ -507,11 +507,17 @@ object CallManager {
         val w = wish ?: return
         if (player != null && alone) return
         if (same(w, audio.route)) { main.removeCallbacks(rest); main.postDelayed(rest, HOLD_MS); return }
-        val s = service ?: return
+        if (service == null) return
         if (++asks > 4) { Logbook.bad("sound", "Android left it on ${audio.route?.kind}, given up"); wish = null; publish(); return }
         main.postDelayed(insist, 1_100)
+        move(w, asks % 2 == 1)
+    }
+
+    /** @param newer the way of Android 14, where there is one. */
+    private fun move(w: AudioRoute, newer: Boolean) {
+        val s = service ?: return
         val e = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) null else endpoints.firstOrNull { it.identifier.toString() == w.key } ?: endpoints.firstOrNull { same(route(it), w) }
-        if (e != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && asks % 2 == 1) {
+        if (e != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && newer) {
             s.requestCallEndpointChange(e, s.mainExecutor, object : android.os.OutcomeReceiver<Void, android.telecom.CallEndpointException> {
                 override fun onResult(result: Void?) = Logbook.add("sound", "Android: request ${w.kind} accepted")
                 override fun onError(error: android.telecom.CallEndpointException) {

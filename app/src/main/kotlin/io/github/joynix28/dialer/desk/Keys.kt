@@ -2,7 +2,10 @@
 package io.github.joynix28.dialer.desk
 
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.log10
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -26,70 +29,136 @@ internal object Keys {
 }
 
 /**
- * Hears the keys pressed by the person on the line, in 20 ms frames. The two notes of a key hold nearly all of the
- * sound while they last, which no voice does for as long: that, and not their loudness, tells them apart. Pure code.
+ * Many networks no longer carry the sound of a key but its name, and then nothing is heard: the phone receives it and
+ * only writes it in its own log, each maker in its own words. Pure code.
+ */
+internal object KeyNames {
+    private val about = Regex("dtmf", RegexOption.IGNORE_CASE)
+    private val incoming = Regex("receiv|recv|incoming|_rx|rx_|\\brx\\b|unsol", RegexOption.IGNORE_CASE)
+    private val outgoing = Regex("send(?!er)|\\btx\\b|_tx|tx_|playDtmf|startDtmf|stopDtmf|localTone", RegexOption.IGNORE_CASE)
+    private val named = Regex("(?:digit|dtmf|tone|key|char|code)\\w*\\s*(?:is|=|:|->)?\\s*[\\[('\"]?\\s*([0-9*#])(?![0-9A-Za-z.:/-])", RegexOption.IGNORE_CASE)
+    /** The number a key has on the way, RFC 4733: 10 is *, 11 is #. */
+    private val event = Regex("event\\w*\\s*(?:is|=|:)?\\s*(1[01]|[0-9])(?![0-9A-Za-z.:/-])", RegexOption.IGNORE_CASE)
+
+    fun find(line: String): Char? {
+        if (!about.containsMatchIn(line) || !incoming.containsMatchIn(line) || outgoing.containsMatchIn(line)) return null
+        named.findAll(line).lastOrNull()?.let { return it.groupValues[1][0] }
+        return event.find(line)?.groupValues?.get(1)?.let { when (it) { "10" -> '*'; "11" -> '#'; else -> it[0] } }
+    }
+
+    /** For the logs of the app: how it is written, without what was pressed or by whom. */
+    fun shape(line: String): String = line.replace(Regex("[0-9]"), "9").take(170)
+}
+
+/**
+ * Hears the keys pressed by the person on the line. While a key lasts, its two notes hold most of the sound, each at
+ * its exact height, and no voice does that: this tells them apart, never their loudness. The proof is weighed every
+ * ten milliseconds. On a clean line forty milliseconds are enough, in the noise of a street it takes longer.
+ *
+ * Tried on more than nine hours of voices and noises: no # and no * where there was none. Pure code.
  */
 internal class KeyEar(private val rate: Int) {
-    private var before: ShortArray? = null
-    private var last: Char? = null
-    private var run = 0
-    private var sure = 0
+    private val hop = rate / 100
+    private val size = hop * 16 / 5
+    private val notes = Keys.low + Keys.high
+    private val cosines = Array(notes.size) { n -> DoubleArray(size) { i -> cos(2 * PI * notes[n] * i / rate) } }
+    private val sines = Array(notes.size) { n -> DoubleArray(size) { i -> sin(2 * PI * notes[n] * i / rate) } }
+    private val past = DoubleArray(size)
+    private val re = DoubleArray(notes.size)
+    private val im = DoubleArray(notes.size)
+    private val power = DoubleArray(notes.size)
+    /** How far each note is from its height, in Hz, by the way its phase moved since the last look. */
+    private val drift = DoubleArray(notes.size)
+
+    private var key: Char? = null
+    private var points = 0.0
     private var told = false
-    private var none = 0
+    private var looks = 0
+    private var holes = 0
+    private var best = 0.0
+    private var loud = 0.0
 
-    /** Frames since the note began, the present one included. */
-    val lasting: Int get() = run + 1
+    /** Pieces of 20 ms since the note began, the present one included. */
+    val lasting: Int get() = looks / 2 + 1
 
-    /** @return the key, once, as soon as it is certain. */
+    /** Something that sounded like a key is over. [sure]: it was taken for one. */
+    class Heard(val key: Char, val ms: Int, val sure: Boolean, val share: Int, val db: Int)
+    var over: ((Heard) -> Unit)? = null
+
+    /** @return the key, once for each press, as soon as it is certain. */
     fun add(frame: ShortArray): Char? {
-        val b = before
-        before = frame
-        val found = if (b == null) null else look(b + frame)
-        if (found == null) {
-            // A hole of one frame is a hole in the line, not a second touch.
-            if (++none >= 2) { last = null; run = 0; sure = 0; told = false }
-            return null
+        var found: Char? = null
+        var at = 0
+        while (at + hop <= frame.size) {
+            past.copyInto(past, 0, hop, size)
+            for (i in 0 until hop) past[size - hop + i] = frame[at + i].toDouble()
+            at += hop
+            look()?.let { found = it }
         }
-        none = 0
-        val (key, share) = found
-        if (key != last) { last = key; run = 0; sure = 0; told = false }
-        run++
-        if (share > 0.8) sure++
-        if (told || run < 3 && sure < 2) return null
-        told = true
-        return key
+        return found
     }
 
-    private fun look(s: ShortArray): Pair<Char, Double>? {
+    private fun look(): Char? {
+        var mean = 0.0
+        for (v in past) mean += v
+        mean /= size
         var all = 0.0
-        for (v in s) all += v.toDouble() * v
-        all /= s.size
-        if (all < QUIET * QUIET) return null
-        val l = strongest(s, Keys.low) ?: return null
-        val h = strongest(s, Keys.high) ?: return null
-        val twist = h.second / l.second
-        if (twist > 10 || twist < 0.06) return null
-        val share = (l.second + h.second) / all
-        return if (share < 0.6) null else Keys.at(l.first, h.first) to share
-    }
-
-    /** One of the four stands out clearly, or none counts. */
-    private fun strongest(s: ShortArray, of: DoubleArray): Pair<Int, Double>? {
-        var best = -1; var top = 0.0; var second = 0.0
-        for (i in of.indices) {
-            val p = power(s, of[i])
-            if (p > top) { second = top; top = p; best = i } else if (p > second) second = p
+        for (v in past) all += (v - mean) * (v - mean)
+        all /= size
+        if (all < QUIET * QUIET) return rest()
+        for (n in notes.indices) {
+            val c = cosines[n]; val s = sines[n]
+            var x = 0.0; var y = 0.0
+            for (i in 0 until size) { val v = past[i] - mean; x += v * c[i]; y -= v * s[i] }
+            // How much it turned beyond what a note of exactly this height does.
+            val a = atan2(y * re[n] - x * im[n], x * re[n] + y * im[n]) - 2 * PI * notes[n] * hop / rate
+            drift[n] = (a - 2 * PI * Math.round(a / (2 * PI))) * 100 / (2 * PI)
+            re[n] = x; im[n] = y
+            power[n] = 2 * (x * x + y * y) / (size.toDouble() * size)
         }
-        return if (best < 0 || top < second * 5) null else best to top
+        val l = strongest(0); val h = strongest(4)
+        // The fourth column, A to D, is on no telephone.
+        if (l < 0 || h < 0 || h == notes.lastIndex) return rest()
+        val twist = power[h] / power[l]
+        if (twist > 30 || twist < 1 / 30.0 || abs(drift[l]) > notes[l] * OFF || abs(drift[h]) > notes[h] * OFF) return rest()
+        val share = (power[l] + power[h]) / all
+        val k = Keys.at(l, h - 4)
+        // A voice comes near one of the figures now and then, never near # or *: a figure has to prove more.
+        val plain = k == '#' || k == '*'
+        if (share < if (plain) 0.3 else 0.5) return rest()
+        if (k != key) { end(); key = k }
+        holes = 0
+        looks++
+        best = maxOf(best, share)
+        loud = maxOf(loud, all)
+        points += if (share >= 0.6) 3.0 else if (!plain) 2.0 else if (share >= 0.4) 1.5 else 1.0
+        if (told || points < if (plain) 6 else 15) return null
+        told = true
+        return k
     }
 
-    /** Goertzel: how much of this one note there is, in the unit of the mean square. */
-    private fun power(s: ShortArray, hz: Double): Double {
-        val c = 2 * cos(2 * PI * hz / rate)
-        var a = 0.0; var b = 0.0
-        for (v in s) { val x = v + c * a - b; b = a; a = x }
-        return 2 * (a * a + b * b - c * a * b) / (s.size.toDouble() * s.size)
+    /** Nothing like a key at this moment. A hole in the line is not the end of one. */
+    private fun rest(): Char? {
+        if (key != null && ++holes >= 4) end()
+        return null
     }
 
-    private companion object { const val QUIET = 120.0 }
+    private fun end() {
+        key?.let { k -> if (told || points >= 3) over?.invoke(Heard(k, looks * 10 + 20, told, (best * 100).toInt().coerceAtMost(100), (10 * log10(loud / (32_768.0 * 32_768))).toInt())) }
+        key = null; points = 0.0; told = false; looks = 0; holes = 0; best = 0.0; loud = 0.0
+    }
+
+    /** The note of its group that stands out clearly, -1 when none does. */
+    private fun strongest(from: Int): Int {
+        var top = from
+        for (i in from + 1 until from + 4) if (power[i] > power[top]) top = i
+        for (i in from until from + 4) if (i != top && power[top] < power[i] * 4) return -1
+        return if (power[top] > 0) top else -1
+    }
+
+    private companion object {
+        const val QUIET = 40.0
+        /** Of the height of a note: what exchanges allow themselves, and a little more. */
+        const val OFF = 0.025
+    }
 }

@@ -189,6 +189,14 @@ class RecorderService : IRecorderService.Stub() {
     override fun bridgeInfo(): String? { verifyCaller(); return bridge.info }
     override fun bridgeUplink(): Int { verifyCaller(); return bridge.uplink() }
     override fun silenceCall(on: Boolean) { verifyCaller(); bridge.silence(on) }
+    override fun startRing(sound: ParcelFileDescriptor, offset: Long, length: Long, volume: Float): Boolean {
+        try { verifyCaller() } catch (t: Throwable) { runCatching { sound.close() }; throw t }
+        return bridge.ring(sound, offset, length, volume)
+    }
+    override fun setRing(volume: Float) { verifyCaller(); bridge.ringVolume(volume) }
+    override fun stopRing() { verifyCaller(); bridge.ringStop() }
+    override fun ringInfo(): String { verifyCaller(); return bridge.ringInfo }
+    override fun ringHeard(session: Int): String { verifyCaller(); return bridge.ringHeard(session) }
     override fun setUp(what: String): String { verifyCaller(); return SetUp.grant(what) }
     override fun restrictedSettings(): String { verifyCaller(); return SetUp.restricted() }
     override fun getImsSetting(subId: Int, what: Int): Int { verifyCaller(); return ImsSettings.get(subId, what) }

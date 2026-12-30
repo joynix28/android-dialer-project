@@ -499,6 +499,11 @@ def desk_calls():
     # By its place: finding it by its name takes a slow emulator longer than the phone rings.
     sh("input tap 214 1845"); time.sleep(2.5); shot("desk-declined")
     if until("now BUSY", 8, n) is None: problems.append("declining did not send the caller to the message")
+    # The key arrives by its name only, as on many networks: written by the phone in its own log. First it skips the announcement, then it ends the message.
+    press = lambda k: sh(f"log -t ImsPhoneCallTracker '[0] onCallSessionDtmfReceived digit={k}'")
+    time.sleep(1.5); press("#"); a = until("now BEEP", 5, n); until("now MESSAGE", 6, n); time.sleep(2.5); press("#"); b = until("now AGAIN", 5, n)
+    print("  a key by its name: announcement skipped", a, "| message ended", b)
+    if a is None or b is None: problems.append("a key that comes by its name did nothing")
     gsm("cancel 0199004531"); time.sleep(6)
     n = greeted("0199004532", "picked up"); until("now RINGING", 40, n); time.sleep(4); sh("input swipe 155 2166 1030 2166 450"); time.sleep(3); shot("desk-picked"); time.sleep(3); shot("desk-picked-2")
     j = "\n".join(logs().splitlines()[n:])
@@ -517,9 +522,17 @@ def desk_calls():
     said = lambda: "\n".join(logs().splitlines()[n:])
     # Somebody else calls while the first one is being welcomed: that one rings at once, and the first one goes on.
     settle(); back(2); n = greeted("0199004537", "first of two"); gsm("call 0199004538"); time.sleep(5); shot("desk-second")
-    if "left to ring: another call is going on" not in said() or "over an open line" not in said(): problems.append("the second caller did not ring")
-    print("  both ring:", until("now RINGING", 40, n)); time.sleep(5); shot("desk-second-both"); gsm("cancel 0199004538"); time.sleep(5); shot("desk-second-gone")
+    # The modem of some emulators says yes and does nothing.
+    two = "2 in all" in said()
+    if two and ("left to ring: another call is going on" not in said() or "over an open line" not in said()): problems.append("the second caller did not ring")
+    # Two that ring would change places under the finger: the first one keeps the music until the other one is gone.
+    print("  the first one could ring:", until("now RINGING", 40, n)); time.sleep(5); shot("desk-second-both"); early = "1 RINGING" in re.sub(r"call: \d+ RINGING, \d+ RINGING", "1 RINGING", said()); gsm("cancel 0199004538"); time.sleep(5); shot("desk-second-gone")
+    if two and early: problems.append("two callers rang at once")
     print("  the first one goes on:", until("now AWAY", 60, n)); time.sleep(1); print("  two callers:\n" + "\n".join(l for l in said().splitlines() if re.search(r" !?(desk|ring|call): ", l))[-3500:]); gsm("cancel 0199004537"); time.sleep(6)
+    # The second one is answered: the first one is let go, and the user talks.
+    n = greeted("0199004539", "left for another"); gsm("call 0199004540"); time.sleep(7); sh("input swipe 155 2166 1030 2166 450"); time.sleep(6); shot("desk-second-taken")
+    if two and ("left for another call" not in said() or not active()): problems.append("the second caller could not be answered")
+    print("  the second one taken:\n" + "\n".join(l for l in said().splitlines() if re.search(r" !?(desk|ring|call): ", l))[-2500:]); gsm("cancel 0199004540"); gsm("cancel 0199004539"); time.sleep(6)
     # In a pocket, locked with a code, as a phone mostly is: dark while the caller is welcomed, then it wakes up to ring and is answered above the lock.
     settle(); back(2); print("  lock:", sh("locksettings set-pin 1234").strip()); sh("svc power stayon false; input keyevent 223"); time.sleep(4)
     n = greeted("0199004536", "locked"); lit = "mWakefulness=Awake" in sh("dumpsys power | grep mWakefulness=")

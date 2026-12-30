@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.ui.screens
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -87,10 +88,12 @@ import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.components.rememberShizuku
 import io.github.joynix28.dialer.ui.components.taps
+import io.github.joynix28.dialer.ui.components.WhileSeen
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** What the user called it, or its number. */
@@ -186,6 +189,12 @@ fun DeskPage(nav: Navigator) {
             Desk.Trouble.entries.firstOrNull { it.name == last }?.takeIf { on && usable && !stopped }?.let { t ->
                 Group { NavRow(stringResource(R.string.desk_last_failed), stringResource(t.text), R.drawable.ic_warning, danger = true) { nav.open(if (t == Desk.Trouble.SHIZUKU) Dest.SHIZUKU else Dest.LOGS) } }
             }
+            // Silent mode counts for these calls as for the others: said here, or it looks like a fault of the switchboard.
+            val quiet = rememberRingerMode()
+            if (on && usable && !stopped && !away && quiet != AudioManager.RINGER_MODE_NORMAL) Group {
+                val vibrates = quiet == AudioManager.RINGER_MODE_VIBRATE
+                InfoRow(stringResource(if (vibrates) R.string.desk_vibrates else R.string.desk_silent), stringResource(if (vibrates) R.string.desk_vibrates_text else R.string.desk_silent_text), if (vibrates) R.drawable.ic_vibration else R.drawable.ic_volume_off)
+            }
             Group {
                 val n = messages.count { it.callId in fresh }
                 NavRow(
@@ -247,6 +256,15 @@ fun DeskPage(nav: Navigator) {
     }
     if (consent) ConfirmDialog(stringResource(R.string.desk_consent), stringResource(R.string.desk_consent_text), stringResource(R.string.turn_on), onDismiss = { consent = false }) { consent = false; s.deskConsentSeen.value = true; s.desk.value = true }
     wait?.let { go -> AiConsent({ wait = null }) { wait = null; s.aiConsentSeen.value = true; go() } }
+}
+
+/** Ringing, vibrating or silent: it changes with a key of the phone while the page is open. */
+@Composable
+private fun rememberRingerMode(): Int {
+    val am = LocalContext.current.getSystemService(AudioManager::class.java)
+    var mode by remember { mutableIntStateOf(am?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL) }
+    WhileSeen { while (true) { mode = am?.ringerMode ?: mode; delay(1_000) } }
+    return mode
 }
 
 /** One way of receiving people. */
