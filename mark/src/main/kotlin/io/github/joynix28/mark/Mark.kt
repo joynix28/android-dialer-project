@@ -207,6 +207,10 @@ class Finder {
     var brief = 0f
         private set
     private var briefly = 0
+    private var surely = false
+    /** For the measures: the nearest to a doubt, likeness times ten and the least of its parts. */
+    var doubt = 0f
+        private set
 
     /** What the pattern alone would give, look by look. */
     private val wanted: Array<FloatArray> = run {
@@ -293,27 +297,33 @@ class Finder {
         most = max(most, like)
         if (rows < SHORT) first = max(first, near)
         // Each half of the bands has to say it for itself: a horn or a siren fills a few of them, never both in this way.
-        val both = near > PART && halves(Mark.PERIOD) { t, f -> f(sums[t], wanted[(t - top + Mark.PERIOD) % Mark.PERIOD]) } > PART
+        val many = min(seen, Mark.PERIOD.toLong()).toInt()
+        val row: (Int, (FloatArray, FloatArray) -> Unit) -> Unit = { t, f -> f(sums[t], wanted[(t - top + Mark.PERIOD) % Mark.PERIOD]) }
+        val both = near > PART && least(many, 1, row) > PART
+        val each = if (both && near > ALMOST) least(many, 3, row) else 0f
+        if (each > 0f) doubt = max(doubt, near * 10 + min(each, 0.99f))
         val soon = lately()
         brief = max(brief, soon)
-        briefly = if (soon > BRIEF) briefly + 1 else 0
+        briefly = if (surely) briefly + 1 else 0; surely = false
         // A chance meeting does not stay, and is seldom seen by both halves.
         twice = if (score > ENOUGH && above(top) { even[it] } > HALF && above(top) { whole[it] - even[it] } > HALF) twice + 1 else 0
-        alike = if (both && (like > ALIKE || near > PLAIN)) alike + 1 else 0
+        alike = if (both && (like > ALIKE || near > PLAIN || like > ALMOST && each > EACH)) alike + 1 else 0
         if (twice >= 5 || twice >= 1 && score > SURE || alike >= 2 || briefly >= 2) found = true
         // Lines slip and clocks drift: what is half a minute old counts for half.
         for (r in sums) for (b in r.indices) r[b] *= 0.9977f
     }
 
-    /** The likeness of the half of the bands that shows least of it. */
-    private inline fun halves(count: Int, row: (Int, (FloatArray, FloatArray) -> Unit) -> Unit): Float {
-        val c = FloatArray(2); val q = FloatArray(2); val z = FloatArray(2)
+    /** The likeness of the part that shows least of it: each half of the bands, in each of [cuts] pieces of the time. What is written there is there throughout; a cry looks like it by moments. */
+    private fun least(count: Int, cuts: Int, row: (Int, (FloatArray, FloatArray) -> Unit) -> Unit): Float {
+        val c = FloatArray(2 * cuts); val q = FloatArray(2 * cuts); val z = FloatArray(2 * cuts)
         for (i in 0 until count) row(i) { a, w ->
             var any = false
             for (v in a) if (v != 0f) { any = true; break }
-            if (any) for (b in 0 until pairs) { val h = b and 1; c[h] += a[b] * w[b]; q[h] += a[b] * a[b]; z[h] += w[b] * w[b] }
+            if (any) for (b in 0 until pairs) { val h = i * cuts / count * 2 + (b and 1); c[h] += a[b] * w[b]; q[h] += a[b] * a[b]; z[h] += w[b] * w[b] }
         }
-        return min(if (q[0] > 0f) c[0] / sqrt(q[0] * z[0]) else 0f, if (q[1] > 0f) c[1] / sqrt(q[1] * z[1]) else 0f)
+        var m = 1f
+        for (h in c.indices) m = min(m, if (q[h] > 0f) c[h] / sqrt(q[h] * z[h]) else 0f)
+        return m
     }
 
     /** Like [like], for [fresh] alone. */
@@ -330,7 +340,11 @@ class Finder {
             }
             if (rows >= FULL && mine > 0f) { val v = both / sqrt(mine * its); if (v > top) { top = v; place = j } }
         }
-        if (top > BRIEF && halves((seen - from).toInt()) { i, f -> val k = from + i; f(fresh[(k % FRESH).toInt()], wanted[((k - place) % Mark.PERIOD + Mark.PERIOD).toInt() % Mark.PERIOD]) } <= PART) return 0f
+        if (top < SOON) return top
+        val row: (Int, (FloatArray, FloatArray) -> Unit) -> Unit = { i, f -> val k = from + i; f(fresh[(k % FRESH).toInt()], wanted[((k - place) % Mark.PERIOD + Mark.PERIOD).toInt() % Mark.PERIOD]) }
+        val many = (seen - from).toInt()
+        val each = least(many, 3, row); if (each > 0f) doubt = max(doubt, top * 10 + min(each, 0.99f))
+        surely = least(many, 1, row) > PART && (top > BRIEF || each > EACH)
         return top
     }
 
@@ -346,16 +360,20 @@ class Finder {
 
     private companion object {
         const val EVERY = 5
-        const val ENOUGH = 6.4f
+        const val ENOUGH = 6.7f
         const val SURE = 7.5f
         const val SHORT = 6 * Mark.LOOKS
-        const val ALIKE = 0.62f
+        const val ALIKE = 0.74f
         const val PART = 0.35f
+        /** Enough when every part agrees. */
+        const val ALMOST = 0.6f
+        const val SOON = 0.48f
+        const val EACH = 0.25f
         const val TINY = 4 * Mark.LOOKS
-        const val PLAIN = 0.78f
+        const val PLAIN = 0.8f
         const val FRESH = 120
         const val FULL = 90
-        const val BRIEF = 0.5f
+        const val BRIEF = 0.64f
         const val HALF = 3f
     }
 }
