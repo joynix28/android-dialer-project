@@ -160,7 +160,9 @@ internal class VoiceSwap(private val ctx: Context) {
             a.activeRecordingConfigurations.filter { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }.firstOrNull { uid(it) % 100_000 >= 10_000 }
         }.onFailure { info = "recorders: " + cause(it) }.getOrNull() ?: return ""
         val name = runCatching { ServiceContext.get().packageManager.getPackagesForUid(uid(c))?.firstOrNull() }.getOrNull() ?: return ""
-        return (if (c.audioDevice?.type == AudioDeviceInfo.TYPE_REMOTE_SUBMIX) "!" else "") + name
+        // Android often does not name a microphone that does not exist: only another one, named, is not ours.
+        val there = runCatching { c.audioDevice }.getOrNull()
+        return (if (policy != null && (there == null || there.type == AudioDeviceInfo.TYPE_REMOTE_SUBMIX)) "!" else "") + name
     }
 
     private fun uid(c: AudioRecordingConfiguration) = AudioRecordingConfiguration::class.java.getMethod("getClientUid").invoke(c) as Int

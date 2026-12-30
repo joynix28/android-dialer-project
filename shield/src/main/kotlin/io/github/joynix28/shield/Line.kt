@@ -54,8 +54,8 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                     val who = runCatching { service.swapApp() }.getOrDefault("")
                     gone = if (who.isEmpty()) gone + 1 else 0
                     if (who.startsWith("!")) { if (!heard) Journal.add("app", "it hears us"); heard = true; other = 0; Shield.now.value = Now(Step.ON, app, sure = true) }
-                    // It records elsewhere, from the real microphone: nothing of ours gets there.
-                    else if (who.isNotEmpty() && ++other == 12) { Journal.add("app", "it does not listen to us, ${info()}", true); if (!heard) break }
+                    // It says it records from the real microphone. Said, but the voice goes on: to stop it by mistake would leave silence.
+                    else if (who.isNotEmpty() && ++other == 12) { Journal.add("app", "it seems to listen to another microphone, ${info()}", true); heard = false; Shield.now.value = Now(Step.NO_WAY, app) }
                 }
                 talk.cancel()
             }
