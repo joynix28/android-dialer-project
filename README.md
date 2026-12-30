@@ -14,7 +14,7 @@
   <p><a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>Télécharger l'APK</b></a> · <a href="#installer">Installer</a> · <a href="#quel-android-pour-quoi">Quel Android</a> · <a href="CHANGELOG.md">Nouveautés</a> · <a href="https://github.com/joynix28/yet-another-dialer/issues">Un problème ?</a> · <a href="README.en.md">English</a></p>
 </div>
 
-<img src="docs/images/fr/accueil.webp" alt="Trois écrans de Téléphone : la liste des appels, un appel entrant avec la photo d'Inès, et les réglages">
+<img src="docs/images/fr/accueil.webp" alt="Trois écrans de Téléphone : la liste des appels, un appel entrant avec la photo d'Inès, et le résumé écrit d'un appel">
 
 ## Tout ce qu'on attend d'un téléphone
 
@@ -38,7 +38,7 @@
 
 ## Avec Shizuku, ou sans rien installer
 
-<img src="docs/images/fr/liaison.webp" alt="Les réglages d'enregistrement, la liaison avancée et ses choix : Shizuku, ou l'appli toute seule, et les copies vers un autre dossier">
+<img src="docs/images/fr/liaison.webp" alt="L'enregistrement des appels des autres applis, la liaison sans Shizuku pas à pas, et les copies vers un autre dossier">
 
 Android garde le son des appels derrière une porte. Téléphone sait l'ouvrir de trois façons, avec les mêmes fonctions :
 

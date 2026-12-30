@@ -14,7 +14,7 @@
   <p><a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>Download the APK</b></a> · <a href="#install">Install</a> · <a href="#which-android-for-what">Which Android</a> · <a href="CHANGELOG.md">What is new</a> · <a href="https://github.com/joynix28/yet-another-dialer/issues">A problem?</a> · <a href="README.md">Français</a></p>
 </div>
 
-<img src="docs/images/en/accueil.webp" alt="Three screens of the app: the list of calls, an incoming call with the picture of Inès, and the settings">
+<img src="docs/images/en/accueil.webp" alt="Three screens of the app: the list of calls, an incoming call with the picture of Inès, and the written summary of a call">
 
 ## All that a phone should do
 
@@ -38,7 +38,7 @@
 
 ## With Shizuku, or with nothing to install
 
-<img src="docs/images/en/liaison.webp" alt="The recording settings, the advanced link and its choices: Shizuku, or the app by itself, and the copies to another folder">
+<img src="docs/images/en/liaison.webp" alt="Recording the calls of other apps, the link without Shizuku step by step, and the copies to another folder">
 
 Android keeps the sound of calls behind a door. This app can open it in three ways, with the same functions:
 
