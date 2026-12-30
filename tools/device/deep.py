@@ -28,6 +28,12 @@ def booted():
         if sh("getprop sys.boot_completed").strip() == "1" and "com.android.systemui" in sh("dumpsys window | grep mCurrentFocus") + sh("pidof com.android.systemui") or sh("pidof com.android.systemui").strip():
             break
         time.sleep(2)
+    # An app installed before the user's storage is open gets no folder of its own, and stops each time it starts.
+    for i in range(90):
+        if "RUNNING_UNLOCKED" in sh("am get-started-user-state 0"):
+            break
+        time.sleep(2)
+    print("  storage open after", i * 2, "s")
     time.sleep(12)
     sh("settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent 82; wm dismiss-keyguard")
 

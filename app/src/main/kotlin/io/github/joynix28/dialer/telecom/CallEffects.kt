@@ -89,7 +89,8 @@ class RingEffects(private val ctx: Context) {
         val ours = Ringer.promised(call.number)
         if (over || ours) Graph.scope.launch(Dispatchers.IO) {
             val known = call.copy(caller = Graph.contacts.callerNow(call.number))
-            if (over) { Graph.desk.room(true); if (active) ringer.startOver(known) }
+            // Answered in the meantime: the sound of the call must not stay shut.
+            if (over) { if (active) Graph.desk.room(true); if (active) ringer.startOver(known) else Graph.desk.room(false) }
             else withContext(Dispatchers.Main) { if (active) ringer.start(known) }
         }
         if (s.flipToSilence.value) {
