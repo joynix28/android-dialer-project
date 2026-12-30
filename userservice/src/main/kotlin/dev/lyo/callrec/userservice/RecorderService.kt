@@ -213,6 +213,18 @@ class RecorderService : IRecorderService.Stub() {
     override fun appInCall(): String { verifyCaller(); return apps.talking() }
     override fun hearInfo(): String { verifyCaller(); return apps.info }
 
+    private val swap by lazy { VoiceSwap(captureContext) }
+
+    override fun armSwap(on: Boolean): Boolean { verifyCaller(); if (on) return swap.arm(); swap.disarm(); return false }
+    override fun swapApp(): String { verifyCaller(); return swap.listening() }
+    override fun startSwap(voice: ParcelFileDescriptor): Boolean {
+        try { verifyCaller() } catch (t: Throwable) { runCatching { voice.close() }; throw t }
+        return swap.start(voice)
+    }
+    override fun stopSwap() { verifyCaller(); swap.stop() }
+    override fun swapInfo(): String { verifyCaller(); return swap.info }
+    override fun emergency(): Int { verifyCaller(); return swap.emergency() }
+
     private val booster by lazy { CallBooster(captureContext) }
 
     override fun startBoost(db: Int, device: Int, owner: IBinder): Int { verifyCaller(); return booster.start(db.coerceIn(0, 12), device, owner) }
@@ -296,6 +308,7 @@ class RecorderService : IRecorderService.Stub() {
         // Straight to the work: nobody calls here, so there is nobody to recognise.
         runCatching { halt() }
         runCatching { apps.disarm() }
+        runCatching { swap.disarm() }
         runCatching { synchronized(earLock) { ear?.stop(); ear = null } }
         runCatching { bridge.stop() }
         runCatching { booster.stop() }

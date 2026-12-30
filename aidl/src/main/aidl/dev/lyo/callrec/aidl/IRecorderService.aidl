@@ -201,4 +201,22 @@ interface IRecorderService {
 
     /** For the logs: what the two above were answered. */
     String hearInfo() = 102;
+
+    // --- Another voice in place of the microphone of other apps, see VoiceSwap. For the shield only.
+
+    /** From now on a call that begins in another app hears what startSwap is given, and the real microphone while nothing is given. @return false when Android refuses */
+    boolean armSwap(boolean on) = 110;
+
+    /** Package of the app that listens to the microphone for a call right now, "" for none; with "!" before it when that microphone is ours. */
+    String swapApp() = 111;
+
+    /** @param voice read-end of a pipe, 16 000 samples a second, mono, 16-bit little endian. */
+    boolean startSwap(in ParcelFileDescriptor voice) = 112;
+
+    void stopSwap() = 113;
+
+    String swapInfo() = 114;
+
+    /** An emergency call: 1 yes, 0 no, -1 when the phone does not say. */
+    int emergency() = 115;
 }
