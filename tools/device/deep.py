@@ -457,11 +457,12 @@ def standard():
     for i in range(3): sh("input swipe 540 1750 540 700 800"); time.sleep(1.2); shot(f"desk-page-{i}")
     settings("Standard"); reach("Accueil 1", wait=2); shot("desk-plan")
     tap("Nom annoncé", exact=True, wait=2); sh("input text 'DRS%sInfo'"); time.sleep(2); shot("desk-name"); tap("Enregistrer", exact=True, wait=2)
-    for i in range(6): sh("input swipe 540 1750 540 760 800"); time.sleep(1.2); shot(f"desk-plan-{i}")
-    settings("Standard"); reach("Accueil 1", wait=2); reach("Message d'accueil", wait=2.5); shot("desk-sound"); tap("Mon propre texte", exact=True, wait=2.5); shot("desk-words"); tap("Annuler", exact=True, wait=1.5); sh("input keyevent 4"); time.sleep(1.5)
-    reach("Musique d'attente", wait=2.5); shot("desk-music"); tap("Lire", exact=True, must=False, wait=3); shot("desk-music-on"); sh("input keyevent 4"); time.sleep(1.5)
-    reach("Sonner pendant", wait=1.5); shot("desk-ring-long"); tap("20 s", exact=True, must=False, wait=1.5); reach("Appels pris", must=False, wait=1.5); shot("desk-who"); sh("input keyevent 4"); time.sleep(1)
-    settings("Standard"); reach("Accueil 1", wait=2); reach("Sauf", wait=2); shot("desk-except"); tap("Ajouter", exact=True, wait=2); shot("desk-add"); tap("Une plage de numéros", exact=True, wait=2); sh("input text 0141000000"); time.sleep(1.5); tap("Suivant", exact=True, wait=2); shot("desk-range"); sh("input keyevent 123; input keyevent 67; input text 9"); time.sleep(1.5); tap("Enregistrer", exact=True, must=False, wait=2); shot("desk-except-2")
+    def step(name, tag):
+        settings("Standard"); reach("Accueil 1", wait=2); reach(name, exact=True, wait=2); shot("desk-step-" + tag)
+    step("Quand", "when"); step("Sonnerie", "ring"); step("Annonce", "told"); step("Message", "message"); sh("input swipe 540 1750 540 760 800"); time.sleep(1.2); shot("desk-step-message-2")
+    step("Accueil", "welcome"); reach("Message d'accueil", wait=2.5); shot("desk-sound"); tap("Mon propre texte", exact=True, wait=2.5); shot("desk-words"); tap("Annuler", exact=True, wait=1.5)
+    step("Musique et attente", "wait"); reach("Musique d'attente", wait=2.5); shot("desk-music"); tap("Lire", exact=True, must=False, wait=3); shot("desk-music-on")
+    step("Qui", "who"); reach("Sauf", wait=2); shot("desk-except"); tap("Ajouter", exact=True, wait=2); shot("desk-add"); tap("Une plage de numéros", exact=True, wait=2); sh("input text 0141000000"); time.sleep(1.5); tap("Suivant", exact=True, wait=2); shot("desk-range"); sh("input keyevent 123; input keyevent 67; input text 9"); time.sleep(1.5); tap("Enregistrer", exact=True, must=False, wait=2); shot("desk-range-kept")
     print("  ready:", until("sounds ready", 90), "s |", sh(f"ls -la /data/data/{PKG}/files/desk | tail -20"))
     # As a caller, on this phone.
     n = len(logs().splitlines()); settings("Standard"); reach("Essayer comme un appelant", wait=4); tap("Allow", must=False, tries=1); tap("While using", must=False, tries=1); shot("desk-try-0")
@@ -472,6 +473,55 @@ def standard():
     desk_looks()
     settings("Standard"); tap("Répondre comme un standard", wait=2)
     if saved("desk"): problems.append("the switchboard could not be switched off")
+
+
+def wishes():
+    """What the user may change: pages walked through and saved; the switchboard after a while, by turns, with other keys; and a sound for somebody put on hold."""
+    proven(); caller(keys=False); write(desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info")
+    plan = lambda: sh(f"grep desk_plans /data/data/{PKG}/shared_prefs/settings.xml").strip()
+
+    def wants(what, name):
+        time.sleep(1); t = plan()
+        if what not in t: problems.append(f"{name}: not kept, {t[-300:]}")
+
+    def step(*names):
+        settings("Standard"); reach("Accueil 1", wait=2)
+        for n in names: reach(n, exact=True, wait=2)
+    settings("Standard"); reach("Accueil 1", wait=2); shot("wish-path"); sh("input swipe 540 1750 540 760 800"); time.sleep(1.2); shot("wish-path-2")
+    step("Accueil", "Message d'accueil"); shot("wish-sound"); reach("Ajouter un son à la suite", exact=True, wait=2.5); shot("wish-more"); tap("Mon propre texte", exact=True, wait=2.5); sh("input text 'Merci'"); time.sleep(1.5); tap("Enregistrer", exact=True, wait=2.5); wants("s.WELCOME.fr.2=w%3AMerci", "a sound after another")
+    reach("Nombre de fois", wait=1.5); tap("3", exact=True, wait=2); wants("p.WELCOME=3%3A1000%3A0", "three times"); shot("wish-times"); reach("Silence entre deux", wait=1.5); shot("wish-between"); reach("Autre durée…", exact=True, wait=2.5); shot("wish-by-hand"); sh("input keyevent 4"); time.sleep(1); sh("input keyevent 4"); time.sleep(1)
+    step("Musique et attente", "Musique d'attente"); shot("wish-music"); tap("Canon, Pachelbel", exact=True, wait=2); tap("Calme", exact=True, wait=2); wants("s.MUSIC.3=t%3Aglow", "three pieces"); reach("Dans le désordre", wait=1.5); wants("shuffle=true", "in random order"); shot("wish-music-2")
+    step("Musique et attente"); shot("wish-wait"); reach("Attendre avant de sonner", wait=1.5); shot("wish-pause"); reach("Autre durée…", exact=True, wait=2.5); shot("wish-pause-hand"); sh("input keyevent 4; input keyevent 4"); time.sleep(1.5)
+    step("Sonnerie"); shot("wish-ring"); reach("Rythme de la sonnerie", wait=1.5); shot("wish-beat"); tap("15 s, puis 15 s de silence", exact=True, must=False, wait=2); wants("burst=15", "by turns")
+    step("Message"); shot("wish-message"); reach("Réécouter", exact=True, wait=1.5); shot("wish-key"); tap("Touche 2", exact=True, wait=2); wants("press=%2312", "a key to hear it"); shot("wish-message-2")
+    settings("Standard"); reach("Voix du téléphone", exact=True, wait=5); shot("wish-voice"); sh("input swipe 540 1750 540 760 800"); time.sleep(1); shot("wish-voice-2"); tap("Lire", exact=True, must=False, wait=3)
+    settings("Mise en attente", must=False); time.sleep(1); shot("wish-hold"); print("  ready:", until("sounds ready", 60))
+
+    # It rings as usual first; then by turns, and somebody would rather leave a message, hears it, and begins again.
+    write(desk_plans="id=1&business=DRS+Info&after=6&pause=2000&ring=60&burst=4&rest=4&hold=5&press=%23130"); settle(); back(2)
+    press = lambda k: sh(f"log -t ImsPhoneCallTracker '[0] onCallSessionDtmfReceived digit={k}'")
+    said = lambda: "\n".join(logs().splitlines()[n:])
+    n = len(logs().splitlines()); gsm("call 0199004550"); time.sleep(4); shot("wish-first")
+    if "RINGING" not in said() or "now WELCOME" in said(): problems.append("it did not ring as usual first")
+    print("  answers:", until("nobody came, the switchboard answers", 15, n), "| welcome:", until("now WELCOME", 15, n), "| rings:", until("now RINGING", 40, n)); time.sleep(14)
+    if said().count("over an open line") < 2: problems.append("the phone did not ring by turns")
+    shot("wish-turns"); press("0"); a = until("now AWAY", 5, n); until("now MESSAGE", 30, n); time.sleep(4); press("#"); b = until("now AGAIN", 5, n); time.sleep(2.5); press("3"); c = until("now HEAR", 5, n); shot("wish-hear"); time.sleep(3); press("1"); time.sleep(2); d = said().count("now BEEP") == 2
+    print("  did not wait:", a, "| ended:", b, "| heard again:", c, "| begun again:", d)
+    if None in (a, b, c) or not d: problems.append("the keys of the user's choice did not all work")
+    gsm("cancel 0199004550"); time.sleep(8); print("  wishes:\n" + "\n".join(l for l in said().splitlines() if re.search(r" !?(desk|ring|call): ", l))[-5000:])
+
+    # Put on hold in the middle of an ordinary call.
+    write(desk="false", hold_sound="true"); print("  ready:", until("sounds ready", 60)); settle(); back(2)
+    n = len(logs().splitlines()); gsm("call 0199004551"); time.sleep(6); sh("input swipe 155 2166 1030 2166 450"); print("  active:", until(" ACTIVE", 15, n)); time.sleep(4); shot("wish-call"); tap("Attente", exact=True, wait=1); on = until("hold: on the line after", 15, n, ("left to the network",)); time.sleep(4); shot("wish-held")
+    print("  held:", on, "| telecom:", " ".join(re.findall(r"\b(?:ACTIVE|ON_HOLD)\b", sh("dumpsys telecom | grep -m3 -E 'state|ACTIVE|ON_HOLD'")))[:80])
+    if on is None: problems.append("the line was not taken for somebody on hold")
+    tap("Attente", exact=True, wait=3); shot("wish-back"); m = sh("dumpsys audio | grep -i -m1 'mic mute'").strip()
+    if "taken up again" not in said() or "hold: closed" not in said(): problems.append("the call was not taken up again")
+    print("  mic:", m[:120]); tap("Attente", exact=True, wait=1); until("hold: on the line after", 15, len(logs().splitlines()) - 3); time.sleep(2); gsm("cancel 0199004551"); time.sleep(6); shot("wish-over")
+    # Without Shizuku: the network does it.
+    sh("pkill -f shizuku_server"); time.sleep(2); n = len(logs().splitlines()); gsm("call 0199004552"); time.sleep(6); sh("input swipe 155 2166 1030 2166 450"); until(" ACTIVE", 15, n); time.sleep(3); tap("Attente", exact=True, wait=5); shot("wish-network")
+    if "left to the network" not in said(): problems.append("nobody held the call without Shizuku")
+    gsm("cancel 0199004552"); time.sleep(5); print("  on hold:\n" + "\n".join(l for l in said().splitlines() if re.search(r" !?(hold|call|sound|desk): ", l))[-3500:]); print("  journal:\n" + journal(" hold")[-2500:])
 
 
 def desk_calls():
@@ -764,9 +814,9 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report)
+    parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report, wishes)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[attente]", shizuku), ("[attente]", wishes), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

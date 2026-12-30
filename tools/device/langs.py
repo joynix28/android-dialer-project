@@ -117,12 +117,25 @@ def desk(lang):
     if not own:
         problems.append(f"{lang}: the reception was not found"); return
     sh(f"input tap {own[0][0]} {own[0][1]}"); time.sleep(2); look(lang, "reception"); shot(f"{lang}-plan")
-    heard = False
-    for i in range(4):
-        sh("input swipe 540 1750 540 640 700"); time.sleep(0.9); seen = look(lang, "reception"); shot(f"{lang}-plan-{i + 2}")
-        if not heard and touch(lang, "desk_slot_welcome", seen, wait=2.5):
-            heard = True; look(lang, "sound"); shot(f"{lang}-sound"); back(); time.sleep(1)
-    if not heard: problems.append(f"{lang}: the page of a sound was not reached")
+    def path():
+        page(); own = [(x, y) for t, x, y in look(lang, "desk") if t == title and y < 2050]
+        if not own: sh("input swipe 540 1750 540 1150 700"); time.sleep(1); own = [(x, y) for t, x, y in look(lang, "desk") if t == title]
+        if own: sh(f"input tap {own[0][0]} {own[0][1]}"); time.sleep(2)
+    for k, slot in (("desk_who", None), ("desk_when", None), ("desk_step_welcome", "desk_slot_welcome"), ("desk_step_hold", "desk_slot_music"), ("desk_step_ring", None), ("desk_step_told", None), ("desk_step_message", "desk_slot_again")):
+        path(); seen = look(lang, "reception")
+        if not touch(lang, k, seen):
+            sh("input swipe 540 1750 540 1000 700"); time.sleep(1)
+            if not touch(lang, k, look(lang, "reception")): problems.append(f"{lang}: the step {k} was not reached"); continue
+        time.sleep(1.2); seen = look(lang, k); shot(f"{lang}-{k}")
+        if k == "desk_step_message": sh("input swipe 540 1750 540 640 700"); time.sleep(1); seen = look(lang, k); shot(f"{lang}-{k}-2")
+        if slot and touch(lang, slot, seen, wait=2.5): look(lang, "sound"); shot(f"{lang}-{slot}"); sh("input swipe 540 1750 540 640 700"); time.sleep(1); look(lang, "sound"); shot(f"{lang}-{slot}-2")
+        elif slot: problems.append(f"{lang}: the sound {slot} was not reached")
+    for k in ("desk_voice_pick", "hold_page"):
+        page()
+        for i in range(4):
+            if touch(lang, k, look(lang, "desk"), wait=3): look(lang, k); shot(f"{lang}-{k}"); sh("input swipe 540 1750 540 640 700"); time.sleep(1); look(lang, k); shot(f"{lang}-{k}-2"); break
+            sh("input swipe 540 1750 540 900 700"); time.sleep(1)
+        else: problems.append(f"{lang}: the page {k} was not reached")
     launch(); seen = look(lang, "settings"); touch(lang, "settings", seen, True, 0.8); touch(lang, "settings", seen, True, 0.8)
     if row(lang, "widgets"):
         for _ in range(7): sh("input swipe 540 1800 540 300 160"); time.sleep(0.4)
