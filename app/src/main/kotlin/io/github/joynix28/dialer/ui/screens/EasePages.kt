@@ -123,6 +123,7 @@ fun ShizukuPage(nav: Navigator) {
             }
             if (Graph.recorder.privilegedSupported) {
                 KeepGroup(s)
+                StopsGroup()
                 Group { NavRow(stringResource(R.string.con_title), stringResource(R.string.con_short), R.drawable.ic_history) { nav.open(Dest.CONSOLE) } }
             }
             if (RootLink.possible) {

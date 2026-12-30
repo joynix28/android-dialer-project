@@ -3,6 +3,8 @@ package io.github.joynix28.dialer.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -47,6 +49,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Console
 import io.github.joynix28.dialer.core.ShizukuWay
 import io.github.joynix28.dialer.system.Admin
+import io.github.joynix28.dialer.system.Device
 import io.github.joynix28.dialer.system.Rights
 import io.github.joynix28.dialer.system.ShizukuDoctor
 import io.github.joynix28.dialer.system.ShizukuShell
@@ -112,7 +115,9 @@ fun ConsolePage(nav: Navigator) {
             }) {
                 if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp) else Text(stringResource(R.string.con_test), style = MaterialTheme.typography.titleMedium)
             }
-            verdict?.let { v -> Group { CheckLine(if (v == ShizukuDoctor.Verdict.WORKS || v == ShizukuDoctor.Verdict.WORKS_DIRECT) Check.YES else Check.NO, stringResource(R.string.con_result), stringResource(words(v))) } }
+            verdict?.let { v -> Group { CheckLine(if (v == ShizukuDoctor.Verdict.WORKS || v == ShizukuDoctor.Verdict.WORKS_DIRECT) Check.YES else Check.NO, stringResource(R.string.con_result), stringResource(words(v)))
+                if (ShizukuDoctor.mayGive == false) CheckLine(Check.NO, stringResource(R.string.con_cannot_give), stringResource(if (Device.isXiaomi) R.string.con_cannot_give_xiaomi else R.string.con_cannot_give_text))
+            } }
             Box(Modifier.fillMaxWidth().height(420.dp).clip(MaterialTheme.shapes.extraLarge).background(Color(0xFF10151C))) {
                 if (lines.isEmpty()) Text(stringResource(R.string.con_empty), color = Color(0xFFA9B4C2), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.align(Alignment.Center).padding(24.dp))
                 LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -150,6 +155,27 @@ private fun ink(l: String) = when {
     Regex("linked|there after|: there|all there|connected|still there|done$").containsMatchIn(l) -> Color(0xFF7EE0A1)
     " check: " in l -> Color.White
     else -> Color(0xFFB9C4D2)
+}
+
+/** Why Shizuku stops by itself, from its own manual: what can be read is read, the rest is said. */
+@Composable
+fun StopsGroup() {
+    val ctx = LocalContext.current
+    val resumed = rememberResumeCount()
+    val on = remember(resumed) {
+        fun global(k: String) = runCatching { Settings.Global.getString(ctx.contentResolver, k) }.getOrNull()
+        val free = runCatching { ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ShizukuWatch.PACKAGE) }.getOrNull()
+        listOf(global("adb_enabled")?.let { it == "1" }, free, global("adb_allowed_connection_time")?.let { it == "0" })
+    }
+    fun mark(v: Boolean?) = when (v) { true -> Check.YES; false -> Check.NO; null -> Check.MAYBE }
+    Group(stringResource(R.string.stops_group)) {
+        CheckLine(mark(on[0]), stringResource(R.string.stops_debug), stringResource(R.string.stops_debug_text))
+        CheckLine(mark(on[1]), stringResource(R.string.stops_battery), stringResource(R.string.stops_battery_text))
+        CheckLine(mark(on[2]), stringResource(R.string.stops_time), stringResource(R.string.stops_time_text))
+        CheckLine(Check.MAYBE, stringResource(R.string.stops_usb), stringResource(R.string.stops_usb_text))
+        if (Device.isXiaomi) CheckLine(Check.MAYBE, stringResource(R.string.stops_scan), stringResource(R.string.stops_scan_text))
+        NavRow(stringResource(R.string.stops_open), null, R.drawable.ic_settings) { ctx.open(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+    }
 }
 
 /** Three things that keep the app, its permissions and Shizuku in place. */

@@ -144,6 +144,12 @@ internal class WrappedShellContext(
                     .getDeclaredField("appInfo")
                     .apply { isAccessible = true }
                     .set(bound, appInfo)
+                // Frameworks patched by MediaTek, Xiaomi and Transsion compare the name of the process without
+                // looking whether there is one. Not counted: Android itself does without.
+                runCatching {
+                    Class.forName("android.app.ActivityThread\$AppBindData").getDeclaredField("processName").apply { isAccessible = true }
+                        .let { f -> if (f.get(bound) == null) f.set(bound, opPackage) }
+                }.onFailure { Log.w(TAG, "processName set failed", it) }
                 patchCount++
             }.onFailure { Log.w(TAG, "AppBindData patch failed", it) }
         }.onFailure { Log.e(TAG, "ActivityThread patches failed", it) }

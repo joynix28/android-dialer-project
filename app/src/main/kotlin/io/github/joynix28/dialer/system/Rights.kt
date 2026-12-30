@@ -5,7 +5,6 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
-import io.github.joynix28.dialer.BuildConfig
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Console
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +32,7 @@ object Rights {
         val helper = Health.helper(ctx) ?: return@withContext "no link"
         val said = runCatching { helper.setUp("secure") }.getOrElse { it.message.orEmpty() }
         Console.add("app", "secure settings for the app: ${said.ifEmpty { "granted" }}")
-        s.rightsSeen.value = "${BuildConfig.VERSION_CODE}/${Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0)}"
+        s.rightsSeen.value = moment(ctx)
         s.rightsKeep.value = true
         note(ctx)
         ""
@@ -48,12 +47,21 @@ object Rights {
         if (now.toSet() != s.rightsHeld.value.toSet()) s.rightsHeld.value = now
     }
 
-    /** At each start of the app: was it replaced, or the phone started again, since the last time? The news of it do not reach the app on every phone. */
-    suspend fun look(ctx: Context) {
+    /** This installation and this start of the phone: the same version installed again takes permissions back just as well. */
+    private fun moment(ctx: Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L).toString() + "/" + Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
+    /**
+     * At each start of the app: was it replaced, or the phone started again, since the last time? The news of it
+     * do not reach the app on every phone. @param told Android has just said so.
+     */
+    suspend fun look(ctx: Context, told: Boolean = false) {
         val s = Graph.settings
         if (!s.rightsKeep.value) return
-        val now = "${BuildConfig.VERSION_CODE}/${Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0)}"
-        if (s.rightsSeen.value != now) { s.rightsSeen.value = now; s.rightsDue.value = true }
+        val now = moment(ctx)
+        if (told || s.rightsSeen.value != now) {
+            Console.add("app", "installed again, or the phone was restarted: looking for what was taken back")
+            s.rightsSeen.value = now; s.rightsDue.value = true
+        }
         if (s.rightsDue.value) restore(ctx) else note(ctx)
     }
 

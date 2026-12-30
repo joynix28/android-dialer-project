@@ -19,9 +19,14 @@ import rikka.shizuku.Shizuku
 object ShizukuDoctor {
     enum class Verdict { NOT_INSTALLED, STOPPED, NOT_ALLOWED, WORKS, WORKS_DIRECT, FAILS }
 
+    /** The link is there, but the shell itself may not give anything: a switch of its own on Xiaomi phones. Null: not looked at. */
+    @Volatile var mayGive: Boolean? = null
+        private set
+
     private fun say(s: String) = Console.add("check", s)
 
     suspend fun run(ctx: Context): Verdict = withContext(Dispatchers.IO) {
+        mayGive = null
         say("--- app ${BuildConfig.VERSION_NAME}, ${Device.model} (${Build.DEVICE}), ${Device.skin}, Android ${Build.VERSION.RELEASE} API ${Build.VERSION.SDK_INT}, patch ${Build.VERSION.SECURITY_PATCH}")
         say("chip: ${if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else "?"}, hardware ${Build.HARDWARE}, ${Build.SUPPORTED_ABIS.firstOrNull()}")
         val pm = ctx.packageManager
@@ -42,9 +47,16 @@ object ShizukuDoctor {
         say("2. permission of Shizuku: ${if (allowed) "given" else "not given"}")
         if (!allowed) return@withContext Verdict.NOT_ALLOWED
         say("3. plain command: ${ShizukuShell.run("id; getprop ro.mi.os.version.name; getprop persist.security.adbinput", 5_000)}")
+        // One that the app already has: giving it again changes nothing, and shows whether giving is allowed.
+        Health.permissions.firstOrNull { Health.granted(ctx, it) }?.let { p ->
+            val said = ShizukuShell.run("pm grant ${ctx.packageName} $p", 6_000)
+            mayGive = said.isBlank()
+            say("3. may give permissions: ${if (said.isBlank()) "yes" else "refused, $said"}")
+        }
         val link = Graph.recorder.shizuku
         say("4. our own part, from the beginning (${Graph.settings.shizukuWay.value})")
-        val s = link.again()
+        // During a call the link may be carrying a recording or a voice: looked at, not started again.
+        val s = if (io.github.joynix28.dialer.telecom.CallManager.ui.value.calls.isEmpty()) link.again() else link.link(16_000)
         if (s == null) { say("4. it does not come: ${link.trouble.value}"); ShizukuShell.recent(ctx.packageName).forEach { Console.add("android", it) }; return@withContext Verdict.FAILS }
         say("4. there, by ${link.way}, version ${runCatching { s.version }.getOrDefault(-1)}, sound access ${runCatching { s.bypassHealth }.getOrDefault(-1)}/2")
         say("5. restricted settings: ${runCatching { s.restrictedSettings() }.getOrElse { it.message }}")

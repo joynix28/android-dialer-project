@@ -224,8 +224,10 @@ def link():
     sh("pkill -f phone:[r]ecorder"); time.sleep(8)
     if "linked" not in console().rsplit("ended", 1)[-1] or "ended" not in console(): problems.append("the lost link did not come back"); print(console()[-3000:])
     # The phones where Shizuku cannot start a service: here it is killed as soon as it is born.
-    sh("rm -f /data/local/tmp/go; (while [ ! -f /data/local/tmp/go ]; do pkill -9 -f phone:[r]ecorder; sleep 0.1; done) >/dev/null 2>&1 &")
-    verdict("link-blocked", "Ça fonctionne"); sh("touch /data/local/tmp/go")
+    sh("rm -f /data/local/tmp/go")
+    killer = subprocess.Popen(["adb", "shell", "while [ ! -f /data/local/tmp/go ]; do pkill -9 -f 'phone:[r]ecorder'; done"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    verdict("link-blocked", "Ça fonctionne"); sh("touch /data/local/tmp/go"); killer.wait(timeout=20)
+    print("  processes:", sh("ps -A -o USER,NAME,ARGS | grep phone: | grep -v grep").strip())
     # Found out once, first the next time.
     sh(f"am force-stop {PKG}"); time.sleep(2); settings("Shizuku"); time.sleep(3); reach("Console Shizuku", wait=3); time.sleep(6); shot("link-again")
     if "DIRECT then SERVICE" not in console("opening the link")[-300:]: problems.append("the way that works was not remembered"); print(console("opening"))
@@ -239,10 +241,17 @@ def link():
     print("  administrator:", PKG in sh("dumpsys device_policy | grep -A3 'Enabled Device Admins'"), "| secure:", sh(f"dumpsys package {PKG} | grep WRITE_SECURE_SETTINGS | tail -1").strip(), "| Shizuku:", sh("dumpsys package moe.shizuku.privileged.api | grep WRITE_SECURE_SETTINGS | tail -1").strip())
     if "system.Admin" not in sh("dumpsys device_policy"): problems.append("the app is not an administrator")
     sh("settings put secure enabled_accessibility_services ''"); sh(f"appops set {PKG} ACCESS_RESTRICTED_SETTINGS deny")
-    apk = sh(f"pm path {PKG}").strip().removeprefix("package:"); sh(f"cp {apk} /data/local/tmp/same.apk"); print("  update:", sh("pm install -r /data/local/tmp/same.apk").strip()); time.sleep(20)
+    apk = sh(f"pm path {PKG}").strip().removeprefix("package:"); sh(f"cp {apk} /data/local/tmp/same.apk")
+    # As from a downloaded file: Android itself closes the restricted settings then.
+    print("  update:", sh("pm install -r --package-source 4 /data/local/tmp/same.apk", timeout=120).strip(), "|", sh(f"appops get {PKG} ACCESS_RESTRICTED_SETTINGS").strip()); time.sleep(25)
     if "MicAccessService" not in sh("settings get secure enabled_accessibility_services"): problems.append("accessibility did not come back after the update")
     if "allow" not in sh(f"appops get {PKG} ACCESS_RESTRICTED_SETTINGS"): problems.append("the restricted settings did not come back after the update")
-    print(console("put back")); launch(); time.sleep(3); settings("Shizuku"); time.sleep(3); shot("link-after-update")
+    if "system.Admin" not in sh("dumpsys device_policy"): problems.append("the update took the administrator away")
+    print(console("put back")); print(console("permissions are")); print(console("still missing"))
+    # A start of the phone, as the app hears of it.
+    sh("settings put secure enabled_accessibility_services ''"); sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -p {PKG}"); time.sleep(12)
+    if "MicAccessService" not in sh("settings get secure enabled_accessibility_services"): problems.append("accessibility did not come back after a restart")
+    launch(); time.sleep(3); settings("Shizuku"); time.sleep(3); shot("link-after-update")
     reach("Administrateur de l'appareil", wait=4)
     if "system.Admin" in sh("dumpsys device_policy"): problems.append("the administrator cannot be given back")
 
@@ -543,7 +552,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

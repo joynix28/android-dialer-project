@@ -200,7 +200,7 @@ fun HealthPage(nav: Navigator) {
                     CheckLine(if (open) Check.YES else if (told.isNotEmpty()) Check.NO else Check.MAYBE, stringResource(R.string.restricted_title), stringResource(if (open) R.string.res_done else R.string.res_unknown))
                     if (!open) {
                         NavRow(stringResource(R.string.res_step_1), stringResource(R.string.res_step_1_text), R.drawable.ic_accessibility) { ctx.open(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                        NavRow(stringResource(R.string.res_step_2), stringResource(R.string.res_step_2_text), R.drawable.ic_lock) { ctx.open(Device.appInfo(ctx)) }
+                        NavRow(stringResource(R.string.res_step_2), stringResource(Device.restrictedHint), R.drawable.ic_lock) { ctx.open(Device.appInfo(ctx)) }
                     }
                 }
             }
