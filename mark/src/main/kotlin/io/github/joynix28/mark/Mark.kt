@@ -185,6 +185,11 @@ class Finder {
     private val usual = FloatArray(pairs) { 5f }
     private val sums = Array(Mark.PERIOD) { FloatArray(pairs) }
     private var twice = 0
+    /** The last two and a half seconds alone: a line that stumbled moved the pattern, and what came before would only blur it. */
+    private val fresh = Array(FRESH) { FloatArray(pairs) }
+    var brief = 0f
+        private set
+    private var briefly = 0
 
     /** What the pattern alone would give, look by look. */
     private val wanted: Array<FloatArray> = run {
@@ -225,6 +230,8 @@ class Finder {
         val now = mean(Mark.BANDS, 0)
         loud = max(loud - 0.01f, now)
         // Only while somebody speaks: what lies under it is the noise of the line.
+        val last = fresh[((seen - 1) % FRESH).toInt()]
+        java.util.Arrays.fill(last, 0f)
         val worth = ((now - loud + 30f) / 15f).coerceIn(0f, 1f)
         if (now > 25f && worth > 0f) {
             val row = sums[((seen - 1) % Mark.PERIOD).toInt()]
@@ -233,7 +240,8 @@ class Finder {
                 val a1 = mean(b + 1, 0); val z1 = mean(b + 1, Mark.LOOKS)
                 val move = (a0 - a1) - (z0 - z1)
                 usual[b] = (usual[b] + (if (abs(move) > usual[b]) 0.02f else -0.02f) * worth).coerceIn(1f, 30f)
-                row[b] += tanh(move / (usual[b] * 2.2f)) * worth
+                val v = tanh(move / (usual[b] * 2.2f)) * worth
+                row[b] += v; last[b] = v
                 a0 = a1; z0 = z1
             }
         }
@@ -265,12 +273,32 @@ class Finder {
         }
         like = if (rows >= SHORT && mine > 0f) whole[top] / sqrt(mine * its) else 0f
         most = max(most, like)
+        val soon = lately()
+        brief = max(brief, soon)
+        briefly = if (soon > BRIEF) briefly + 1 else 0
         // A chance meeting does not stay, and is seldom seen by both halves.
         twice = if (score > ENOUGH && above(top) { even[it] } > HALF && above(top) { whole[it] - even[it] } > HALF) twice + 1 else 0
         alike = if (like > ALIKE) alike + 1 else 0
-        if (twice >= 3 || twice >= 1 && score > SURE || alike >= 2) found = true
+        if (twice >= 3 || twice >= 1 && score > SURE || alike >= 2 || briefly >= 2) found = true
         // Lines slip and clocks drift: what is half a minute old counts for half.
         for (r in sums) for (b in r.indices) r[b] *= 0.9954f
+    }
+
+    /** Like [like], for [fresh] alone. */
+    private fun lately(): Float {
+        var top = 0f
+        val from = max(0L, seen - FRESH)
+        for (j in 0 until Mark.PERIOD) {
+            var both = 0f; var mine = 0f; var its = 0f; var rows = 0
+            for (k in from until seen) {
+                val a = fresh[(k % FRESH).toInt()]; val w = wanted[((k - j) % Mark.PERIOD + Mark.PERIOD).toInt() % Mark.PERIOD]
+                var q = 0f; var c = 0f; var z = 0f
+                for (b in 0 until pairs) { q += a[b] * a[b]; c += a[b] * w[b]; z += w[b] * w[b] }
+                if (q > 0f) { rows++; mine += q; its += z; both += c }
+            }
+            if (rows >= FULL && mine > 0f) top = max(top, both / sqrt(mine * its))
+        }
+        return top
     }
 
     private inline fun above(at: Int, v: (Int) -> Float): Float {
@@ -289,6 +317,9 @@ class Finder {
         const val SURE = 7.5f
         const val SHORT = 6 * Mark.LOOKS
         const val ALIKE = 0.62f
+        const val FRESH = 120
+        const val FULL = 90
+        const val BRIEF = 0.5f
         const val HALF = 3f
     }
 }
