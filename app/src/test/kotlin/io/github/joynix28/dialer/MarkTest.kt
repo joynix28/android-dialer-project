@@ -51,6 +51,11 @@ class MarkTest {
 
     private fun marked(s: ShortArray, start: Int) = s.copyOf().also { val m = Marker(); m.write(ShortArray(start)); m.write(it) }
 
+    @Test fun foundAsItBegins() {
+        // Nobody speaks yet, then somebody who speaks at once.
+        for (x in listOf(ShortArray(3 * Mark.RATE), voice(3, 2))) { val s = x.copyOf(); Marker(2.5f, 50f).apply { open() }.write(s); val f = heard(s); assertTrue("${f.best} ${f.most}", f.found) }
+    }
+
     @Test fun foundWhereItIs() {
         for (seed in 1L..4L) { val f = heard(marked(voice(30, seed), (seed * 23_456).toInt())); assertTrue("${f.best}", f.found) }
     }

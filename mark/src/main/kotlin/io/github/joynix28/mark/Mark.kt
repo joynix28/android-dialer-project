@@ -70,8 +70,19 @@ internal class Fourier(private val n: Int = Mark.N) {
 /**
  * Writes the pattern in a voice as it goes by. 32 ms late.
  * @param strength in decibels, how far a band is moved either way.
+ * @param breath how loud the breath of the line is, which carries the pattern while nobody speaks: a call begins before the first word.
  */
-class Marker(private val strength: Float = 2.5f) {
+class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f) {
+    /** While a call begins, everything is said more plainly: the other side has to know before anything is worth keeping.
+     * Only what is said counts: nobody speaks while it rings. In samples. */
+    private var opening = 0L
+    /** After that a little more than usual, for a whole minute from the first word on. */
+    private var minute = 0L
+    fun open(seconds: Float = 4f) { opening = (seconds * Mark.RATE).toLong(); minute = 60L * Mark.RATE }
+
+    private val chance = java.util.Random(28)
+    /** The breath is nobody's voice: it may be moved much further. */
+    private val deep = 9f
     private val hop = Mark.N / 4
     private val window = FloatArray(Mark.N) { sqrt(0.5f - 0.5f * cos(2 * PI * it / Mark.N).toFloat()) }
     private val fourier = Fourier()
@@ -94,10 +105,24 @@ class Marker(private val strength: Float = 2.5f) {
         }
     }
 
+    /** Sound was lost on the way: the pattern goes on where the clock is, or the other side would lose its place. */
+    fun skip(samples: Int) { at += samples / hop * hop }
+
     private fun step() {
         System.arraycopy(past, hop, past, 0, Mark.N - hop)
         for (i in 0 until hop) past[Mark.N - hop + i] = waiting[i].toFloat()
         for (i in 0 until Mark.N) { re[i] = past[i] * window[i]; im[i] = 0f }
+        val early = opening > 0
+        val strength = if (early) max(strength, EARLY) else if (minute > 0) max(strength, FIRST) else strength
+        // Under a voice it may rise with it: the voice hides it.
+        var breath = breath
+        if (minute > 0) {
+            var e = 0f; for (v in past) e += v * v
+            val loud = sqrt(e / Mark.N)
+            if (loud > SPOKEN && opening > 0) opening -= hop
+            if (loud > SPOKEN || minute < 60L * Mark.RATE) minute -= hop
+            if (breath > 0f) breath = max(breath * 1.6f, loud * UNDER)
+        }
         fourier.run(re, im)
         val place = at.toDouble() / (Mark.LOOKS * Mark.HOP)
         val now = Mark.signs[(place.toLong() % Mark.STEPS).toInt()]; val next = Mark.signs[((place.toLong() + 1) % Mark.STEPS).toInt()]
@@ -110,7 +135,8 @@ class Marker(private val strength: Float = 2.5f) {
             if (db != 0f) {
                 val g = 10f.pow(strength * db / 20)
                 re[i] *= g; im[i] *= g
-                if (i in 1 until Mark.N / 2) { re[Mark.N - i] *= g; im[Mark.N - i] *= g }
+                if (breath > 0f) { val h = breath * AIR * 10f.pow(deep * db / 20); re[i] += h * chance.nextGaussian().toFloat(); im[i] += h * chance.nextGaussian().toFloat() }
+                if (i in 1 until Mark.N / 2) { re[Mark.N - i] = re[i]; im[Mark.N - i] = -im[i] }
             }
         }
         fourier.run(re, im, back = true)
@@ -119,6 +145,9 @@ class Marker(private val strength: Float = 2.5f) {
         for (i in 0 until Mark.N) out[i] += re[i] * window[i] / 2
         at += hop
     }
+
+    /** From a loudness, as 16-bit samples have it, to that of one frequency. */
+    private companion object { const val AIR = 17f; const val EARLY = 6f; const val FIRST = 4f; const val UNDER = 0.12f; const val SPOKEN = 300f }
 }
 
 /**
@@ -131,6 +160,11 @@ class Finder {
         private set
     var best = 0f
         private set
+    /** How much it looks like the pattern, 1 being the pattern itself. */
+    private var like = 0f
+    var most = 0f
+        private set
+    private var alike = 0
     @Volatile var found = false
         private set
 
@@ -173,7 +207,7 @@ class Finder {
 
     /** Nothing more will come: what was heard so far decides. */
     fun end(): Boolean {
-        if (!found && seen > 2 * Mark.LOOKS) { twice = 1; judge() }
+        if (!found && seen > 2 * Mark.LOOKS) { twice = 2; judge() }
         return found
     }
 
@@ -203,7 +237,7 @@ class Finder {
                 a0 = a1; z0 = z1
             }
         }
-        if (seen % 25 == 0L) judge()
+        if (seen % EVERY == 0L) judge()
     }
 
     private val whole = FloatArray(Mark.PERIOD); private val even = FloatArray(Mark.PERIOD)
@@ -222,11 +256,21 @@ class Finder {
         for (j in whole.indices) if (whole[j] > whole[top]) top = j
         score = above(top) { whole[it] }
         best = max(best, score)
+        // Early on, the places are too few to compare: but nothing else looks so much like the pattern for so long.
+        var mine = 0f; var its = 0f; var rows = 0
+        for (t in 0 until Mark.PERIOD) {
+            val a = sums[t]; var q = 0f
+            for (v in a) q += v * v
+            if (q > 0f) { rows++; mine += q; for (v in wanted[(t - top + Mark.PERIOD) % Mark.PERIOD]) its += v * v }
+        }
+        like = if (rows >= SHORT && mine > 0f) whole[top] / sqrt(mine * its) else 0f
+        most = max(most, like)
         // A chance meeting does not stay, and is seldom seen by both halves.
         twice = if (score > ENOUGH && above(top) { even[it] } > HALF && above(top) { whole[it] - even[it] } > HALF) twice + 1 else 0
-        if (twice >= 2) found = true
+        alike = if (like > ALIKE) alike + 1 else 0
+        if (twice >= 3 || twice >= 1 && score > SURE || alike >= 2) found = true
         // Lines slip and clocks drift: what is half a minute old counts for half.
-        for (r in sums) for (b in r.indices) r[b] *= 0.9885f
+        for (r in sums) for (b in r.indices) r[b] *= 0.9954f
     }
 
     private inline fun above(at: Int, v: (Int) -> Float): Float {
@@ -240,7 +284,11 @@ class Finder {
     }
 
     private companion object {
-        const val ENOUGH = 6.2f
+        const val EVERY = 10
+        const val ENOUGH = 6.4f
+        const val SURE = 7.5f
+        const val SHORT = 6 * Mark.LOOKS
+        const val ALIKE = 0.62f
         const val HALF = 3f
     }
 }
