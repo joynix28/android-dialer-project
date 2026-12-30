@@ -5,10 +5,12 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.joynix28.dialer.core.Logbook
 
 /** Buttons of the call notification and of the picture-in-picture window. Not exported. */
 class CallActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        Logbook.add("touch", "in the notification or the small window: ${intent.action?.substringAfterLast('.')}")
         when (intent.action) {
             DECLINE -> CallManager.decline()
             HANG_UP -> CallManager.hangUp()

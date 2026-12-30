@@ -11,6 +11,8 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import dev.lyo.callrec.aidl.IRecorderService
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Logbook
+import io.github.joynix28.dialer.telecom.RouteKind
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
@@ -44,7 +46,7 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
         // Bits: 1 hearing, 2 speaking, 8 speaking confirmed on the modem. Some phones do not name the route at all.
         val ok = r and 3 == 3 && (r and 8 != 0 || info().contains("=null"))
         Journal.add("assistant", "way $way ${if (ok) "open" else "refused"} in ${SystemClock.elapsedRealtime() - t0} ms, $r, ${info()}")
-        if (!ok) close()
+        if (ok) now = this else close()
         return ok
     }
 
@@ -67,7 +69,7 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
                 }
             }
         }
-        synchronized(this) { speaker?.release(); speaker = null }
+        synchronized(this) { shut() }
     }
 
     fun say(pcm: ShortArray) {
@@ -87,6 +89,7 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
 
     /** Lets go of its own pipes only: another bridge already took the line over. */
     fun forget() {
+        if (now === this) now = null
         writer.shutdownNow()
         runCatching { out?.close() }
         runCatching { mouth?.close() }
@@ -96,6 +99,18 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
 
     // --- Listening in. The earpiece is off the line, so both voices are played here, and only when asked.
 
+    /**
+     * Moves what the owner of the phone hears, at once.
+     * @param self some phones go on playing the other person by themselves, at the ear: nothing is added there. But the
+     * loudspeaker stays out of their reach as long as the line is ours, and is played from here.
+     * @param selfLoud this one reaches the loudspeaker too.
+     */
+    fun hearOn(kind: RouteKind?, self: Boolean, selfLoud: Boolean) {
+        output = when (kind) { RouteKind.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE; RouteKind.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER; else -> null }
+        aloud = if (redirected && kind == RouteKind.SPEAKER) !selfLoud else !self
+        Logbook.add("sound", "own sound: ${if (aloud) "on $kind" else "none, the phone plays by itself"}")
+    }
+
     /** The owner of the phone hears the conversation. */
     @Volatile var aloud = false
     /** Only the other person is played: nobody wants to hear themselves a moment late. */
@@ -104,6 +119,11 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
     @Volatile var output: Int? = null
         set(v) { if (field != v) { field = v; moved = true } }
     @Volatile private var moved = false
+    /** Of the loudspeaker played from here, whose volume the keys of the phone do not reach. */
+    @Volatile var gain = 1f
+        set(v) { field = v.coerceIn(0.1f, 1f); synchronized(this) { runCatching { speaker?.setVolume(field) } } }
+    /** The loudspeaker is played from here right now. */
+    val loud: Boolean get() = aloud && redirected && speaker != null && output != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
     /** Changes what the owner of the phone is about to hear. */
     @Volatile var shape: ((ShortArray) -> Unit)? = null
     /** Everything that goes over the line, at its pace: the other person, and what is said to them. */
@@ -118,12 +138,29 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
         val out = synchronized(mine) { if (solo && also == null) { mine.clear(); null } else mine.removeFirstOrNull() }
         also?.invoke(heard, out)
         val said = if (solo) null else out
-        if (moved) { moved = false; speaker?.let { runCatching { it.pause(); it.release() } }; speaker = null }
-        if (!aloud) { speaker?.let { runCatching { it.pause(); it.release() } }; speaker = null; return }
-        val t = speaker ?: track()?.also { speaker = it } ?: return
+        if (moved) { moved = false; shut() }
+        if (!aloud) { shut(); return }
+        // Refused a moment ago: not fifty times a second.
+        if (speaker == null && SystemClock.elapsedRealtime() < again) return
+        val t = speaker ?: track()?.also { speaker = it; played = 0 } ?: run { again = SystemClock.elapsedRealtime() + 1_000; return }
         val mix = if (said == null) heard else ShortArray(FRAME) { i -> (heard[i] + said[i]).coerceIn(-32768, 32767).toShort() }
         shape?.invoke(mix)
-        t.write(mix, 0, mix.size, AudioTrack.WRITE_NON_BLOCKING)
+        val n = t.write(mix, 0, mix.size, AudioTrack.WRITE_NON_BLOCKING)
+        // The output Android gave is only known once sound flows. A dead one is made again.
+        if (++played == 25) Logbook.add("sound", "own sound: asked for ${output ?: "a headset or the loudspeaker"}, comes out of ${runCatching { t.routedDevice?.type }.getOrNull()}, volume ${(gain * 100).toInt()} %")
+        if (n < 0) { Logbook.bad("sound", "own sound: refused, $n"); shut(); again = SystemClock.elapsedRealtime() + 300 }
+    }
+
+    private var played = 0
+    private var again = 0L
+
+    /** Silent within the same 20 ms: what was still in the buffer goes with it. */
+    private fun shut() {
+        val t = speaker ?: return
+        speaker = null
+        runCatching { t.pause(); t.flush() }
+        runCatching { t.release() }
+        Logbook.add("sound", "own sound: stopped after ${played / 50} s")
     }
 
     private fun track(): AudioTrack? = runCatching {
@@ -139,12 +176,22 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
                 val wanted = output?.let { w -> all.firstOrNull { it.type == w } }
                 if (wanted != null) t.preferredDevice = wanted
                 else if (all.none { it.type in own }) all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { t.preferredDevice = it }
+                t.setVolume(gain)
                 t.play()
             }
-    }.onFailure { Journal.add("assistant", "listening: ${it.javaClass.simpleName} ${it.message}") }.getOrNull()
+    }.onFailure { Logbook.bad("sound", "own sound", it) }.getOrNull()
 
     companion object {
         const val RATE = 16_000
         const val FRAME = RATE / 50
+        @Volatile private var now: Bridge? = null
+
+        /** The volume keys, while the loudspeaker is played from here: Android would turn that of the earpiece. @return the new volume, null when they are Android's business. */
+        fun key(up: Boolean): Int? {
+            val b = now?.takeIf { it.loud } ?: return null
+            if (up && b.gain >= 1f) return null
+            b.gain += if (up) 0.12f else -0.12f
+            return (b.gain * 100).toInt().also { Logbook.add("sound", "own sound: volume $it %") }
+        }
     }
 }

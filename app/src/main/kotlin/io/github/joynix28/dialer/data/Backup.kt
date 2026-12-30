@@ -4,6 +4,7 @@ package io.github.joynix28.dialer.data
 import android.content.Context
 import android.net.Uri
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.spam.RuleType
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamRule
@@ -21,6 +22,7 @@ object Backup {
     private const val FORMAT = 1
 
     suspend fun write(ctx: Context, target: Uri): Boolean = withContext(Dispatchers.IO) {
+        Logbook.add("app", "backup being written")
         runCatching {
             val db = Graph.db
             val o = JSONObject()
@@ -43,6 +45,7 @@ object Backup {
 
     /** Adds to what exists; the same rule is never added twice. @return false when the file is not a backup. */
     suspend fun read(ctx: Context, source: Uri): Boolean = withContext(Dispatchers.IO) {
+        Logbook.add("app", "backup being read")
         runCatching {
             val text = ctx.contentResolver.openInputStream(source)?.bufferedReader()?.use { it.readText() } ?: error("no stream")
             val o = JSONObject(text)

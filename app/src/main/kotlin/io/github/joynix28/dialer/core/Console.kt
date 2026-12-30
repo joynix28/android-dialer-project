@@ -37,6 +37,8 @@ object Console {
         val now = LocalDateTime.now().format(time)
         val l = text.lines().filter { it.isNotBlank() }.map { "$now $from: ${clean(it.trimEnd()).take(400)}" }
         if (l.isEmpty()) return
+        // Not the log of the phone itself: too much of it, and mostly about others.
+        if (from != "android") text.lines().filter { it.isNotBlank() }.forEach { Logbook.add("shizuku", if (from == "app") it.trimEnd() else "$from: ${it.trimEnd()}") }
         synchronized(lines) { lines.addAll(l); while (lines.size > MAX) lines.removeFirst() }
         _count.value++
         save()

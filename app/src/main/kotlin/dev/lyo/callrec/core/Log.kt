@@ -12,9 +12,12 @@ import io.github.joynix28.dialer.BuildConfig
 object L {
     private const val TAG = "Callrec"
 
-    /** What concerns Shizuku can be read, copied and shared from the app. */
-    private fun note(component: String, msg: String, t: Throwable?) {
-        if (component == "Shizuku") io.github.joynix28.dialer.core.Console.add("app", msg + if (t == null) "" else ": ${t.javaClass.simpleName} ${t.message}")
+    /** All of it can be read, copied and shared from the app; what concerns Shizuku has a page of its own as well. */
+    private fun note(component: String, msg: String, t: Throwable?, bad: Boolean = false) {
+        val text = msg + if (t == null) "" else ": ${t.javaClass.simpleName} ${t.message}"
+        if (component == "Shizuku") io.github.joynix28.dialer.core.Console.add("app", text)
+        else if (bad) io.github.joynix28.dialer.core.Logbook.bad("recording", "$component: $text")
+        else io.github.joynix28.dialer.core.Logbook.add("recording", "$component: $text")
     }
 
     fun v(component: String, msg: String) {
@@ -33,12 +36,12 @@ object L {
     fun w(component: String, msg: String, t: Throwable? = null) {
         if (t != null) Log.w(TAG, "[$component] $msg", t)
         else Log.w(TAG, "[$component] $msg")
-        note(component, msg, t)
+        note(component, msg, t, true)
     }
 
     fun e(component: String, msg: String, t: Throwable? = null) {
         if (t != null) Log.e(TAG, "[$component] $msg", t)
         else Log.e(TAG, "[$component] $msg")
-        note(component, msg, t)
+        note(component, msg, t, true)
     }
 }

@@ -62,6 +62,7 @@ import io.github.joynix28.dialer.ui.components.ShizukuGap
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberShizuku
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.screens.Chip as Choice
 import io.github.joynix28.dialer.ui.screens.report
@@ -104,7 +105,7 @@ object Lab {
         val other = now.state == VoiceCall.State.ON || now.state == VoiceCall.State.WAITING
         val early = call.phase == CallPhase.DIALING
         GlassChip(R.drawable.ic_voice, if (other) picked.label else stringResource(R.string.lab_mine), on = other) { open = true }
-        if (open) ModalBottomSheet(onDismissRequest = { open = false }) {
+        if (open) ModalBottomSheet(modifier = Modifier.taps(), onDismissRequest = { open = false }) {
             Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(stringResource(R.string.lab_title), style = MaterialTheme.typography.titleLarge)
                 Text(words(now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -117,8 +118,8 @@ object Lab {
                     FilledTonalButton({ VoiceCall.listen() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = trial == 0) { Text(trying(trial)) }
                 }
                 if (now.state == VoiceCall.State.ON) {
-                    val native by v.native.collectAsStateWithLifecycle()
-                    FilledTonalButton({ VoiceCall.other(ctx, twice = !native) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(if (native) R.string.lab_deaf else R.string.lab_twice)) }
+                    FilledTonalButton({ VoiceCall.other(ctx, twice = false) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_deaf)) }
+                    FilledTonalButton({ VoiceCall.other(ctx, twice = true) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.lab_twice)) }
                 }
                 Picker(v)
                 if (now.state == VoiceCall.State.ON) {

@@ -73,11 +73,58 @@ internal object Http {
             if (code >= 400) throw failure(code, reason(text))
             return Reply(text, c)
         } catch (e: IOException) {
-            if (e !is AiException) Journal.add("http", "$what failed after ${SystemClock.elapsedRealtime() - t0} ms: ${e.javaClass.simpleName} ${e.message.orEmpty()}")
+            if (e !is AiException) Journal.add("http", "$what failed after ${SystemClock.elapsedRealtime() - t0} ms: ${e.javaClass.simpleName} ${e.message.orEmpty()}", true)
             throw e
         } finally {
             done(); c.disconnect()
         }
+    }
+
+    /** An answer that comes piece by piece: [open], then [next] until null. [close], from any thread, lets go of whoever waits in either. */
+    class Events(private val url: String, private val headers: Map<String, String>, private val body: JSONObject, private val timeoutMs: Int) : AutoCloseable {
+        private val t0 = SystemClock.elapsedRealtime()
+        private val what = "POST " + url.substringAfter("//").substringBefore('/') + " …" + url.substringBefore('?').takeLastWhile { it != '/' }
+        private val c = Net.open(url, keep = true)
+        private val done = Net.watch { c.disconnect() }
+        private var lines: java.io.BufferedReader? = null
+        private var count = 0
+
+        /** Blocking. */
+        fun open() {
+            try {
+                c.requestMethod = "POST"
+                c.connectTimeout = 6_000
+                c.readTimeout = timeoutMs.coerceAtLeast(1_000)
+                headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+                c.setRequestProperty("Content-Type", "application/json")
+                c.doOutput = true
+                val b = body.toString().toByteArray()
+                c.setFixedLengthStreamingMode(b.size)
+                c.outputStream.use { it.write(b) }
+                val code = c.responseCode
+                if (code >= 400) {
+                    val why = reason(c.errorStream?.use { it.text() }.orEmpty())
+                    Journal.add("http", "$what $code, ${SystemClock.elapsedRealtime() - t0} ms, $why")
+                    throw failure(code, why)
+                }
+                lines = c.inputStream.bufferedReader()
+            } catch (e: IOException) {
+                if (e !is AiException) Journal.add("http", "$what failed after ${SystemClock.elapsedRealtime() - t0} ms: ${e.javaClass.simpleName} ${e.message.orEmpty()}", true)
+                throw e
+            }
+        }
+
+        /** Blocking. */
+        fun next(): JSONObject? {
+            while (true) {
+                val l = lines?.readLine() ?: return null
+                if (!l.startsWith("data:")) continue
+                if (count++ == 0) Journal.add("http", "$what 200, first piece after ${SystemClock.elapsedRealtime() - t0} ms")
+                return parse(l.substring(5).trim())
+            }
+        }
+
+        override fun close() { done(); c.disconnect() }
     }
 
     /** Google answers 400, not 401, to a wrong key and to a country it does not serve. */

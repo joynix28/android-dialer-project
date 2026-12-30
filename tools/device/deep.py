@@ -202,6 +202,11 @@ def journal(word):
     return "\n".join(l for l in sh(f"cat /data/data/{PKG}/files/journal.txt").splitlines() if word in l)
 
 
+def logs(word=""):
+    """The logbook: everything the app did, by subject."""
+    return "\n".join(l for l in sh(f"cat /data/data/{PKG}/files/log/now.txt").splitlines() if word in l)
+
+
 def console(word=""):
     return "\n".join(l for l in sh(f"cat /data/data/{PKG}/files/console.txt").splitlines() if word in l)
 
@@ -223,14 +228,11 @@ def link():
     verdict("link-usual", "Tout fonctionne")
     sh("pkill -f phone:[r]ecorder"); time.sleep(8)
     if "linked" not in console().rsplit("ended", 1)[-1] or "ended" not in console(): problems.append("the lost link did not come back"); print(console()[-3000:])
-    # The phones where Shizuku cannot start a service: here it is killed as soon as it is born.
-    sh("rm -f /data/local/tmp/go")
-    killer = subprocess.Popen(["adb", "shell", "while [ ! -f /data/local/tmp/go ]; do pkill -9 -f 'phone:[r]ecorder'; done"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    verdict("link-blocked", "Ça fonctionne"); sh("touch /data/local/tmp/go"); killer.wait(timeout=20)
+    # What the phones get where Shizuku cannot start a service: our own process, and nothing else. It stays so for the parts that follow.
+    reach("Chemin utilisé", wait=2); tap("Celui de l'appli", exact=True, wait=8); verdict("link-direct", "Ça fonctionne")
     print("  processes:", sh("ps -A -o USER,NAME,ARGS | grep phone: | grep -v grep").strip())
-    # Found out once, first the next time.
     sh(f"am force-stop {PKG}"); time.sleep(2); settings("Shizuku"); time.sleep(3); reach("Console Shizuku", wait=3); time.sleep(6); shot("link-again")
-    if "DIRECT then SERVICE" not in console("opening the link")[-300:]: problems.append("the way that works was not remembered"); print(console("opening"))
+    if "linked, DIRECT" not in console()[-1500:]: problems.append("our own process does not come back with the app"); print(console()[-2500:])
     sh("pkill -f phone:[d]irect"); time.sleep(8)
     if "linked, DIRECT" not in console().rsplit("ended", 1)[-1]: problems.append("our own process did not come back"); print(console()[-3000:])
     # What the user gave comes back after an update.
@@ -282,9 +284,13 @@ def typed():
     slowly("Je vous entends bien.", "text-typed"); shot("text-saying"); time.sleep(5); shot("text-said")
     # Android does not describe this page: touched where things are.
     sh("input keyevent 4"); time.sleep(2); shot("text-buttons"); sh("input tap 948 610"); time.sleep(12); shot("text-options"); sh("input keyevent 4"); time.sleep(6); shot("text-options-closed")
+    # The loudspeaker, on and off, once each: what the button shows and what is heard follow the touch.
+    sh("input tap 864 2087"); time.sleep(4); shot("text-loud-1"); sh("input tap 864 2087"); time.sleep(4); shot("text-loud-2"); sh("input tap 823 625"); time.sleep(4); shot("text-loud-3")
     print("  mic muted:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); sh("input tap 210 2087"); time.sleep(6); shot("text-back"); print("  mic muted after:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160])
     gsm("cancel 0199004520"); time.sleep(5); shot("text-after")
-    j = journal(" text"); print("  journal:\n" + j[-2500:])
+    j = journal(" text"); print("  journal:\n" + j[-2500:]); print("  sound:\n" + logs(" sound: ")[-3500:]); print("  text:\n" + logs(" text: ")[-3500:])
+    said = logs("wanted on"); print("  loudspeaker:", said.count("wanted on"), "wishes")
+    if "wanted on" not in logs() and "nowhere to go" not in logs(): problems.append("the loudspeaker button did nothing")
     peaks = [int(x) for x in re.findall(r"out=\d+/(\d+)", j)]; print("  loudest on the line:", peaks)
     if not peaks or max(peaks) < 500: problems.append(f"the typed words never reached the line: {peaks}")
     if j.count(": whole") < 2: problems.append("the voice did not say the greeting and the sentence")
@@ -320,6 +326,10 @@ def conversation():
     else: problems.append("the answer to the question was never taken")
     for i in range(3):
         time.sleep(3); shot(f"conversation-{i}")
+    sh("input tap 864 2070"); time.sleep(4); shot("conversation-listen"); sh("input tap 864 2070"); time.sleep(3); shot("conversation-quiet")
+    heard = logs(" sound: ").split("listening in", 1)[-1]; print("  listening:\n" + "\n".join(l for l in logs().splitlines() if "listening in" in l or "own sound" in l or "call volume" in l)[-2500:])
+    if "listening in: true" not in logs() or "listening in: false" not in logs(): problems.append("listening in did not follow the button")
+    if "own sound: stopped" not in logs().rsplit("listening in: false", 1)[-1]: problems.append("the sound went on after listening in")
     gsm("cancel 0199004518"); time.sleep(12); shot("conversation-end")
     log = [json.loads(l) for l in open(LOG).read().splitlines()] if os.path.exists(LOG) else []
     print("  live:", [k for k in log if "live" in k]); print("  written:", [k.get("asked") for k in log if "asked" in k][:4])
@@ -552,7 +562,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.spam.ListUpdateJob
 import io.github.joynix28.dialer.widget.Widgets
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        Logbook.add("app", if (intent.action == Intent.ACTION_BOOT_COMPLETED) "the phone has started" else "the app was updated")
         val pending = goAsync()
         Graph.scope.launch(Dispatchers.IO) {
             try {

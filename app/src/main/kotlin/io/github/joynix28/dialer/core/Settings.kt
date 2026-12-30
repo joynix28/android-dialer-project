@@ -20,6 +20,8 @@ class Setting<T> internal constructor(
     private val encode: (T) -> String,
     private val decode: (String) -> T?,
     private val store: (String) -> Unit,
+    /** Words of the user, names, numbers, addresses: never written down anywhere else. */
+    private val secret: Boolean = false,
 ) {
     private val state = MutableStateFlow(initial)
     val flow: StateFlow<T> = state
@@ -27,6 +29,7 @@ class Setting<T> internal constructor(
     var value: T
         get() = state.value
         set(v) {
+            if (v != state.value) Logbook.add("setting", "$key = " + if (!secret) v.toString() else when (v) { is String -> if (v.isEmpty()) "nothing" else "(${v.length} letters)"; is List<*> -> "(${v.size})"; else -> "(hidden)" })
             state.value = v
             store(encode(v))
         }
@@ -114,17 +117,17 @@ class Settings(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val registry = LinkedHashMap<String, Setting<*>>()
 
-    private fun <T> make(key: String, default: T, encode: (T) -> String, decode: (String) -> T?): Setting<T> {
+    private fun <T> make(key: String, default: T, encode: (T) -> String, decode: (String) -> T?, secret: Boolean = false): Setting<T> {
         val initial = sp.getString(key, null)?.let(decode) ?: default
-        return Setting(key, default, initial, encode, decode) { sp.edit().putString(key, it).apply() }
+        return Setting(key, default, initial, encode, decode, { sp.edit().putString(key, it).apply() }, secret)
             .also { registry[key] = it }
     }
     private fun bool(key: String, d: Boolean) = make(key, d, { it.toString() }, { it.toBooleanStrictOrNull() })
     private fun int(key: String, d: Int) = make(key, d, { it.toString() }, { it.toIntOrNull() })
     private fun float(key: String, d: Float) = make(key, d, { it.toString() }, { it.toFloatOrNull() })
-    private fun text(key: String, d: String) = make(key, d, { it }, { it })
+    private fun text(key: String, d: String) = make(key, d, { it }, { it }, true)
     private fun lines(key: String, d: List<String>) =
-        make(key, d, { l -> l.joinToString("\n") }, { s -> s.split("\n").filter { it.isNotBlank() } })
+        make(key, d, { l -> l.joinToString("\n") }, { s -> s.split("\n").filter { it.isNotBlank() } }, true)
     private inline fun <reified E : Enum<E>> enum(key: String, d: E) =
         make(key, d, { it.name }, { n -> enumValues<E>().firstOrNull { it.name == n } })
 
@@ -349,6 +352,9 @@ class Settings(context: Context) {
     val textBeep = bool("text_beep", true)
     val textKeep = bool("text_keep", true)
     val textPhrases = lines("text_phrases", emptyList())
+
+    /** Everything the app does is written down on the phone, see core/Logbook.kt. */
+    val logs = bool("logs", true)
 
     // --- State that is not worth a backup
     /** The app talks to nobody, see system/Net.kt. */

@@ -17,6 +17,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.Locales
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.data.CallEntry
@@ -445,6 +446,7 @@ class WidgetActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val s = Graph.settings
         val a = intent.action.orEmpty()
+        if (!a.startsWith(KEY)) Logbook.add("widget", "touched: $a")
         when {
             a.startsWith(KEY) -> { a.lastOrNull()?.let { DialerWidget.press(context, it) }; return }
             a == DEAD -> { DeadMode.toggle(context); return }

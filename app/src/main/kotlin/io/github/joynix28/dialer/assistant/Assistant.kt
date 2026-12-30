@@ -19,12 +19,14 @@ import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.core.AnswerRules
 import io.github.joynix28.dialer.core.AssistantAuto
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
+import io.github.joynix28.dialer.telecom.RouteKind
 import io.github.joynix28.dialer.telecom.UiCall
 import java.time.LocalDateTime
 import java.util.Locale
@@ -35,7 +37,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -94,6 +98,8 @@ internal interface Stage {
     val speaking: Boolean
     /** @param language of these words, null: the one of the conversation. */
     suspend fun voice(text: String, language: String? = null): Pair<ShortArray, Int>?
+    /** Said from its first tenth of a second on, while the rest is being made. */
+    suspend fun speak(text: String, language: String? = null) { voice(text, language)?.let { currentCoroutineContext().ensureActive(); play(it.first, it.second) } }
 }
 
 /**
@@ -114,6 +120,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
     private val voice by lazy { Voice(ctx) }
     private var job: Job? = null
+    /** See CallManager.takeSound. */
+    private var sound: Any? = null
     /** The way into the call now in use; replaced while the conversation goes on when it turns out to be deaf. */
     private val bridge = MutableStateFlow<Bridge?>(null)
     private val said = LinkedHashMap<Path, Heard?>()
@@ -222,7 +230,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
                 // Checked while it still rings: nobody should be left in silence with an assistant that cannot speak.
                 val why = missing()
                 if (why != null) {
-                    Journal.add("assistant", "not answered: $why")
+                    Journal.add("assistant", "not answered: $why", true)
                     _ui.value = AssistantUi(callId = callId, phase = AssistantUi.Phase.FAILED, problem = why)
                     return@launch
                 }
@@ -233,7 +241,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
                 }
                 if (_ui.value.active) hold(callId)
             } catch (e: CancellationException) { throw e } catch (t: Throwable) {
-                Journal.add("assistant", "stopped: ${t.javaClass.simpleName} ${t.message}")
+                Journal.add("assistant", "stopped: ${t.javaClass.simpleName} ${t.message}", true)
                 fail(AssistantUi.Problem.SERVICE)
             }
         }
@@ -290,7 +298,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
             val key = Graph.keys.get(Keys.Name.GEMINI, live[turn].key) ?: break
             val t0 = SystemClock.elapsedRealtime()
             done = runCatching { LiveEngine(key, prompt(if (again == 1) emptyList() else past()), settings.assistantVoice.value.id, pace, known.map { Tongues.full(ctx, it) }).run(frames, l) }
-                .onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}") }.getOrDefault(false)
+                .onFailure { if (it is CancellationException) throw it; Journal.add("assistant", "live: ${it.message}", true) }.getOrDefault(false)
             if (SystemClock.elapsedRealtime() - t0 < 30_000) turn++
         }
         // From here on the words are written from the sound anyway.
@@ -318,11 +326,15 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         val b = Bridge(ctx, service)
         if (!b.open(p.code)) return false
         path = p
-        withContext(Dispatchers.Main) { CallManager.setMuted(p.usual || !b.redirected) }
         b.aloud = _ui.value.listening
         val old = bridge.value
         bridge.value = b
         old?.forget()
+        withContext(Dispatchers.Main) {
+            CallManager.setMuted(p.usual || !b.redirected)
+            // The loudspeaker button of the notification means the same as "listen in".
+            sound = CallManager.takeSound(b.redirected) { k, asked -> if (asked && _ui.value.active) hear(k == RouteKind.SPEAKER) }
+        }
         return true
     }
 
@@ -377,7 +389,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
             } else if (held.value >= 0) {
                 am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, held.value, 0)
                 held.value = -1
-            }
+            } else return
+            Logbook.add("sound", "call volume ${if (on) "turned down" else "given back"}: now ${am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)} of ${am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)}")
         }
     }
 
@@ -409,7 +422,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     }
 
     private fun fail(p: AssistantUi.Problem) {
-        Journal.add("assistant", "failed: $p, ${bridge.value?.info().orEmpty()}")
+        Journal.add("assistant", "failed: $p, ${bridge.value?.info().orEmpty()}", true)
         stopWork()
         _ui.update { it.copy(phase = AssistantUi.Phase.FAILED, problem = p, asking = false, openMic = false, listening = false) }
         // The caller waits in silence: the user has to know at once.
@@ -423,9 +436,12 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         bridge.value = null
         stage?.silent()
         stage = null
+        val s = sound
+        sound = null
         if (b != null) {
             Journal.add("assistant", "closed after ${(System.currentTimeMillis() - startedAt) / 1000} s, ${b.info()}")
-            scope.launch(Dispatchers.IO) { b.close(); hush(false) }
+            // Android is told where the sound goes only once the line is its own again: earlier it would not listen.
+            scope.launch(Dispatchers.IO) { b.close(); hush(false); withContext(Dispatchers.Main) { CallManager.giveSound(s) } }
         } else hush(false)
     }
 
@@ -443,19 +459,25 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
     fun takeOver() {
         if (!_ui.value.active) return
         val aloud = _ui.value.listening
+        Logbook.add("assistant", "the user takes the call, ${if (aloud) "was" else "was not"} listening")
+        _ui.update { it.copy(active = false, phase = AssistantUi.Phase.IDLE, listening = false) }
         stopWork()
         CallManager.setMuted(false)
-        // Somebody who was listening on the loudspeaker goes on so.
-        if (!aloud) CallManager.useEarpiece()
-        _ui.update { it.copy(active = false, phase = AssistantUi.Phase.IDLE, listening = false) }
+        // Somebody who was listening on the loudspeaker goes on so, unless they wear something. Everybody else has the phone at the ear.
+        val worn = CallManager.ui.value.audio.routes.any { it.kind != RouteKind.EARPIECE && it.kind != RouteKind.SPEAKER }
+        CallManager.setSpeaker(aloud && !worn)
     }
 
-    /** Both voices on the loudspeaker, or in the headset when there is one. Nothing is heard before this. */
-    fun listen(on: Boolean) {
-        CallManager.setSpeaker(on)
-        // Each output has its own volume. It is given back once and not taken again: the earpiece stays off the line anyway.
-        if (on) hush(false)
-        bridge.value?.aloud = on
+    /** Both voices on the loudspeaker, or in the headset when there is one. Nothing is heard before this, nor after. Main thread. */
+    fun listen(on: Boolean) = hear(on)
+
+    private fun hear(on: Boolean) {
+        val b = bridge.value
+        Logbook.add("assistant", "listening in: $on${if (b == null) ", no line yet" else ""}")
+        // Played from here, whatever Android thinks of its own loudspeaker: it could not move this sound, and would remember the request until after the call.
+        b?.aloud = on
+        // Some phones go on playing the caller by themselves, at the ear: turned down again as soon as nobody listens.
+        if (b == null || b.redirected) hush(!on)
         _ui.update { it.copy(listening = on) }
     }
 
@@ -501,8 +523,14 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         }
 
         override val speaking: Boolean get() = (bridge.value?.until ?: 0L) > SystemClock.elapsedRealtime()
-        override fun play(pcm: ShortArray, rate: Int) { quiet(); bridge.value?.say(Pcm.resample(pcm, rate, Bridge.RATE)); phase(AssistantUi.Phase.SPEAKING) }
-        override fun interrupted() { quiet(); bridge.value?.flush() }
+        /** A voice comes in pieces: joined without a seam as long as one follows the other. */
+        private var fit: Pair<Int, Refit>? = null
+        @Synchronized private fun joined(pcm: ShortArray, rate: Int): ShortArray {
+            val f = fit?.takeIf { it.first == rate && speaking } ?: (rate to Refit(rate, Bridge.RATE, Bridge.FRAME)).also { fit = it }
+            return f.second.push(pcm)
+        }
+        override fun play(pcm: ShortArray, rate: Int) { quiet(); bridge.value?.say(joined(pcm, rate)); phase(AssistantUi.Phase.SPEAKING) }
+        override fun interrupted() { quiet(); synchronized(this) { fit = null }; bridge.value?.flush() }
         override fun heard(text: String, done: Boolean) { if (done) words.said(text, now()) else words.guessed(text, false, now(), scribe?.speaking == true); show(words); if (done) phase(AssistantUi.Phase.THINKING) else if (waiting == null) phase(AssistantUi.Phase.HEARING) }
         override fun told(text: String, done: Boolean) { if (words.told(text, done, now())) scribe?.answered(); show(words) }
         override fun hearing() { quiet(); phase(AssistantUi.Phase.HEARING) }
@@ -541,7 +569,9 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         }
         override suspend fun voice(text: String, language: String?): Pair<ShortArray, Int>? = voice.say(text, locale(Tongue.code(language) ?: tongue.now))
 
-        suspend fun sayNow(text: String) { told(text, true); voice(text)?.let { play(it.first, it.second) } }
+        override suspend fun speak(text: String, language: String?) { voice.flow(text, locale(Tongue.code(language) ?: tongue.now)) { s, r -> currentCoroutineContext().ensureActive(); play(s, r) } }
+
+        suspend fun sayNow(text: String) { told(text, true); speak(text) }
 
         suspend fun sayOwn(id: Int) { val (t, l) = words(id); told(t, true); voice.say(t, l, keep = true)?.let { play(it.first, it.second) } }
 

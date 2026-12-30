@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.widget.Widgets
 import java.util.concurrent.ConcurrentHashMap
@@ -23,6 +24,7 @@ object DeadMode {
 
     /** @param minutes 0: until switched off. */
     fun set(ctx: Context, on: Boolean, minutes: Int = 0) {
+        Logbook.add("app", "dead mode $on${if (minutes > 0) " for $minutes min" else ""}")
         val s = Graph.settings
         s.deadUntil.value = if (on && minutes > 0) (System.currentTimeMillis() + minutes * 60_000L).toString() else ""
         s.deadMode.value = on

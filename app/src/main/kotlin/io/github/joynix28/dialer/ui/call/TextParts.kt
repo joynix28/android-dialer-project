@@ -2,7 +2,9 @@
 package io.github.joynix28.dialer.ui.call
 
 import android.Manifest
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -35,12 +39,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -61,6 +69,8 @@ import io.github.joynix28.dialer.ui.components.Group
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
+import io.github.joynix28.dialer.ui.components.springy
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.screens.TextChoices
 import io.github.joynix28.dialer.ui.theme.CallColors
 import kotlinx.coroutines.delay
@@ -99,11 +109,23 @@ fun TextProblem() {
     RedNote(stringResource(why) + " " + stringResource(R.string.text_mic_shut))
 }
 
+/** On or off at the touch, and plain to see. */
+@Composable
+private fun Loud(on: Boolean) = Box(
+    Modifier.size(48.dp).springy(0.14f).clip(CircleShape).toggleable(on, role = Role.Switch) { CallManager.setSpeaker(it) }, contentAlignment = Alignment.Center,
+) {
+    Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) Color.White else Color.Transparent), contentAlignment = Alignment.Center) {
+        AppIcon(R.drawable.ic_volume_up, stringResource(R.string.speaker), Modifier.size(24.dp), if (on) Color(0xFF14161B) else Color.White)
+    }
+}
+
 /** Both sides of the conversation, the last words at the bottom. */
 @Composable
-fun TextTalk(ui: TextUi, modifier: Modifier = Modifier) {
+fun TextTalk(ui: TextUi, loud: Boolean, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
     var more by rememberSaveable { mutableStateOf(false) }
+    val keys = LocalSoftwareKeyboardController.current
+    val field = LocalFocusManager.current
     val ask = ui.asking && ui.lines.any { it.mine && it.told == TextUi.Told.SAID }
     val length by rememberUpdatedState(ui.lines.sumOf { it.text.length })
     // The end stays in sight when a line grows, and when the keyboard takes half of the room.
@@ -124,7 +146,9 @@ fun TextTalk(ui: TextUi, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (ui.speaking) IconAction(R.drawable.ic_close, R.string.text_cut) { Graph.text.cut() }
-            IconAction(R.drawable.ic_settings, R.string.text_options) { more = true }
+            // Here as well: the keyboard hides the buttons at the bottom.
+            Loud(loud)
+            IconAction(R.drawable.ic_settings, R.string.text_options) { keys?.hide(); field.clearFocus(); more = true }
         }
         val note = ui.problem?.let { stringResource(it) } ?: if (ui.openMic) stringResource(R.string.text_open_mic) else null
         if (note != null) RedNote(note)
@@ -154,14 +178,14 @@ fun TextControls(ui: TextUi, calls: CallsUi, call: UiCall) {
     // The keyboard is what this screen is for, except the first time: a question comes before it.
     LaunchedEffect(ui.asking, ui.state) { if (ui.state == TextUi.State.ON && !ui.asking) { delay(350); runCatching { focus.requestFocus() } } }
     Column(Modifier.imePadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(phrases) { p -> GlassChip(null, p) { Graph.text.say(p) } } }
-        SpeakField(text, { if (it.length > text.length) Graph.text.typing(); text = it.take(600); if ('\n' in it) { text = text.replace("\n", ""); send() } }, R.string.text_hint, focus = focus, onSend = ::send)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(phrases) { p -> GlassChip(null, p) { Graph.text.say(p, ui.language.takeIf { own.isEmpty() }) } } }
+        SpeakField(text, { if (it.length > text.length) Graph.text.typing(it); text = it.take(600); if ('\n' in it) { text = text.replace("\n", ""); send() } }, R.string.text_hint, focus = focus, onSend = ::send)
         // Under the keyboard there is only room for what is being said.
         if (!WindowInsets.isImeVisible) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             RoundGlass(R.drawable.ic_mic, stringResource(R.string.text_back), Modifier.weight(1f), size = 64.dp) { Graph.text.stop() }
             RoundGlass(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.weight(1f), CallColors.hangUp, 0.82f, 76.dp) { CallManager.hangUp(call.id) }
             val loud = calls.audio.speaker
-            RoundGlass(R.drawable.ic_volume_up, stringResource(R.string.speaker), Modifier.weight(1f), veil = if (loud) 0.4f else 0.13f, size = 64.dp) { CallManager.setSpeaker(!loud) }
+            RoundGlass(R.drawable.ic_volume_up, stringResource(R.string.speaker), Modifier.weight(1f), veil = if (loud) 0.92f else 0.13f, size = 64.dp, on = loud) { CallManager.setSpeaker(!loud) }
         }
     }
 }
@@ -172,7 +196,7 @@ fun phrases(ctx: android.content.Context): List<String> = listOf(R.string.text_p
 /** What can still be changed while somebody is on the line. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TextOptions(ui: TextUi, onClose: () -> Unit) = ModalBottomSheet(onDismissRequest = onClose) {
+private fun TextOptions(ui: TextUi, onClose: () -> Unit) = ModalBottomSheet(modifier = Modifier.taps(), onDismissRequest = onClose) {
     val ctx = LocalContext.current
     Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.text_call), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))

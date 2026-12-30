@@ -49,6 +49,7 @@ import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.taps
 import kotlinx.coroutines.launch
 
 const val PICK_STAR = "star"
@@ -93,7 +94,7 @@ fun PickContactPage(arg: String, nav: Navigator) {
     }
     choose?.let { c ->
         AlertDialog(
-            onDismissRequest = { choose = null }, title = { Text(c.name) }, confirmButton = {},
+            modifier = Modifier.taps(), onDismissRequest = { choose = null }, title = { Text(c.name) }, confirmButton = {},
             text = { Column { c.phones.forEach { n -> NavRow(Labels.number(n.number), n.label, chevron = false) { choose = null; assign(c, n.number) } } } },
             dismissButton = { TextButton(onClick = { choose = null }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -146,7 +147,7 @@ fun SpeedDialPage(arg: String, nav: Navigator) {
     }
     edit?.let { s ->
         AlertDialog(
-            onDismissRequest = { edit = null }, title = { Text(s.name.ifBlank { Labels.number(s.number) }) }, confirmButton = {},
+            modifier = Modifier.taps(), onDismissRequest = { edit = null }, title = { Text(s.name.ifBlank { Labels.number(s.number) }) }, confirmButton = {},
             text = {
                 Column {
                     NavRow(stringResource(R.string.call), Labels.number(s.number), R.drawable.ic_call, chevron = false) { edit = null; caller.call(s.number) }

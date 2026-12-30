@@ -178,9 +178,9 @@ fun AssistantDemo(onClose: () -> Unit) {
                 Text(stringResource(R.string.assistant_demo_text), style = MaterialTheme.typography.bodyLarge)
                 AssistantTalk(ui, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
                 Row(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(bottom = 26.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                    RoundGlass(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.weight(1f), CallColors.hangUp, 0.82f, 64.dp, onClose)
-                    RoundGlass(R.drawable.ic_call, stringResource(R.string.assistant_take), Modifier.weight(1f), CallColors.answer, 0.86f, 84.dp, onClose)
-                    RoundGlass(if (ui.listening) R.drawable.ic_volume_up else R.drawable.ic_hearing, stringResource(R.string.assistant_listen), Modifier.weight(1f), veil = if (ui.listening) 0.4f else 0.13f, size = 64.dp) { ui = ui.copy(listening = !ui.listening) }
+                    RoundGlass(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.weight(1f), CallColors.hangUp, 0.82f, 64.dp, onClick = onClose)
+                    RoundGlass(R.drawable.ic_call, stringResource(R.string.assistant_take), Modifier.weight(1f), CallColors.answer, 0.86f, 84.dp, onClick = onClose)
+                    RoundGlass(if (ui.listening) R.drawable.ic_volume_up else R.drawable.ic_hearing, stringResource(R.string.assistant_listen), Modifier.weight(1f), veil = if (ui.listening) 0.92f else 0.13f, size = 64.dp, on = ui.listening) { ui = ui.copy(listening = !ui.listening) }
                 }
             }
         }
@@ -214,7 +214,7 @@ fun AssistantControls(ui: AssistantUi, call: UiCall) {
             RoundGlass(R.drawable.ic_call, stringResource(R.string.assistant_take), Modifier.weight(1f), CallColors.answer, 0.86f, 84.dp) { Graph.assistant.takeOver() }
             RoundGlass(
                 if (ui.listening) R.drawable.ic_volume_up else R.drawable.ic_hearing, stringResource(if (ui.listening) R.string.assistant_listening else R.string.assistant_listen), Modifier.weight(1f),
-                veil = if (ui.listening) 0.4f else 0.13f, size = 64.dp,
+                veil = if (ui.listening) 0.92f else 0.13f, size = 64.dp, on = ui.listening,
             ) { Graph.assistant.listen(!ui.listening) }
         }
     }

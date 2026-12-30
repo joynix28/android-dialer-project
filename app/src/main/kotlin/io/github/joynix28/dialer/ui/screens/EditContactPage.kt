@@ -69,6 +69,7 @@ import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.PhotoSheet
+import io.github.joynix28.dialer.ui.components.taps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -229,7 +230,7 @@ private fun Fields(
                 trailingIcon = {
                     Box {
                         TextButton(onClick = { open = true }) { Text(typeName(f.type)); AppIcon(R.drawable.ic_expand_more, stringResource(R.string.type), Modifier.size(18.dp)) }
-                        DropdownMenu(open, { open = false }) {
+                        DropdownMenu(open, { open = false }, Modifier.taps()) {
                             types.forEach { t -> DropdownMenuItem(text = { Text(typeName(t)) }, onClick = { open = false; set(i, f.copy(type = t)) }) }
                         }
                     }

@@ -165,7 +165,7 @@ fun <T> ChoiceRow(title: String, value: T, choices: List<Pair<T, String>>, text:
             }
         }
         Box(Modifier.align(Alignment.BottomEnd)) {
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.taps()) {
                 choices.forEach { (v, label) ->
                     DropdownMenuItem(
                         text = { Text(label) },

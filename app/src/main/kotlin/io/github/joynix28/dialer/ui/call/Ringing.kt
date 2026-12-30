@@ -117,6 +117,7 @@ import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.RemindSheet
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.screens.defaultReplies
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.CallColors
@@ -370,7 +371,7 @@ fun ReplySheet(onDismiss: () -> Unit, onOpen: (() -> Unit)? = null, onSend: (Str
     val own by Graph.settings.quickReplies.flow.collectAsStateWithLifecycle()
     val list = own.ifEmpty { defaultReplies() }
     var text by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(modifier = Modifier.taps(), onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
             Text(
                 stringResource(R.string.reply_by_text), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,

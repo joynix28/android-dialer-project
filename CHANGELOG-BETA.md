@@ -1,5 +1,97 @@
 # Versions de la bêta / Beta versions
 
+## 1.9.2-beta1
+
+À installer par-dessus la bêta précédente / Installs over the previous beta.
+
+**Français**
+
+La bêta est une deuxième appli, « Téléphone bêta », qui s'installe à côté de la normale. **En plus de la normale 1.9.2 : rien pour l'instant.**
+
+- **Parler en texte, sans attendre** : la voix commence dès ses premières syllabes prêtes, au lieu d'attendre la phrase entière. La phrase suivante se prépare pendant que l'autre est dite, et la langue est trouvée pendant que vous écrivez. Si vous envoyez un message pendant la présentation, elle s'arrête après sa première phrase.
+- **Voix de votre service d'IA** : elle arrive au fil de l'eau (Gemini). Si elle tarde plus de 3 secondes, la voix du téléphone prend le relais.
+- **Haut-parleur** : un seul appui suffit, et le bouton montre tout de suite ce que vous avez choisi. Pendant « Parler en texte », la voix modifiée et l'assistant, c'était Android qui ignorait la demande : l'appli déplace maintenant le son elle-même.
+- **Écouter l'assistant** : quand vous arrêtez d'écouter, le son s'arrête vraiment, sans haut-parleur qui revient plus tard.
+- **Clavier ouvert** : le haut-parleur et le bouton rouge restent à portée pendant que vous écrivez.
+- **Logs** : une catégorie à part dans les réglages, sous les mises à jour. Tout ce que fait l'appli y est noté en temps réel (écrans, boutons, appels, son, IA, Shizuku, erreurs, plantages), à filtrer, copier ou partager. Aucun nom, numéro, message ni clé, et rien ne quitte le téléphone sans vous.
+- **Autorisations remises toute seule** : elles reviennent maintenant aussi quand on réinstalle la même version, et pas seulement une plus récente.
+- **Shizuku s'arrête souvent ?** Un nouveau bloc dans la page Shizuku montre ce qui le coupe et ce qui est déjà bien réglé : débogage USB, batterie, délai d'autorisation, câble USB et, sur Xiaomi, l'analyse de l'appli Sécurité.
+- **« Tout vérifier » va plus loin** : il dit si Shizuku a le droit de donner des autorisations. Sur Xiaomi, il faut pour cela « Débogage USB (paramètres de sécurité) » dans les options pour les développeurs. Il ne coupe plus le lien si un appel est en cours.
+- **Android 17** : la page dit franchement que Shizuku n'y repart souvent pas seul après un redémarrage, un défaut connu de Shizuku.
+- **Puces MediaTek** : la partie lancée par Shizuku résiste mieux aux systèmes modifiés par ces marques.
+- **Déjà dans la 1.9.1** : le deuxième chemin vers Shizuku, le lien qui revient tout seul, la console à partager, l'administrateur de l'appareil.
+
+### Quel Android pour quoi
+
+| Fonction | À partir de | Ce qu'il faut |
+|---|---|---|
+| Appels, contacts, antispam, mode hors ligne, 15 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
+| Enregistrer par le micro (surtout votre voix) | Android 9 (API 28) | Le réglage d'accessibilité de l'appli |
+| Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
+| Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
+| Couleurs du fond d'écran | Android 12 (API 31) | Rien |
+| Icône : 12 logos, 10 couleurs | Android 9 (API 28) | Rien |
+| Atelier d'icônes | Android 9 (API 28) | Un écran d'accueil qui accepte les raccourcis |
+| Ne pas utiliser Internet | Android 9 (API 28) | Rien |
+| Mise à jour depuis l'appli | Android 9 (API 28), sans question dès Android 12 (API 31) | Autoriser l'appli à installer ses mises à jour |
+| Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
+| Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
+| Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
+| Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |
+| Parler en texte (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
+| Voix modifiée pendant un appel | Android 13 (API 33), 64 bits | Shizuku, 57 Mo de voix à télécharger une fois et un téléphone qui le permet |
+| Essayer les voix modifiées sur soi | Android 9 (API 28), 64 bits | Les voix téléchargées |
+
+**Shizuku** est une appli gratuite et facultative, sans root. Elle se lance sans ordinateur dès Android 11, et il faut la relancer après chaque redémarrage. Elle permet aussi d'accorder toutes les autorisations en un geste et de régler les appels Wi-Fi depuis l'appli. **Sur Android 9, 10 et 11**, Téléphone marche sans elle : les fonctions du tableau qui en ont besoin ne commencent qu'à Android 12.
+
+**Langues** : 7, traduites en entier. Français, anglais, espagnol, allemand, italien, portugais, et arabe avec affichage de droite à gauche. Le choix se fait dans l'appli sur toutes les versions, et aussi dans les réglages d'Android dès la version 13.
+
+**Vérifié sur** : Android 9 et 16 simulés, et un Xiaomi 15. Les autres téléphones devraient marcher, sans avoir été essayés.
+
+**English**
+
+The beta is a second app, "Phone beta", which installs beside the normal one. **On top of the normal 1.9.2: nothing for now.**
+
+- **Speak by text, without the wait**: the voice starts as soon as its first syllables are ready instead of waiting for the whole sentence. The next sentence is prepared while the other is being said, and the language is found while you type. If you send a message during the introduction, it stops after its first sentence.
+- **Voice of your AI service**: it arrives as it is made (Gemini). If it takes more than 3 seconds, the phone's own voice takes over.
+- **Loudspeaker**: one touch is enough, and the button shows at once what you chose. During Speak by text, the changed voice and the assistant, Android was ignoring the request: the app now moves the sound itself.
+- **Listening in on the assistant**: when you stop listening, the sound really stops, and no loudspeaker comes back later.
+- **Keyboard open**: the loudspeaker and the red button stay within reach while you type.
+- **Logs**: a category of its own in the settings, under the updates. Everything the app does is written there in real time (screens, buttons, calls, sound, AI, Shizuku, errors, crashes), to filter, copy or share. No name, number, message or key, and nothing leaves the phone without you.
+- **Permissions that come back by themselves**: they now also come back when the same version is installed again, not only a newer one.
+- **Does Shizuku stop often?** A new block in the Shizuku page shows what stops it and what is already set right: USB debugging, battery, the authorisation time limit, the USB cable and, on Xiaomi, the scan of the Security app.
+- **"Check everything" goes further**: it tells whether Shizuku may give permissions at all. On Xiaomi this needs "USB debugging (Security settings)" in the developer options. It no longer cuts the link while a call is in progress.
+- **Android 17**: the page says plainly that Shizuku often does not start again by itself there after a reboot, a known fault of Shizuku.
+- **MediaTek chips**: the part that Shizuku starts copes better with the systems these brands have modified.
+- **Already in 1.9.1**: the second way in for Shizuku, the link that comes back by itself, the console to share, the device administrator.
+
+### Which Android for what
+
+| Feature | From | What it takes |
+|---|---|---|
+| Calls, contacts, spam protection, offline mode, 15 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
+| Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
+| Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
+| Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
+| Wallpaper colours | Android 12 (API 31) | Nothing |
+| Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
+| Icon studio | Android 9 (API 28) | A home screen that accepts shortcuts |
+| Doing without the internet | Android 9 (API 28) | Nothing |
+| Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
+| Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
+| Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
+| Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
+| Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
+| Speak by text (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
+| Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
+| Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
+
+**Shizuku** is a free, optional app, without root. It starts without a computer from Android 11 on, and has to be started again after each reboot. It also grants every permission in one touch and switches Wi-Fi calling from the app. **On Android 9, 10 and 11**, Phone works without it: the features of the table that need it only begin with Android 12.
+
+**Languages**: 7, fully translated. English, French, Spanish, German, Italian, Portuguese, and Arabic laid out from right to left. Chosen in the app on every version, and in Android's settings too from version 13.
+
+**Checked on**: simulated Android 9 and 16, and a Xiaomi 15. Other phones should work, but have not been tried.
+
 ## 1.9.1-beta1
 
 À installer par-dessus la bêta précédente / Installs over the previous beta.

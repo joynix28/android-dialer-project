@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -118,6 +120,7 @@ import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.springy
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.screens.LegalDialog
 import io.github.joynix28.dialer.ui.screens.MenuEntry
@@ -277,15 +280,15 @@ private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnch
     }
     Box(Modifier.fillMaxSize()) {
         if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (typing) TextTalk(typed, Modifier.weight(1f).fillMaxHeight().padding(top = 44.dp, end = 12.dp)) else top(Modifier.weight(1f).fillMaxHeight())
+            if (typing) TextTalk(typed, ui.audio.speaker, Modifier.weight(1f).fillMaxHeight().padding(top = 44.dp, end = 12.dp)) else top(Modifier.weight(1f).fillMaxHeight())
             Box(Modifier.weight(1.15f)) { bottom(Modifier) }
         } else Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             top(if (helped || typing) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth())
             if (helped) AssistantTalk(helper, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
-            if (typing) TextTalk(typed, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
+            if (typing) TextTalk(typed, ui.audio.speaker, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
             bottom(Modifier.padding(bottom = if (tall) 26.dp else 12.dp).widthIn(max = 460.dp).fillMaxWidth())
         }
-        if (stage == Stage.TALKING) TopBar(call, onMinimise)
+        if (stage == Stage.TALKING) TopBar(call, typing, onMinimise)
     }
     PostDialQuestion()
 }
@@ -474,17 +477,23 @@ private fun Meter(level: Float) {
 
 // --- During the call
 
+/** @param typing with the keyboard open, the red button at the bottom is out of sight: another one is up here, away from the keys. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopBar(call: UiCall, onMinimise: () -> Unit) {
+private fun TopBar(call: UiCall, typing: Boolean, onMinimise: () -> Unit) {
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(false) }
     var people by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         IconAction(R.drawable.ic_expand_more, R.string.minimise, onClick = onMinimise)
+        Spacer(Modifier.weight(1f))
+        if (typing && WindowInsets.isImeVisible) Box(Modifier.size(48.dp).springy(0.14f).clip(CircleShape).clickableRow { CallManager.hangUp(call.id) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 46.dp, height = 36.dp).clip(CircleShape).background(CallColors.hangUp), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call_end, stringResource(R.string.hang_up), Modifier.size(22.dp), Color.White) }
+        }
         Box {
             IconAction(R.drawable.ic_more_vert, R.string.more_options) { menu = true }
-            DropdownMenu(menu, { menu = false }) {
+            DropdownMenu(menu, { menu = false }, Modifier.taps()) {
                 if (call.conference) MenuEntry(R.drawable.ic_group, R.string.participants) { menu = false; people = true }
                 if (call.number.isNotBlank()) {
                     MenuEntry(R.drawable.ic_note, R.string.note) { menu = false; note = true }
@@ -513,7 +522,7 @@ private fun NoteDialog(number: String, onDismiss: () -> Unit) {
 @Composable
 private fun ConferenceSheet(call: UiCall, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(modifier = Modifier.taps(), onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             Text(stringResource(R.string.participants), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             call.children.forEach { c ->
@@ -665,7 +674,7 @@ private fun AudioControl(audio: AudioUi, size: Dp) {
             if (many) route?.let { routeName(it.kind, it.name) } ?: stringResource(R.string.audio) else stringResource(R.string.speaker),
             size, audio.speaker || route?.kind in setOf(RouteKind.BLUETOOTH, RouteKind.CAR, RouteKind.HEARING),
         ) { if (many) menu = true else CallManager.toggleSpeaker() }
-        DropdownMenu(menu, { menu = false }) {
+        DropdownMenu(menu, { menu = false }, Modifier.taps()) {
             audio.routes.forEach { r ->
                 DropdownMenuItem(
                     text = { Text(routeName(r.kind, r.name)) }, leadingIcon = { AppIcon(routeIcon(r.kind)) },
@@ -834,7 +843,7 @@ private fun PostDialQuestion() {
     val q by CallManager.postDial.collectAsStateWithLifecycle()
     val digits = q?.second ?: return
     AlertDialog(
-        onDismissRequest = { CallManager.continuePostDial(false) },
+        modifier = Modifier.taps(), onDismissRequest = { CallManager.continuePostDial(false) },
         title = { Text(stringResource(R.string.post_dial_title)) }, text = { Text(digits, style = MaterialTheme.typography.titleLarge) },
         confirmButton = { TextButton(onClick = { CallManager.continuePostDial(true) }) { Text(stringResource(R.string.send)) } },
         dismissButton = { TextButton(onClick = { CallManager.continuePostDial(false) }) { Text(stringResource(R.string.cancel)) } },

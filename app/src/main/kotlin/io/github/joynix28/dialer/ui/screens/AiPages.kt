@@ -89,6 +89,7 @@ import io.github.joynix28.dialer.ui.components.TimeDialog
 import io.github.joynix28.dialer.ui.components.rememberOffline
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.rememberShizuku
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.open
 import java.time.LocalDate
@@ -177,7 +178,7 @@ fun why(ctx: android.content.Context, e: AiException): String = ctx.getString(e.
 /** What leaves the phone, to whom, and what the law asks. Before the first use, never again. */
 @Composable
 fun AiConsent(onDismiss: () -> Unit, onAccept: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss, icon = { AppIcon(R.drawable.ic_ai) }, title = { Text(stringResource(R.string.ai_consent_title)) }, text = { Text(stringResource(R.string.ai_consent_text)) },
+    modifier = Modifier.taps(), onDismissRequest = onDismiss, icon = { AppIcon(R.drawable.ic_ai) }, title = { Text(stringResource(R.string.ai_consent_title)) }, text = { Text(stringResource(R.string.ai_consent_text)) },
     confirmButton = { TextButton(onClick = onAccept) { Text(stringResource(R.string.understood)) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
 )
 

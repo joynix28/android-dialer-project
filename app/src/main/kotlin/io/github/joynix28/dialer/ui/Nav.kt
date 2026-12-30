@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import io.github.joynix28.dialer.core.Logbook
 
 enum class Tab { PHONE, CONTACTS, FAVOURITES, MORE }
 
@@ -14,7 +15,7 @@ enum class Tab { PHONE, CONTACTS, FAVOURITES, MORE }
 enum class Dest {
     CONTACT, NUMBER, EDIT_CONTACT, PICK_CONTACT, HISTORY, RECORDINGS, PROTECTION, RULES, LISTS, FILTERED, HEALTH, NETWORK, CODES,
     SET_LOOK, SET_KEYPAD, SET_CALLS, SET_RECORDING, SET_ADB, SET_BACKUP, ABOUT, SPEED_DIAL,
-    TRANSFER, SET_RING, SET_REPLIES, SET_AI, SET_ASSISTANT, SET_TEXT, LANGUAGES, DEMO, SUMMARY, TESTS, DEAD, WIDGETS, TWINS, SHIZUKU, CONSOLE, EASE, ICON_STUDIO, UPDATES, VOICE_LAB,
+    TRANSFER, SET_RING, SET_REPLIES, SET_AI, SET_ASSISTANT, SET_TEXT, LANGUAGES, DEMO, SUMMARY, TESTS, DEAD, WIDGETS, TWINS, SHIZUKU, CONSOLE, LOGS, EASE, ICON_STUDIO, UPDATES, VOICE_LAB,
 }
 
 data class Route(val dest: Dest, val arg: String = "")
@@ -36,7 +37,7 @@ class Navigator(initial: List<Route> = emptyList()) {
 
     fun open(dest: Dest, arg: Any = "") {
         val r = Route(dest, arg.toString())
-        if (stack.lastOrNull() != r) stack.add(r)
+        if (stack.lastOrNull() != r) { stack.add(r); Logbook.add("screen", "$dest, ${stack.size} deep") }
     }
 
     /** Swaps the current page, e.g. "new contact" for the contact just created. */
@@ -51,7 +52,7 @@ class Navigator(initial: List<Route> = emptyList()) {
         open(dest, arg)
     }
 
-    fun back() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    fun back() { if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); Logbook.add("screen", "back to ${stack.lastOrNull()?.dest ?: "the tabs"}") } }
     fun home() = stack.clear()
 
     companion object {

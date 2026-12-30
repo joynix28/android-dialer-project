@@ -21,6 +21,16 @@ internal object Pcm {
         }
     }
 
+    /** What a speech engine hands over: 8-bit, 16-bit or decimal samples. @param format an AudioFormat.ENCODING_… */
+    fun samples(b: ByteArray, format: Int, channels: Int): ShortArray {
+        val all = when (format) {
+            3 -> ShortArray(b.size) { (((b[it].toInt() and 0xFF) - 128) shl 8).toShort() }
+            4 -> java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).let { x -> ShortArray(b.size / 4) { (x.getFloat() * 32_767).coerceIn(-32_768f, 32_767f).toInt().toShort() } }
+            else -> shorts(b, b.size / 2 * 2)
+        }
+        return if (channels <= 1) all else ShortArray(all.size / channels) { k -> var s = 0; for (c in 0 until channels) s += all[k * channels + c]; (s / channels).toShort() }
+    }
+
     fun bytes(s: ShortArray): ByteArray = ByteArray(s.size * 2).also { b -> for (i in s.indices) { b[2 * i] = s[i].toByte(); b[2 * i + 1] = (s[i].toInt() shr 8).toByte() } }
     fun shorts(b: ByteArray, n: Int = b.size): ShortArray = ShortArray(n / 2) { ((b[2 * it + 1].toInt() shl 8) or (b[2 * it].toInt() and 0xFF)).toShort() }
 
@@ -56,6 +66,48 @@ internal object Pcm {
         }
         return null
     }
+}
+
+/**
+ * [Pcm.resample] for a sound that arrives in pieces: what comes out has no seam, and only whole frames. Pure code.
+ * @param hold samples kept back at first, so that a piece that comes a little late leaves no hole.
+ */
+internal class Refit(private val from: Int, private val to: Int, private val frame: Int, private val hold: Int = 0) {
+    private var seen = 0L
+    private var given = 0L
+    private var last: Short = 0
+    private var rest = ShortArray(0)
+    private var begun = false
+
+    fun push(s: ShortArray): ShortArray {
+        if (s.isEmpty()) return rest.copyOf(0)
+        val out: ShortArray
+        if (from == to) out = s else {
+            val room = ShortArray(((s.size.toLong() + 1) * to / from + 2).toInt())
+            var k = 0
+            while (true) {
+                val x = given * from
+                // -1: between the last sample of the piece before and the first of this one.
+                val j = (x / to - seen).toInt()
+                if (j + 1 >= s.size) break
+                val a = if (j < 0) last else s[j]
+                room[k++] = (a + (s[j + 1] - a) * ((x % to).toDouble() / to)).roundToInt().toShort()
+                given++
+            }
+            out = room.copyOf(k)
+        }
+        seen += s.size
+        last = s[s.size - 1]
+        rest += out
+        if (!begun && rest.size < hold) return ShortArray(0)
+        begun = true
+        return whole(rest.size / frame * frame)
+    }
+
+    /** The end, filled up with silence. */
+    fun end(): ShortArray { rest = rest.copyOf((rest.size + frame - 1) / frame * frame); return whole(rest.size) }
+
+    private fun whole(n: Int): ShortArray { val o = rest.copyOf(n); rest = rest.copyOfRange(n, rest.size); return o }
 }
 
 /**

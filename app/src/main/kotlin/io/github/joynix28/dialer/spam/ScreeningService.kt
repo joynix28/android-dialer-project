@@ -7,6 +7,7 @@ import android.telecom.CallScreeningService
 import android.telecom.Connection
 import android.telecom.TelecomManager
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.telecom.Ringer
@@ -34,6 +35,7 @@ class ScreeningService : CallScreeningService() {
             // Separate coroutine: blocking queries ignore cancellation, the answer must not wait for them.
             val work = Graph.scope.async(Dispatchers.IO) { Graph.spam.evaluateNow(number, hidden, failed, emergency) }
             val verdict = withTimeoutOrNull(ANSWER_WITHIN_MS) { work.await() } ?: SpamVerdict.Allowed
+            Logbook.add("spam", "a call comes in: ${verdict.action}, ${verdict.reason}${if (hidden) ", hidden number" else ""}${if (failed) ", number not verified" else ""}${if (!work.isCompleted) ", the check took too long" else ""}")
 
             val r = CallResponse.Builder()
             when (verdict.action) {

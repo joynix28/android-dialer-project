@@ -55,6 +55,7 @@ import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.Segments
 import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.noTouch
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.LocalLook
 import io.github.joynix28.dialer.ui.theme.turned
@@ -80,7 +81,7 @@ fun WidgetsPage(nav: Navigator) {
     val life = LocalLifecycleOwner.current.lifecycle
     var help by remember { mutableStateOf(false) }
     if (help) AlertDialog(
-        onDismissRequest = { help = false }, title = { Text(stringResource(R.string.w_help)) },
+        modifier = Modifier.taps(), onDismissRequest = { help = false }, title = { Text(stringResource(R.string.w_help)) },
         text = { Steps(listOf(stringResource(R.string.w_help_1), stringResource(R.string.w_help_2), stringResource(if (Device.isXiaomi) R.string.w_help_3_xiaomi else R.string.w_help_3))) },
         confirmButton = { TextButton({ help = false }) { Text(stringResource(R.string.understood)) } },
         dismissButton = if (Device.isXiaomi) ({ TextButton({ help = false; ctx.open(Device.xiaomiPermissions(ctx)) }) { Text(stringResource(R.string.w_help_allow)) } }) else null,

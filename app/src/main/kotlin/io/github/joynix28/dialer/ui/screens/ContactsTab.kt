@@ -84,6 +84,7 @@ import io.github.joynix28.dialer.ui.components.TabHeader
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.tabListPadding
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.sendMessage
 import kotlinx.coroutines.Dispatchers
@@ -233,7 +234,7 @@ private fun PeopleBar(people: List<Contact>, nav: Navigator, onAll: () -> Unit, 
         IconAction(R.drawable.ic_delete, R.string.delete) { askDelete = true }
         Box {
             IconAction(R.drawable.ic_more_vert, R.string.more_options) { more = true }
-            DropdownMenu(more, { more = false }) {
+            DropdownMenu(more, { more = false }, Modifier.taps()) {
                 if (one != null) MenuEntry(R.drawable.ic_edit, R.string.edit) { more = false; onDone(); nav.open(Dest.EDIT_CONTACT, one.id) }
                 if (people.size > 1) MenuEntry(R.drawable.ic_call_merge, R.string.join) { more = false; askJoin = true }
                 val star = people.any { !it.starred }
@@ -267,7 +268,7 @@ private fun ContactsMenu(nav: Navigator) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(R.drawable.ic_more_vert, R.string.more_options) { open = true }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.taps()) {
             MenuEntry(R.drawable.ic_call_merge, R.string.twins) { open = false; nav.open(Dest.TWINS) }
             MenuEntry(R.drawable.ic_swap_calls, R.string.contacts_io) { open = false; nav.open(Dest.TRANSFER) }
             MenuEntry(R.drawable.ic_block, R.string.my_rules) { open = false; nav.open(Dest.RULES) }

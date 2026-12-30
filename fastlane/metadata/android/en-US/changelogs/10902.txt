@@ -1,0 +1,4 @@
+- Speak by text: the voice starts almost at once, without waiting for the whole sentence.
+- Loudspeaker and "Listen in": one touch, and the sound really stops.
+- Logs: a category in the settings shows everything the app does, in real time, without names, numbers or messages.
+- Shizuku: permissions put back after every installation, and the reasons why it stops.

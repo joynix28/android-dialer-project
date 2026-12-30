@@ -203,7 +203,7 @@ internal class StepEngine(private val client: AiClient, prompt: String, past: Li
         history += "assistant" to say
         stage.told(say, true)
         // The first sentence is heard while the next ones are being made.
-        for (s in Farewell.sentences(say)) stage.voice(s, r.speaks)?.let { currentCoroutineContext().ensureActive(); stage.play(it.first, it.second) }
+        for (s in Farewell.sentences(say)) { currentCoroutineContext().ensureActive(); stage.speak(s, r.speaks) }
         if (leave) stage.end()
     }
 }

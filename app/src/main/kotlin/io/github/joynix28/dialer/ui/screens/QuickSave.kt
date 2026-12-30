@@ -59,6 +59,7 @@ import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.PhotoSheet
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
+import io.github.joynix28.dialer.ui.components.taps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,7 +96,7 @@ fun QuickSaveSheet(number: String, onDismiss: () -> Unit, onMore: () -> Unit, on
     val ask = rememberPermissionRequest { ok -> if (ok) save() }
     fun trySave() = if (Health.granted(ctx, Manifest.permission.WRITE_CONTACTS)) save() else ask(listOf(Manifest.permission.WRITE_CONTACTS, Manifest.permission.READ_CONTACTS))
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(modifier = Modifier.taps(), onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         Column(
             Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp),

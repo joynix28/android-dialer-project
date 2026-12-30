@@ -35,7 +35,9 @@ import io.github.joynix28.dialer.ui.components.NavRow
 import io.github.joynix28.dialer.ui.components.Page
 import io.github.joynix28.dialer.ui.components.SearchField
 import io.github.joynix28.dialer.ui.components.rememberMessages
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.screens.ContactList
+import io.github.joynix28.dialer.ui.components.Watched
 import io.github.joynix28.dialer.ui.theme.JoynixTheme
 import io.github.joynix28.dialer.ui.theme.isAppDark
 
@@ -59,6 +61,7 @@ class PersonWidgetSetup : ComponentActivity() {
             val dark = isAppDark()
             SystemBars(dark)
             JoynixTheme(dark) {
+                Watched {
                 CompositionLocalProvider(LocalMessages provides rememberMessages()) {
                     Surface(color = MaterialTheme.colorScheme.background) {
                         CallHost {
@@ -72,13 +75,14 @@ class PersonWidgetSetup : ComponentActivity() {
                             }
                             numbers?.let { c ->
                                 AlertDialog(
-                                    onDismissRequest = { numbers = null }, title = { Text(c.name) }, confirmButton = {},
+                                    modifier = Modifier.taps(), onDismissRequest = { numbers = null }, title = { Text(c.name) }, confirmButton = {},
                                     text = { Column { c.phones.forEach { n -> NavRow(Labels.number(n.number), n.label, chevron = false) { choose(c, n.number) } } } },
                                     dismissButton = { TextButton(onClick = { numbers = null }) { Text(stringResource(R.string.cancel)) } },
                                 )
                             }
                         }
                     }
+                }
                 }
             }
         }

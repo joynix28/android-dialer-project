@@ -58,7 +58,7 @@ fun RemindSheet(onDismiss: () -> Unit, onPick: (minutes: Int) -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     var clock by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(modifier = Modifier.taps(), onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             Text(stringResource(R.string.remind_me), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
             FlowRow(
@@ -103,7 +103,7 @@ fun DelaysDialog(onDismiss: () -> Unit) {
     val chosen = steps[at.toInt().coerceIn(0, steps.lastIndex)]
     fun save(l: List<Int>) { Graph.settings.remindMinutes.value = l.distinct().sorted().map { it.toString() } }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        modifier = Modifier.taps(), onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.remind_delays)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

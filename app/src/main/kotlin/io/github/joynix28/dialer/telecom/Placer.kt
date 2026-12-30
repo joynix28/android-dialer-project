@@ -16,6 +16,7 @@ import android.telecom.VideoProfile
 import android.telephony.TelephonyManager
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.CallerIdMode
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.data.Sim
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ object Placer {
         if (handleSpecial(ctx, number)) return@withContext Result.Done
 
         val emergency = isEmergency(number)
+        Logbook.add("call", "to be placed${if (emergency) ", emergency" else ""}, line ${if (sim == null) "not chosen" else "chosen"}${if (video) ", video" else ""}")
         var line = sim
         if (line == null && !emergency) {
             val all = Graph.sims.list()
@@ -67,7 +69,7 @@ object Placer {
         val extras = Bundle()
         if (line != null) extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, line)
         if (video) extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, VideoProfile.STATE_BIDIRECTIONAL)
-        return runCatching { ctx.getSystemService(TelecomManager::class.java).placeCall(uri, extras) }
+        return runCatching { ctx.getSystemService(TelecomManager::class.java).placeCall(uri, extras) }.onFailure { Logbook.bad("call", "Android refused to place it", it) }
             .fold({ Result.Done }, { Result.NoPermission })
     }
 

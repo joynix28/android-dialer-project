@@ -103,7 +103,7 @@ internal class Relay(private val first: AiProvider = AiProvider.NONE, private va
                 return r
             } catch (e: CancellationException) { throw e } catch (t: Throwable) {
                 val e = AiException.of(t)
-                Journal.add("ai", "$d: ${e.kind}" + if (more) ", asking the next one" else "")
+                Journal.add("ai", "$d: ${e.kind}" + if (more) ", asking the next one" else "", true)
                 // Nobody would hear more in it.
                 if (e.kind == AiException.Kind.SILENCE || e.kind == AiException.Kind.FILE) throw e
                 Doors.failed(d, e, ears)
@@ -129,8 +129,12 @@ internal class Relay(private val first: AiProvider = AiProvider.NONE, private va
     override suspend fun reply(history: List<Pair<String, String>>, wav: ByteArray, ear: Ear, usable: (String) -> Boolean): Reply = walk(true) { it.reply(history, wav, ear, usable) }
     override suspend fun test(): String = walk(false) { it.test() }
 
-    override suspend fun speak(text: String, voice: String): Pair<ByteArray, Int>? {
-        for (d in Doors.next()) runCatching { Doors.client(d)?.speak(text, voice) }.onFailure { if (it is CancellationException) throw it }.getOrNull()?.let { return it }
-        return null
+    override suspend fun speak(text: String, voice: String, give: suspend (ByteArray, Int) -> Unit): Boolean {
+        var last: Throwable? = null
+        for (d in Doors.next()) try {
+            if (Doors.client(d)?.speak(text, voice, give) == true) return true
+        } catch (e: CancellationException) { throw e } catch (t: Throwable) { last = t; Journal.add("ai", "$d does not speak: ${(t as? AiException)?.kind ?: t.javaClass.simpleName}", true) }
+        last?.let { throw it }
+        return false
     }
 }

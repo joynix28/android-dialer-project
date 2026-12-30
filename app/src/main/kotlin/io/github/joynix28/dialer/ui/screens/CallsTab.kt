@@ -112,6 +112,7 @@ import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.springy
 import io.github.joynix28.dialer.ui.components.tabListPadding
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.LocalLook
@@ -336,7 +337,7 @@ private fun CallsMenu(nav: Navigator, canClear: Boolean, onClear: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(R.drawable.ic_more_vert, R.string.more_options) { open = true }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.taps()) {
             @Composable fun entry(icon: Int, label: Int, action: () -> Unit) = DropdownMenuItem(
                 text = { Text(stringResource(label)) }, leadingIcon = { AppIcon(icon) }, onClick = { open = false; action() },
             )

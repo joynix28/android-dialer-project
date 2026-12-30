@@ -34,6 +34,7 @@ import io.github.joynix28.dialer.ui.components.MessagesHost
 import io.github.joynix28.dialer.ui.components.OfflineDialog
 import io.github.joynix28.dialer.ui.components.rememberMessages
 import io.github.joynix28.dialer.ui.screens.Onboarding
+import io.github.joynix28.dialer.ui.components.Watched
 import io.github.joynix28.dialer.ui.theme.JoynixTheme
 import io.github.joynix28.dialer.ui.theme.isAppDark
 import kotlinx.coroutines.launch
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
             val dark = isAppDark()
             SystemBars(dark)
             JoynixTheme(dark) {
+                Watched {
                 val messages = rememberMessages()
                 CompositionLocalProvider(LocalMessages provides messages) {
                     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
                             MessagesHost(messages, Modifier.align(Alignment.BottomCenter))
                         }
                     }
+                }
                 }
             }
         }
@@ -200,10 +203,12 @@ class PlaceCallActivity : ComponentActivity() {
         if (number.isNullOrBlank()) { finish(); return }
         setContent {
             JoynixTheme {
+                Watched {
                 CallHost(onDone = { finish() }, onCancel = { finish() }) {
                     val caller = LocalCaller.current
                     // Recreated by a rotation only while a question was open: ask it again.
                     LaunchedEffect(number) { caller.call(number) }
+                }
                 }
             }
         }

@@ -10,9 +10,14 @@ import io.github.joynix28.dialer.assistant.Tongue
 import io.github.joynix28.dialer.core.AiProvider
 import io.github.joynix28.dialer.system.Net
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,8 +41,11 @@ interface AiClient {
         if (!usable(w.text)) return Reply("")
         return Reply.parse(chat(history + ("user" to w.text), true), w.text).copy(language = w.language ?: ear.language, sure = w.sure)
     }
-    /** Speaks one sentence with the service's voice, for phones without one. Null when it has none for this language. */
-    suspend fun speak(text: String, voice: String = "Kore"): Pair<ByteArray, Int>? = null
+    /**
+     * Speaks one sentence with the service's voice, handed over as it comes: a file, or bare 16-bit sound and its rate.
+     * @return false when it has no voice.
+     */
+    suspend fun speak(text: String, voice: String = "Kore", give: suspend (ByteArray, Int) -> Unit): Boolean = false
 
     companion object {
         /** All the services with a key, as one: see [Relay]. Null when there is none. @param first asked before the others, NONE for the one of the settings. */
@@ -222,19 +230,51 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
         good.orEmpty()
     }
 
-    override suspend fun speak(text: String, voice: String): Pair<ByteArray, Int>? = io {
+    override suspend fun speak(text: String, voice: String, give: suspend (ByteArray, Int) -> Unit): Boolean = io {
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text))))).put(
             "generationConfig",
             JSONObject().put("responseModalities", JSONArray().put("AUDIO"))
                 .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))),
         )
-        for (m in VOICES) {
-            val r = try { Http.json("$BASE/models/$m:generateContent", headers, body, patience(25_000)) } catch (e: AiException) { if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.REGION) throw e; continue }
-            val d = r.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optJSONObject("inlineData") ?: continue
-            val rate = d.optString("mimeType").substringAfter("rate=", "24000").takeWhile { it.isDigit() }.toIntOrNull() ?: 24_000
-            return@io Base64.decode(d.optString("data"), Base64.DEFAULT) to rate
+        var last: AiException? = null
+        for (m in (listOfNotNull(spoke) + VOICES).distinct()) {
+            var any = false
+            try {
+                val e = Http.Events("$BASE/models/$m:streamGenerateContent?alt=sse", headers, body, patience(12_000))
+                coroutineScope {
+                    // Nobody waits any more: the line is cut at once, whatever it was about to say.
+                    val guard = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { e.close() } }
+                    try {
+                        e.open()
+                        var odd = ByteArray(0)
+                        while (true) {
+                            val parts = (e.next() ?: break).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: continue
+                            for (i in 0 until parts.length()) {
+                                val d = parts.optJSONObject(i)?.optJSONObject("inlineData") ?: continue
+                                val rate = d.optString("mimeType").substringAfter("rate=", "24000").takeWhile { it.isDigit() }.toIntOrNull() ?: 24_000
+                                // Half a sample at the end of a piece belongs to the next one.
+                                val b = odd + Base64.decode(d.optString("data"), Base64.DEFAULT)
+                                odd = if (b.size % 2 == 0) ByteArray(0) else b.copyOfRange(b.size - 1, b.size)
+                                if (b.size < 2) continue
+                                any = true
+                                give(b.copyOf(b.size / 2 * 2), rate)
+                            }
+                        }
+                    } finally { guard.cancel() }
+                }
+                if (any) { spoke = m; return@io true }
+            } catch (t: java.io.IOException) {
+                currentCoroutineContext().ensureActive()
+                // Half a sentence was heard: it is not begun again in another voice.
+                if (any) return@io true
+                val e = AiException.of(t)
+                last = e
+                if (spoke == m) spoke = null
+                if (e.kind == AiException.Kind.KEY || e.kind == AiException.Kind.REGION || e.kind == AiException.Kind.NETWORK) throw e
+            }
         }
-        null
+        last?.let { throw it }
+        false
     }
 
     companion object {
@@ -247,6 +287,8 @@ class Gemini(private val key: String, private val others: Boolean = false) : AiC
         @Volatile private var quick: String? = null
         private val MORE = listOf("gemini-flash-latest", "gemini-flash-lite-latest")
         private val VOICES = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")
+        /** The one that answered last: asked first. */
+        @Volatile private var spoke: String? = null
         @Volatile private var good: String? = null
         @Volatile private var listed: List<String>? = null
     }

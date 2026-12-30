@@ -40,7 +40,7 @@ fun NoInternetRow() {
     var ask by rememberSaveable { mutableStateOf(false) }
     SwitchRow(stringResource(R.string.net_off), off, stringResource(if (off) R.string.net_off_on else R.string.net_off_text), R.drawable.ic_no_internet) { if (it) ask = true else Net.reopen() }
     if (ask) AlertDialog(
-        onDismissRequest = { ask = false }, icon = { AppIcon(R.drawable.ic_no_internet) }, title = { Text(stringResource(R.string.net_ask)) },
+        modifier = Modifier.taps(), onDismissRequest = { ask = false }, icon = { AppIcon(R.drawable.ic_no_internet) }, title = { Text(stringResource(R.string.net_ask)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.net_lost))
@@ -78,7 +78,7 @@ fun OfflineCard() {
 fun OfflineDialog() {
     val asked by Net.asked.collectAsStateWithLifecycle()
     if (asked) AlertDialog(
-        onDismissRequest = { Net.answered() }, icon = { AppIcon(R.drawable.ic_no_internet) }, title = { Text(stringResource(R.string.net_impossible)) }, text = { Text(stringResource(R.string.net_impossible_text)) },
+        modifier = Modifier.taps(), onDismissRequest = { Net.answered() }, icon = { AppIcon(R.drawable.ic_no_internet) }, title = { Text(stringResource(R.string.net_impossible)) }, text = { Text(stringResource(R.string.net_impossible_text)) },
         confirmButton = { TextButton({ Net.reopen(); Net.answered() }) { Text(stringResource(R.string.net_again)) } },
         dismissButton = { TextButton({ Net.answered() }) { Text(stringResource(R.string.net_stay)) } },
     )

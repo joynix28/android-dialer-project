@@ -22,6 +22,7 @@ import android.provider.ContactsContract.CommonDataKinds
 import android.util.LruCache
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.NameOrder
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.TextSearch
@@ -187,6 +188,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
         // Two entries told apart once would otherwise stay so: every pair is said, not only those with the first.
         val pairs = if (raws.size > 12) raws.drop(1).map { raws.first().id to it.id } else raws.indices.flatMap { i -> (i + 1 until raws.size).map { raws[i].id to raws[it].id } }
         if (!tell(pairs, ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER)) return@withContext null
+        Logbook.add("contacts", "${ids.size} joined into one, ${pairs.size} links")
         if (keep != null) raws.filter { it.contact == keep && !it.app }.map { it.id }.takeIf { it.isNotEmpty() }?.let { mine ->
             listOf(CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, CommonDataKinds.Photo.CONTENT_ITEM_TYPE).forEach { mime ->
                 var row: Long? = null
@@ -695,6 +697,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
             if (ops.isNotEmpty()) runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ops) }.onFailure { refused(it, "change"); return@withContext null }
             raw
         }
+        Logbook.add("contacts", "saved, ${if (raw == null) "new" else "changed"}, ${ops.size} steps")
         cache.evictAll()
         var contactId: Long? = d.contactId
         query(
@@ -745,6 +748,7 @@ class Contacts(private val ctx: Context, private val scope: CoroutineScope, priv
 
     /** Every entry shown as this person: leaving one would bring them back at once. */
     suspend fun delete(detail: ContactDetail): Boolean = withContext(Dispatchers.IO) {
+        Logbook.add("contacts", "deleted, ${detail.ids.size} entries")
         detail.ids.map { id ->
             val uri = if (id == detail.id) detail.uri else ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
             runCatching { resolver.delete(uri, null, null) }.getOrDefault(0) > 0

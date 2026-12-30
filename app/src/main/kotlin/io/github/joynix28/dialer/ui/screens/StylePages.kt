@@ -120,6 +120,7 @@ import io.github.joynix28.dialer.ui.components.SliderRow
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.activity
 import io.github.joynix28.dialer.ui.components.shine
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.theme.CallColors
 import io.github.joynix28.dialer.ui.theme.LocalDark
 import io.github.joynix28.dialer.ui.theme.LocalLook
@@ -395,7 +396,7 @@ internal fun ColourDialog(initial: Int, onDismiss: () -> Unit, darkest: Float = 
     // What is being typed; the sliders write it otherwise.
     var typed by remember { mutableStateOf<String?>(null) }
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text(stringResource(R.string.accent_own)) },
+        modifier = Modifier.taps(), onDismissRequest = onDismiss, title = { Text(stringResource(R.string.accent_own)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.fillMaxWidth().height(76.dp).clip(MaterialTheme.shapes.large).background(shine(Color(argb))), contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_call, tint = Color.White, modifier = Modifier.size(34.dp)) }

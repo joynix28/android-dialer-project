@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.assistant.Bridge
 import io.github.joynix28.dialer.core.FloatingMode
 import io.github.joynix28.dialer.core.Locales
 import io.github.joynix28.dialer.telecom.CallActionReceiver
@@ -33,6 +34,7 @@ import io.github.joynix28.dialer.telecom.CallsUi
 import io.github.joynix28.dialer.telecom.LouderVoice
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.rememberMessages
+import io.github.joynix28.dialer.ui.components.Watched
 import io.github.joynix28.dialer.ui.theme.JoynixTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +43,7 @@ import kotlinx.coroutines.launch
 /** Full-screen call, over the lock screen if needed. Shrinks to a floating window when left. */
 class CallActivity : ComponentActivity() {
     private var small by mutableStateOf(false)
+    private var volume: android.widget.Toast? = null
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Locales.wrap(newBase))
 
@@ -60,8 +63,10 @@ class CallActivity : ComponentActivity() {
 
         setContent {
             JoynixTheme(dark = true) {
+                Watched {
                 CompositionLocalProvider(LocalMessages provides rememberMessages()) {
                     CallRoot(small, onMinimise = ::minimise)
+                }
                 }
             }
         }
@@ -96,6 +101,11 @@ class CallActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
         if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) && CallManager.ui.value.ringing != null) { CallManager.silence(); return true }
         if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) && LouderVoice.key(this, keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP)) return true
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) Bridge.key(keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP)?.let { v ->
+            volume?.cancel()
+            volume = android.widget.Toast.makeText(this, getString(R.string.x_is, getString(R.string.speaker), "$v %"), android.widget.Toast.LENGTH_SHORT).also { it.show() }
+            return true
+        }
         return super.onKeyDown(keyCode, event)
     }
 

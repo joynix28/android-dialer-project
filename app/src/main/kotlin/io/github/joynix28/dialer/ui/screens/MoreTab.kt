@@ -55,6 +55,7 @@ import io.github.joynix28.dialer.core.Accent
 import io.github.joynix28.dialer.core.AnswerStyle
 import io.github.joynix28.dialer.core.Backdrop
 import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.system.DeadMode
@@ -74,6 +75,7 @@ import io.github.joynix28.dialer.ui.components.NoInternetRow
 import io.github.joynix28.dialer.ui.components.OnToTop
 import io.github.joynix28.dialer.ui.components.RowDivider
 import io.github.joynix28.dialer.ui.components.SearchField
+import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.TabHeader
 import io.github.joynix28.dialer.ui.components.TileRow
 import io.github.joynix28.dialer.ui.components.clickableRow
@@ -134,11 +136,14 @@ private val system = listOf(
     Section(Dest.SHIZUKU, R.string.shizuku, R.string.shizuku_short, R.drawable.ic_bolt, Hue.widgets),
     Section(Dest.HEALTH, R.string.health, R.string.health_text, R.drawable.ic_heartbeat, Hue.health),
     Section(Dest.TESTS, R.string.tests, R.string.tests_text, R.drawable.ic_checklist, Hue.tests),
-    Section(Dest.UPDATES, R.string.updates, R.string.updates_text, R.drawable.ic_download, Hue.backup),
     Section(Dest.ABOUT, R.string.about, R.string.about_text, R.drawable.ic_info, Hue.about),
 )
 
+private val updates = Section(Dest.UPDATES, R.string.updates, R.string.updates_text, R.drawable.ic_download, Hue.backup)
+private val logs = Section(Dest.LOGS, R.string.log_row, R.string.log_row_text, R.drawable.ic_notes, Hue.tests)
+
 private val settings = calling + data + listOf(
+    updates, logs,
     Section(Dest.RULES, R.string.my_rules, R.string.my_rules_text, R.drawable.ic_block, Hue.dead),
     Section(Dest.EASE, R.string.ease, R.string.ease_text, R.drawable.ic_accessibility, Hue.contacts),
     Section(Dest.SET_LOOK, R.string.set_look, R.string.set_look_text, R.drawable.ic_brush, Hue.look),
@@ -232,7 +237,17 @@ private fun Menu(nav: Navigator) {
     LookCard(nav)
     Group(stringResource(R.string.set_group_calls)) { calling.forEach { x -> TileRow(stringResource(x.title), current(x.dest) ?: stringResource(x.text), x.icon, x.color) { nav.open(x.dest) } } }
     Group(stringResource(R.string.set_group_data)) { data.forEach { x -> SectionRow(x, nav) } }
-    Group(stringResource(R.string.application)) { system.forEach { x -> SectionRow(x, nav) }; RowDivider(); NoInternetRow() }
+    Group(stringResource(R.string.application)) { system.forEach { x -> SectionRow(x, nav) }; RowDivider(); NoInternetRow(); RowDivider(); SectionRow(updates, nav) }
+    Group(stringResource(R.string.log_title)) {
+        SectionRow(logs, nav)
+        val keep by s.logs.flow.collectAsStateWithLifecycle()
+        SwitchRow(stringResource(R.string.log_keep), keep, stringResource(R.string.log_keep_text), R.drawable.ic_history) { on ->
+            if (!on) Logbook.add("app", "logs switched off")
+            s.logs.value = on
+            Logbook.on = on
+            if (on) Logbook.add("app", "logs switched on")
+        }
+    }
 }
 
 /** What is chosen now, when a few words can say it. */
@@ -358,6 +373,7 @@ private val index: List<Pair<Int, Dest>> = listOf(
     Dest.TWINS to listOf(R.string.twins, R.string.join),
     Dest.SHIZUKU to listOf(R.string.shizuku, R.string.shizuku_reminder, R.string.admin_title, R.string.keep_rights),
     Dest.CONSOLE to listOf(R.string.con_title, R.string.con_way),
+    Dest.LOGS to listOf(R.string.log_title, R.string.log_row),
     Dest.NETWORK to listOf(R.string.wifi_calling, R.string.voicemail, R.string.call_forwarding, R.string.call_waiting, R.string.codes),
     Dest.TRANSFER to listOf(R.string.contacts_io, R.string.google_all, R.string.vcf_all, R.string.import_vcf, R.string.copy_phone, R.string.sim_people, R.string.name_sort, R.string.name_shown),
     Dest.HEALTH to listOf(R.string.health, R.string.h_battery, R.string.h_autostart, R.string.h_accessibility),

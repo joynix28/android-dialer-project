@@ -22,6 +22,7 @@ import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.core.Settings
@@ -144,6 +145,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     /** @param auto nobody pressed anything: it can be taken back, see [stop]. */
     fun start(c: RecordedCall, auto: Boolean = false) {
         if (starting?.isActive == true || _ui.value.busy) return
+        Logbook.add("recording", "asked for${if (auto) " by the settings" else ""}")
         this.auto = auto
         _ui.value = RecorderUi(RecorderUi.Phase.STARTING, SystemClock.elapsedRealtime())
         Graph.summaries.forgetLatest()
@@ -184,6 +186,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 client.service.first { it != null }
             }
             if (ready != null) return true
+            Logbook.bad("recording", "$mode does not answer")
         }
         return false
     }
@@ -206,6 +209,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         val ui = _ui.value
         val lasted = if (ui.phase == RecorderUi.Phase.RECORDING) SystemClock.elapsedRealtime() - ui.startedAt else 0
         val drop = auto && byHand && !summary && Slip.drops(lasted, settings.recordSlip.value)
+        if (ui.busy) Logbook.add("recording", "stopped after ${lasted / 1000} s${if (byHand) " by the user" else ""}")
         if (ui.busy) { closing = true; _ui.value = RecorderUi() }
         val opening = starting
         scope.launch {
@@ -238,6 +242,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 val folder = settings.recordFolder.value
                 if (folder.isNotEmpty()) withContext(Dispatchers.IO) { RecordingFiles.moveToFolder(ctx, rec, folder) }?.let { rec = rec.copy(path = it) }
                 db.saveRecording(rec)
+                Logbook.add("recording", "kept: $method, ${f.length() / 1024} KB, ${duration / 1000} s${if (micOnly) ", microphone only" else ""}")
                 val sent = summary || settings.aiAutoSummary.value && settings.aiConsentSeen.value && Graph.summaries.ready() && duration >= AUTO_SUMMARY_MS
                 if (sent) Graph.summaries.request(rec)
                 else Journal.add("summary", "not asked: on=${settings.aiAutoSummary.value} agreed=${settings.aiConsentSeen.value} key=${Graph.summaries.ready()} ${duration / 1000} s of call")

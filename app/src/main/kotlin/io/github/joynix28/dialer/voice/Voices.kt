@@ -55,6 +55,14 @@ internal class Voices(private val ctx: Context) {
     val native: StateFlow<Boolean> = _native
     fun native(v: Boolean) { _native.value = v; sp.edit().putBoolean("native", v).apply() }
 
+    /** The same with the loudspeaker on. No phone is expected to: only the owner of the mode of a call moves its sound. */
+    var nativeLoud: Boolean
+        get() = sp.getBoolean("native_loud", false)
+        set(v) { sp.edit().putBoolean("native_loud", v).apply() }
+
+    /** The user hears the other person twice, or not at all. Learnt for the output in use. */
+    fun learn(loud: Boolean, twice: Boolean) { if (loud && (native.value || !twice)) nativeLoud = twice else native(twice) }
+
     /** The line was taken and not given back yet. Written down: it outlives a crash. */
     var held: Boolean
         get() = sp.getBoolean("held", false)

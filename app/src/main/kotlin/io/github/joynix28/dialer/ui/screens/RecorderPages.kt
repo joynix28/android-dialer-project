@@ -62,6 +62,7 @@ import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.rememberPermissionRequest
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
 import io.github.joynix28.dialer.ui.components.rememberShizuku
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.open
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -192,7 +193,7 @@ private fun FolderRow() {
 /** Shown before the first recording ever, here or during a call. */
 @Composable
 fun LegalDialog(first: Boolean, onDismiss: () -> Unit, onAccept: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
+    modifier = Modifier.taps(), onDismissRequest = onDismiss,
     icon = { AppIcon(R.drawable.ic_info) },
     title = { Text(stringResource(R.string.legal_title)) },
     text = { Text(stringResource(R.string.legal_text)) },

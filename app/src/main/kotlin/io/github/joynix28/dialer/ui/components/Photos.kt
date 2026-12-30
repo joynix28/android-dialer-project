@@ -84,7 +84,7 @@ fun PhotoSheet(hasPhoto: Boolean, onDismiss: () -> Unit, clear: Boolean = false,
         CropDialog(Uri.parse(source), clear, { picked = null; onDismiss() }) { picked = null; onDismiss(); onPhoto(it) }
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(modifier = Modifier.taps(), onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
             NavRow(stringResource(R.string.photo_camera), null, R.drawable.ic_camera, chevron = false) {
                 val f = File(ctx.cacheDir, "camera").apply { mkdirs() }.resolve("contact.jpg")

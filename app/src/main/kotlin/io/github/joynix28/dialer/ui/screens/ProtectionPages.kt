@@ -88,6 +88,7 @@ import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.TimeDialog
 import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberResumeCount
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.theme.CallColors
 import java.time.Instant
@@ -262,7 +263,7 @@ private fun RuleDialog(rule: SpamRule, onDismiss: () -> Unit, onDelete: () -> Un
         RuleType.REGEX -> r.pattern.length >= 2 && runCatching { Regex(r.pattern) }.isSuccess
     }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        modifier = Modifier.taps(), onDismissRequest = onDismiss,
         title = { Text(stringResource(if (rule.id == 0L) R.string.add_rule else R.string.edit_rule)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

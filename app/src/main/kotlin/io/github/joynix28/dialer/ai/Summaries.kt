@@ -82,7 +82,7 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
     }
 
     private fun fail(id: String, why: AiException, again: Boolean = false) {
-        Journal.add("summary", "failed: ${why.kind} ${why.detail}" + if (again) ", tried again later" else "")
+        Journal.add("summary", "failed: ${why.kind} ${why.detail}" + if (again) ", tried again later" else "", true)
         set(id, State.Failed(why, again))
         Notices.summaryFailed(ctx, id, ctx.getString(why.kind.text) + if (again) " " + ctx.getString(R.string.ai_again) else if (why.detail.isBlank()) "" else " (${why.detail})")
     }
@@ -169,7 +169,7 @@ class SummaryService : Service() {
         val shown = runCatching {
             val n = Notices.summaryWorking(this, intent?.getStringExtra(NAME))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(Notices.ID_WORKING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(Notices.ID_WORKING, n)
-        }.onFailure { Journal.add("summary", "service hidden: ${it.javaClass.simpleName}") }.isSuccess
+        }.onFailure { Journal.add("summary", "service hidden: ${it.javaClass.simpleName}", true) }.isSuccess
         if (id == null) { if (left == 0) stopSelf(); return START_NOT_STICKY }
         left++
         if (lock == null) lock = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "telephone:summary")?.apply { setReferenceCounted(false) }
@@ -194,7 +194,7 @@ class SummaryService : Service() {
         fun start(ctx: Context, callId: String, name: String?) {
             val i = Intent(ctx, SummaryService::class.java).putExtra(CALL, callId).putExtra(NAME, name)
             runCatching { ctx.startForegroundService(i) }.onFailure {
-                Journal.add("summary", "service refused: ${it.javaClass.simpleName}")
+                Journal.add("summary", "service refused: ${it.javaClass.simpleName}", true)
                 // Right now anyway, and once more by a job in case Android stops the app halfway.
                 SummaryJob.soon(ctx, callId)
                 Graph.scope.launch { Graph.summaries.run(callId) }

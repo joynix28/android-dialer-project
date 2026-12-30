@@ -2,7 +2,6 @@
 package io.github.joynix28.dialer.assistant
 
 import android.content.Context
-import android.media.AudioDeviceInfo
 import android.os.Build
 import android.os.SystemClock
 import android.view.textclassifier.TextClassificationManager
@@ -14,6 +13,7 @@ import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.ai.CallSummary
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.core.Speaker
 import io.github.joynix28.dialer.core.Writer
@@ -25,19 +25,19 @@ import io.github.joynix28.dialer.telecom.RouteKind
 import io.github.joynix28.dialer.telecom.UiCall
 import io.github.joynix28.dialer.voice.Lab
 import io.github.joynix28.dialer.voice.VoiceCall
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,7 +91,15 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
     private var tongue = Tongue("en")
     /** Chosen on the call screen: no longer guessed from the words. */
     @Volatile private var fixed = false
+    /** Typed, not made into sound yet; then on its way to the line. The next one is made while the one before is heard. */
     private var box = Channel<Out>(Channel.UNLIMITED)
+    private var line = Channel<Out>(Channel.UNLIMITED)
+    /** Sentences of the user that nobody has heard yet. */
+    private val waiting = AtomicInteger()
+    /** The language of what is in the field, found while it is being typed. */
+    private val draft = MutableStateFlow("")
+    @Volatile private var guessed: Pair<String, String>? = null
+    private var sound: Any? = null
     private val told = HashMap<Int, TextUi.Told>()
     @Volatile private var pen: Scribe? = null
     @Volatile private var ear: PhoneEar? = null
@@ -104,7 +112,17 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
     private var name: String? = null
     private var startedAt = 0L
 
-    private class Out(val id: Int, val text: String, val language: String?, val keep: Boolean)
+    /** @param after what follows the first sentence of the greeting: left out when the user has something to say. */
+    private class Out(val id: Int, val text: String, val language: String?, val keep: Boolean, val after: String? = null) {
+        /** Since when somebody waits for it. */
+        @Volatile var at = SystemClock.elapsedRealtime()
+        /** Whole frames, as they are made. */
+        val sound = Channel<ShortArray>(Channel.UNLIMITED)
+        @Volatile var dead = false
+        /** Where the second part begins, in frames given before it. */
+        @Volatile var cutAt = Int.MAX_VALUE
+    }
+    private class Unwanted : Exception()
 
     /** On this phone, for this call. */
     fun offered(c: UiCall): Boolean = settings.textCall.value && Graph.assistant.supported() && !c.emergency && !c.conference
@@ -119,11 +137,15 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
         val known = Tongues.known(ctx)
         if (!again) { fixed = false; tongue = Tongue(Tongues.greet(ctx, c.number, c.name != null), known, Tongues.strict) }
         box = Channel(Channel.UNLIMITED)
+        line = Channel(Channel.UNLIMITED)
+        waiting.set(0)
+        draft.value = ""; guessed = null
         said.clear()
+        Logbook.add("text", "begun, ${c.phase}, ${if (again) "again" else "first time"}, voice of the ${settings.textSpeaker.value}, written by ${settings.textWriter.value}")
         _ui.value = TextUi(callId, if (c.phase == CallPhase.ACTIVE) TextUi.State.OPENING else TextUi.State.WAITING, _ui.value.lines.takeIf { again }.orEmpty(), language = tongue.now, known = known, writer = settings.textWriter.value)
         job = scope.launch {
             try { hold(callId, again) } catch (e: CancellationException) { throw e } catch (t: Throwable) {
-                Journal.add("text", "stopped: ${t.javaClass.simpleName} ${t.message}")
+                Journal.add("text", "stopped: ${t.javaClass.simpleName} ${t.message}", true)
                 fail(R.string.text_lost)
             }
         }
@@ -135,6 +157,7 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
     /** Back to the user's own voice. */
     fun stop() {
         if (!active) return
+        Logbook.add("text", "the user takes their own voice back")
         release()
         _ui.update { it.copy(state = TextUi.State.OFF, asking = false, openMic = false, hearing = false, problem = null) }
         CallManager.setMuted(false)
@@ -148,14 +171,18 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
         ear?.let { e -> if (Build.VERSION.SDK_INT >= 33) e.stop() }
         ear = null
         box.close()
+        line.close()
         synchronized(told) { told.keys.toList().forEach { if (told[it] == TextUi.Told.WAITING || told[it] == TextUi.Told.SPEAKING) told[it] = TextUi.Told.LOST } }
         show()
-        if (b != null) { Journal.add("text", "closed, ${b.info()}"); scope.launch(Dispatchers.IO) { b.close() } }
+        val s = sound
+        sound = null
+        // The button for the loudspeaker is Android's business again, but only once the line is.
+        if (b != null) { Journal.add("text", "closed, ${b.info()}"); scope.launch(Dispatchers.IO) { b.close(); withContext(Dispatchers.Main) { CallManager.giveSound(s) } } }
     }
 
     /** The microphone stays shut: somebody who chose to write does not want to be heard by surprise. The mute button opens it. */
     private fun fail(@StringRes why: Int) {
-        Journal.add("text", "failed: ${ctx.resources.getResourceEntryName(why)}, ${bridge.value?.info().orEmpty()}")
+        Journal.add("text", "failed: ${ctx.resources.getResourceEntryName(why)}, ${bridge.value?.info().orEmpty()}", true)
         release()
         _ui.update { it.copy(state = TextUi.State.OFF, asking = false, openMic = false, hearing = false, problem = why) }
     }
@@ -190,8 +217,14 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
         // The changed voice has the same line: it lets go first.
         if (VoiceCall.busy.value) { withContext(Dispatchers.Main) { VoiceCall.stop() }; withTimeoutOrNull(4_000) { VoiceCall.busy.first { !it } }; delay(200) }
         withContext(Dispatchers.Main) { CallManager.setMuted(true) }
-        // The engine takes a second to wake up: not while somebody waits.
-        if (!again && settings.textHello.value) launch { greeting(tongue.now).let { (t, l) -> sound(t, l, true) } }
+        // The engine takes a second to wake up, and so does the finder of languages: not while somebody waits.
+        val hello = if (again || !settings.textHello.value) null else greeting(tongue.now).let { (parts, l) ->
+            Out(script.typed(parts.joinToString(" "), now()).also { synchronized(told) { told[it] = TextUi.Told.WAITING } }, parts.first(), l, true, parts.drop(1).joinToString(" ").ifEmpty { null })
+        }
+        show()
+        launch(Dispatchers.IO) { if (hello == null) voice.warm(Tongues.locale(ctx, tongue.now)) else make(hello) }
+        launch(Dispatchers.Default) { guess("Hello, this is me.") }
+        launch(Dispatchers.Default) { draft.collectLatest { t -> if (t.length >= 6 && !fixed) { delay(150); guessed = t to guess(t) } } }
         CallManager.ui.first { u -> u.calls.none { it.id == callId && it.phase != CallPhase.ACTIVE } }
         if (CallManager.ui.value.calls.none { it.id == callId }) return@coroutineScope
         _ui.update { it.copy(state = TextUi.State.OPENING) }
@@ -212,10 +245,11 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
             }
             withContext(Dispatchers.Main) { if (active) fail(R.string.text_lost) }
         }
-        launch { CallManager.ui.map { it.audio.route }.distinctUntilChanged().collectLatest { bridge.value?.output = device() } }
         _ui.update { it.copy(state = TextUi.State.ON, asking = !Graph.assistant.proven(), openMic = Graph.assistant.proven() && settings.assistantOpenMic.value) }
-        if (!again && settings.textHello.value) greeting(tongue.now).let { (t, l) -> tell(Out(script.typed(t, now()).also { told[it] = TextUi.Told.WAITING }, t, l, true)) }
-        for (o in box) tell(o)
+        // Made one after the other, and said one after the other: neither waits for the other.
+        launch { for (o in box) make(o) }
+        hello?.let { it.at = now(); tell(it) }
+        for (o in line) tell(o)
     }
 
     private fun now() = SystemClock.elapsedRealtime()
@@ -227,12 +261,6 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
         if (e != null && Build.VERSION.SDK_INT >= 33) e.add(f)
         val talking = pen?.speaking == true || e != null && Build.VERSION.SDK_INT >= 33 && e.speaking
         if (talking != _ui.value.hearing) _ui.update { it.copy(hearing = talking) }
-    }
-
-    private fun device(): Int? = when (CallManager.ui.value.audio.route?.kind) {
-        RouteKind.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-        RouteKind.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-        else -> null
     }
 
     private suspend fun connect(service: IRecorderService, first: Int?): Boolean = withContext(Dispatchers.IO) {
@@ -247,16 +275,21 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
     private suspend fun open(service: IRecorderService, p: Path): Boolean {
         // Some phones go on playing the other person by themselves: learnt with the changed voice.
         val native = Lab.voices(ctx).native.value
-        val b = Bridge(ctx, service).apply { solo = true; output = device(); tap = { heard, mine -> CallTap.heard(heard); CallTap.said(mine ?: SILENCE) } }
+        val b = Bridge(ctx, service).apply { solo = true; tap = { heard, mine -> CallTap.heard(heard); CallTap.said(mine ?: SILENCE) } }
         if (!b.open(p.code + if (native) 10_000 else 0)) return false
         way = p
-        withContext(Dispatchers.Main) { CallManager.setMuted(p.usual || !b.redirected) }
-        b.aloud = !native
         val old = bridge.value
         bridge.value = b
         old?.forget()
+        withContext(Dispatchers.Main) {
+            CallManager.setMuted(p.usual || !b.redirected)
+            // From now on the button moves our own sound, at once: Android could not.
+            sound = CallManager.takeSound(b.redirected) { k, _ -> hearOn(k) }
+        }
         return true
     }
+
+    private fun hearOn(kind: RouteKind?) { val v = Lab.voices(ctx); bridge.value?.hearOn(kind, v.native.value, v.nativeLoud) }
 
     /** What the other person says they hear: the voice alone, the room behind it too, or nothing. */
     fun heard(what: Heard) {
@@ -271,7 +304,7 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
                 keep(true)
             }
             // The last sentence once more: the question is about this one.
-            script.entries().lastOrNull { it.assistant }?.let { box.trySend(Out(it.id, it.text, null, false)) }
+            script.entries().lastOrNull { it.assistant }?.let { send(Out(it.id, it.text, null, false)) }
         }
     }
 
@@ -292,70 +325,126 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
 
     /** The other person is heard twice, or not at all: some phones play them by themselves, some do not. */
     fun other(twice: Boolean) {
-        Lab.voices(ctx).native(twice)
+        val on = CallManager.ui.value.audio.route?.kind
+        Lab.voices(ctx).learn(on == RouteKind.SPEAKER, twice)
         val b = bridge.value ?: return
-        Journal.add("text", "way ${way.code}: the other is heard ${if (twice) "twice" else "no more"}, ${b.info()}")
-        if (b.redirected) { b.aloud = !twice; return }
+        Journal.add("text", "way ${way.code}: the other is heard ${if (twice) "twice" else "no more"} on $on, ${b.info()}")
+        if (b.redirected) { hearOn(on); return }
         scope.launch { val s = Health.helper(ctx) ?: return@launch; withContext(Dispatchers.IO) { open(s, way) } }
     }
 
     // --- Speaking
 
-    /** The first sentence, and the language it is really in. */
-    private fun greeting(language: String): Pair<String, String> {
+    /** The first words, sentence by sentence, and the language they are really in. */
+    private fun greeting(language: String): Pair<List<String>, String> {
         val own = settings.textHelloOwn.value.trim()
         val usual = Tongues.known(ctx).first()
-        if (own.isNotEmpty() && language == usual) return own to usual
+        if (own.isNotEmpty() && language == usual) return Farewell.sentences(own) to usual
         val (c, l) = Tongues.words(ctx, language)
         val who = settings.assistantName.value.trim()
         val hello = if (who.isEmpty()) c.getString(R.string.text_hello_1) else c.getString(R.string.text_hello_1_name, who)
-        return hello + " " + c.getString(if (settings.textWriter.value == Writer.NONE) R.string.text_hello_2 else R.string.text_hello_2_written) to l
+        return listOf(hello, c.getString(if (settings.textWriter.value == Writer.NONE) R.string.text_hello_2 else R.string.text_hello_2_written)) to l
     }
 
-    fun greeting(): String = greeting(Tongues.known(ctx).first()).first
+    fun greeting(): String = greeting(Tongues.known(ctx).first()).first.joinToString(" ")
 
-    private suspend fun sound(text: String, language: String, keep: Boolean) = voice.say(text, Tongues.locale(ctx, language), keep, ai = settings.textSpeaker.value == Speaker.AI && AiClient.ready(Graph.keys.counts.value))
+    private fun byService() = settings.textSpeaker.value == Speaker.AI && AiClient.ready(Graph.keys.counts.value)
 
     /** Plays the first sentence here, as it will be heard. @return false when no voice can say it. */
-    suspend fun preview(): Boolean = Tongues.known(ctx).first().let { l -> greeting(l).let { (t, x) -> Speech.play(sound(t, x, true) ?: return false); true } }
+    suspend fun preview(): Boolean = Tongues.known(ctx).first().let { l -> greeting(l).let { (t, x) -> Speech.play(voice.say(t.joinToString(" "), Tongues.locale(ctx, x), true, byService()) ?: return false); true } }
 
-    fun say(text: String) {
+    /** @param language when it is known: the sentences of the app itself. */
+    fun say(text: String, language: String? = null) {
         val t = text.trim().ifEmpty { return }
         if (!active) return
         val id = script.typed(t, now())
         synchronized(told) { told[id] = TextUi.Told.WAITING }
         show()
-        box.trySend(Out(id, t, null, false))
+        Logbook.add("text", "to say: ${t.length} letters, ${waiting.get()} before it")
+        send(Out(id, t, language, false))
     }
 
+    private fun send(o: Out) { waiting.incrementAndGet(); if (!box.trySend(o).isSuccess) waiting.decrementAndGet() }
+
     /** A sentence that was cut or lost, once more. */
-    fun again(id: Int) { val e = script.entries().firstOrNull { it.id == id && it.assistant } ?: return; mark(id, TextUi.Told.WAITING); box.trySend(Out(id, e.text, null, false)) }
+    fun again(id: Int) { val e = script.entries().firstOrNull { it.id == id && it.assistant } ?: return; mark(id, TextUi.Told.WAITING); send(Out(id, e.text, null, false)) }
 
     /** Stops the voice, and what was waiting behind it. */
     fun cut() {
+        Logbook.add("text", "cut by the user, ${waiting.get()} waiting")
         cut = true
-        while (true) { val o = box.tryReceive().getOrNull() ?: break; mark(o.id, TextUi.Told.LOST) }
+        for (c in listOf(line, box)) while (true) { val o = c.tryReceive().getOrNull() ?: break; o.dead = true; waiting.decrementAndGet(); mark(o.id, TextUi.Told.LOST) }
         bridge.value?.flush()
     }
+
+    /** Turns words into sound, handed over from the first tenth of a second on. */
+    private suspend fun make(o: Out) {
+        // Before its sound: the line knows at once that something is coming, and in which order.
+        if (!o.keep) line.trySend(o)
+        val t0 = now()
+        try {
+            val l = o.language ?: language(o.text)
+            if (l != tongue.now && !o.keep) { tongue.set(l); _ui.update { it.copy(language = l) } }
+            val t1 = now()
+            var begun = false
+            var n = 0
+            for ((i, words) in listOfNotNull(o.text, o.after).withIndex()) {
+                if (i > 0) o.cutAt = n
+                var fit: Refit? = null
+                val ok = voice.flow(words, Tongues.locale(ctx, l), o.keep, byService()) { s, rate ->
+                    if (o.dead) throw Unwanted()
+                    val f = fit ?: Refit(rate, Bridge.RATE, Bridge.FRAME, Bridge.RATE / 10).also { fit = it }
+                    val x = f.push(s)
+                    if (x.isEmpty()) return@flow
+                    if (!begun) { begun = true; Logbook.add("text", "voice ready ${now() - o.at} ms after the touch: ${t0 - o.at} waiting, ${t1 - t0} for the language, ${now() - t1} for the voice") }
+                    n += x.size / Bridge.FRAME
+                    o.sound.trySend(x)
+                }
+                fit?.end()?.takeIf { it.isNotEmpty() }?.let { n += it.size / Bridge.FRAME; o.sound.trySend(it) }
+                if (!ok) break
+            }
+        } catch (_: Unwanted) { } catch (e: CancellationException) { throw e } catch (t: Throwable) { Logbook.bad("text", "no sound", t) } finally { o.sound.close() }
+    }
+
+    /** Found while it was being typed, as a rule. */
+    private suspend fun language(text: String): String {
+        if (fixed || Tongues.known(ctx).size < 2) return tongue.now
+        guessed?.let { (t, l) -> if (text.startsWith(t.trim()) && t.trim().length * 10 >= text.length * 7) return l }
+        val asked = scope.async(Dispatchers.Default) { guess(text) }
+        return withTimeoutOrNull(250) { asked.await() } ?: tongue.now.also { Logbook.bad("text", "the language was not found in time, still $it") }
+    }
+
+    private fun ahead() = (bridge.value?.until ?: 0L) - now()
 
     private suspend fun tell(o: Out) {
         cut = false
         show()
-        val l = o.language ?: withContext(Dispatchers.Default) { guess(o.text) }.also { g -> if (g != tongue.now) { tongue.set(g); _ui.update { it.copy(language = g) } } }
-        val ai = settings.textSpeaker.value == Speaker.AI
-        var ok = false
-        // The phone's voice is ready at once: the first sentence is heard while the next is made. The service counts requests.
-        for (s in if (ai || o.keep) listOf(o.text) else Farewell.sentences(o.text)) {
-            if (cut) break
-            val (pcm, rate) = sound(s, l, o.keep) ?: continue
-            if (cut) break
-            ok = true
-            mark(o.id, TextUi.Told.SPEAKING)
-            bridge.value?.say(Pcm.resample(pcm, rate, Bridge.RATE))
-            while (!cut && (bridge.value?.until ?: 0L) - now() > 120) delay(60)
+        var n = 0
+        var skipped = false
+        val t0 = now()
+        for (x in o.sound) {
+            if (cut || o.dead) break
+            // Somebody who has something to say does not wait for the end of a presentation.
+            if (n >= o.cutAt && waiting.get() > 0) { skipped = true; break }
+            if (n == 0) { mark(o.id, TextUi.Told.SPEAKING); Logbook.add("text", "on the line ${now() - o.at} ms after the touch") }
+            // In small pieces, a second ahead at most: what is already sent cannot be taken back.
+            var i = 0
+            while (i < x.size && !cut) {
+                val k = minOf(x.size - i, Bridge.RATE / 5)
+                bridge.value?.say(x.copyOfRange(i, i + k))
+                i += k; n += k / Bridge.FRAME
+                while (!cut && ahead() > 1_000) delay(40)
+                if (n >= o.cutAt && waiting.get() > 0) break
+            }
         }
-        if (!ok && !cut) _ui.update { it.copy(problem = R.string.text_no_voice) } else if (ok) _ui.update { if (it.problem == R.string.text_no_voice) it.copy(problem = null) else it }
-        Journal.add("text", "said in $l, asked of ${if (ai) "the service" else "the phone"}: ${if (ok && !cut) "whole" else if (cut) "cut" else "no voice"}, ${o.text.length} letters")
+        while (!cut && ahead() > 100) delay(30)
+        if (!o.keep && !o.dead) waiting.decrementAndGet()
+        val ok = n > 0
+        if (skipped) script.became(o.id, o.text)
+        if (!ok && !cut && !o.dead) _ui.update { it.copy(problem = R.string.text_no_voice) }
+        else if (ok) _ui.update { it.copy(problem = if (byService() && voice.resting) R.string.text_ai_slow else it.problem.takeIf { p -> p != R.string.text_no_voice && p != R.string.text_ai_slow }) }
+        val how = if (ok && !cut) "whole" else if (cut) "cut" else "no voice"
+        Journal.add("text", "said in ${tongue.now}, asked of ${if (byService() && !voice.resting) "the service" else "the phone"}: $how, ${o.text.length} letters, ${n * 20} ms of sound in ${now() - t0} ms", !ok)
         mark(o.id, if (ok && !cut) TextUi.Told.SAID else TextUi.Told.LOST)
     }
 
@@ -378,7 +467,8 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
     val chosen: Boolean get() = fixed
 
     /** The keyboard is in use: a soft note now and then tells the other person that something is coming. */
-    fun typing() {
+    fun typing(text: String) {
+        draft.value = text
         if (_ui.value.state != TextUi.State.ON || !settings.textBeep.value || _ui.value.speaking || _ui.value.hearing) return
         val t = now()
         if (t - typedAt < 4_000) return

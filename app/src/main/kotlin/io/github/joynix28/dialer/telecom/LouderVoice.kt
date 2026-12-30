@@ -88,7 +88,7 @@ internal object LouderVoice {
             }
             Journal.add("louder", "the copy stopped, back to the ordinary sound")
         } catch (e: android.os.RemoteException) {
-            Journal.add("louder", "service lost: ${e.javaClass.simpleName}")
+            Journal.add("louder", "service lost: ${e.javaClass.simpleName}", true)
         } finally {
             withContext(NonCancellable) { amplifying = false; restore(am); runCatching { service.stopBoost() } }
         }

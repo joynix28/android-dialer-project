@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.os.LocaleList
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Locales
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.recording.RecordingCleanup
 import io.github.joynix28.dialer.spam.ListUpdateJob
 import io.github.joynix28.dialer.system.DeadMode
@@ -36,14 +37,18 @@ class App : Application() {
         if (newConfig.locales == spoken) return
         spoken = newConfig.locales
         Notices.createChannels(this)
+        Graph.scope.launch(Dispatchers.IO) { runCatching { io.github.joynix28.dialer.system.Witness.words(this@App) } }
         Graph.contacts.languageChanged()
         Graph.scope.launch { Shortcuts.publish(this@App) }
     }
+
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level != TRIM_MEMORY_UI_HIDDEN) Logbook.add("app", "Android asks for memory, level $level") }
 
     override fun onCreate() {
         super.onCreate()
         spoken = resources.configuration.locales
         Graph.init(this)
+        io.github.joynix28.dialer.system.Witness.open(this)
         Journal.open(filesDir)
         io.github.joynix28.dialer.core.Console.open(filesDir)
         io.github.joynix28.dialer.core.Console.add("app", "started, ${BuildConfig.VERSION_NAME}")

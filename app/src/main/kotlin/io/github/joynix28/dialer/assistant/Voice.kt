@@ -6,17 +6,22 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Logbook
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,21 +34,40 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class Voice(private val ctx: Context) {
     private val lock = Mutex()
     private var tts: TextToSpeech? = null
-    private var waiting: CompletableDeferred<Boolean>? = null
+    /** The language the engine is set to: asking again for each sentence costs up to half a second. */
+    private var set: Locale? = null
+    @Volatile private var under: Utterance? = null
+    private var number = 0
     private var last: Triple<String, String, Pair<ShortArray, Int>>? = null
+
+    /** A sentence on its way out of the engine. */
+    private class Utterance(val id: String) {
+        val bits = Channel<ByteArray>(Channel.UNLIMITED)
+        @Volatile var rate = 0
+        @Volatile var format = AudioFormat.ENCODING_PCM_16BIT
+        @Volatile var channels = 1
+        @Volatile var failed = false
+    }
 
     private suspend fun engine(): TextToSpeech? {
         tts?.let { return it }
+        val t0 = SystemClock.elapsedRealtime()
         val ready = CompletableDeferred<Boolean>()
         val t = withContext(Dispatchers.Main) { TextToSpeech(ctx) { ready.complete(it == TextToSpeech.SUCCESS) } }
-        if (withTimeoutOrNull(6_000) { ready.await() } != true) { runCatching { t.shutdown() }; return null }
+        if (withTimeoutOrNull(6_000) { ready.await() } != true) { Logbook.bad("voice", "the speech engine did not wake up"); runCatching { t.shutdown() }; return null }
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            private fun of(id: String?) = under?.takeIf { it.id == id }
             override fun onStart(id: String?) = Unit
-            override fun onDone(id: String?) { waiting?.complete(true) }
-            @Deprecated("Deprecated in Java") override fun onError(id: String?) { waiting?.complete(false) }
-            override fun onError(id: String?, code: Int) { waiting?.complete(false) }
+            override fun onBeginSynthesis(id: String?, rate: Int, format: Int, channels: Int) { of(id)?.let { it.rate = rate; it.format = format; it.channels = channels } }
+            override fun onAudioAvailable(id: String?, audio: ByteArray?) { if (audio != null) of(id)?.bits?.trySend(audio) }
+            override fun onDone(id: String?) { of(id)?.bits?.close() }
+            override fun onStop(id: String?, interrupted: Boolean) { of(id)?.let { it.failed = true; it.bits.close() } }
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) { of(id)?.let { it.failed = true; it.bits.close() } }
+            override fun onError(id: String?, code: Int) { Logbook.bad("voice", "the speech engine says error $code"); of(id)?.let { it.failed = true; it.bits.close() } }
         })
+        Logbook.add("voice", "speech engine ${t.defaultEngine} awake in ${SystemClock.elapsedRealtime() - t0} ms")
         tts = t
+        set = null
         return t
     }
 
@@ -51,15 +75,39 @@ internal class Voice(private val ctx: Context) {
      * @param keep a sentence said again in other calls: its borrowed voice stays on the phone. @param ai the service's voice first, the phone's if it does not come.
      * @return samples and their rate, null when nobody can say it.
      */
-    suspend fun say(text: String, locale: Locale, keep: Boolean = false, ai: Boolean = false): Pair<ShortArray, Int>? = lock.withLock {
+    suspend fun say(text: String, locale: Locale, keep: Boolean = false, ai: Boolean = false): Pair<ShortArray, Int>? {
+        val all = ArrayList<ShortArray>()
+        var rate = 0
+        if (!flow(text, locale, keep, ai) { s, r -> all += s; rate = r }) return null
+        return join(all) to rate
+    }
+
+    /**
+     * The same, handed over while it is being made: the first of it is there after a tenth of a second, whatever the
+     * length of the sentence. @return false when nobody can say it.
+     */
+    suspend fun flow(text: String, locale: Locale, keep: Boolean = false, ai: Boolean = false, give: suspend (ShortArray, Int) -> Unit): Boolean = lock.withLock {
         val tag = locale.toLanguageTag() + if (ai) "+" else ""
-        last?.takeIf { it.first == text && it.second == tag }?.let { return it.third }
+        last?.takeIf { it.first == text && it.second == tag }?.let { give(it.third.first, it.third.second); return@withLock true }
         val kept = file(text, locale)
         // The sentences of every call are kept in the voice that will go on talking, when the service has one.
-        val r = (if (keep) read(kept) else null) ?: (if (ai) borrowed(text)?.also { if (keep) store(kept, it) } else null) ?: own(text, locale) ?: (if (ai) null else borrowed(text))?.also { if (keep) store(kept, it) } ?: return null
-        last = Triple(text, tag, r)
-        r
+        if (keep) read(kept)?.let { last = Triple(text, tag, it); give(it.first, it.second); return@withLock true }
+        val all = ArrayList<ShortArray>()
+        var rate = 0
+        val pass: suspend (ShortArray, Int) -> Unit = { s, r -> all += s; rate = r; give(s, r) }
+        val service = ai && borrowed(text, false, pass)
+        val done = service || own(text, locale, pass) || !ai && borrowed(text, true, pass)
+        if (!done || all.isEmpty()) return@withLock false
+        val sound = join(all) to rate
+        last = Triple(text, tag, sound)
+        if (keep && service) store(kept, sound)
+        true
     }
+
+    /** Everything slow, before somebody waits for a word: the engine, its language, its voice. */
+    suspend fun warm(locale: Locale) { lock.withLock { runCatching { own("ok", locale) { _, _ -> } } } }
+
+    private fun join(l: List<ShortArray>): ShortArray { val o = ShortArray(l.sumOf { it.size }); var i = 0; for (f in l) { f.copyInto(o, i); i += f.size }; return o }
 
     private fun file(text: String, locale: Locale) = File(ctx.cacheDir, "voice-" + Integer.toHexString((locale.toLanguageTag() + Graph.settings.assistantVoice.value.id + text).hashCode()) + ".wav")
     private fun store(f: File, s: Pair<ShortArray, Int>) = runCatching { f.writeBytes(Pcm.wav(s.first, s.second)) }
@@ -68,8 +116,10 @@ internal class Voice(private val ctx: Context) {
     suspend fun keep(text: String, locale: Locale) {
         val f = file(text, locale)
         if (f.exists()) return
-        val s = borrowed(text) ?: return
-        store(f, s)
+        val all = ArrayList<ShortArray>()
+        var rate = 0
+        if (!borrowed(text, true) { s, r -> all += s; rate = r }) return
+        store(f, join(all) to rate)
         lock.withLock { if (last?.first == text) last = null }
     }
 
@@ -78,25 +128,105 @@ internal class Voice(private val ctx: Context) {
     /** Has the phone itself a voice for this language? Null: it could not be asked. */
     suspend fun has(locale: Locale): Boolean? = lock.withLock { engine()?.let { it.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE } }
 
-    fun close() { tts?.let { runCatching { it.shutdown() } }; tts = null }
+    fun close() { tts?.let { runCatching { it.shutdown() } }; tts = null; set = null }
 
-    private suspend fun own(text: String, locale: Locale): Pair<ShortArray, Int>? {
-        val t = engine() ?: run { Journal.add("voice", "no speech engine on this phone"); return null }
-        // Another language's voice reading these words would not be understood.
+    /** Another language's voice reading these words would not be understood. */
+    private fun speaks(t: TextToSpeech, locale: Locale): Boolean {
+        if (set == locale) return true
         val fit = t.isLanguageAvailable(locale)
-        if (fit < TextToSpeech.LANG_AVAILABLE) { Journal.add("voice", "no ${locale.language} voice ($fit)"); return null }
+        if (fit < TextToSpeech.LANG_AVAILABLE) { Journal.add("voice", "no ${locale.language} voice ($fit)", true); return false }
         t.language = locale
-        val f = File(ctx.cacheDir, "voice.wav")
-        val done = CompletableDeferred<Boolean>().also { waiting = it }
-        if (t.synthesizeToFile(text, Bundle(), f, "say") != TextToSpeech.SUCCESS || withTimeoutOrNull(8_000) { done.await() } != true) { Journal.add("voice", "the speech engine failed"); return null }
-        return withContext(Dispatchers.IO) { read(f).also { f.delete() } }?.takeIf { it.first.size > it.second / 10 }
+        // A voice made far away starts late, and falls silent with the network: the best of those that live here instead.
+        runCatching {
+            val v = t.voice
+            if (v != null && v.isNetworkConnectionRequired) t.voices.orEmpty()
+                .filter { !it.isNetworkConnectionRequired && it.locale.language == v.locale.language && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+                .maxWithOrNull(compareBy({ it.locale.country == v.locale.country }, { it.quality }, { -it.latency }))?.let { t.voice = it }
+        }
+        set = locale
+        return true
     }
 
-    private suspend fun borrowed(text: String): Pair<ShortArray, Int>? = try {
-        val r = withTimeoutOrNull(12_000) { AiClient.current()?.speak(text, Graph.settings.assistantVoice.value.id) }
-        Journal.add("voice", if (r == null) "the service has no voice" else "borrowed from the service")
-        r?.let { (b, rate) -> Pcm.parseWav(b) ?: (Pcm.shorts(b, b.size / 2 * 2) to rate) }
-    } catch (e: CancellationException) { throw e } catch (t: Throwable) { Journal.add("voice", "the service refused: ${t.message}"); null }
+    private suspend fun own(text: String, locale: Locale, give: suspend (ShortArray, Int) -> Unit): Boolean {
+        for (chance in 1..2) {
+            val t = engine() ?: run { Journal.add("voice", "no speech engine on this phone", true); return false }
+            if (!withContext(Dispatchers.IO) { speaks(t, locale) }) return false
+            val u = Utterance("say${++number}")
+            under = u
+            val f = File(ctx.cacheDir, "voice.wav")
+            if (t.synthesizeToFile(text, Bundle(), f, u.id) != TextToSpeech.SUCCESS) {
+                // Android had put the engine away: woken up again, once.
+                Logbook.bad("voice", "the speech engine was gone")
+                close()
+                continue
+            }
+            var got = 0
+            var over = false
+            try {
+                while (true) {
+                    val b = withTimeoutOrNull(if (got == 0) 5_000L else 4_000L) { u.bits.receiveCatching() }
+                    if (b == null) { u.failed = true; break }
+                    val s = Pcm.samples(b.getOrNull() ?: run { over = true; null } ?: break, u.format, u.channels)
+                    if (s.isEmpty() || u.rate <= 0) continue
+                    got += s.size
+                    give(s, u.rate)
+                }
+                // An engine that keeps its sound for itself until the file is there.
+                if (got == 0 && !u.failed) withContext(Dispatchers.IO) { read(f) }?.takeIf { it.first.size > it.second / 10 }?.let { got = it.first.size; give(it.first, it.second) }
+            } finally {
+                under = null
+                if (!over) runCatching { t.stop() }
+                runCatching { f.delete() }
+            }
+            if (got > 0) return true
+            // It did its work: there was nothing in it to say.
+            if (over && !u.failed) return false
+            Journal.add("voice", "the speech engine gave nothing, ${text.length} letters", true)
+            if (chance == 1) close()
+        }
+        return false
+    }
+
+    /** The service was late or refused: left alone until then, and nobody waits for it again and again. */
+    @Volatile private var restUntil = 0L
+    private var late = 0
+    /** The phone speaks in its place for now. */
+    val resting: Boolean get() = SystemClock.elapsedRealtime() < restUntil
+
+    /** @param patient nobody is on the line. */
+    private suspend fun borrowed(text: String, patient: Boolean, give: suspend (ShortArray, Int) -> Unit): Boolean {
+        val client = AiClient.current() ?: return false
+        if (!patient && resting) return false
+        val t0 = SystemClock.elapsedRealtime()
+        val bits = Channel<Pair<ByteArray, Int>>(Channel.UNLIMITED)
+        var any = false
+        var why = "it has no voice"
+        coroutineScope {
+            val asked = launch(Dispatchers.IO) {
+                try { client.speak(text, Graph.settings.assistantVoice.value.id) { b, rate -> bits.send(b to rate) } }
+                catch (e: CancellationException) { throw e } catch (t: Throwable) { why = t.message ?: t.javaClass.simpleName } finally { bits.close() }
+            }
+            try {
+                while (true) {
+                    val x = withTimeoutOrNull(if (any) 6_000L else if (patient) 14_000L else FIRST_MS) { bits.receiveCatching() }
+                    if (x == null) { why = "too late"; break }
+                    val (b, rate) = x.getOrNull() ?: break
+                    if (!any) Logbook.add("voice", "the service began to speak after ${SystemClock.elapsedRealtime() - t0} ms")
+                    any = true
+                    // In one piece it is a file, as it goes it is bare sound.
+                    val s = Pcm.parseWav(b) ?: (Pcm.shorts(b) to rate)
+                    give(s.first, s.second)
+                }
+            } finally { asked.cancel() }
+        }
+        if (any) late = 0
+        else if (!patient) { late++; restUntil = SystemClock.elapsedRealtime() + if (late > 1) 600_000L else 30_000L }
+        if (any) Journal.add("voice", "borrowed from the service")
+        else Journal.add("voice", "the service does not speak: $why" + if (patient) "" else ", the phone does for ${(restUntil - SystemClock.elapsedRealtime()) / 1000} s", true)
+        return any
+    }
+
+    private companion object { const val FIRST_MS = 3_000L }
 }
 
 /** On this phone, to hear beforehand what the other person will. */

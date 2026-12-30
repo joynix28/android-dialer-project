@@ -3,6 +3,7 @@ package io.github.joynix28.dialer.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -206,9 +207,9 @@ fun KeepGroup(state: ShizukuWatch.State?) {
                 busy = false; again++; Rights.note(ctx)
             }
         }
-        if (linked) NavRow(stringResource(R.string.keep_shizuku), stringResource(R.string.keep_shizuku_text), R.drawable.ic_bolt, enabled = !busy, chevron = false) {
+        if (linked) NavRow(stringResource(R.string.keep_shizuku), stringResource(if (Build.VERSION.SDK_INT >= 37) R.string.keep_shizuku_text_17 else R.string.keep_shizuku_text), R.drawable.ic_bolt, enabled = !busy, chevron = false) {
             busy = true
-            scope.launch { val said = Rights.helpShizuku(ctx); busy = false; messages.show(if (said.isEmpty()) ctx.getString(R.string.keep_shizuku_done) else ctx.getString(R.string.keep_shizuku_left, said.take(120))) }
+            scope.launch { val said = Rights.helpShizuku(ctx); busy = false; messages.show(if (said.isEmpty()) ctx.getString(if (Build.VERSION.SDK_INT >= 37) R.string.keep_shizuku_done_17 else R.string.keep_shizuku_done) else ctx.getString(R.string.keep_shizuku_left, said.take(120))) }
         }
     }
 }

@@ -66,6 +66,7 @@ import io.github.joynix28.dialer.ui.components.clickableRow
 import io.github.joynix28.dialer.ui.components.rememberPhoto
 import io.github.joynix28.dialer.ui.components.springy
 import io.github.joynix28.dialer.ui.components.tabListPadding
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.sendMessage
 import io.github.joynix28.dialer.ui.theme.rememberTone
 import kotlinx.coroutines.launch
@@ -103,7 +104,7 @@ fun FavouritesTab(nav: Navigator) {
             var more by remember { mutableStateOf(false) }
             Box {
                 IconAction(R.drawable.ic_more_vert, R.string.more_options) { more = true }
-                DropdownMenu(more, { more = false }) {
+                DropdownMenu(more, { more = false }, Modifier.taps()) {
                     FavouriteSize.entries.forEach { z ->
                         DropdownMenuItem({ Text(stringResource(when (z) { FavouriteSize.SMALL -> R.string.tiles_small; FavouriteSize.NORMAL -> R.string.tiles_normal; FavouriteSize.LARGE -> R.string.tiles_large })) }, { more = false; Graph.settings.favouriteSize.value = z },
                             leadingIcon = { if (z == wide) AppIcon(R.drawable.ic_check) })
@@ -139,7 +140,7 @@ fun FavouritesTab(nav: Navigator) {
                         var more by remember { mutableStateOf(false) }
                         Box {
                             IconAction(R.drawable.ic_more_vert, R.string.more_options) { more = true }
-                            DropdownMenu(more, { more = false }) {
+                            DropdownMenu(more, { more = false }, Modifier.taps()) {
                                 DropdownMenuItem({ Text(stringResource(R.string.often_hide)) }, {
                                     more = false
                                     Graph.settings.oftenShown.value = false
@@ -166,7 +167,7 @@ fun FavouritesTab(nav: Navigator) {
                                     modifier = Modifier.padding(top = 6.dp),
                                 )
                             }
-                            DropdownMenu(menu, { menu = false }) {
+                            DropdownMenu(menu, { menu = false }, Modifier.taps()) {
                                 @Composable fun entry(icon: Int, label: Int, action: () -> Unit) = DropdownMenuItem({ Text(stringResource(label)) }, { menu = false; action() }, leadingIcon = { AppIcon(icon) })
                                 entry(R.drawable.ic_call, R.string.call) { caller.call(f.number) }
                                 entry(R.drawable.ic_message, R.string.message) { ctx.sendMessage(f.number) }
@@ -219,7 +220,7 @@ private fun Tile(c: Contact, nav: Navigator, modifier: Modifier, onCall: () -> U
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
-        DropdownMenu(menu, { menu = false }) {
+        DropdownMenu(menu, { menu = false }, Modifier.taps()) {
             @Composable fun entry(icon: Int, label: Int, action: () -> Unit) = DropdownMenuItem(
                 text = { Text(stringResource(label)) }, leadingIcon = { AppIcon(icon) }, onClick = { menu = false; action() },
             )

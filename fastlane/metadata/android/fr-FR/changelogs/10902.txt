@@ -1,0 +1,4 @@
+- Parler en texte : la voix part presque aussitôt, sans attendre la phrase entière.
+- Haut-parleur et « Écouter » : un seul appui, et le son se coupe vraiment.
+- Logs : une catégorie dans les réglages montre tout ce que fait l'appli, en temps réel, sans nom, numéro ni message.
+- Shizuku : autorisations remises après chaque installation, et raisons de ses arrêts.

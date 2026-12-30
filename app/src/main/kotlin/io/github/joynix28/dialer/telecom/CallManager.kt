@@ -13,6 +13,7 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.data.Caller
 import io.github.joynix28.dialer.recording.RecordedCall
@@ -45,6 +46,7 @@ object CallManager {
     private var canAdd = true
     private var endpoints: List<CallEndpoint> = emptyList()
     private var recordedId: String? = null
+    private var lastSaid = ""
 
     private val _ui = MutableStateFlow(CallsUi())
     val ui: StateFlow<CallsUi> = _ui
@@ -80,10 +82,12 @@ object CallManager {
 
     fun detach(s: InCallService) {
         if (service !== s) return
+        Logbook.add("call", "Android let go of the call service, ${tracked.size} left")
         service = null
         tracked.keys.forEach { runCatching { it.unregisterCallback(callback) } }
         tracked.clear()
         audio = AudioUi()
+        forgetSound()
         _postDial.value = null
         stopRecording()
         publish()
@@ -91,7 +95,9 @@ object CallManager {
 
     fun add(call: Call) {
         val t = Track((nextId++).toString())
+        if (tracked.isEmpty()) forgetSound()
         tracked[call] = t
+        Logbook.add("call", "${t.id}: there, ${phaseOf(call)}, ${tracked.size} in all")
         call.registerCallback(callback, main)
         main.removeCallbacks(clearEnded)
         t.verdict = Graph.spam.lastVerdict(numberOf(call))
@@ -100,7 +106,7 @@ object CallManager {
         Graph.scope.launch {
             val caller = Graph.contacts.caller(number)
             withContext(Dispatchers.Main) {
-                if (tracked[call] === t) { t.caller = caller; publish() }
+                if (tracked[call] === t) { t.caller = caller; Logbook.add("call", "${t.id}: ${if (caller == null) "not a contact" else "a contact"}"); publish() }
             }
         }
     }
@@ -111,6 +117,8 @@ object CallManager {
         if (_postDial.value?.first == t.id) _postDial.value = null
         if (recordedId == t.id) stopRecording()
         val gone = toUi(call, t).copy(phase = CallPhase.ENDED)
+        Logbook.add("call", "${t.id}: gone, cause ${call.details.disconnectCause?.code} ${call.details.disconnectCause?.reason.orEmpty()}, ${if (gone.connectedAt > 0) "talked for ${(System.currentTimeMillis() - gone.connectedAt) / 1000} s" else "never answered"}")
+        if (tracked.isEmpty()) forgetSound()
         publish(if (tracked.isEmpty() && call.parent == null) gone else null)
         if (tracked.isEmpty()) main.postDelayed(clearEnded, ENDED_VISIBLE_MS)
     }
@@ -130,23 +138,33 @@ object CallManager {
                 add(AudioRoute(bluetoothKind(name), name, "r${CallAudioState.ROUTE_BLUETOOTH}"))
             }
         }
+        val before = audio
         audio = AudioUi(s.isMuted, routes.firstOrNull { it.key == "r${s.route}" }, routes)
+        if (before != audio) Logbook.add("sound", "Android: on ${audio.route?.kind}, of ${routes.joinToString { it.kind.name }}, microphone ${if (s.isMuted) "shut" else "open"}")
+        if (before.routes.map { it.kind } != routes.map { it.kind }) outputs(before.routes)
+        if (!same(before.route, audio.route)) settle()
         publish()
     }
 
     // Android 14 replaced the route mask with named endpoints.
-    fun onMute(muted: Boolean) { audio = audio.copy(muted = muted); publish() }
+    fun onMute(muted: Boolean) { Logbook.add("sound", "Android: microphone ${if (muted) "shut" else "open"}"); audio = audio.copy(muted = muted); publish() }
 
     fun onEndpoints(list: List<CallEndpoint>) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        val before = audio.routes
         endpoints = list
         audio = audio.copy(routes = list.map { route(it) })
+        Logbook.add("sound", "Android: can go to ${audio.routes.joinToString { it.kind.name }}")
+        outputs(before)
         publish()
     }
 
     fun onEndpoint(e: CallEndpoint) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        val before = audio.route
         audio = audio.copy(route = route(e))
+        Logbook.add("sound", "Android: on ${audio.route?.kind}")
+        if (!same(before, audio.route)) settle()
         publish()
     }
 
@@ -245,7 +263,9 @@ object CallManager {
             if (phase == CallPhase.ACTIVE) t.wasActive = true
             if (call.parent == null) list += toUi(call, t)
         }
-        _ui.value = CallsUi(list, silent?.let { audio.copy(muted = it) } ?: audio, canAdd, if (list.isEmpty()) ended else null)
+        val said = list.joinToString { c -> "${c.id} ${c.phase}" + (if (c.conference) " conference" else "") + if (c.phase == CallPhase.ACTIVE) listOfNotNull(if (c.hd) "HD" else null, if (c.wifi) "Wi-Fi" else null).joinToString("") { " $it" } else "" }
+        if (said != lastSaid) { lastSaid = said; if (said.isNotEmpty()) Logbook.add("call", said) }
+        _ui.value = CallsUi(list, shown, canAdd, if (list.isEmpty()) ended else null)
         autoRecord(list)
         Graph.assistant.follow(list)
         Graph.text.follow(list)
@@ -297,28 +317,33 @@ object CallManager {
     private fun first(p: CallPhase): Call? = tracked.keys.firstOrNull { it.parent == null && phaseOf(it) == p }
 
     fun answer(id: String? = null) {
-        val c = find(id) ?: first(CallPhase.RINGING) ?: return
+        val c = find(id) ?: first(CallPhase.RINGING) ?: run { Logbook.bad("call", "nothing to answer"); return }
+        Logbook.add("call", "${tracked[c]?.id}: answered here")
         c.answer(VideoProfile.STATE_AUDIO_ONLY)
     }
 
     fun decline(id: String? = null, message: String? = null) {
-        val c = find(id) ?: first(CallPhase.RINGING) ?: return
+        val c = find(id) ?: first(CallPhase.RINGING) ?: run { Logbook.bad("call", "nothing to refuse"); return }
+        Logbook.add("call", "${tracked[c]?.id}: refused here${if (message != null) ", with a message" else ""}")
         c.reject(message != null, message)
     }
 
     fun hangUp(id: String? = null) {
-        val c = find(id) ?: _ui.value.primary?.let { find(it.id) } ?: return
+        val c = find(id) ?: _ui.value.primary?.let { find(it.id) } ?: run { Logbook.bad("call", "nothing to hang up"); return }
+        Logbook.add("call", "${tracked[c]?.id}: hung up here")
         if (phaseOf(c) == CallPhase.RINGING) c.reject(false, null) else c.disconnect()
     }
 
     fun toggleHold(id: String? = null) {
         val c = find(id) ?: first(CallPhase.ACTIVE) ?: first(CallPhase.HOLDING) ?: return
+        Logbook.add("call", "${tracked[c]?.id}: ${if (phaseOf(c) == CallPhase.HOLDING) "taken up again" else "put on hold"}")
         if (phaseOf(c) == CallPhase.HOLDING) c.unhold() else c.hold()
     }
 
     fun swap() {
         val active = first(CallPhase.ACTIVE)
         val held = first(CallPhase.HOLDING)
+        Logbook.add("call", "the two calls change places")
         when {
             // Telecom holds the active line itself when the other one resumes.
             held != null -> held.unhold()
@@ -329,6 +354,7 @@ object CallManager {
     fun merge() {
         val c = first(CallPhase.ACTIVE) ?: first(CallPhase.HOLDING) ?: return
         val other = c.conferenceableCalls.orEmpty().firstOrNull()
+        Logbook.add("call", "joined into one")
         if (other != null) c.conference(other)
         else if (c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) c.mergeConference()
     }
@@ -339,36 +365,136 @@ object CallManager {
     @Volatile var silent: Boolean? = null
         set(v) { if (field != v) { field = v; publish() } }
 
-    fun setMuted(muted: Boolean) { if (silent != null) silent = muted else service?.setMuted(muted) }
+    fun setMuted(muted: Boolean) {
+        Logbook.add("sound", "microphone: ${if (muted) "shut" else "open"} asked for${if (silent != null) ", of the changed voice" else ""}")
+        if (silent != null) silent = muted else service?.setMuted(muted)
+    }
+
+    // --- Where the sound goes
+
+    /**
+     * Where the user wants it, from the touch on: the buttons show this, not what Android has got round to, which
+     * takes a second on some phones. A second touch then means the contrary, as it should. Kept a moment after
+     * Android has obeyed: an earlier request may still be on its way. Null: as Android says.
+     */
+    private var wish: AudioRoute? = null
+    private var asks = 0
+    /**
+     * Set while the app plays the other person itself, see Bridge: told where to, at once. Only the owner of the
+     * mode of a call may move its sound, and that is the part Shizuku runs then: Android keeps the request, and
+     * obeys it once the line is given back, long after the user changed their mind.
+     */
+    private var player: ((RouteKind?, Boolean) -> Unit)? = null
+    private var alone = false
+    private var taker: Any? = null
+
+    private val shown: AudioUi get() = audio.copy(route = wish ?: audio.route, muted = silent ?: audio.muted)
+    private fun same(a: AudioRoute?, b: AudioRoute?) = a != null && b != null && a.kind == b.kind && (a.key == b.key || a.name == b.name || a.kind == RouteKind.SPEAKER || a.kind == RouteKind.EARPIECE)
+
+    /**
+     * The app plays the call from now on. Main thread.
+     * @param alone Android cannot move its sound meanwhile. @param to where, and whether the user has just asked for it.
+     * @return to be given to [giveSound].
+     */
+    fun takeSound(alone: Boolean, to: (RouteKind?, Boolean) -> Unit): Any {
+        player = to
+        this.alone = alone
+        main.removeCallbacks(insist)
+        Logbook.add("sound", "played by the app from now on, on ${shown.route?.kind}${if (alone) ", Android cannot move it" else ""}")
+        to(shown.route?.kind, false)
+        return Any().also { taker = it }
+    }
+
+    /** The line is back with the phone: the last wish is for Android now. Main thread. */
+    fun giveSound(taken: Any?) {
+        if (taken == null || taker !== taken) return
+        taker = null
+        player = null
+        alone = false
+        Logbook.add("sound", "played by the phone again, wanted on ${wish?.kind ?: "the same"}")
+        // The mode of the call settles first.
+        if (wish != null) { asks = 0; main.removeCallbacks(rest); main.postDelayed(insist, 250) }
+    }
+
+    private fun forgetSound() { wish = null; asks = 0; player = null; taker = null; alone = false; main.removeCallbacks(insist); main.removeCallbacks(rest) }
 
     fun setRoute(route: AudioRoute) {
+        Logbook.add("sound", "wanted on ${route.kind}, now on ${shown.route?.kind}, for Android on ${audio.route?.kind}")
+        wish = route
+        asks = 0
+        main.removeCallbacks(insist)
+        main.removeCallbacks(rest)
+        player?.invoke(route.kind, true)
+        publish()
+        ask()
+    }
+
+    private val insist = Runnable { ask() }
+    private val rest = Runnable { wish = null; asks = 0; publish() }
+
+    /** Asks Android, again when it does not answer, and gives up rather than go on showing what is not true. */
+    private fun ask() {
+        val w = wish ?: return
+        if (player != null && alone) return
+        if (same(w, audio.route)) { main.removeCallbacks(rest); main.postDelayed(rest, HOLD_MS); return }
         val s = service ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val e = endpoints.firstOrNull { it.identifier.toString() == route.key } ?: return
+        if (++asks > 4) { Logbook.bad("sound", "Android left it on ${audio.route?.kind}, given up"); wish = null; publish(); return }
+        main.postDelayed(insist, 1_100)
+        val e = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) null else endpoints.firstOrNull { it.identifier.toString() == w.key } ?: endpoints.firstOrNull { same(route(it), w) }
+        if (e != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && asks % 2 == 1) {
             s.requestCallEndpointChange(e, s.mainExecutor, object : android.os.OutcomeReceiver<Void, android.telecom.CallEndpointException> {
-                override fun onResult(result: Void?) = Unit
-                override fun onError(error: android.telecom.CallEndpointException) = Unit
+                override fun onResult(result: Void?) = Logbook.add("sound", "Android: request ${w.kind} accepted")
+                override fun onError(error: android.telecom.CallEndpointException) {
+                    Logbook.bad("sound", "Android: request ${w.kind} refused, ${error.code} ${error.message}")
+                    if (wish === w) { main.removeCallbacks(insist); main.postDelayed(insist, 200) }
+                }
             })
         } else {
+            // The older way, also as a second attempt: some makers only finished one of the two.
+            Logbook.add("sound", "Android: asked for ${w.kind} the older way")
             @Suppress("DEPRECATION")
-            route.key.removePrefix("r").toIntOrNull()?.let { s.setAudioRoute(it) }
+            when (w.kind) {
+                RouteKind.EARPIECE -> CallAudioState.ROUTE_EARPIECE
+                RouteKind.SPEAKER -> CallAudioState.ROUTE_SPEAKER
+                RouteKind.WIRED -> CallAudioState.ROUTE_WIRED_HEADSET
+                RouteKind.BLUETOOTH, RouteKind.CAR, RouteKind.HEARING -> CallAudioState.ROUTE_BLUETOOTH
+                else -> null
+            }?.let { r -> runCatching { s.setAudioRoute(r) }.onFailure { Logbook.bad("sound", "older way", it) } }
         }
+    }
+
+    /** Android moved the sound. Done as wished, or an earlier wish that comes late: then once more. */
+    private fun settle() {
+        if (player != null && alone) return
+        val w = wish ?: run { player?.invoke(audio.route?.kind, false); return }
+        main.removeCallbacks(insist)
+        main.removeCallbacks(rest)
+        if (same(w, audio.route)) main.postDelayed(rest, HOLD_MS) else main.postDelayed(insist, 150)
+    }
+
+    /** A headset came or went: it counts more than an earlier wish. */
+    private fun outputs(before: List<AudioRoute>) {
+        val w = wish
+        val fresh = audio.routes.firstOrNull { r -> before.isNotEmpty() && before.none { it.kind == r.kind && it.name == r.name } && r.kind != RouteKind.EARPIECE && r.kind != RouteKind.SPEAKER }
+        if (fresh != null && player != null && alone) { wish = fresh; player?.invoke(fresh.kind, false) }
+        else if (fresh != null) wish = null
+        else if (w != null && audio.routes.none { same(it, w) }) { wish = null; player?.invoke(shown.route?.kind, false) }
     }
 
     /** One tap: speaker on, or back to the headset if there is one, else the earpiece. */
     fun toggleSpeaker() {
-        val a = audio
+        val a = shown
         val target = if (a.speaker) {
             a.routes.firstOrNull { it.kind == RouteKind.BLUETOOTH || it.kind == RouteKind.CAR || it.kind == RouteKind.HEARING } ?: a.routes.firstOrNull { it.kind == RouteKind.WIRED }
                 ?: a.routes.firstOrNull { it.kind == RouteKind.EARPIECE }
         } else {
             a.routes.firstOrNull { it.kind == RouteKind.SPEAKER }
         }
-        target?.let { setRoute(it) }
+        if (target == null) Logbook.bad("sound", "nowhere to go from ${a.route?.kind}, of ${a.routes.joinToString { it.kind.name }}") else setRoute(target)
     }
 
-    fun setSpeaker(on: Boolean) { if (audio.speaker != on) toggleSpeaker() }
-    fun useEarpiece() { if (audio.speaker) toggleSpeaker() }
+    fun setSpeaker(on: Boolean) { if (shown.speaker != on) toggleSpeaker() }
+    fun useEarpiece() = setSpeaker(false)
 
     /** Volume key while it rings. */
     fun silence() { RingEffects.silence(Graph.app); service?.let { (it as? InCall)?.hush() } }
@@ -398,4 +524,5 @@ object CallManager {
     fun keepEnded() = main.removeCallbacks(clearEnded)
 
     private const val ENDED_VISIBLE_MS = 2_000L
+    private const val HOLD_MS = 4_000L
 }

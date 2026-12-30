@@ -16,6 +16,7 @@ import androidx.core.graphics.drawable.IconCompat
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Labels
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.recording.RecorderUi
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.system.Avatars
@@ -136,6 +137,8 @@ class CallNotifier(private val service: Service) {
                 service.startForeground(Notices.ID_CALL, n)
             }
         }.recoverCatching {
+            // Without it Android 17 takes the sound away from an app that is not on screen.
+            Logbook.bad("call", "service not in the foreground as asked", it)
             service.startForeground(Notices.ID_CALL, n)
         }.isSuccess
         shown = shown || ok

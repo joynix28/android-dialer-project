@@ -13,6 +13,7 @@ import android.telecom.CallEndpoint
 import android.telecom.InCallService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.IncomingStyle
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamReason
 import io.github.joynix28.dialer.system.DeadMode
@@ -37,6 +38,7 @@ class InCall : InCallService() {
 
     override fun onCreate() {
         super.onCreate()
+        Logbook.add("call", "Android opens the call service")
         notifier = CallNotifier(this)
         ring = RingEffects(this)
         proximity = ProximityLock(this)
@@ -91,6 +93,7 @@ class InCall : InCallService() {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) CallManager.silence()
             notifier.quiet = true; notifier.refresh(); return }
         ring.start(ringing)
+        Logbook.add("ring", "phone ${if (deviceInUse()) "in use" else "asleep"}, shown as ${Graph.settings.incomingStyle.value}")
         Graph.assistant.prepare()
         val since = android.os.SystemClock.elapsedRealtime()
         Graph.scope.launch {
@@ -120,6 +123,7 @@ class InCall : InCallService() {
         if (CallActivity.created && attempt < 2) {
             main.postDelayed({ ensureVisible(attempt + 1) }, NEXT_CHECK_MS)
         } else {
+            Logbook.bad("ring", "the call screen did not open, the notification takes over")
             notifier.quiet = false
             notifier.refresh()
         }
@@ -128,7 +132,7 @@ class InCall : InCallService() {
     private fun openScreen() {
         runCatching {
             startActivity(CallActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
-        }
+        }.onFailure { Logbook.bad("ring", "call screen refused", it) }
     }
 
     private fun deviceInUse(): Boolean {
@@ -167,6 +171,7 @@ class InCall : InCallService() {
     override fun onAvailableCallEndpointsChanged(availableEndpoints: MutableList<CallEndpoint>) = CallManager.onEndpoints(availableEndpoints)
 
     override fun onDestroy() {
+        Logbook.add("call", "Android closes the call service")
         main.removeCallbacksAndMessages(null)
         scope.cancel()
         ring.stop()

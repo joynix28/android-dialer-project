@@ -37,7 +37,7 @@ import io.github.joynix28.dialer.data.Sim
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, danger: Boolean = false, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        modifier = Modifier.taps(), onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
@@ -56,7 +56,7 @@ fun TextDialog(
 ) {
     var v by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        modifier = Modifier.taps(), onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -78,7 +78,7 @@ fun TimeDialog(title: String, minute: Int, onDismiss: () -> Unit, onSave: (Int) 
     val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
     val st = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = is24)
     AlertDialog(
-        onDismissRequest = onDismiss,
+        modifier = Modifier.taps(), onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { TimePicker(st) } },
         confirmButton = { TextButton(onClick = { onDismiss(); onSave(st.hour * 60 + st.minute) }) { Text(stringResource(R.string.save)) } },
@@ -91,7 +91,7 @@ fun TimeDialog(title: String, minute: Int, onDismiss: () -> Unit, onSave: (Int) 
 fun SimDialog(sims: List<Sim>, onDismiss: () -> Unit, onPick: (Sim, Boolean) -> Unit) {
     var remember by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        modifier = Modifier.taps(), onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.choose_sim)) },
         text = {
             Column {

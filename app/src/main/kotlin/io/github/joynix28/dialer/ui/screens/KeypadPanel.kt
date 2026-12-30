@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.joynix28.dialer.ui.screens
 
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.components.topInset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
@@ -391,7 +392,7 @@ private fun LineMenu(keypad: KeypadState, onAddContact: () -> Unit) {
     } else {
         IconAction(R.drawable.ic_more_vert, R.string.more_options) { open = true }
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.taps()) {
         if (many) {
             sims.forEach { s ->
                 DropdownMenuItem(

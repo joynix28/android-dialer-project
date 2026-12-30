@@ -24,7 +24,9 @@ object Journal {
         writer.execute { runCatching { val old = f.readLines(); synchronized(lines) { old.takeLast(MAX - lines.size).asReversed().forEach { lines.addFirst(it) } } } }
     }
 
-    fun add(subject: String, text: String) {
+    /** @param bad it did not go as it should. */
+    fun add(subject: String, text: String, bad: Boolean = false) {
+        if (bad) Logbook.bad(subject, text) else Logbook.add(subject, text)
         val l = LocalDateTime.now().format(time) + " " + subject + ": " + clean(text).take(320)
         synchronized(lines) { lines.addLast(l); while (lines.size > MAX) lines.removeFirst() }
         writer.execute { runCatching { file?.writeText(text()) } }

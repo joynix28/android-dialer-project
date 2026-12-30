@@ -11,6 +11,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.RecordMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ abstract class ToggleTile(private val title: Int) : TileService() {
 
     override fun onClick() {
         toggle()
+        Logbook.add("widget", "tile ${javaClass.simpleName} touched: ${isOn()}")
         render()
     }
 

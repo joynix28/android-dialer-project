@@ -74,6 +74,7 @@ import io.github.joynix28.dialer.ui.components.RoundAction
 import io.github.joynix28.dialer.ui.components.SwitchRow
 import io.github.joynix28.dialer.ui.components.TextDialog
 import io.github.joynix28.dialer.ui.components.clickableRow
+import io.github.joynix28.dialer.ui.components.taps
 import io.github.joynix28.dialer.ui.copy
 import io.github.joynix28.dialer.ui.open
 import io.github.joynix28.dialer.ui.sendMessage
@@ -116,7 +117,7 @@ fun ContactPage(id: Long, nav: Navigator) {
             var menu by remember { mutableStateOf(false) }
             Box {
                 IconAction(R.drawable.ic_more_vert, R.string.more_options) { menu = true }
-                DropdownMenu(menu, { menu = false }) {
+                DropdownMenu(menu, { menu = false }, Modifier.taps()) {
                     MenuEntry(R.drawable.ic_share, R.string.share) { menu = false; ctx.shareContact(d) }
                     numbers.firstOrNull()?.let { n -> MenuEntry(R.drawable.ic_home, R.string.add_to_home) { menu = false; Shortcuts.pin(ctx, d.name, n, d.photoUri) } }
                     if (d.parts > 1) MenuEntry(R.drawable.ic_call_split, R.string.separate) { menu = false; askSplit = true }
@@ -203,7 +204,7 @@ fun NumberPage(number: String, nav: Navigator) {
             var menu by remember { mutableStateOf(false) }
             Box {
                 IconAction(R.drawable.ic_more_vert, R.string.more_options) { menu = true }
-                DropdownMenu(menu, { menu = false }) {
+                DropdownMenu(menu, { menu = false }, Modifier.taps()) {
                     MenuEntry(R.drawable.ic_content_copy, R.string.copy_number) { menu = false; ctx.copy(number) }
                     MenuEntry(R.drawable.ic_search, R.string.search_web) {
                         menu = false
@@ -361,7 +362,7 @@ private fun NumberRow(p: DetailItem, nav: Navigator, name: String) {
         IconAction(R.drawable.ic_message, R.string.message) { ctx.sendMessage(p.value) }
         Box {
             IconAction(R.drawable.ic_more_vert, R.string.more_options) { menu = true }
-            DropdownMenu(menu, { menu = false }) {
+            DropdownMenu(menu, { menu = false }, Modifier.taps()) {
                 MenuEntry(R.drawable.ic_content_copy, R.string.copy_number) { menu = false; ctx.copy(Labels.plainNumber(p.value)) }
                 MenuEntry(R.drawable.ic_speed_dial, R.string.speed_dial) { menu = false; nav.open(Dest.SPEED_DIAL, "0:${p.value}:$name") }
                 MenuEntry(if (blocked) R.drawable.ic_check else R.drawable.ic_block, if (blocked) R.string.unblock else R.string.block, danger = !blocked) {

@@ -3,6 +3,7 @@ package io.github.joynix28.dialer
 
 import io.github.joynix28.dialer.assistant.Frames
 import io.github.joynix28.dialer.assistant.Pcm
+import io.github.joynix28.dialer.assistant.Refit
 import io.github.joynix28.dialer.assistant.SpeechCutter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -87,4 +88,44 @@ class AssistantTest {
 
     /** Example given in RFC 6455, section 1.3. */
     @Test fun handshake() = assertEquals("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", Frames.accept("dGhlIHNhbXBsZSBub25jZQ=="))
+
+    /** A voice handed over in pieces sounds like the same voice in one: no seam, nothing lost, whole frames. */
+    @Test fun `pieces of sound join without a seam`() {
+        val whole = ShortArray(24_000) { (kotlin.math.sin(it * 0.05) * 9_000).toInt().toShort() }
+        val once = Pcm.resample(whole, 24_000, 16_000)
+        for (sizes in listOf(listOf(4_096), listOf(1, 7, 333, 2_000), listOf(24_000))) {
+            val fit = Refit(24_000, 16_000, 320, 1_600)
+            val out = ArrayList<Short>()
+            var i = 0
+            var k = 0
+            while (i < whole.size) {
+                val n = minOf(sizes[k++ % sizes.size], whole.size - i)
+                val x = fit.push(whole.copyOfRange(i, i + n)); i += n
+                assertEquals(0, x.size % 320)
+                // Held back at first, so that a late piece leaves no hole.
+                if (out.isEmpty() && x.isNotEmpty()) assertTrue(x.size >= 1_600)
+                x.forEach { out += it }
+            }
+            fit.end().forEach { out += it }
+            assertEquals(0, out.size % 320)
+            assertTrue(out.size in once.size - 320..once.size + 320)
+            for (j in 0 until once.size - 1) assertTrue("at $j: ${once[j]} and ${out[j]}", kotlin.math.abs(once[j] - out[j]) <= 1)
+        }
+    }
+
+    @Test fun `a short sound comes out at the end`() {
+        val fit = Refit(16_000, 16_000, 320, 1_600)
+        assertEquals(0, fit.push(ShortArray(500) { 1 }).size)
+        val e = fit.end()
+        assertEquals(640, e.size)
+        assertEquals(500, e.count { it == 1.toShort() })
+    }
+
+    @Test fun `every kind of sample an engine may give`() {
+        assertEquals(listOf<Short>(0, 32_512, -32_768), Pcm.samples(byteArrayOf(-128, -1, 0), 3, 1).toList())
+        assertEquals(listOf<Short>(1, 256), Pcm.samples(byteArrayOf(1, 0, 0, 1), 2, 1).toList())
+        assertEquals(listOf<Short>(150), Pcm.samples(byteArrayOf(100, 0, -56, 0), 2, 2).toList())
+        val f = java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putFloat(0.5f).putFloat(-1f).array()
+        assertEquals(listOf<Short>(16_383, -32_767), Pcm.samples(f, 4, 1).toList())
+    }
 }

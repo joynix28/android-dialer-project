@@ -47,6 +47,9 @@ internal class Transcript(private val apart: Long = Long.MAX_VALUE) {
         return e.id
     }
 
+    /** Only the beginning was said in the end. */
+    @Synchronized fun became(id: Int, text: String) { list.firstOrNull { it.id == id }?.exact = text }
+
     /** The other person begins a sentence that will be written while it is said. @return its number. */
     @Synchronized fun opened(now: Long): Int {
         list.lastOrNull()?.done = true

@@ -6,6 +6,7 @@ import android.content.Context
 import android.provider.BlockedNumberContract
 import android.provider.BlockedNumberContract.BlockedNumbers
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.Contacts
@@ -87,6 +88,7 @@ class SpamGuard(
     }
 
     private suspend fun setRule(number: String, action: SpamAction, label: String) {
+        Logbook.add("spam", "rule for one number: $action")
         val iso = sims.countryIso
         val old = withContext(Dispatchers.IO) { db.rulesNow() }.firstOrNull { it.type == RuleType.EXACT && PhoneNumbers.same(it.pattern, number, iso) }
         db.saveRule(SpamRule(old?.id ?: 0, PhoneNumbers.dialable(number), RuleType.EXACT, action, label.ifBlank { old?.label.orEmpty() }))
