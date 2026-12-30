@@ -202,6 +202,51 @@ def journal(word):
     return "\n".join(l for l in sh(f"cat /data/data/{PKG}/files/journal.txt").splitlines() if word in l)
 
 
+def console(word=""):
+    return "\n".join(l for l in sh(f"cat /data/data/{PKG}/files/console.txt").splitlines() if word in l)
+
+
+def verdict(name, wanted):
+    """Presses the check of the console, and compares what it says."""
+    settings("Shizuku"); time.sleep(3); reach("Console Shizuku", wait=3); tap("Tout vérifier", exact=True, wait=5)
+    for _ in range(20):
+        time.sleep(3)
+        said = [n.get("text") for n in run.tree() if any(w in n.get("text", "") for w in ("Tout fonctionne", "Ça fonctionne", "ne tient pas", "ne répond pas"))]
+        if said: break
+    shot(name); print(f"  {name}: {said}")
+    if not said or wanted not in said[0]: problems.append(f"{name}: {said} instead of {wanted}"); print(console()[-6000:])
+
+
+def link():
+    """Both ways to our own part, what happens when it dies, and what comes back after an update."""
+    settings("Shizuku"); time.sleep(4); shot("link-page")
+    verdict("link-usual", "Tout fonctionne")
+    sh("pkill -f phone:[r]ecorder"); time.sleep(8)
+    if "linked" not in console().rsplit("ended", 1)[-1] or "ended" not in console(): problems.append("the lost link did not come back"); print(console()[-3000:])
+    # The phones where Shizuku cannot start a service: here it is killed as soon as it is born.
+    sh("rm -f /data/local/tmp/go; (while [ ! -f /data/local/tmp/go ]; do pkill -9 -f phone:[r]ecorder; sleep 0.1; done) >/dev/null 2>&1 &")
+    verdict("link-blocked", "Ça fonctionne"); sh("touch /data/local/tmp/go")
+    # Found out once, first the next time.
+    sh(f"am force-stop {PKG}"); time.sleep(2); settings("Shizuku"); time.sleep(3); reach("Console Shizuku", wait=3); time.sleep(6); shot("link-again")
+    if "DIRECT then SERVICE" not in console("opening the link")[-300:]: problems.append("the way that works was not remembered"); print(console("opening"))
+    sh("pkill -f phone:[d]irect"); time.sleep(8)
+    if "linked, DIRECT" not in console().rsplit("ended", 1)[-1]: problems.append("our own process did not come back"); print(console()[-3000:])
+    # What the user gave comes back after an update.
+    settings("Shizuku"); time.sleep(4)
+    me = f"{PKG}/io.github.joynix28.dialer.system.MicAccessService"
+    sh(f"appops set {PKG} ACCESS_RESTRICTED_SETTINGS allow; settings put secure enabled_accessibility_services {me}; settings put secure accessibility_enabled 1"); time.sleep(2)
+    reach("Administrateur de l'appareil", wait=5); shot("link-admin"); reach("Remettre mes autorisations toute seule", wait=6); reach("Aider Shizuku à rester allumé", must=False, wait=5); shot("link-keep")
+    print("  administrator:", PKG in sh("dumpsys device_policy | grep -A3 'Enabled Device Admins'"), "| secure:", sh(f"dumpsys package {PKG} | grep WRITE_SECURE_SETTINGS | tail -1").strip(), "| Shizuku:", sh("dumpsys package moe.shizuku.privileged.api | grep WRITE_SECURE_SETTINGS | tail -1").strip())
+    if "system.Admin" not in sh("dumpsys device_policy"): problems.append("the app is not an administrator")
+    sh("settings put secure enabled_accessibility_services ''"); sh(f"appops set {PKG} ACCESS_RESTRICTED_SETTINGS deny")
+    apk = sh(f"pm path {PKG}").strip().removeprefix("package:"); sh(f"cp {apk} /data/local/tmp/same.apk"); print("  update:", sh("pm install -r /data/local/tmp/same.apk").strip()); time.sleep(20)
+    if "MicAccessService" not in sh("settings get secure enabled_accessibility_services"): problems.append("accessibility did not come back after the update")
+    if "allow" not in sh(f"appops get {PKG} ACCESS_RESTRICTED_SETTINGS"): problems.append("the restricted settings did not come back after the update")
+    print(console("put back")); launch(); time.sleep(3); settings("Shizuku"); time.sleep(3); shot("link-after-update")
+    reach("Administrateur de l'appareil", wait=4)
+    if "system.Admin" in sh("dumpsys device_policy"): problems.append("the administrator cannot be given back")
+
+
 def slowly(text, name):
     for i in range(0, len(text), 3):
         sh("input text '" + text[i:i + 3].replace(" ", "%s") + "'"); time.sleep(4)
@@ -498,7 +543,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()
