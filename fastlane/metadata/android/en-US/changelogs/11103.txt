@@ -1,0 +1,2 @@
+- Switchboard: the fallback ringing can no longer cut the caller's sound.
+- Putting on hold: your sound starts sooner.

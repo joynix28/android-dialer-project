@@ -250,7 +250,7 @@ internal class CallBridge(private val ctx: Context) {
 
     private var silenced = false
     private var led = false
-    private val ringer = RingOver(ctx, { audio }, ::raise)
+    private val ringer = RingOver({ audio }, ::raise)
 
     /** What [silence] could do, for the logs. */
     @Volatile private var room = ""
@@ -289,7 +289,7 @@ internal class CallBridge(private val ctx: Context) {
     }
 
     /** Only while a line is open here: it falls silent with it, whatever becomes of the app. */
-    fun ring(sound: ParcelFileDescriptor, offset: Long, length: Long, volume: Float): Boolean = if (running) { lead(); ringer.start(sound, offset, length, volume) } else { runCatching { sound.close() }; false }
+    fun ring(sound: ParcelFileDescriptor, rate: Int, volume: Float): Boolean = if (running) { lead(); ringer.start(sound, rate, volume) } else { runCatching { sound.close() }; false }
     fun ringHeard(session: Int): String = ringer.heard(session)
     fun ringVolume(v: Float) = ringer.volume(v)
     fun ringStop() = ringer.stop()
@@ -453,7 +453,8 @@ internal class CallBridge(private val ctx: Context) {
 
     private fun closePipes() { pipes.forEach { runCatching { it.close() } }; pipes = emptyList() }
 
-    private fun thread(name: String, block: () -> Unit) = Thread(block, name).apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1; start() }
+    /** One that stumbles ends alone: the others still hold the line. */
+    private fun thread(name: String, block: () -> Unit) = Thread({ runCatching(block).onFailure { note = "$name: " + cause(it); Log.w(TAG, name, it) } }, name).apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1; start() }
 
     private fun <T> onMain(block: () -> T): T? {
         val out = AtomicReference<T?>(null)

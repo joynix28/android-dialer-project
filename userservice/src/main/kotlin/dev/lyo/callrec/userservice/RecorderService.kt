@@ -33,6 +33,9 @@ class RecorderService : IRecorderService.Stub() {
         // which run on Binder threads with NO Looper — don't have to call
         // `ActivityThread.systemMain()` themselves (it'd throw on Binder).
         ServiceContext.primeFromMainThread()
+        // A fault in one corner must not take the line of somebody who is talking with it.
+        val usual = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e -> Log.e(TAG, "thread ${t.name}", e); if (t === android.os.Looper.getMainLooper().thread) usual?.uncaughtException(t, e) }
     }
 
     /**
@@ -189,9 +192,9 @@ class RecorderService : IRecorderService.Stub() {
     override fun bridgeInfo(): String? { verifyCaller(); return bridge.info }
     override fun bridgeUplink(): Int { verifyCaller(); return bridge.uplink() }
     override fun silenceCall(on: Boolean) { verifyCaller(); bridge.silence(on) }
-    override fun startRing(sound: ParcelFileDescriptor, offset: Long, length: Long, volume: Float): Boolean {
+    override fun startRing(sound: ParcelFileDescriptor, rate: Int, volume: Float): Boolean {
         try { verifyCaller() } catch (t: Throwable) { runCatching { sound.close() }; throw t }
-        return bridge.ring(sound, offset, length, volume)
+        return bridge.ring(sound, rate, volume)
     }
     override fun setRing(volume: Float) { verifyCaller(); bridge.ringVolume(volume) }
     override fun stopRing() { verifyCaller(); bridge.ringStop() }

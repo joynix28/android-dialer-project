@@ -283,8 +283,16 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
         keep(s, name)
     }
 
+    /** The first moments of a ringtone as bare samples, for the part that holds the line, see RingOver. Blocking. Null: it does not open. */
+    fun ringtone(uri: Uri): File? = runCatching {
+        val f = File(ctx.cacheDir, "ring-" + Integer.toHexString(uri.toString().hashCode()) + ".pcm")
+        // The same address may be another sound tomorrow.
+        if (f.length() < 2 || System.currentTimeMillis() - f.lastModified() > 24 * 3_600_000L) write(f, decode(uri, RING_RATE, 40)?.takeIf { it.size > RING_RATE / 4 } ?: return null)
+        f.takeIf { it.length() > 2 }
+    }.onFailure { Logbook.bad("ring", "this ringtone could not be read", it) }.getOrNull()
+
     /** One channel, at the rate of the line. The first ten minutes are plenty for anybody who waits. */
-    private fun decode(uri: Uri): ShortArray? {
+    private fun decode(uri: Uri, to: Int = RATE, mostS: Int = MOST_S): ShortArray? {
         val x = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -304,7 +312,7 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
             val info = MediaCodec.BufferInfo()
             var fed = false
             var idle = 0
-            while (got < MOST_S * RATE && idle < 400) {
+            while (got < mostS * to && idle < 400) {
                 if (!fed) {
                     val i = c.dequeueInputBuffer(5_000)
                     if (i >= 0) {
@@ -324,7 +332,7 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
                     if (b != null && info.size > 0) {
                         val bytes = ByteArray(info.size)
                         b.position(info.offset); b.get(bytes)
-                        val r = fit ?: Resampler(rate, RATE).also { fit = it }
+                        val r = fit ?: Resampler(rate, to).also { fit = it }
                         r.push(Pcm.samples(bytes, coding, channels)).let { if (it.isNotEmpty()) { out += it; got += it.size } }
                     }
                     c.releaseOutputBuffer(o, false)
@@ -342,5 +350,5 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
         }
     }
 
-    private companion object { const val RATE = DeskTalk.RATE; const val MOST_S = 600 }
+    companion object { private const val RATE = DeskTalk.RATE; private const val MOST_S = 600; const val RING_RATE = 44_100 }
 }

@@ -26,6 +26,7 @@ import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RingVibration
 import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.Caller
+import io.github.joynix28.dialer.desk.DeskSounds
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamVerdict
 import io.github.joynix28.dialer.system.Health
@@ -138,13 +139,16 @@ class Ringer(private val ctx: Context) {
         if (turn != my) return
         val playing = p != null && runCatching { p.isPlaying }.getOrDefault(false)
         val out = runCatching { p?.routedDevice?.type }.getOrNull()
-        val heard = if (p == null) "" else line?.ringHeard(runCatching { p.audioSessionId }.getOrDefault(0)).orEmpty()
+        fun ear() = if (p == null) "" else line?.ringHeard(runCatching { p.audioSessionId }.getOrDefault(0)).orEmpty()
+        var heard = ear()
+        // A sound that has only just begun may not have reached its volume: nothing is changed because of one look.
+        if ("weak" in heard) { Thread.sleep(700); if (turn != my) return; heard = ear().let { if ("weak" in it) it else "$it, at first weak" } }
         if (turn != my) return
-        val good = playing && (out == null || out == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || out == 24 /* the same, kept from breaking */) && (s.ringRise.value || "weak" !in heard)
+        val good = playing && (out == null || out == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || out == 24 /* the same, kept from breaking */) && (s.ringRise.value || !heard.endsWith("weak") || heard.endsWith("at first weak"))
         Logbook.add("ring", "the ringtone comes out of $out, ${if (playing) "playing" else "not playing"}, begun after $late ms${if (early != null) ", opened ahead" else ""}, $heard")
         if (good || line == null) return
         // The part that holds the line rings then, see RingOver. Android keeps a copy of the phone's own ringtone that every app may read.
-        if (!listOfNotNull(uri, Uri.parse("content://settings/system/ringtone_cache"), address(ctx, "")).distinct().any { line.ring(it, v) }) { Logbook.bad("ring", "the line cannot ring by itself either: ${line.ringInfo()}"); return }
+        if (!listOfNotNull(uri, Uri.parse("content://settings/system/ringtone_cache"), address(ctx, "")).distinct().firstNotNullOfOrNull { Graph.desk.sounds.ringtone(it) }.let { it != null && turn == my && line.ring(it, DeskSounds.RING_RATE, v) }) { Logbook.bad("ring", "the line cannot ring by itself either: ${line.ringInfo()}"); return }
         val here = synchronized(this) {
             if (turn == my) { far = line; player = null; p?.let { runCatching { it.stop() }; it.release() } }
             turn == my

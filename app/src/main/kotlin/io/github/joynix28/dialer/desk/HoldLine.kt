@@ -49,6 +49,7 @@ class HoldLine(private val ctx: Context, private val scope: CoroutineScope, priv
     @Volatile private var turn = 0
     private var sound: Any? = null
     private var wasMuted = false
+    private var woken: String? = null
 
     /** What is heard, and how. The usual one: music, and nobody speaks. */
     fun plan(line: String = settings.holdPlan.value): DeskPlan = DeskPlan.read(line)?.copy(id = DeskPlan.HOLD) ?: usual()
@@ -75,7 +76,7 @@ class HoldLine(private val ctx: Context, private val scope: CoroutineScope, priv
         val p = plan()
         val l = Tongues.greet(ctx, c.number, c.name != null)
         val sounds = async(Dispatchers.IO) { Graph.desk.sounds.waiting(p, l) }
-        val service = withTimeoutOrNull(2_500) { Health.helper(ctx) } ?: run { fail(c.id, my, "Shizuku does not answer"); return@coroutineScope }
+        val service = withTimeoutOrNull(6_000) { Health.helper(ctx) } ?: run { fail(c.id, my, "Shizuku does not answer"); return@coroutineScope }
         withContext(Dispatchers.IO) { Hush.set(ctx, true) }
         val b = withContext(Dispatchers.IO) {
             Bridge(ctx, service).apply { solo = true; tap = { heard, mine -> CallTap.heard(heard); CallTap.said(mine ?: ShortArray(Bridge.FRAME)) } }.takeIf { it.open(settings.assistantWay.value.coerceAtLeast(0)) }
@@ -121,6 +122,9 @@ class HoldLine(private val ctx: Context, private val scope: CoroutineScope, priv
 
     /** Called with every change of the calls: over, or held by the network for another one. */
     fun follow(calls: List<UiCall>) {
+        // The helper takes a second to wake up: not while somebody waits in silence.
+        val talks = calls.firstOrNull { it.phase == CallPhase.ACTIVE }?.id
+        if (talks != woken) { woken = talks; if (talks != null && settings.holdSound.value) scope.launch(Dispatchers.IO) { runCatching { Health.helper(ctx) } } }
         val id = _callId.value ?: return
         val c = calls.firstOrNull { it.id == id }
         if (c == null || !c.phase.live) close(false) else if (!c.connected) { Logbook.add("hold", "another call needs the line"); close(wasMuted) }

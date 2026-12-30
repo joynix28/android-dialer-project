@@ -132,10 +132,10 @@ interface IRecorderService {
 
     /**
      * While a bridge is open: the phone rings with this sound, on the loudspeaker, again and again until told to stop.
-     * @param length 0: the whole file. @param volume 0 to 1, on top of the volume of the ringtone.
+     * @param sound bare samples in a file, one channel, 16 bits. @param volume 0 to 1, on top of the volume of the ringtone.
      * @return false when it does not play: the app has to ring by itself then.
      */
-    boolean startRing(in ParcelFileDescriptor sound, long offset, long length, float volume) = 90;
+    boolean startRing(in ParcelFileDescriptor sound, int rate, float volume) = 95;
     oneway void setRing(float volume) = 91;
     oneway void stopRing() = 92;
     /** Where the ringtone comes out, how loud it is and how loud it should be. For the logs. */

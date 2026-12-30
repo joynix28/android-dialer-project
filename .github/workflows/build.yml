@@ -434,7 +434,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
-          script: python3 tools/device/deep.py dist/telephone.apk deep-test shizuku.apk
+          script: python3 -u tools/device/deep.py dist/telephone.apk deep-test shizuku.apk
         env:
           MESSAGE: ${{ github.ref_name == 'beta' && format('[bêta] {0}', github.event.head_commit.message) || github.event.head_commit.message }}
       - name: Keep the pictures and the log

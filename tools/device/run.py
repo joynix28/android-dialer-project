@@ -158,7 +158,10 @@ def reach(label, exact=True, wait=1.2, must=True, tries=10):
 
 def settings(label=None, wait=1.2, must=True):
     """The settings tab from its top, then one of its pages."""
-    launch(); tab("Réglages", wait=2)
+    launch()
+    for _ in range(5):
+        if tab("Réglages", wait=2, must=False): break
+        back()
     # Touched again, the tab goes back to its top.
     tab("Réglages", wait=2)
     return reach(label, wait=wait, must=must) if label else True

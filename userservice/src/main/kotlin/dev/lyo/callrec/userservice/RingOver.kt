@@ -2,15 +2,15 @@
 package dev.lyo.callrec.userservice
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.MediaPlayer
+import android.media.AudioTrack
 import android.media.audiofx.LoudnessEnhancer
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import java.io.FileInputStream
 
 /**
  * The ringtone of a telephone that has to ring while its line is open. Android was made for one or the other: during a
@@ -19,38 +19,58 @@ import android.util.Log
  * chose. If it is not, the ringtone is played from here, on the loudspeaker, and helped until it is.
  */
 @SuppressLint("NewApi", "PrivateApi")
-internal class RingOver(private val ctx: Context, private val audio: () -> AudioManager?, private val room: (AudioManager) -> Unit) {
-    private var player: MediaPlayer? = null
+internal class RingOver(private val audio: () -> AudioManager?, private val room: (AudioManager) -> Unit) {
+    private var player: AudioTrack? = null
     private var louder: LoudnessEnhancer? = null
-    private var turn = 0
+    @Volatile private var turn = 0
 
     /** Where it comes out and how loud, for the logs. */
     @Volatile var info: String? = null
         private set
 
-    /** Blocking. @return false: it does not play, somebody else has to ring. */
+    /**
+     * Blocking. Bare samples, not the ringtone itself: Android's own player looks for subtitles on the main thread, is
+     * refused there to a process that is no app, and takes the whole process with it, and the line.
+     * @param sound one channel, 16 bits, in a file: played again and again. @return false: it does not play, somebody else has to ring.
+     */
     @Synchronized
-    fun start(sound: ParcelFileDescriptor, offset: Long, length: Long, volume: Float): Boolean {
+    fun start(sound: ParcelFileDescriptor, rate: Int, volume: Float): Boolean {
         stop()
         val my = ++turn
         info = null
-        val p = runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) MediaPlayer(ctx) else MediaPlayer() }.getOrElse { info = "player: ${why(it)}"; runCatching { sound.close() }; return false }
+        var made: AudioTrack? = null
         val ok = runCatching {
-            p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            sound.use { if (length > 0) p.setDataSource(it.fileDescriptor, offset, length) else p.setDataSource(it.fileDescriptor) }
-            speaker()?.let { p.preferredDevice = it }
-            p.isLooping = true
-            p.prepare()
-            p.setVolume(volume, volume)
-            p.start()
+            val room = maxOf(rate / 5 * 2, AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT))
+            val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(room).build()
+            made = t
+            check(t.state == AudioTrack.STATE_INITIALIZED)
+            speaker()?.let { t.preferredDevice = it }
+            t.setVolume(volume)
+            t.play()
         }.onFailure { info = "ringtone: ${why(it)}" }.isSuccess
-        if (!ok) { p.release(); return false }
-        player = p
-        Thread({ measure(p, my) }, "ring-measure").apply { isDaemon = true }.start()
+        val t = made
+        if (!ok || t == null) { runCatching { t?.release() }; runCatching { sound.close() }; return false }
+        player = t
+        Thread({ feed(t, sound, my) }, "ring-feed").apply { isDaemon = true }.start()
+        Thread({ runCatching { measure(t, my) } }, "ring-measure").apply { isDaemon = true }.start()
         return true
     }
 
-    fun volume(v: Float) { val p = synchronized(this) { player }; runCatching { p?.setVolume(v, v) } }
+    /** Round and round, until told to stop. */
+    private fun feed(t: AudioTrack, sound: ParcelFileDescriptor, my: Int) = runCatching {
+        sound.use { f ->
+            val i = FileInputStream(f.fileDescriptor)
+            val b = ByteArray(8_192)
+            while (turn == my) {
+                val n = i.read(b)
+                if (n < 0) { i.channel.position(0); continue }
+                if (t.write(b, 0, n / 2 * 2) < 0) break
+            }
+        }
+    }
+
+    fun volume(v: Float) { val p = synchronized(this) { player }; runCatching { p?.setVolume(v) } }
 
     @Synchronized
     fun stop() {
@@ -59,14 +79,14 @@ internal class RingOver(private val ctx: Context, private val audio: () -> Audio
         louder = null
         val p = player ?: return
         player = null
-        runCatching { p.stop() }
+        runCatching { p.pause(); p.flush() }
         runCatching { p.release() }
     }
 
     private fun speaker(): AudioDeviceInfo? = runCatching { audio()?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } }.getOrNull()
 
     /** What the mixer really does with it: quieter than the volume of the ringtone asks for, it is helped. */
-    private fun measure(p: MediaPlayer, my: Int) {
+    private fun measure(p: AudioTrack, my: Int) {
         fun here() = synchronized(this) { turn == my && player === p }
         Thread.sleep(300)
         if (!here()) return
@@ -85,7 +105,7 @@ internal class RingOver(private val ctx: Context, private val audio: () -> Audio
             synchronized(this) { if (turn == my) louder = runCatching { LoudnessEnhancer(session).apply { setTargetGain((more * 100).toInt()); enabled = true } }.onFailure { help += " ${why(it)}" }.getOrNull() }
             help += " +${more.toInt()}dB"
         }
-        if (here()) info = "out=$out playing=${runCatching { p.isPlaying }.getOrDefault(false)} asked=${asked?.toInt()}dB got=${first?.toInt()}dB${if (help.isEmpty()) "" else " then=${got?.toInt()}dB helped:$help"}"
+        if (here()) info = "out=$out playing=${runCatching { p.playState == AudioTrack.PLAYSTATE_PLAYING }.getOrDefault(false)} asked=${asked?.toInt()}dB got=${first?.toInt()}dB${if (help.isEmpty()) "" else " then=${got?.toInt()}dB helped:$help"}"
         Log.i("Callrec", "ring $info")
     }
 

@@ -88,12 +88,10 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
 
     /**
      * The phone rings over this line, played by the part that holds it. Blocking.
-     * @return false: this sound does not open, or the phone does not let it play.
+     * @param sound bare samples, one channel. @return false: the phone does not let it play.
      */
-    fun ring(sound: android.net.Uri, volume: Float): Boolean = runCatching {
-        val f = ctx.contentResolver.openAssetFileDescriptor(sound, "r") ?: return false
-        f.use { service.startRing(it.parcelFileDescriptor, it.startOffset, it.length.coerceAtLeast(0), volume) }
-    }.onFailure { Logbook.bad("ring", "by the part that holds the line", it) }.getOrDefault(false)
+    fun ring(sound: java.io.File, rate: Int, volume: Float): Boolean = runCatching { ParcelFileDescriptor.open(sound, ParcelFileDescriptor.MODE_READ_ONLY).use { service.startRing(it, rate, volume) } }
+        .onFailure { Logbook.bad("ring", "by the part that holds the line", it) }.getOrDefault(false)
     fun ringVolume(v: Float) { runCatching { service.setRing(v) } }
     fun ringStop() { runCatching { service.stopRing() } }
     fun ringInfo(): String = runCatching { service.ringInfo() }.getOrNull().orEmpty()
