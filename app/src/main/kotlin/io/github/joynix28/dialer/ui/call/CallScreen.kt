@@ -259,6 +259,7 @@ private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnch
     val stage = when {
         call.phase == CallPhase.PICK_SIM -> Stage.SIM
         call.phase == CallPhase.RINGING -> Stage.RINGING
+        call.phase == CallPhase.DESK -> Stage.DESK
         ui.calls.isEmpty() -> Stage.ENDED
         else -> Stage.TALKING
     }
@@ -266,34 +267,38 @@ private fun Content(ui: CallsUi, call: UiCall, photo: Boolean, anchor: RingsAnch
     val helped = helper.active && helper.callId == call.id && stage == Stage.TALKING
     val typed by Graph.text.ui.collectAsStateWithLifecycle()
     val typing = typed.active && typed.callId == call.id && stage == Stage.TALKING
+    val desk by Graph.desk.ui.collectAsStateWithLifecycle()
+    val greeting = stage == Stage.DESK
     BackHandler { if (stage == Stage.ENDED) CallManager.dismissEnded() else if (stage != Stage.RINGING) onMinimise() }
-    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped || typing, anchor, tall, wide, m) }
+    val top: @Composable (Modifier) -> Unit = { m -> Identity(ui, call, stage, photo || helped || typing || greeting, anchor, tall, wide, m) }
     val bottom: @Composable (Modifier) -> Unit = { m ->
         AnimatedContent(stage, m, label = "stage", transitionSpec = { fadeIn(tween(240, 60)) togetherWith fadeOut(tween(120)) }, contentAlignment = Alignment.BottomCenter) { s ->
             when (s) {
                 Stage.SIM -> SimChoice(call)
                 Stage.RINGING -> RingingControls(call, ui.background, tall)
                 Stage.TALKING -> if (helped) AssistantControls(helper, call) else if (typing) TextControls(typed, ui, call) else TalkingControls(ui, call, tall)
+                Stage.DESK -> DeskControls(desk, call)
                 Stage.ENDED -> EndedControls(call)
             }
         }
     }
     Box(Modifier.fillMaxSize()) {
         if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (typing) TextTalk(typed, ui.audio.speaker, Modifier.weight(1f).fillMaxHeight().padding(top = 44.dp, end = 12.dp)) else top(Modifier.weight(1f).fillMaxHeight())
+            if (typing) TextTalk(typed, ui.audio.speaker, Modifier.weight(1f).fillMaxHeight().padding(top = 44.dp, end = 12.dp)) else if (greeting) DeskStage(desk, Modifier.weight(1f).padding(end = 12.dp)) else top(Modifier.weight(1f).fillMaxHeight())
             Box(Modifier.weight(1.15f)) { bottom(Modifier) }
         } else Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            top(if (helped || typing) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth())
+            top(if (helped || typing || greeting) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth())
+            if (greeting) DeskStage(desk, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
             if (helped) AssistantTalk(helper, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
             if (typing) TextTalk(typed, ui.audio.speaker, Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth())
             bottom(Modifier.padding(bottom = if (tall) 26.dp else 12.dp).widthIn(max = 460.dp).fillMaxWidth())
         }
-        if (stage == Stage.TALKING) TopBar(call, typing, onMinimise)
+        if (stage == Stage.TALKING || greeting) TopBar(call, typing, onMinimise)
     }
     PostDialQuestion()
 }
 
-private enum class Stage { SIM, RINGING, TALKING, ENDED }
+private enum class Stage { SIM, RINGING, DESK, TALKING, ENDED }
 
 // --- Who
 
@@ -305,7 +310,7 @@ private fun Identity(ui: CallsUi, call: UiCall, stage: Stage, noAvatar: Boolean,
     val name = Labels.callTitle(ctx, call)
     val sim = rememberSim(call.simId)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = if (wide) Arrangement.Center else Arrangement.Top) {
-        Spacer(Modifier.height(if (wide) 0.dp else if (stage == Stage.TALKING) (if (tall) 52.dp else 44.dp) else if (tall) 44.dp else 20.dp))
+        Spacer(Modifier.height(if (wide) 0.dp else if (stage == Stage.TALKING || stage == Stage.DESK) (if (tall) 52.dp else 44.dp) else if (tall) 44.dp else 20.dp))
         if (ringing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.call_incoming), style = MaterialTheme.typography.titleSmall)
             sim?.let { SimTag(it) }
@@ -329,6 +334,7 @@ private fun Identity(ui: CallsUi, call: UiCall, stage: Stage, noAvatar: Boolean,
                 Text(Labels.reason(ctx, v.reason, v.detail), style = MaterialTheme.typography.titleSmall)
             }
         }
+        if (ringing) GreetedNote(call)
         if (stage == Stage.TALKING) RecordingChip()
         val face by Graph.settings.callAvatar.flow.collectAsStateWithLifecycle()
         if (!noAvatar && face == CallAvatar.NONE && !wide) Spacer(Modifier.weight(1f))
@@ -355,7 +361,8 @@ private fun SimTag(s: io.github.joynix28.dialer.data.Sim) = Row(
 @Composable
 private fun Status(call: UiCall, stage: Stage) {
     val ctx = LocalContext.current
-    if (stage == Stage.RINGING) return
+    // The switchboard says by itself what it is doing, and for how long.
+    if (stage == Stage.RINGING || stage == Stage.DESK) return
     val elapsed = rememberElapsed(call)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         when (call.phase) {

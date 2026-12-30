@@ -152,7 +152,7 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
     }
 
     /** A ringing call is answered, and the first thing heard is the voice. */
-    fun answer(callId: String) { start(callId); if (active) CallManager.answer(callId) }
+    fun answer(callId: String) { start(callId); if (active) CallManager.answer(callId, quiet = true) }
 
     /** Back to the user's own voice. */
     fun stop() {
@@ -228,6 +228,8 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
         CallManager.ui.first { u -> u.calls.none { it.id == callId && it.phase != CallPhase.ACTIVE } }
         if (CallManager.ui.value.calls.none { it.id == callId }) return@coroutineScope
         _ui.update { it.copy(state = TextUi.State.OPENING) }
+        // The switchboard had it before, and gives the line back first.
+        withTimeoutOrNull(4_000) { Graph.desk.ui.first { !it.closing } }
         withContext(Dispatchers.Main) { CallManager.setMuted(true) }
         val service = Health.helper(ctx) ?: run { fail(R.string.text_no_shizuku); return@coroutineScope }
         if (!connect(service, settings.assistantWay.value.takeIf { it >= 0 })) { refuse(service); return@coroutineScope }

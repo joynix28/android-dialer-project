@@ -1,0 +1,5 @@
+- Mode standard : l'appel est pris à votre place, l'appelant entend votre accueil et une musique, puis le téléphone sonne.
+- Répondeur : annonce, bip, message, touches # et 1, et une notification à écouter.
+- Chaque son se remplace : texte, fichier ou votre voix.
+- Par personne, numéro, plage, jour, heure ou carte SIM.
+- Trois widgets : Standard, Messages vocaux, Présent ou absent.

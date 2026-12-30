@@ -248,7 +248,21 @@ internal class CallBridge(private val ctx: Context) {
         return runCatching { a.isStreamMute(AudioManager.STREAM_VOICE_CALL) }.getOrDefault(false)
     }
 
+    private var silenced = false
+
+    /**
+     * The call's own volume at zero, which an app may not ask for. While a call lasts Android keeps every other sound
+     * under its volume: only then does a telephone that has to ring over it ring as loud as usual.
+     */
+    fun silence(on: Boolean): Unit = synchronized(modeLock) {
+        // The ways without the redirection have done it already, for as long as they last.
+        if (turnedDown || on == silenced || on && !running) return@synchronized
+        silenced = on
+        runCatching { audio?.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, if (on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0) }.onFailure { note = "silence: " + cause(it) }
+    }
+
     private fun restore() = synchronized(modeLock) {
+        if (silenced) { silenced = false; runCatching { audio?.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, AudioManager.ADJUST_UNMUTE, 0) } }
         if (rerouted) { rerouted = false; runCatching { AudioManager::class.java.getMethod("clearPreferredDevicesForCapturePreset", Int::class.javaPrimitiveType).invoke(audio, MediaRecorder.AudioSource.VOICE_COMMUNICATION) } }
         if (muted) { muted = false; runCatching { audio?.isMicrophoneMute = false } }
         if (micOff) { micOff = false; runCatching { audio?.setParameters("device_mute=false;direction=tx") } }
@@ -387,7 +401,7 @@ internal class CallBridge(private val ctx: Context) {
 
     @Synchronized
     fun stop() {
-        if (!running && record == null && track == null && !redirected && !turnedDown && !micOff && !muted) return
+        if (!running && record == null && track == null && !redirected && !turnedDown && !micOff && !muted && !silenced) return
         running = false
         queue.clear()
         runCatching { record?.stop() }

@@ -15,6 +15,7 @@ import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.system.Shortcuts
 import io.github.joynix28.dialer.system.Tiles
+import io.github.joynix28.dialer.telecom.Hush
 import io.github.joynix28.dialer.telecom.LouderVoice
 import io.github.joynix28.dialer.widget.Widgets
 import kotlinx.coroutines.Dispatchers
@@ -57,8 +58,10 @@ class App : Application() {
         // Switches changed in the app are seen at once on the home screen and in the quick settings.
         val s = Graph.settings
         Graph.scope.launch {
-            merge(s.busyMode.flow, s.spamEnabled.flow, s.recordMode.flow, s.recordConsentSeen.flow, s.widgetLook.flow, s.widgetVeil.flow, s.accent.flow, s.accentOwn.flow, s.avatarShape.flow, s.avatarInk.flow)
-                .drop(10).collectLatest { delay(250); Widgets.refresh(this@App); Tiles.refresh(this@App) }
+            merge(
+                s.busyMode.flow, s.spamEnabled.flow, s.recordMode.flow, s.recordConsentSeen.flow, s.widgetLook.flow, s.widgetVeil.flow, s.accent.flow, s.accentOwn.flow, s.avatarShape.flow, s.avatarInk.flow,
+                s.desk.flow, s.deskAway.flow, s.deskNew.flow, s.deskConsentSeen.flow,
+            ).drop(14).collectLatest { delay(250); Widgets.refresh(this@App); Tiles.refresh(this@App) }
         }
         // Shizuku starts and stops on its own: the home screen and the reminder say so at once.
         val shizuku = { Graph.scope.launch { delay(600); runCatching { ShizukuWatch.check(this@App) }; Widgets.refresh(this@App); Tiles.refresh(this@App) }; Unit }
@@ -69,7 +72,9 @@ class App : Application() {
         // Telecom may have started this process for an incoming call: everything else can wait.
         Graph.scope.launch(Dispatchers.IO) {
             delay(5_000)
-            Graph.assistant.recover()
+            Hush.recover(this@App)
+            // The voices are ready before the first caller of the day.
+            Graph.desk.prepare(10_000)
             runCatching { io.github.joynix28.dialer.system.Rights.look(this@App) }
             runCatching { Graph.transfer.giveBack() }
             runCatching { LouderVoice.recover(this@App) }

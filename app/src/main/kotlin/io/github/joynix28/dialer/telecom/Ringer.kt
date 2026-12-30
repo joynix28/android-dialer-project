@@ -8,6 +8,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
@@ -19,6 +20,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.provider.Settings.System as SystemSettings
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.RingVibration
 import io.github.joynix28.dialer.core.Settings
@@ -42,12 +44,17 @@ class Ringer(private val ctx: Context) {
     private var focus: AudioFocusRequest? = null
     private var vibrating = false
     private var startedAt = 0L
+    /** In place of [tone] while another line is open. */
+    private var player: MediaPlayer? = null
+    @Volatile private var turn = 0
 
     private val rise = object : Runnable {
         override fun run() {
-            val t = tone ?: return
+            if (tone == null && player == null) return
             val part = ((SystemClock.elapsedRealtime() - startedAt) / RISE_MS.toFloat()).coerceIn(0f, 1f)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) t.volume = 0.08f + 0.92f * part * part
+            val v = 0.08f + 0.92f * part * part
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tone?.volume = v
+            runCatching { player?.setVolume(v, v) }
             if (part < 1f) main.postDelayed(this, 200)
         }
     }
@@ -76,8 +83,55 @@ class Ringer(private val ctx: Context) {
         vibrate(vibration, preview != null)
     }
 
-    private fun vibrate(v: RingVibration, preview: Boolean) {
-        val pattern = pattern(v) ?: if (v == RingVibration.PHONE && !preview && phoneVibrates()) pattern(RingVibration.LONG) else null
+    /**
+     * Rings although a line is open: the switchboard has greeted this caller, or is talking to somebody else. Android
+     * would send a ringtone to the earpiece then: it is played here, on the loudspeaker. And as nothing of this is a
+     * ringing call to Android, silent mode and Do Not Disturb are looked at here too. Not on the main thread.
+     */
+    fun startOver(call: UiCall) {
+        val my = ++turn
+        val s = Graph.settings
+        val mode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+        val let = letThrough(call)
+        Logbook.add("ring", "over an open line, ringer mode $mode, ${if (let) "" else "held back by Do Not Disturb, "}volume ${audio?.getStreamVolume(AudioManager.STREAM_RING)} of ${audio?.getStreamMaxVolume(AudioManager.STREAM_RING)}")
+        if (!let) return
+        val uri = if (mode == AudioManager.RINGER_MODE_NORMAL) sound(s, call)?.let { address(ctx, it) } else null
+        // The phone's own sound is open to everybody, a file of the user may not be.
+        val p = if (uri == null) null else listOf(uri, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).distinct().firstNotNullOfOrNull(::open)
+        if (uri != null && p == null) Logbook.bad("ring", "no ringtone could be opened")
+        main.post {
+            if (turn != my) { p?.release(); return@post }
+            player = p
+            startedAt = SystemClock.elapsedRealtime()
+            runCatching { val v = if (s.ringRise.value) 0.08f else 1f; p?.setVolume(v, v); p?.start() }.onFailure { Logbook.bad("ring", "ringtone refused", it) }
+            if (p != null) main.postDelayed({ if (player === p) Logbook.add("ring", "the ringtone comes out of ${runCatching { p.routedDevice?.type }.getOrNull()}, ${if (runCatching { p.isPlaying }.getOrDefault(false)) "playing" else "not playing"}") }, 700)
+            if (s.ringRise.value) main.post(rise)
+            if (mode != AudioManager.RINGER_MODE_SILENT) vibrate(s.ringVibration.value, false, mode == AudioManager.RINGER_MODE_VIBRATE)
+        }
+    }
+
+    private fun open(uri: Uri): MediaPlayer? {
+        val p = MediaPlayer()
+        return runCatching {
+            p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            p.setDataSource(ctx, uri)
+            audio?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { p.preferredDevice = it }
+            p.isLooping = true
+            p.prepare()
+            p
+        }.onFailure { Logbook.bad("ring", "this ringtone does not open", it); p.release() }.getOrNull()
+    }
+
+    private fun letThrough(call: UiCall): Boolean {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return true
+        val f = nm.currentInterruptionFilter
+        if (f == NotificationManager.INTERRUPTION_FILTER_ALL || f == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        return runCatching { nm.matchesCallFilter(Uri.fromParts("tel", call.number, null)) }.getOrDefault(false)
+    }
+
+    private fun vibrate(v: RingVibration, preview: Boolean, must: Boolean = false) {
+        val pattern = pattern(v) ?: if (v == RingVibration.PHONE && !preview && (must || phoneVibrates())) pattern(RingVibration.LONG) else null
         if (pattern == null) return
         val e = VibrationEffect.createWaveform(pattern, 0)
         vibrating = runCatching {
@@ -93,8 +147,11 @@ class Ringer(private val ctx: Context) {
     } != 0
 
     fun stop() {
+        turn++
         main.removeCallbacks(rise)
         main.removeCallbacks(again)
+        player?.let { runCatching { it.stop() }; it.release() }
+        player = null
         tone?.let { runCatching { it.stop() } }
         tone = null
         focus?.let { audio?.abandonAudioFocusRequest(it) }
@@ -161,6 +218,9 @@ class Ringer(private val ctx: Context) {
             promise = if (ok) PhoneNumbers.key(number, Graph.sims.countryIso) to SystemClock.elapsedRealtime() else null
             return ok
         }
+
+        /** Android was told to be silent for another reason: if the phone has to ring, it is up to the app. */
+        fun promise(number: String) { promise = PhoneNumbers.key(number, Graph.sims.countryIso) to SystemClock.elapsedRealtime() }
 
         /** True once, for the call [takesOver] was asked about. */
         fun promised(number: String): Boolean {

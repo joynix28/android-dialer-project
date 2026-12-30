@@ -184,9 +184,9 @@ private class LightsCache {
 fun Modifier.callGlass(corner: Dp, tint: Color = Color.White, veil: Float = 0.13f, press: () -> Float = { 0f }): Modifier =
     glass(LocalCallGlass.current, corner, tint, Color.White.copy(alpha = 0.34f), solid = tint.copy(alpha = if (tint == Color.White && veil < 0.8f) 0.17f else 0.92f), veil = veil, press = press)
 
-/** Small round button with its name under it. The lens swells under the finger, like a drop. */
+/** Small round button with its name under it. The lens swells under the finger, like a drop. @param letter in place of the icon */
 @Composable
-fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Color = Color.White, veil: Float = 0.13f, size: Dp = 60.dp, on: Boolean? = null, onClick: () -> Unit) {
+fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Color = Color.White, veil: Float = 0.13f, size: Dp = 60.dp, on: Boolean? = null, letter: String? = null, onClick: () -> Unit) {
     val p = rememberPress()
     // The name belongs to the button: it can be touched, and is read with it.
     Column(
@@ -194,7 +194,8 @@ fun RoundGlass(icon: Int, label: String, modifier: Modifier = Modifier, tint: Co
             .padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(size).pushed(p, -0.1f).callGlass(size / 2, tint, veil) { p.amount.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
-            AppIcon(icon, null, Modifier.size(size * 0.45f), if (on == true) Color(0xFF14161B) else Color.White)
+            if (letter != null) Text(letter, style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            else AppIcon(icon, null, Modifier.size(size * 0.45f), if (on == true) Color(0xFF14161B) else Color.White)
         }
         Text(
             label, style = MaterialTheme.typography.labelMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp),

@@ -9,6 +9,7 @@ import android.text.format.DateUtils
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.data.CallKind
+import io.github.joynix28.dialer.desk.DeskUi
 import io.github.joynix28.dialer.spam.SpamAction
 import io.github.joynix28.dialer.spam.SpamPacks
 import io.github.joynix28.dialer.spam.SpamReason
@@ -94,10 +95,23 @@ object Labels {
         CallPhase.RINGING -> c.verdict?.let { warning(ctx, it) } ?: ctx.getString(R.string.call_incoming)
         CallPhase.DIALING -> ctx.getString(R.string.call_dialing)
         CallPhase.ACTIVE -> ctx.getString(R.string.call_active)
+        CallPhase.DESK -> desk(ctx, Graph.desk.ui.value)
         CallPhase.HOLDING -> ctx.getString(R.string.call_on_hold)
         CallPhase.ENDING -> ctx.getString(R.string.call_ending)
         CallPhase.ENDED -> c.endReason ?: ctx.getString(R.string.call_ended)
     }
+
+    /** What the caller is doing while the switchboard has them. */
+    fun desk(ctx: Context, u: DeskUi): String = ctx.getString(
+        when (u.state) {
+            null -> R.string.desk_now_taking
+            DeskUi.State.WELCOME -> R.string.desk_now_welcome
+            DeskUi.State.PAUSE, DeskUi.State.RINGING -> R.string.desk_now_waiting
+            DeskUi.State.AWAY, DeskUi.State.BUSY, DeskUi.State.CLOSED, DeskUi.State.BEEP -> R.string.desk_now_told
+            DeskUi.State.MESSAGE -> R.string.desk_now_message
+            DeskUi.State.AGAIN, DeskUi.State.BYE -> R.string.desk_now_bye
+        },
+    )
 
     /** Null when the call looks fine. */
     fun warning(ctx: Context, v: SpamVerdict): String? = if (v.action == SpamAction.ALLOW) null else reason(ctx, v.reason, v.detail)

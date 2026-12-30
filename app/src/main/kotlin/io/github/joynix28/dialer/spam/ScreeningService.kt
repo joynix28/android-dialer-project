@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.spam
 
 import android.os.Build
+import android.os.SystemClock
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.telecom.Connection
@@ -25,6 +26,7 @@ class ScreeningService : CallScreeningService() {
             respondToCall(details, CallResponse.Builder().build())
             return
         }
+        val t0 = SystemClock.elapsedRealtime()
         Graph.scope.launch(Dispatchers.IO) {
             val number = details.handle?.schemeSpecificPart
             val hidden = number.isNullOrBlank() || details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
@@ -43,8 +45,16 @@ class ScreeningService : CallScreeningService() {
                 SpamAction.BLOCK -> if (verdict.reason == SpamReason.DEAD_MODE && Graph.settings.deadReply.value && !hidden && Health.isDefaultApp(applicationContext)) r.silent()
                 else r.setDisallowCall(true).setRejectCall(true).setSkipCallLog(false).setSkipNotification(true)
                 SpamAction.SILENCE -> r.silent()
-                // A sound chosen in the app: Android stays silent and the app rings, see Ringer.
-                SpamAction.WARN, SpamAction.ALLOW -> if (Ringer.takesOver(applicationContext, if (hidden) "" else number, if (hidden) null else Graph.contacts.callerNow(number), verdict)) r.silent()
+                SpamAction.WARN, SpamAction.ALLOW -> {
+                    val from = if (hidden) "" else number.orEmpty()
+                    val caller = if (hidden) null else Graph.contacts.callerNow(number)
+                    // The switchboard answers it, see desk/Desk.kt. Should it change its mind, the app rings: Android will not.
+                    if (!emergency && Health.isDefaultApp(applicationContext) && Graph.desk.wants(from, hidden, caller, LATEST_MS - (SystemClock.elapsedRealtime() - t0))) { Ringer.promise(from); r.silent() }
+                    // Somebody else is with the switchboard: Android would only beep in an earpiece nobody holds.
+                    else if (Graph.desk.active) { Ringer.promise(from); r.silent() }
+                    // A sound chosen in the app: Android stays silent and the app rings, see Ringer.
+                    else if (Ringer.takesOver(applicationContext, from, caller, verdict)) r.silent()
+                }
             }
             runCatching { respondToCall(details, r.build()) }
             if (verdict.action == SpamAction.BLOCK || verdict.action == SpamAction.SILENCE) {
@@ -57,5 +67,9 @@ class ScreeningService : CallScreeningService() {
     /** Before Android 10 a call cannot come in silent: [InCall] hushes it as soon as it is there. */
     private fun CallResponse.Builder.silent() { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setSilenceCall(true) }
 
-    private companion object { const val ANSWER_WITHIN_MS = 3_500L }
+    private companion object {
+        const val ANSWER_WITHIN_MS = 3_500L
+        /** Android gives five seconds, and then lets the phone ring. */
+        const val LATEST_MS = 4_300L
+    }
 }

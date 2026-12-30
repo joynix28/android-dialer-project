@@ -354,6 +354,106 @@ def conversation():
     os.remove("live")
 
 
+def caller():
+    """An emulator has a line and nobody at its end. What they say after the beep: a voice, #, then 1, another voice and # again, see Desk.kt."""
+    import math, random, struct
+    rate = 16000
+
+    def tone(a, b, s): return [int((math.sin(2 * math.pi * a * i / rate) + math.sin(2 * math.pi * b * i / rate)) * 6500) for i in range(int(rate * s))]
+
+    def quiet(s): return [0] * int(rate * s)
+
+    def voice(s, seed):
+        r = random.Random(seed); o = []; phase = 0.0
+        while len(o) < rate * s:
+            n = int(rate * r.uniform(0.12, 0.3)); f = r.uniform(110, 230); g = r.uniform(400, 900)
+            for i in range(n):
+                phase += 2 * math.pi * f / rate
+                o.append(int(sum(math.sin(phase * h) / (1 + ((f * h - g) / 160) ** 2) for h in range(1, 14)) * 5200 * math.sin(math.pi * i / n)))
+            o += quiet(r.uniform(0.02, 0.09))
+        return o[:int(rate * s)]
+    out = quiet(.6) + voice(4, 1) + quiet(.5) + tone(941, 1477, .25) + quiet(2.5) + tone(697, 1209, .25) + quiet(.6) + voice(2.5, 2) + quiet(.4) + tone(941, 1477, .25) + quiet(1)
+    open("caller.pcm", "wb").write(struct.pack(f"<{len(out)}h", *(max(-32767, min(32767, x)) for x in out)))
+    adb("push", "caller.pcm", "/data/local/tmp/caller.pcm")
+    sh(f"cp /data/local/tmp/caller.pcm /data/data/{PKG}/files/caller.pcm; chown $(stat -c %u:%g /data/data/{PKG}/files) /data/data/{PKG}/files/caller.pcm; restorecon /data/data/{PKG}/files/caller.pcm")
+
+
+def until(word, most=30, since=0):
+    """Waits for a line of the logbook that came after the first [since] of them. @return seconds, None when it never came."""
+    t0 = time.time()
+    while time.time() - t0 < most:
+        if word in "\n".join(logs().splitlines()[since:]): return round(time.time() - t0, 1)
+        time.sleep(0.6)
+    return None
+
+
+def greeted(number, name):
+    """A call the switchboard has to take. The modem of an emulator sometimes refuses to answer: another try then."""
+    for _ in range(3):
+        n = len(logs().splitlines()); gsm("call " + number)
+        if until("now WELCOME", 16, n) is not None or until("now AWAY", 1, n) is not None: return n
+        print("  not taken:\n" + "\n".join(logs().splitlines()[n:])[-1800:]); gsm("cancel " + number); time.sleep(6)
+    problems.append(f"{name}: the switchboard did not take the call"); return len(logs().splitlines())
+
+
+def standard():
+    """The switchboard: greeted without a ring, then the phone rings; nobody comes and a message is left; refused; picked up; away."""
+    if not saved("text_call"): settings("Parler en texte"); tap("Parler en texte", exact=True, wait=2, lowest=True)
+    print("  proven:", "assistant_alone" in sh(f"cat /data/data/{PKG}/shared_prefs/settings.xml"))
+    settings("Standard"); time.sleep(1); shot("desk-off")
+    tap("Répondre comme un standard", wait=2); shot("desk-consent"); tap("Activer", exact=True, must=False, wait=3); shot("desk-on")
+    if not saved("desk"): problems.append("the switchboard could not be switched on")
+    for i in range(3): sh("input swipe 540 1750 540 700 800"); time.sleep(1.2); shot(f"desk-page-{i}")
+    settings("Standard"); reach("Accueil 1", wait=2); shot("desk-plan")
+    tap("Nom annoncé", exact=True, wait=2); sh("input text Martin"); time.sleep(2); shot("desk-name"); hide_keys(); tap("Enregistrer", exact=True, wait=2)
+    for i in range(6): sh("input swipe 540 1750 540 760 800"); time.sleep(1.2); shot(f"desk-plan-{i}")
+    settings("Standard"); reach("Accueil 1", wait=2); reach("Message d'accueil", wait=2.5); shot("desk-sound"); tap("Mon propre texte", exact=True, wait=2.5); shot("desk-words"); hide_keys(); tap("Annuler", exact=True, wait=1.5); sh("input keyevent 4"); time.sleep(1.5)
+    reach("Musique d'attente", wait=2.5); shot("desk-music"); tap("Lire", exact=True, must=False, wait=3); shot("desk-music-on"); sh("input keyevent 4"); time.sleep(1.5)
+    reach("Sonner pendant", wait=1.5); shot("desk-ring-long"); tap("10 s", exact=True, must=False, wait=1.5); reach("Appels pris", must=False, wait=1.5); shot("desk-who"); sh("input keyevent 4"); time.sleep(1)
+    settings("Standard"); reach("Accueil 1", wait=2); reach("Sauf", wait=2); shot("desk-except"); tap("Ajouter", exact=True, wait=2); shot("desk-add"); tap("Une plage de numéros", exact=True, wait=2); sh("input text 0141000000"); time.sleep(1.5); hide_keys(); tap("Suivant", exact=True, wait=2); shot("desk-range"); sh("input keyevent 123; input keyevent 67; input text 9"); time.sleep(1.5); hide_keys(); tap("Enregistrer", exact=True, must=False, wait=2); shot("desk-except-2")
+    print("  ready:", until("sounds ready", 90), "s |", sh(f"ls -la /data/data/{PKG}/files/desk | tail -20"))
+    # As a caller, on this phone.
+    n = len(logs().splitlines()); settings("Standard"); reach("Essayer comme un appelant", wait=4); tap("Allow", must=False, tries=1); tap("While using", must=False, tries=1); shot("desk-try-0")
+    for i, w in enumerate(("rehearsal: PAUSE", "rehearsal: RINGING", "rehearsal: AWAY", "rehearsal: MESSAGE")): print("  ", w, until(w, 40, n)); time.sleep(0.8); shot(f"desk-try-{i + 1}")
+    sh("input tap 540 2050"); time.sleep(1); shot("desk-try-key"); print("  ", "over", until("rehearsal: OVER", 40, n)); time.sleep(1); shot("desk-try-end"); sh("input keyevent 4"); time.sleep(1)
+
+    # Nobody comes: greeted, rung, told, and the message is begun again with the keys.
+    caller(); settle(); launch(); back(2); sh("input keyevent 3"); time.sleep(1)
+    n = greeted("0199004530", "message"); time.sleep(1.5); shot("desk-call-quiet"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-call-shade"); sh("cmd statusbar collapse"); time.sleep(1)
+    if "ring: " in "\n".join(l for l in logs().splitlines()[n:] if "phone in use" in l or "phone asleep" in l): problems.append("the phone rang before the welcome was over")
+    print("  rings:", until("now RINGING", 40, n)); time.sleep(2.5); shot("desk-ringing"); print("  ", sh("dumpsys audio | grep -A12 'STREAM_RING:' | head -8").strip()[:600]); print("  mode:", " ".join(re.findall(r"- (?:Requested|Actual) mode = \w+", sh("dumpsys audio | grep -i mode | head -30"))))
+    print("  told:", until("now AWAY", 30, n)); time.sleep(1.5); shot("desk-told"); print("  message:", until("now MESSAGE", 30, n)); time.sleep(1.5); launch(); time.sleep(1); shot("desk-bar"); sh("input tap 540 130"); time.sleep(2.5); shot("desk-stage")
+    print("  again:", until("now AGAIN", 30, n), "| over:", until("message kept", 60, n)); time.sleep(4); shot("desk-over"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-message"); tap("Écouter", exact=True, must=False, wait=1.5); shot("desk-message-playing"); time.sleep(4); sh("cmd statusbar collapse"); time.sleep(1)
+    j = "\n".join(logs().splitlines()[n:]); print("  call:\n" + "\n".join(l for l in j.splitlines() if re.search(r" !?(desk|ring|sound|call): ", l))[-7000:])
+    for w in ("now WELCOME", "now PAUSE", "now RINGING", "now AWAY", "now BEEP", "now MESSAGE", "now AGAIN", "now BYE", "message kept", "the ringtone comes out of 2"):
+        if w not in j: problems.append(f"switchboard: « {w} » never happened")
+    if j.count("now MESSAGE") < 2: problems.append("the key 1 did not begin the message again")
+    settings("Standard"); time.sleep(1); shot("desk-page-new"); reach("Messages vocaux", wait=2.5); shot("desk-messages"); tap("01 99 00 45 30", exact=True, must=False, wait=2); shot("desk-messages-open")
+    tab("Appels", must=False); time.sleep(2); shot("desk-recents")
+
+    # Declined, then picked up.
+    settle(); back(2); n = greeted("0199004531", "declined"); until("now RINGING", 40, n); time.sleep(2.5); shot("desk-ringing-2"); tap("Refuser", exact=True, wait=2.5); shot("desk-declined")
+    if until("now BUSY", 8, n) is None: problems.append("declining did not send the caller to the message")
+    gsm("cancel 0199004531"); time.sleep(6)
+    n = greeted("0199004532", "picked up"); until("now RINGING", 40, n); time.sleep(2.5); slide(); shot("desk-picked"); time.sleep(3); shot("desk-picked-2")
+    j = "\n".join(logs().splitlines()[n:])
+    if "the user comes in during RINGING" not in j or not active(): problems.append("the call was not handed over")
+    print("  mode:", " ".join(re.findall(r"- (?:Requested|Actual) mode = \w+", sh("dumpsys audio | grep -i mode | head -30"))), "| mic:", sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()[:160]); print("  picked up:\n" + "\n".join(l for l in j.splitlines() if re.search(r" !?(desk|ring|sound|call): ", l))[-3500:])
+    gsm("cancel 0199004532"); time.sleep(6)
+    # During the welcome, from the notification.
+    sh("input keyevent 3"); n = greeted("0199004533", "from the notification"); sh("cmd statusbar expand-notifications"); time.sleep(2); tap("Répondre", must=False, wait=3); shot("desk-from-shade")
+    if "the user comes in during" not in "\n".join(logs().splitlines()[n:]): problems.append("the notification did not hand the call over")
+    gsm("cancel 0199004533"); time.sleep(6)
+    # Away: nothing rings.
+    settings("Standard"); tap("Absent", exact=True, wait=2); shot("desk-away"); settle(); back(2); n = greeted("0199004534", "away"); print("  message:", until("now MESSAGE", 40, n)); gsm("cancel 0199004534"); time.sleep(8); shot("desk-away-after")
+    j = "\n".join(logs().splitlines()[n:])
+    if "now RINGING" in j or "now AWAY" not in j: problems.append("away: the phone rang, or nobody was told")
+    settings("Standard"); tap("Présent", exact=True, wait=2); settings("Widgets", must=False); shot("desk-widgets"); reach("Messages vocaux", must=False, tries=4, wait=0.5); shot("desk-widgets-2")
+    print("  journal:\n" + journal(" desk")[-5000:])
+    settings("Standard"); tap("Répondre comme un standard", wait=2)
+    if saved("desk"): problems.append("the switchboard could not be switched off")
+
+
 def relay():
     """Google is overloaded, as it often is: the next service answers and the user sees nothing of it."""
     settings("Résumé par IA", must=False); key("gsk_test0000000000000000"); time.sleep(5); settings("Résumé par IA", must=False); shot("ai-two"); see("Groq")
@@ -560,9 +660,9 @@ def main():
         if not (tap("Suivant", must=False, tries=1) or tap("Plus tard", must=False, tries=1) or tap("Continuer sans Shizuku", must=False, tries=1)):
             break
     tap("Démarrer", must=False)
-    parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, contacts, copies, relay, report)
+    parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", typed), ("[standard]", standard), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()

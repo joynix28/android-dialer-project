@@ -1,5 +1,89 @@
 # Versions
 
+## 1.10.0
+
+À installer par-dessus la version précédente, sans rien perdre / Installs over the previous version and keeps everything.
+
+**Français**
+
+- **Mode standard** (Réglages, Standard) : l'appel est pris tout de suite à votre place, sans sonner ni s'afficher. L'appelant entend votre accueil et une musique, votre micro reste fermé, puis le téléphone sonne après le délai que vous avez choisi. Arrêté tant que vous ne l'activez pas.
+- **Répondeur** : si personne ne répond, ou si vous refusez l'appel, l'appelant entend votre annonce, un bip, et laisse un message. La touche # le termine, la touche 1 le recommence. Il arrive dans une notification et s'écoute sans ouvrir l'appli.
+- **Chaque son se remplace** : un texte dit par la voix du téléphone ou celle de votre IA, un fichier audio, votre propre voix enregistrée dans l'appli, ou rien. Quatre musiques d'attente sont fournies.
+- **Qui et quand** : autant d'accueils que vous voulez, chacun avec ses personnes (tout le monde, hors contacts, contacts, numéros masqués, certains numéros, plages de numéros, et des exceptions), ses jours et ses heures, sa carte SIM et ses sons.
+- **Présent ou absent** : d'un geste, plus rien ne sonne et chacun peut laisser un message.
+- **Plusieurs langues** : un appelant étranger entend l'accueil dans sa langue, si elle fait partie des vôtres.
+- **Essayer comme un appelant** : tout le déroulé sur votre téléphone, message compris, sans passer d'appel.
+- **Trois widgets** (Standard, Messages vocaux, Présent ou absent) et un bouton dans les réglages rapides.
+- **À savoir** : il faut Shizuku et un téléphone où « Parler en texte » fonctionne. Pour le réseau, l'appel est décroché dès l'accueil. Les touches # et 1 sont reconnues à leur son, que certains réseaux ne transmettent pas : raccrocher termine toujours le message.
+
+### Quel Android pour quoi
+
+| Fonction | À partir de | Ce qu'il faut |
+|---|---|---|
+| Appels, contacts, antispam, mode hors ligne, 18 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
+| Enregistrer par le micro (surtout votre voix) | Android 9 (API 28) | Le réglage d'accessibilité de l'appli |
+| Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
+| Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
+| Couleurs du fond d'écran | Android 12 (API 31) | Rien |
+| Icône : 12 logos, 10 couleurs | Android 9 (API 28) | Rien |
+| Atelier d'icônes | Android 9 (API 28) | Un écran d'accueil qui accepte les raccourcis |
+| Ne pas utiliser Internet | Android 9 (API 28) | Rien |
+| Mise à jour depuis l'appli | Android 9 (API 28), sans question dès Android 12 (API 31) | Autoriser l'appli à installer ses mises à jour |
+| Root à la place de Shizuku (expérimental) | Android 12 (API 31) | Un téléphone rooté |
+| Enregistrer les deux voix | Android 12 (API 31) | Shizuku, ou la liaison ADB intégrée |
+| Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
+| Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |
+| Parler en texte (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
+| Mode standard et répondeur (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
+| Voix modifiée pendant un appel | Android 13 (API 33), 64 bits | Shizuku, 57 Mo de voix à télécharger une fois et un téléphone qui le permet |
+| Essayer les voix modifiées sur soi | Android 9 (API 28), 64 bits | Les voix téléchargées |
+
+**Shizuku** est une appli gratuite et facultative, sans root. Elle se lance sans ordinateur dès Android 11, et il faut la relancer après chaque redémarrage. Elle permet aussi d'accorder toutes les autorisations en un geste et de régler les appels Wi-Fi depuis l'appli. **Sur Android 9, 10 et 11**, Téléphone marche sans elle : les fonctions du tableau qui en ont besoin ne commencent qu'à Android 12.
+
+**Langues** : 7, traduites en entier. Français, anglais, espagnol, allemand, italien, portugais, et arabe avec affichage de droite à gauche. Le choix se fait dans l'appli sur toutes les versions, et aussi dans les réglages d'Android dès la version 13.
+
+**Vérifié sur** : Android 9 et 16 simulés, et un Xiaomi 15. Les autres téléphones devraient marcher, sans avoir été essayés.
+
+**English**
+
+- **Switchboard** (Settings, Switchboard): calls are answered at once in your place, without a ring or a screen. The caller hears your welcome and some music, your microphone stays shut, then the phone rings after the delay you chose. Off until you switch it on.
+- **Answering machine**: if nobody answers, or if you decline, the caller hears your announcement, a beep, and leaves a message. The # key ends it, the 1 key begins it again. It arrives in a notification and can be played without opening the app.
+- **Every sound can be replaced**: words said by the voice of the phone or of your AI service, a sound file, your own voice recorded in the app, or nothing. Four pieces of music come with it.
+- **Who and when**: as many receptions as you like, each with its people (everybody, strangers, contacts, hidden numbers, certain numbers, ranges of numbers, and exceptions), its days and hours, its SIM card and its sounds.
+- **There or away**: in one touch nothing rings any more, and everybody may leave a message.
+- **Several languages**: a caller from abroad hears the welcome in their own language, if it is one of yours.
+- **Try it as a caller**: the whole course of a call on your phone, message included, without placing one.
+- **Three widgets** (Switchboard, Voice messages, There or away) and a button in the quick settings.
+- **Good to know**: it takes Shizuku and a phone on which Speak by text works. For the network the call is answered from the welcome on. The # and 1 keys are recognised by their sound, which some networks do not carry: hanging up always ends the message.
+
+### Which Android for what
+
+| Feature | From | What it takes |
+|---|---|---|
+| Calls, contacts, spam protection, offline mode, 18 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
+| Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
+| Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
+| Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
+| Wallpaper colours | Android 12 (API 31) | Nothing |
+| Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
+| Icon studio | Android 9 (API 28) | A home screen that accepts shortcuts |
+| Doing without the internet | Android 9 (API 28) | Nothing |
+| Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
+| Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
+| Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
+| Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
+| Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
+| Speak by text (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
+| Switchboard and answering machine (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
+| Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
+| Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
+
+**Shizuku** is a free, optional app, without root. It starts without a computer from Android 11 on, and has to be started again after each reboot. It also grants every permission in one touch and switches Wi-Fi calling from the app. **On Android 9, 10 and 11**, Phone works without it: the features of the table that need it only begin with Android 12.
+
+**Languages**: 7, fully translated. English, French, Spanish, German, Italian, Portuguese, and Arabic laid out from right to left. Chosen in the app on every version, and in Android's settings too from version 13.
+
+**Checked on**: simulated Android 9 and 16, and a Xiaomi 15. Other phones should work, but have not been tried.
+
 ## 1.9.2
 
 À installer par-dessus la version précédente, sans rien perdre / Installs over the previous version and keeps everything.

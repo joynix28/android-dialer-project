@@ -7,7 +7,9 @@ import io.github.joynix28.dialer.data.Caller
 import io.github.joynix28.dialer.spam.SpamVerdict
 
 enum class CallPhase {
-    PICK_SIM, RINGING, DIALING, ACTIVE, HOLDING, ENDING, ENDED;
+    PICK_SIM, RINGING, DIALING, ACTIVE,
+    /** The switchboard has the caller, see desk/Desk.kt: the user may come in at any moment, and has nothing to do. */
+    DESK, HOLDING, ENDING, ENDED;
     val live: Boolean get() = this != ENDING && this != ENDED
 }
 
@@ -40,6 +42,10 @@ data class UiCall(
     val endReason: String? = null,
     val missed: Boolean = false,
     val simChoices: List<PhoneAccountHandle> = emptyList(),
+    /** Answered as far as the network knows, whatever [phase] tells the screens. */
+    val connected: Boolean = false,
+    /** Greeted by the switchboard before the phone rang. */
+    val greeted: Boolean = false,
 ) {
     val name: String? get() = caller?.name ?: networkName
 
@@ -77,9 +83,10 @@ data class CallsUi(
             CallPhase.RINGING -> 1
             CallPhase.DIALING -> 2
             CallPhase.ACTIVE -> 3
-            CallPhase.HOLDING -> 4
-            CallPhase.ENDING -> 5
-            CallPhase.ENDED -> 6
+            CallPhase.DESK -> 4
+            CallPhase.HOLDING -> 5
+            CallPhase.ENDING -> 6
+            CallPhase.ENDED -> 7
         }
     }
     val ringing: UiCall? get() = calls.firstOrNull { it.phase == CallPhase.RINGING }

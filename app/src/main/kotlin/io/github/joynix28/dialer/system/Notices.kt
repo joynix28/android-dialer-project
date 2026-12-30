@@ -22,6 +22,7 @@ import io.github.joynix28.dialer.ai.CallSummary
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.data.CallEntry
 import io.github.joynix28.dialer.data.Recording
+import io.github.joynix28.dialer.desk.MessagePlayer
 import io.github.joynix28.dialer.spam.SpamVerdict
 import io.github.joynix28.dialer.ui.MainActivity
 import io.github.joynix28.dialer.ui.PlaceCallActivity
@@ -40,8 +41,10 @@ object Notices {
     private const val CH_SERVICE = "service"
     private const val CH_ASSISTANT = "assistant"
     private const val CH_SUMMARIES = "summaries"
+    private const val CH_MESSAGES = "messages"
 
     const val ID_CALL = 1
+    const val ID_RINGING = 11
     private const val ID_MISSED = 2
     private const val ID_FILTERED = 3
     private const val ID_RECORDED = 4
@@ -53,6 +56,7 @@ object Notices {
     private const val ID_UPDATE = 10
     private const val ID_SUMMARY = 0x20000
     private const val ID_REMINDER = 0x10000
+    private const val ID_MESSAGE = 0x30000
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -72,6 +76,7 @@ object Notices {
                 ch(CH_RECORDINGS, R.string.channel_recordings, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
                 // Shown on top of the screen without a sound: the answer to something just asked.
                 ch(CH_SUMMARIES, R.string.channel_summaries, NotificationManager.IMPORTANCE_HIGH) { setSound(null, null); enableVibration(false); setShowBadge(true) },
+                ch(CH_MESSAGES, R.string.desk_messages, NotificationManager.IMPORTANCE_HIGH) { setShowBadge(true) },
                 ch(CH_VOICEMAIL, R.string.voicemail, NotificationManager.IMPORTANCE_DEFAULT) { setShowBadge(true) },
                 ch(CH_ASSISTANT, R.string.channel_assistant, NotificationManager.IMPORTANCE_HIGH) { enableVibration(true); vibrationPattern = longArrayOf(0, 400, 150, 400, 150, 400) },
                 ch(CH_SERVICE, R.string.channel_service, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) },
@@ -188,6 +193,51 @@ object Notices {
                 .setContentIntent(call ?: PendingIntent.getActivity(ctx, 60, PlaceCallActivity.voicemail(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)),
         )
     }
+
+    // --- Messages left with the switchboard, see desk/DeskMessages.kt
+
+    fun messageId(callId: String) = ID_MESSAGE + (callId.hashCode() and 0xFFFF)
+
+    /** Blocking photo lookup inside. @param again it was listened to: no sound this time. */
+    fun message(ctx: Context, r: Recording, again: Boolean = false) = show(ctx, messageId(r.callId), message(ctx, r).setOnlyAlertOnce(again).setSilent(again).setAutoCancel(true)
+        .addAction(R.drawable.ic_play_arrow, ctx.getString(R.string.desk_play), player(ctx, r, MessagePlayer.PLAY)).also { callBack(ctx, it, r) })
+
+    /** The same, with what was said. Nobody is called back to a message they have put away. */
+    fun messageWritten(ctx: Context, r: Recording, words: String) {
+        val there = runCatching { ctx.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == messageId(r.callId) } }.getOrDefault(false)
+        if (!there || words.isBlank()) return
+        show(ctx, messageId(r.callId), message(ctx, r).setOnlyAlertOnce(true).setSilent(true).setAutoCancel(true).setContentText(words).setStyle(NotificationCompat.BigTextStyle().bigText(words))
+            .addAction(R.drawable.ic_play_arrow, ctx.getString(R.string.desk_play), player(ctx, r, MessagePlayer.PLAY)).also { callBack(ctx, it, r) })
+    }
+
+    private fun message(ctx: Context, r: Recording): NotificationCompat.Builder {
+        val who = r.name ?: Labels.number(r.number).ifBlank { ctx.getString(R.string.hidden_number) }
+        return NotificationCompat.Builder(ctx, CH_MESSAGES).setSmallIcon(R.drawable.ic_voicemail).setColor(0xFF178A54.toInt()).setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setContentTitle(ctx.getString(R.string.desk_message_from, who)).setContentText(ctx.getString(R.string.desk_message_long, Labels.clock((r.durationMs / 1000).coerceAtLeast(1)))).setWhen(r.startedAt).setShowWhen(true)
+            .setLargeIcon(Avatars.bitmap(ctx, who, if (r.number.isBlank()) null else Graph.contacts.callerNow(r.number)?.photoUri, Avatars.NOTIFICATION_PX))
+            .setContentIntent(PendingIntent.getActivity(ctx, messageId(r.callId), MainActivity.message(ctx, r.callId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    }
+
+    private fun player(ctx: Context, r: Recording, what: String) =
+        PendingIntent.getForegroundService(ctx, messageId(r.callId) * 2 + (if (what == MessagePlayer.PLAY) 0 else 1), MessagePlayer.intent(ctx, r.callId, what), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun callBack(ctx: Context, b: NotificationCompat.Builder, r: Recording) {
+        if (r.number.isNotBlank()) b.addAction(
+            R.drawable.ic_call, ctx.getString(R.string.call_back),
+            PendingIntent.getActivity(ctx, messageId(r.callId), PlaceCallActivity.intent(ctx, r.number), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+        )
+    }
+
+    fun messagePlaying(ctx: Context, r: Recording, playing: Boolean, at: Int, of: Int): Notification = message(ctx, r).setOnlyAlertOnce(true).setSilent(true).setOngoing(playing)
+        .setContentText(Labels.clock(at / 1000L) + " / " + Labels.clock((of / 1000L).coerceAtLeast(1))).setProgress(of.coerceAtLeast(1), at, false).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .addAction(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow, ctx.getString(if (playing) R.string.pause else R.string.desk_play), player(ctx, r, if (playing) MessagePlayer.PAUSE else MessagePlayer.PLAY))
+        .also { callBack(ctx, it, r) }.build()
+
+    /** For the moment it takes to open the file. */
+    fun messageWaiting(ctx: Context): Notification = NotificationCompat.Builder(ctx, CH_MESSAGES).setSmallIcon(R.drawable.ic_voicemail).setContentTitle(ctx.getString(R.string.desk_messages)).setSilent(true)
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build()
+
+    fun hideMessage(ctx: Context, callId: String) = NotificationManagerCompat.from(ctx).cancel(messageId(callId))
 
     fun hideMissed(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_MISSED)
 

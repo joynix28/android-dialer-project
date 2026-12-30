@@ -66,6 +66,7 @@ globe globe regular
 grid_view squares-four fill
 group users-three regular
 headphones headphones fill
+desk headset fill
 hearing ear fill
 history clock-counter-clockwise regular
 home house regular

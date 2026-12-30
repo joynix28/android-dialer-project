@@ -188,6 +188,7 @@ class RecorderService : IRecorderService.Stub() {
     override fun stopBridge() { verifyCaller(); bridge.stop() }
     override fun bridgeInfo(): String? { verifyCaller(); return bridge.info }
     override fun bridgeUplink(): Int { verifyCaller(); return bridge.uplink() }
+    override fun silenceCall(on: Boolean) { verifyCaller(); bridge.silence(on) }
     override fun setUp(what: String): String { verifyCaller(); return SetUp.grant(what) }
     override fun restrictedSettings(): String { verifyCaller(); return SetUp.restricted() }
     override fun getImsSetting(subId: Int, what: Int): Int { verifyCaller(); return ImsSettings.get(subId, what) }

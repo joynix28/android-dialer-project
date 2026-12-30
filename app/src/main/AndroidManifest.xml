@@ -28,6 +28,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- A message left with the switchboard, played from its notification: see desk/DeskMessages.kt. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Its own new versions, when the user says so: see system/Updates.kt. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -1591,6 +1593,10 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
+            android:name=".desk.MessagePlayer"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
             android:name=".ai.SummaryService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
@@ -1705,6 +1711,19 @@
             android:exported="true"
             android:icon="@drawable/ic_record"
             android:label="@string/auto_record"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".system.DeskTile"
+            android:exported="true"
+            android:icon="@drawable/ic_desk"
+            android:label="@string/desk"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -1868,6 +1887,39 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_reminders" />
+        </receiver>
+        <receiver
+            android:name=".widget.DeskWidget"
+            android:exported="false"
+            android:label="@string/desk">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_desk" />
+        </receiver>
+        <receiver
+            android:name=".widget.MessagesWidget"
+            android:exported="false"
+            android:label="@string/desk_messages">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_messages" />
+        </receiver>
+        <receiver
+            android:name=".widget.AwayWidget"
+            android:exported="false"
+            android:label="@string/w_away">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_away" />
         </receiver>
         <receiver
             android:name=".widget.FiguresWidget"

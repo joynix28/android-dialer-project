@@ -31,7 +31,7 @@ internal object LouderVoice {
     @Volatile private var amplifying = false
 
     /** For as long as the call service lives. */
-    suspend fun follow(ctx: Context) = combine(CallManager.ui, Graph.recorder.ui, Graph.settings.louder.flow, Graph.assistant.ui, combine(io.github.joynix28.dialer.voice.Lab.busy, Graph.text.ui) { v, t -> v || t.active }) { calls, rec, louder, assistant, voice ->
+    suspend fun follow(ctx: Context) = combine(CallManager.ui, Graph.recorder.ui, Graph.settings.louder.flow, Graph.assistant.ui, combine(io.github.joynix28.dialer.voice.Lab.busy, Graph.text.ui, Graph.desk.ui) { v, t, d -> v || t.active || d.closing }) { calls, rec, louder, assistant, voice ->
         val c = calls.primary
         if (louder == Louder.OFF || c == null || c.phase != CallPhase.ACTIVE || assistant.active || voice) null
         else Want(

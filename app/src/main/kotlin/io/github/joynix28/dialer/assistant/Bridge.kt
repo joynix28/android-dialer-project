@@ -83,6 +83,9 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
         runCatching { writer.execute { runCatching { out?.write(b) } } }
     }
 
+    /** The call's own volume at zero, while the phone rings over it. Blocking. */
+    fun silence(on: Boolean) { runCatching { service.silenceCall(on) }.onFailure { Logbook.bad("sound", "silence of the call", it) } }
+
     fun flush() { until = SystemClock.elapsedRealtime(); synchronized(mine) { mine.clear() }; runCatching { service.flushBridge() } }
 
     fun close() { runCatching { service.stopBridge() }; forget() }

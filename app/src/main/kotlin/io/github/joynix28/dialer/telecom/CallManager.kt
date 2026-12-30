@@ -36,6 +36,11 @@ object CallManager {
         var wasActive = false
         var recordingChecked = false
         var everRang = false
+        /** What the screens are told instead of the truth, as long as the switchboard has the call. */
+        var held: CallPhase? = null
+        var greeted = false
+        /** When the user came to a call that was answered before them. */
+        var since = 0L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -93,22 +98,26 @@ object CallManager {
         publish()
     }
 
-    fun add(call: Call) {
+    /** @return the name of this call from now on. */
+    fun add(call: Call): String {
         val t = Track((nextId++).toString())
         if (tracked.isEmpty()) forgetSound()
         tracked[call] = t
         Logbook.add("call", "${t.id}: there, ${phaseOf(call)}, ${tracked.size} in all")
         call.registerCallback(callback, main)
         main.removeCallbacks(clearEnded)
-        t.verdict = Graph.spam.lastVerdict(numberOf(call))
-        publish()
         val number = numberOf(call)
+        t.verdict = Graph.spam.lastVerdict(number)
+        // Known before anybody looks: not a moment of ringing on any screen.
+        if (phaseOf(call) == CallPhase.RINGING && Graph.desk.expects(number)) { t.held = CallPhase.DESK; t.greeted = true }
+        publish()
         Graph.scope.launch {
             val caller = Graph.contacts.caller(number)
             withContext(Dispatchers.Main) {
                 if (tracked[call] === t) { t.caller = caller; Logbook.add("call", "${t.id}: ${if (caller == null) "not a contact" else "a contact"}"); publish() }
             }
         }
+        return t.id
     }
 
     fun remove(call: Call) {
@@ -116,7 +125,8 @@ object CallManager {
         call.unregisterCallback(callback)
         if (_postDial.value?.first == t.id) _postDial.value = null
         if (recordedId == t.id) stopRecording()
-        val gone = toUi(call, t).copy(phase = CallPhase.ENDED)
+        // Nobody came to the phone: missed, however long the switchboard kept the caller.
+        val gone = toUi(call, t).copy(phase = CallPhase.ENDED).let { if (t.held != null) it.copy(missed = true, connectedAt = 0) else it }
         Logbook.add("call", "${t.id}: gone, cause ${call.details.disconnectCause?.code} ${call.details.disconnectCause?.reason.orEmpty()}, ${if (gone.connectedAt > 0) "talked for ${(System.currentTimeMillis() - gone.connectedAt) / 1000} s" else "never answered"}")
         if (tracked.isEmpty()) forgetSound()
         publish(if (tracked.isEmpty() && call.parent == null) gone else null)
@@ -214,7 +224,8 @@ object CallManager {
     private fun toUi(call: Call, t: Track): UiCall {
         val d = call.details
         val number = numberOf(call)
-        val phase = phaseOf(call)
+        val real = phaseOf(call)
+        val phase = t.held?.takeIf { real.live } ?: real
         val conf = d.hasProperty(Call.Details.PROPERTY_CONFERENCE)
         val cause: DisconnectCause? = d.disconnectCause
         // Android 9 does not say which way a call goes: one that rang came in.
@@ -229,14 +240,15 @@ object CallManager {
             networkName = d.callerDisplayName?.takeIf { it.isNotBlank() && d.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED && it != number },
             verdict = t.verdict,
             simId = d.accountHandle?.id,
-            connectedAt = d.connectTimeMillis,
+            connectedAt = if (t.since > 0) t.since else d.connectTimeMillis,
             conference = conf,
             children = call.children.orEmpty().mapNotNull { c -> tracked[c]?.let { toUi(c, it) } },
             canHold = d.can(Call.Details.CAPABILITY_HOLD) || phase == CallPhase.HOLDING,
             canMerge = d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || call.conferenceableCalls.orEmpty().isNotEmpty(),
             canSwapConference = d.can(Call.Details.CAPABILITY_SWAP_CONFERENCE),
             canSplit = d.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE),
-            canReplyByText = d.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
+            // Only a call that was not answered can be refused with a message.
+            canReplyByText = d.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT) && t.held == null,
             canMute = d.can(Call.Details.CAPABILITY_MUTE) || phase == CallPhase.DIALING,
             video = VideoProfile.isVideo(d.videoState),
             hd = d.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO),
@@ -245,6 +257,8 @@ object CallManager {
             endReason = cause?.label?.toString()?.takeIf { it.isNotBlank() },
             missed = cause?.code == DisconnectCause.MISSED,
             simChoices = if (phase == CallPhase.PICK_SIM) accountChoices(call) else emptyList(),
+            connected = real == CallPhase.ACTIVE,
+            greeted = t.greeted,
         )
     }
 
@@ -269,15 +283,49 @@ object CallManager {
         autoRecord(list)
         Graph.assistant.follow(list)
         Graph.text.follow(list)
+        Graph.desk.follow(list)
     }
+
+    // --- The switchboard, see desk/Desk.kt. Main thread.
+
+    /** @param phase what the screens are told about this call from now on. */
+    fun hold(id: String, phase: CallPhase) {
+        val t = tracked.values.firstOrNull { it.id == id } ?: return
+        t.greeted = true
+        if (t.held != phase) { t.held = phase; publish() }
+    }
+
+    /** The switchboard does not take it after all. */
+    fun letRing(id: String) { tracked.values.firstOrNull { it.id == id }?.let { it.held = null; it.greeted = false; publish() } }
+
+    /** The user is on the line: from here on it is a call like any other, and its time begins now. */
+    fun release(id: String) {
+        val t = tracked.values.firstOrNull { it.id == id } ?: return
+        if (t.held == null) return
+        t.held = null
+        t.since = System.currentTimeMillis()
+        publish()
+    }
+
+    /** Greeted and waiting: now the phone rings. */
+    fun ringFor(id: String) {
+        hold(id, CallPhase.RINGING)
+        (service as? InCall)?.let { s -> _ui.value.calls.firstOrNull { it.id == id }?.let { s.present(it) } }
+    }
+
+    /** Answered for the network only. */
+    fun pickUp(id: String) { Logbook.add("call", "$id: answered by the switchboard"); find(id)?.answer(VideoProfile.STATE_AUDIO_ONLY) }
+
+    /** Something outside of the calls changed what may be done with them. */
+    fun again() = publish()
 
     // --- Recording
 
     private fun autoRecord(calls: List<UiCall>) {
         val c = calls.firstOrNull { it.phase == CallPhase.ACTIVE } ?: return
         val t = tracked.values.firstOrNull { it.id == c.id } ?: return
-        // The assistant writes everything down by itself.
-        if (t.recordingChecked || c.emergency || Graph.assistant.ui.value.active) return
+        // The assistant writes everything down by itself. The switchboard still holds the line for a moment after the user picked up.
+        if (t.recordingChecked || c.emergency || Graph.assistant.ui.value.active || Graph.desk.busy) return
         t.recordingChecked = true
         if (Graph.recorder.shouldRecord(c.number, c.caller != null, Graph.sims.countryIso)) startRecording(c, auto = true)
     }
@@ -316,13 +364,21 @@ object CallManager {
     private fun find(id: String?): Call? = tracked.entries.firstOrNull { it.value.id == id }?.key
     private fun first(p: CallPhase): Call? = tracked.keys.firstOrNull { it.parent == null && phaseOf(it) == p }
 
-    fun answer(id: String? = null) {
+    /** The one meant is with the switchboard: it was answered already, and is not Android's business. */
+    private fun atDesk(id: String?): Boolean = Graph.desk.active && (id == Graph.desk.callId || id == null && first(CallPhase.RINGING) == null)
+
+    /** @param quiet the assistant or a typed voice speaks for the user. */
+    fun answer(id: String? = null, quiet: Boolean = false) {
+        if (atDesk(id)) { Graph.desk.answer(quiet); return }
+        // Another one is taken: whoever is with the switchboard cannot be left there alone.
+        if (Graph.desk.active) Graph.desk.leave()
         val c = find(id) ?: first(CallPhase.RINGING) ?: run { Logbook.bad("call", "nothing to answer"); return }
         Logbook.add("call", "${tracked[c]?.id}: answered here")
         c.answer(VideoProfile.STATE_AUDIO_ONLY)
     }
 
     fun decline(id: String? = null, message: String? = null) {
+        if (atDesk(id)) { Graph.desk.refuse(); return }
         val c = find(id) ?: first(CallPhase.RINGING) ?: run { Logbook.bad("call", "nothing to refuse"); return }
         Logbook.add("call", "${tracked[c]?.id}: refused here${if (message != null) ", with a message" else ""}")
         c.reject(message != null, message)

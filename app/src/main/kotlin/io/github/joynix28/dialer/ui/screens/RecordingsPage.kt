@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -54,10 +56,12 @@ import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.data.SummaryRow
+import io.github.joynix28.dialer.desk.DeskMessages
 import io.github.joynix28.dialer.recording.Player
 import io.github.joynix28.dialer.recording.PlayerUi
 import io.github.joynix28.dialer.recording.RecordingFiles
 import io.github.joynix28.dialer.system.Net
+import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.ui.Dest
 import io.github.joynix28.dialer.ui.LocalCaller
 import io.github.joynix28.dialer.ui.Navigator
@@ -77,12 +81,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** @param messages only what callers left with the switchboard. @param first call id of the one to open, "" for none. */
 @Composable
-fun RecordingsPage(nav: Navigator) {
+fun RecordingsPage(nav: Navigator, messages: Boolean = false, first: String = "") {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val messages = LocalMessages.current
-    val all by Graph.db.recordings.collectAsStateWithLifecycle(null)
+    val notes = LocalMessages.current
+    val every by Graph.db.recordings.collectAsStateWithLifecycle(null)
+    val all = remember(every, messages) { if (messages) every?.filter { it.method == DeskMessages.METHOD } else every }
+    val fresh by Graph.settings.deskNew.flow.collectAsStateWithLifecycle()
     val player = remember { Player(ctx, scope) }
     val ui by player.ui.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -97,7 +104,7 @@ fun RecordingsPage(nav: Navigator) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/*")) { uri ->
         val r = exporting
         exporting = null
-        if (uri != null && r != null) scope.launch { messages.show(ctx.getString(if (RecordingFiles.export(ctx, r, uri)) R.string.exported else R.string.save_failed)) }
+        if (uri != null && r != null) scope.launch { notes.show(ctx.getString(if (RecordingFiles.export(ctx, r, uri)) R.string.exported else R.string.save_failed)) }
     }
 
     val summaries by Graph.db.summaries.collectAsStateWithLifecycle(emptyList())
@@ -112,31 +119,37 @@ fun RecordingsPage(nav: Navigator) {
         }
     }
     consent?.let { r -> AiConsent({ consent = null }) { consent = null; Graph.settings.aiConsentSeen.value = true; Graph.summaries.request(r) } }
+    // Opened from its notification: this one is unfolded, and counts as seen.
+    var led by rememberSaveable { mutableStateOf(first.isEmpty()) }
+    LaunchedEffect(all) { if (!led) all?.firstOrNull { it.callId == first }?.let { led = true; open = it.id } }
+    // Listened to from here on: nothing in the shade of the phone calls for it any more.
+    LaunchedEffect(ui.id, ui.playing) { if (ui.playing) every?.firstOrNull { it.id == ui.id && it.method == DeskMessages.METHOD }?.let { Graph.desk.messages.heard(it.callId); Notices.hideMessage(ctx, it.callId) } }
     val list = all
     val shown = remember(list, query, starred) {
         list.orEmpty().filter { r -> (!starred || r.starred) && (query.isBlank() || TextSearch.matches((r.name ?: "") + " " + r.number + " " + Labels.number(r.number), query)) }
     }
     Page(
-        if (selected.isEmpty()) stringResource(R.string.recordings) else pluralStringResource(R.plurals.selected_n, selected.size, selected.size), onBack = nav::back,
+        if (selected.isEmpty()) stringResource(if (messages) R.string.desk_messages else R.string.recordings) else pluralStringResource(R.plurals.selected_n, selected.size, selected.size), onBack = nav::back,
         actions = {
             if (selected.isNotEmpty()) {
                 val chosen = shown.filter { it.id in selected }
                 IconAction(R.drawable.ic_share, R.string.share) { RecordingFiles.shareIntent(ctx, chosen)?.let { ctx.open(it) } }
                 IconAction(R.drawable.ic_delete, R.string.delete) { delete = chosen }
-            } else IconAction(R.drawable.ic_settings, R.string.set_recording) { nav.open(Dest.SET_RECORDING) }
+            } else if (messages) IconAction(R.drawable.ic_settings, R.string.desk) { nav.open(Dest.DESK) } else IconAction(R.drawable.ic_settings, R.string.set_recording) { nav.open(Dest.SET_RECORDING) }
         },
     ) { p ->
         if (list == null) return@Page
         val days = remember(shown) { shown.groupBy { Labels.day(ctx, it.startedAt) }.toList() }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = p) {
             if (list.isEmpty()) item {
-                EmptyState(
+                if (messages) EmptyState(R.drawable.ic_voicemail, stringResource(R.string.desk_messages_none), stringResource(R.string.desk_messages_text), actionLabel = stringResource(R.string.desk), onAction = { nav.open(Dest.DESK) })
+                else EmptyState(
                     R.drawable.ic_record, stringResource(R.string.recordings_empty_title), stringResource(R.string.recordings_empty_text),
                     actionLabel = stringResource(R.string.set_recording), onAction = { nav.open(Dest.SET_RECORDING) },
                 )
             } else item {
                 Column {
-                    SearchField(query, { query = it }, stringResource(R.string.search_recordings), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    SearchField(query, { query = it }, stringResource(if (messages) R.string.desk_messages_search else R.string.search_recordings), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip(stringResource(R.string.filter_all), !starred) { starred = false }
                         Chip(stringResource(R.string.filter_starred), starred) { starred = true }
@@ -148,7 +161,7 @@ fun RecordingsPage(nav: Navigator) {
                 item(key = day + l.first().id) { DayTitle(day) }
                 itemsIndexed(l, key = { _, it -> it.id }) { i, r ->
                     CardItem(i == 0, i == l.lastIndex, Modifier.animateItem()) { RecordingItem(
-                        r, ui.takeIf { it.id == r.id }, expanded = open == r.id && selected.isEmpty(), selected = r.id in selected, player = player,
+                        r, r.callId in fresh, ui.takeIf { it.id == r.id }, expanded = open == r.id && selected.isEmpty(), selected = r.id in selected, player = player,
                         onClick = {
                             if (selected.isNotEmpty()) selected = if (r.id in selected) selected - r.id else selected + r.id
                             else open = if (open == r.id) -1 else r.id
@@ -172,13 +185,14 @@ fun RecordingsPage(nav: Navigator) {
         val gone = delete
         delete = emptyList(); selected = emptyList()
         if (gone.any { it.id == ui.id }) player.release()
+        gone.forEach { if (it.method == DeskMessages.METHOD) { Graph.desk.messages.heard(it.callId); Notices.hideMessage(ctx, it.callId) } }
         scope.launch { RecordingFiles.delete(ctx, gone) }
     }
 }
 
 @Composable
 private fun RecordingItem(
-    r: Recording, playing: PlayerUi?, expanded: Boolean, selected: Boolean, player: Player,
+    r: Recording, fresh: Boolean, playing: PlayerUi?, expanded: Boolean, selected: Boolean, player: Player,
     onClick: () -> Unit, onLong: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit, onPerson: () -> Unit,
     summary: SummaryRow?, state: Summaries.State?, onSummary: () -> Unit,
 ) {
@@ -198,9 +212,10 @@ private fun RecordingItem(
             Avatar(r.name.orEmpty(), null, 44.dp)
             HSpace(14.dp)
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = if (fresh) FontWeight.Bold else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(if (r.incoming) R.drawable.ic_call_received else R.drawable.ic_call_made, null, Modifier.size(16.dp), c.onSurfaceVariant)
+                    if (fresh) { Box(Modifier.size(9.dp).clip(CircleShape).background(c.primary)); HSpace(6.dp) }
+                    AppIcon(if (r.method == DeskMessages.METHOD) R.drawable.ic_voicemail else if (r.incoming) R.drawable.ic_call_received else R.drawable.ic_call_made, null, Modifier.size(16.dp), c.onSurfaceVariant)
                     HSpace(5.dp)
                     Text(Labels.time(ctx, r.startedAt) + ", " + Labels.clock(r.durationMs / 1000), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
@@ -233,7 +248,7 @@ private fun RecordingItem(
                 val method = remember(r.method) { Strategy.entries.firstOrNull { it.name == r.method }?.label }
                 val size by produceState(0L, r.path) { value = withContext(Dispatchers.IO) { RecordingFiles.size(ctx, r.path) } }
                 Text(
-                    listOfNotNull(method?.let { stringResource(it) }, Labels.size(size, ctx)).joinToString(", "), style = MaterialTheme.typography.bodyMedium,
+                    listOfNotNull(if (r.method == DeskMessages.METHOD) stringResource(R.string.desk_message_kind) else method?.let { stringResource(it) }, Labels.size(size, ctx)).joinToString(", "), style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

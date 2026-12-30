@@ -47,7 +47,8 @@ class InCall : InCallService() {
         scope.launch { LouderVoice.follow(applicationContext) }
         scope.launch { io.github.joynix28.dialer.voice.Lab.follow(applicationContext) }
         scope.launch {
-            combine(CallManager.ui, Graph.recorder.ui, CallActivity.visible, io.github.joynix28.dialer.ui.MainActivity.visible) { calls, rec, visible, home -> Triple(calls, rec, visible || home) }
+            // What the switchboard is doing is only written in the notification.
+            combine(CallManager.ui, Graph.recorder.ui, CallActivity.visible, io.github.joynix28.dialer.ui.MainActivity.visible, Graph.desk.ui) { calls, rec, visible, home, _ -> Triple(calls, rec, visible || home) }
                 .collect { (calls, rec, visible) ->
                     // The ringing screen is up: a banner on top of it would hide the caller.
                     if (CallActivity.visible.value && calls.ringing != null && CallActivity.fullSize) notifier.quiet = true
@@ -67,7 +68,8 @@ class InCall : InCallService() {
         lastPhase = p
         val s = Graph.settings
         if (p == CallPhase.ACTIVE && (before == CallPhase.DIALING || before == CallPhase.RINGING) && s.vibrateOnAnswer.value) Haptics.tick(this)
-        if (before != null && before.live && (p == null || !p.live) && s.vibrateOnEnd.value) Haptics.tick(this, 2)
+        // Somebody who only spoke with the switchboard comes and goes unnoticed.
+        if (before != null && before.live && before != CallPhase.DESK && (p == null || !p.live) && s.vibrateOnEnd.value) Haptics.tick(this, 2)
         val reached = calls.primary?.takeIf { p == CallPhase.ACTIVE && it.number.isNotBlank() }?.number
         if (reached != null) Graph.scope.launch(Dispatchers.IO) { Reminders.done(applicationContext, reached) }
     }
@@ -75,9 +77,15 @@ class InCall : InCallService() {
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         CallManager.attach(this)
-        CallManager.add(call)
-        val ui = CallManager.ui.value
-        val ringing = ui.ringing
+        val id = CallManager.add(call)
+        // The switchboard answers in the user's place: nothing rings, nothing is shown yet.
+        CallManager.ui.value.calls.firstOrNull { it.id == id && it.phase == CallPhase.DESK }?.let { c ->
+            notifier.quiet = true
+            notifier.refresh()
+            if (Graph.desk.take(c)) return
+            CallManager.letRing(id)
+        }
+        val ringing = CallManager.ui.value.ringing
         if (ringing == null) {
             openScreen()
             return
@@ -92,8 +100,31 @@ class InCall : InCallService() {
         if (ringing.verdict?.action == SpamAction.SILENCE) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) CallManager.silence()
             notifier.quiet = true; notifier.refresh(); return }
+        present(ringing)
+    }
+
+    /** The phone rings for this call, and shows it. Main thread. */
+    fun present(ringing: UiCall) {
         ring.start(ringing)
-        Logbook.add("ring", "phone ${if (deviceInUse()) "in use" else "asleep"}, shown as ${Graph.settings.incomingStyle.value}")
+        Logbook.add("ring", "phone ${if (deviceInUse()) "in use" else "asleep"}, shown as ${Graph.settings.incomingStyle.value}${if (ringing.greeted) ", greeted before" else ""}")
+        if (!ringing.greeted) assist(ringing)
+        val fullScreen = Graph.settings.incomingStyle.value == IncomingStyle.FULL_SCREEN
+        notifier.quiet = CallActivity.visible.value && CallActivity.fullSize
+        if (!deviceInUse()) {
+            // The full-screen intent does the work; starting the screen too covers phones that ignore it.
+            notifier.refresh()
+            openScreen()
+        } else if (fullScreen) {
+            notifier.quiet = true
+            notifier.refresh()
+            openScreen()
+            // HyperOS, ColorOS and others may silently refuse to open a window from the background.
+            main.postDelayed({ ensureVisible(0) }, FIRST_CHECK_MS)
+        } else notifier.refresh()
+    }
+
+    /** The assistant may take it after a while. */
+    private fun assist(ringing: UiCall) {
         Graph.assistant.prepare()
         val since = android.os.SystemClock.elapsedRealtime()
         Graph.scope.launch {
@@ -103,18 +134,6 @@ class InCall : InCallService() {
             // Some time for the user to pick up first.
             val left = Graph.settings.assistantAfter.value * 1_000L - (android.os.SystemClock.elapsedRealtime() - since)
             main.postDelayed({ if (CallManager.ui.value.ringing?.id == ringing.id) Graph.assistant.take(ringing.id) }, left.coerceAtLeast(0))
-        }
-        val fullScreen = Graph.settings.incomingStyle.value == IncomingStyle.FULL_SCREEN
-        notifier.quiet = CallActivity.visible.value && CallActivity.fullSize
-        if (!deviceInUse()) {
-            // The full-screen intent does the work; starting the screen too covers phones that ignore it.
-            openScreen()
-        } else if (fullScreen) {
-            notifier.quiet = true
-            notifier.refresh()
-            openScreen()
-            // HyperOS, ColorOS and others may silently refuse to open a window from the background.
-            main.postDelayed({ ensureVisible(0) }, FIRST_CHECK_MS)
         }
     }
 

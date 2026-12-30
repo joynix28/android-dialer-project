@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -150,6 +151,25 @@ class CallLogs(private val ctx: Context, scope: CoroutineScope, private val sett
         if (ctx.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return@withContext
         val v = ContentValues().apply { put(Calls.NEW, 0); put(Calls.IS_READ, 1) }
         runCatching { resolver.update(Calls.CONTENT_URI, v, "${Calls.NEW}=1 AND ${Calls.TYPE}=?", arrayOf(Calls.MISSED_TYPE.toString())) }
+    }
+
+    /**
+     * The switchboard answered and nobody came: for the owner of the phone that call was missed, and every list has to
+     * say so. Android writes a call down a moment after its end.
+     * @param at when it came in. @return false when it was not found.
+     */
+    suspend fun turnMissed(number: String, at: Long): Boolean = withContext(Dispatchers.IO) {
+        if (ctx.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return@withContext false
+        repeat(15) {
+            val row = load(6, "${Calls.DATE}>? AND ${Calls.TYPE}=?", arrayOf((at - 20_000).toString(), Calls.INCOMING_TYPE.toString()))
+                .firstOrNull { if (number.isBlank()) it.hidden else PhoneNumbers.same(it.number, number, sims.countryIso) }
+            if (row != null) {
+                val v = ContentValues().apply { put(Calls.TYPE, Calls.MISSED_TYPE); put(Calls.DURATION, 0); put(Calls.NEW, 1); put(Calls.IS_READ, 0) }
+                return@withContext runCatching { resolver.update(Calls.CONTENT_URI, v, "${Calls._ID}=?", arrayOf(row.id.toString())) }.getOrDefault(0) > 0
+            }
+            delay(400)
+        }
+        false
     }
 
     suspend fun delete(ids: Collection<Long>): Int = withContext(Dispatchers.IO) {

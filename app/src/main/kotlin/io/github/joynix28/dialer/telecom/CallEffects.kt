@@ -49,7 +49,8 @@ class RingEffects(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val sensors = ctx.getSystemService(SensorManager::class.java)
     private val camera = ctx.getSystemService(CameraManager::class.java)
-    private var active = false
+    @Volatile private var active = false
+    private var over = false
     private var torchId: String? = null
     private var torchOn = false
     private var tts: TextToSpeech? = null
@@ -82,10 +83,14 @@ class RingEffects(private val ctx: Context) {
         if (active) return
         active = true
         val s = Graph.settings
+        // The switchboard has a line open: Android would not ring as usual.
+        over = call.greeted || Graph.desk.active
         // The name was looked up a moment ago by the filter: this only reads its answer.
-        if (Ringer.promised(call.number)) Graph.scope.launch(Dispatchers.IO) {
+        val ours = Ringer.promised(call.number)
+        if (over || ours) Graph.scope.launch(Dispatchers.IO) {
             val known = call.copy(caller = Graph.contacts.callerNow(call.number))
-            withContext(Dispatchers.Main) { if (active) ringer.start(known) }
+            if (over) { Graph.desk.room(true); if (active) ringer.startOver(known) }
+            else withContext(Dispatchers.Main) { if (active) ringer.start(known) }
         }
         if (s.flipToSilence.value) {
             wasFaceUp = false
@@ -98,7 +103,8 @@ class RingEffects(private val ctx: Context) {
             main.post(blink)
         }
         val audio = ctx.getSystemService(AudioManager::class.java)
-        if (s.speakCaller.value && audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL) speak(call)
+        // The voice would go to the earpiece as well.
+        if (s.speakCaller.value && !over && audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL) speak(call)
     }
 
     private fun speak(call: UiCall) {
@@ -125,6 +131,7 @@ class RingEffects(private val ctx: Context) {
         if (!active) return
         active = false
         ringer.stop()
+        if (over) Graph.scope.launch(Dispatchers.IO) { Graph.desk.room(false) }
         sensors?.unregisterListener(flip)
         main.removeCallbacksAndMessages(null)
         torchId?.let { runCatching { camera?.setTorchMode(it, false) } }

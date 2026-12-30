@@ -22,6 +22,7 @@ import io.github.joynix28.dialer.core.Settings
 import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.data.SummaryRow
+import io.github.joynix28.dialer.desk.DeskMessages
 import io.github.joynix28.dialer.recording.RecordingFiles
 import io.github.joynix28.dialer.system.Net
 import io.github.joynix28.dialer.system.Notices
@@ -115,7 +116,9 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
         val r = withContext(Dispatchers.IO) { db.recordingsNow() }.firstOrNull { it.callId == callId } ?: throw AiException(AiException.Kind.FILE)
         val client = AiClient.current() ?: throw AiException(AiException.Kind.NONE)
         val at = Instant.ofEpochMilli(r.startedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
-        val prompt = Prompts.summary(ctx.resources.configuration.locales[0], r.name, r.incoming, at, words = r.durationMs < WORDS_MS)
+        val message = r.method == DeskMessages.METHOD
+        val locale = ctx.resources.configuration.locales[0]
+        val prompt = if (message) Prompts.message(locale, r.name, at) else Prompts.summary(locale, r.name, r.incoming, at, words = r.durationMs < WORDS_MS)
         val s = withContext(Dispatchers.IO + Deadline.after(left)) {
             val copy = if (r.path.startsWith("content:")) File(ctx.cacheDir, "ai-$callId").also { f -> RecordingFiles.open(ctx, r.path)?.use { i -> f.outputStream().use { i.copyTo(it) } } } else null
             val f = copy ?: File(r.path)
@@ -126,7 +129,8 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
         }
         db.saveSummary(SummaryRow(0, callId, r.number, r.name, r.startedAt, r.durationMs, s.title, s.summary, s.toJson().toString(), false))
         set(callId, null)
-        Notices.summary(ctx, callId, r.name, r.number, s)
+        // Of a message one wants to read what was said; its notification already has the rest.
+        if (message) Notices.messageWritten(ctx, r, s.transcript.joinToString(" ") { it.text }.ifBlank { s.summary }) else Notices.summary(ctx, callId, r.name, r.number, s)
     }
 
     /** A call held in writing: kept as it is, nothing is asked of any service. */

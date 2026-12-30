@@ -33,14 +33,16 @@ Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open 
 - ✨ **AI summary of conversations**: the essentials, what to do, the dates *(your API key; Shizuku to hear both voices)*
 - 🤖 **AI answers when you are not available**: an assistant picks up and writes everything down, experimental *(Shizuku + API key)*
 - ⌨️ **Speak by text**: you type, a voice says it in the call, without your microphone; transcript with or without AI *(Shizuku)*
+- ☎️ **Switchboard**: calls are answered in your place with your welcome and music, then the phone rings; answering machine, hours and filters *(Shizuku)*
 - 🎭 **Changed voice during a call**: 15 voices *(Shizuku)*
 - 🛡️ **Spam protection**: French telemarketing known from the start, public lists, your own rules
 - 🔕 **Silent mode** ("Offline mode" in the app): refuses every call for as long as you choose, except your favourites if you like. Emergencies always get through
 - 💧 **Liquid glass**, in the spirit of Apple's Liquid Glass: four strengths, one of them none
 - 🎨 **Deep customisation**: styles, colours, fonts, keypad, call screen, app icon (1,400 symbols, emoji or your picture, every colour)
-- 🧩 **15 widgets**, one of them a whole keypad on the home screen
+- 🧩 **18 widgets**, one of them a whole keypad on the home screen
 - 🌍 **Multilingual**: English, French, Spanish, German, Italian, Portuguese, Arabic
 - ✈️ **100% without the internet if you like**: one switch, and the app talks to nobody
+- 📜 **Live logs**: everything the app does, to filter, copy or share, without any name, number or message
 - 🔓 **Open source** (GPL-3.0) and **free**: no account, no ads, no tracking
 
 Everything works **on Wi-Fi and on 4G/5G**. The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root; on a rooted phone, root can take its place. Both are optional: everything else works without them.
@@ -59,7 +61,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 
 | Feature | From | What it takes |
 |---|---|---|
-| Calls, contacts, spam protection, offline mode, 15 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
+| Calls, contacts, spam protection, offline mode, 18 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
 | Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
 | Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
 | Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
@@ -73,6 +75,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
 | Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
 | Speak by text (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
+| Switchboard and answering machine (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
 | Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
 | Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
 
@@ -105,7 +108,7 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Assistant that answers | 🧪 experimental, with Shizuku | ⚠️ mostly Pixel, some countries | ❌ | ❌ | ❌ |
 | French cold-call ranges (Arcep) | ✅ | not documented | ❌ | ❌ | ❌ |
 | Refuse everything, with duration and SMS | ✅ | not documented | ❌ | ❌ | ❌ |
-| Widgets | ✅ 15 | not compared | ❌ | 1 | ❌ |
+| Widgets | ✅ 18 | not compared | ❌ | 1 | ❌ |
 | Liquid glass | ✅ | ❌ | ❌ | ✅ | ✅ |
 | Works without the Internet | ⚠️ yes, except lists and AI | not documented | ✅ no Internet permission | ⚠️ | ⚠️ |
 | Languages | 7 | dozens | about 80 | about 18 | 8 |

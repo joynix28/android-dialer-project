@@ -13,6 +13,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.core.RecordMode
+import io.github.joynix28.dialer.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,7 +47,7 @@ abstract class ToggleTile(private val title: Int) : TileService() {
 object Tiles {
     /** Asks the open panel to read the values again. */
     fun refresh(ctx: Context) {
-        for (c in listOf(DeadTile::class.java, BusyTile::class.java, SpamTile::class.java, RecordTile::class.java, ShizukuTile::class.java))
+        for (c in listOf(DeadTile::class.java, BusyTile::class.java, SpamTile::class.java, RecordTile::class.java, DeskTile::class.java, ShizukuTile::class.java))
             runCatching { TileService.requestListeningState(ctx, ComponentName(ctx, c)) }
     }
 }
@@ -104,6 +105,20 @@ class BusyTile : ToggleTile(R.string.busy_mode) {
 class SpamTile : ToggleTile(R.string.protection) {
     override fun isOn() = Graph.settings.spamEnabled.value
     override fun toggle() { Graph.settings.spamEnabled.value = !isOn() }
+}
+
+/** The switchboard. What it does to every call is read and accepted in the app first. */
+class DeskTile : ToggleTile(R.string.desk) {
+    override fun isOn() = Graph.settings.desk.value
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    override fun toggle() {
+        val s = Graph.settings
+        if (s.deskConsentSeen.value) { s.desk.value = !isOn(); if (isOn()) Graph.desk.prepare(); return }
+        val i = MainActivity.intent(this, MainActivity.TARGET_DESK)
+        runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startActivityAndCollapse(PendingIntent.getActivity(this, 96, i, PendingIntent.FLAG_IMMUTABLE)) else startActivityAndCollapse(i) }
+    }
 }
 
 /** Needs the legal notice accepted in the app first. */

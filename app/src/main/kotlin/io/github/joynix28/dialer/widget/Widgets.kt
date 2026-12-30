@@ -23,6 +23,8 @@ import io.github.joynix28.dialer.core.RecordMode
 import io.github.joynix28.dialer.data.CallEntry
 import io.github.joynix28.dialer.data.CallGrouping
 import io.github.joynix28.dialer.data.CallKind
+import io.github.joynix28.dialer.data.Recording
+import io.github.joynix28.dialer.desk.MessagePlayer
 import io.github.joynix28.dialer.system.Avatars
 import io.github.joynix28.dialer.system.DeadMode
 import io.github.joynix28.dialer.system.Reminders
@@ -179,6 +181,60 @@ class ProtectionWidget : BaseWidget() {
             ctx, skin, w, h, R.drawable.ic_shield, ctx.getString(R.string.protection), text, on, touch = if (w >= 125) open(ctx, 706, MainActivity.TARGET_PROTECTION) else toggle,
             button = ctx.getString(if (on) R.string.turn_off else R.string.turn_on) to toggle,
         )
+    }
+}
+
+/** The switchboard: one touch starts or stops it, the button says whether anybody is there. */
+class DeskWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
+        val s = Graph.settings
+        val on = s.desk.value
+        val now = Graph.desk.ui.value
+        val text = if (!on) ctx.getString(if (w >= 125) R.string.desk_off_short else R.string.off) else if (now.callId != null) Labels.desk(ctx, now) else ctx.getString(if (s.deskAway.value) R.string.desk_away_short else R.string.desk_on_short)
+        // What it does to every call is read and accepted in the app first.
+        val touch = if (s.deskConsentSeen.value) act(ctx, 730, WidgetActions.DESK) else open(ctx, 731, MainActivity.TARGET_DESK)
+        return single(
+            ctx, skin, w, h, R.drawable.ic_desk, ctx.getString(R.string.desk), text, on, touch = touch,
+            button = if (on) ctx.getString(if (s.deskAway.value) R.string.desk_here else R.string.desk_away) to act(ctx, 732, WidgetActions.AWAY) else null,
+        )
+    }
+}
+
+/** There, or away: then nobody rings, and every caller may leave a message. */
+class AwayWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
+        val s = Graph.settings
+        val away = s.desk.value && s.deskAway.value
+        val text = ctx.getString(if (!s.desk.value) R.string.desk_off_short else if (away) R.string.desk_away_short else R.string.desk_on_short)
+        return single(
+            ctx, skin, w, h, if (away) R.drawable.ic_bedtime else R.drawable.ic_work, ctx.getString(if (away) R.string.desk_away else R.string.desk_here), text, away, Skin.RED,
+            if (s.desk.value) act(ctx, 732, WidgetActions.AWAY) else open(ctx, 731, MainActivity.TARGET_DESK),
+        )
+    }
+}
+
+/** What callers left, the newest first; the round button plays the first one nobody has heard. */
+class MessagesWidget : BaseWidget() {
+    override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
+        val all = Graph.desk.messages.now()
+        val fresh = all.filter { Graph.desk.messages.unheard(it.callId) }
+        val page = open(ctx, 733, MainActivity.TARGET_MESSAGES)
+        val next = fresh.lastOrNull() ?: all.firstOrNull()
+        fun play(r: Recording) = PendingIntent.getForegroundService(ctx, 734, MessagePlayer.intent(ctx, r.callId, MessagePlayer.PLAY), FLAGS)
+        val title = if (fresh.isEmpty()) ctx.getString(R.string.desk_messages) else ctx.resources.getQuantityString(R.plurals.desk_messages_new, fresh.size, fresh.size)
+        fun who(r: Recording) = r.name ?: Labels.number(r.number).ifBlank { ctx.getString(R.string.hidden_number) }
+        if (h < 110) return single(
+            ctx, skin, w, h, R.drawable.ic_voicemail, title, if (next == null) ctx.getString(R.string.desk_messages_none) else who(next) + ", " + Labels.clock(next.durationMs / 1000), fresh.isNotEmpty(), touch = page,
+            button = next?.let { ctx.getString(R.string.desk_play) to play(it) },
+        )
+        val rows = all.take(((h - 56) / 52).coerceIn(1, 8)).mapIndexed { i, r ->
+            val new = r in fresh
+            line(
+                ctx, skin, if (new) R.drawable.ic_voicemail else R.drawable.ic_check, null, if (new) skin.strong else skin.text2, who(r), Labels.shortDate(ctx, r.startedAt) + ", " + Labels.clock(r.durationMs / 1000),
+                PendingIntent.getActivity(ctx, 740 + i, MainActivity.message(ctx, r.callId), FLAGS),
+            )
+        }
+        return list(ctx, skin, title, R.drawable.ic_play_arrow, ctx.getString(R.string.desk_play), page, next?.let(::play) ?: page, if (rows.isEmpty()) ctx.getString(R.string.desk_messages_none) else null, rows)
     }
 }
 
@@ -452,6 +508,9 @@ class WidgetActions : BroadcastReceiver() {
             a == DEAD -> { DeadMode.toggle(context); return }
             a == BUSY -> s.busyMode.value = !s.busyMode.value
             a == PROTECTION -> s.spamEnabled.value = !s.spamEnabled.value
+            // Never on without what it means having been read.
+            a == DESK -> if (s.deskConsentSeen.value) { s.desk.value = !s.desk.value; if (s.desk.value) Graph.desk.prepare() }
+            a == AWAY -> s.deskAway.value = !s.deskAway.value
             a == RECORD -> if (s.recordConsentSeen.value) s.recordMode.value = if (RecordWidget.recording()) RecordMode.MANUAL else RecordMode.ALL
         }
         Widgets.refresh(context)
@@ -463,6 +522,8 @@ class WidgetActions : BroadcastReceiver() {
         const val BUSY = "w.busy"
         const val PROTECTION = "w.protection"
         const val RECORD = "w.record"
+        const val DESK = "w.desk"
+        const val AWAY = "w.away"
         const val KEY = "w.key."
     }
 }
@@ -472,6 +533,9 @@ enum class WidgetKind(val type: Class<out BaseWidget>, val make: () -> BaseWidge
     DEAD(DeadWidget::class.java, ::DeadWidget, R.string.dead_mode, R.string.w_dead_text, 96, 104),
     SHIZUKU(ShizukuWidget::class.java, ::ShizukuWidget, R.string.shizuku, R.string.w_shizuku_text, 96, 104),
     PANEL(PanelWidget::class.java, ::PanelWidget, R.string.w_panel, R.string.w_panel_text, 320, 172),
+    DESK(DeskWidget::class.java, ::DeskWidget, R.string.desk, R.string.w_desk_text, 260, 76),
+    MESSAGES(MessagesWidget::class.java, ::MessagesWidget, R.string.desk_messages, R.string.w_messages_text, 320, 166),
+    AWAY(AwayWidget::class.java, ::AwayWidget, R.string.w_away, R.string.w_away_text, 96, 104),
     DIALER(DialerWidget::class.java, ::DialerWidget, R.string.w_dialer, R.string.w_dialer_text, 280, 290),
     FAVOURITES(FavouritesWidget::class.java, ::FavouritesWidget, R.string.tab_favourites, R.string.widget_favourites_text, 320, 104),
     PERSON(PersonWidget::class.java, ::PersonWidget, R.string.w_person, R.string.w_person_text, 96, 104),

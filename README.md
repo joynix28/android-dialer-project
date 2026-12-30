@@ -33,12 +33,13 @@ Appels, enregistrement, résumé par IA, antispam et verre liquide. Sans compte,
 - ✨ **Résumé des conversations par IA** : l'essentiel, les choses à faire, les dates *(votre clé API ; Shizuku pour entendre les deux voix)*
 - 🤖 **Réponse par IA si vous êtes indisponible** : un assistant décroche et note tout, expérimental *(Shizuku + clé API)*
 - ⌨️ **Parler en texte** : vous écrivez, une voix le dit dans l'appel, sans votre micro ; transcription avec ou sans IA *(Shizuku)*
+- ☎️ **Mode standard** : l'appel est pris à votre place, avec votre accueil et une musique, puis le téléphone sonne ; répondeur, horaires et filtres *(Shizuku)*
 - 🎭 **Voix modifiée pendant l'appel** : 15 voix *(Shizuku)*
 - 🛡️ **Antispam** : démarchage français reconnu d'office, listes publiques, vos propres règles
 - 🔕 **Mode silencieux** (« Mode hors ligne » dans l'appli) : refuse tous les appels pendant la durée choisie, sauf vos favoris si vous voulez. Les urgences passent toujours
 - 💧 **Verre liquide**, dans l'esprit du Liquid Glass d'Apple : quatre intensités, dont aucune
 - 🎨 **Personnalisation poussée** : styles, couleurs, polices, clavier, écran d'appel, icône de l'appli (1 400 symboles, emojis ou votre image, toutes les couleurs)
-- 🧩 **15 widgets**, dont un clavier entier sur l'écran d'accueil
+- 🧩 **18 widgets**, dont un clavier entier sur l'écran d'accueil
 - 🌍 **Multilingue** : français, anglais, espagnol, allemand, italien, portugais, arabe
 - ✈️ **100 % sans Internet si vous voulez** : un interrupteur, et l'appli ne parle plus à personne
 - 📜 **Logs en direct** : tout ce que fait l'appli, à filtrer, copier ou partager, sans aucun nom, numéro ni message
@@ -60,7 +61,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 
 | Fonction | À partir de | Ce qu'il faut |
 |---|---|---|
-| Appels, contacts, antispam, mode hors ligne, 15 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
+| Appels, contacts, antispam, mode hors ligne, 18 widgets, personnalisation | Android 9 (API 28) | Choisir Téléphone comme appli par défaut |
 | Enregistrer par le micro (surtout votre voix) | Android 9 (API 28) | Le réglage d'accessibilité de l'appli |
 | Résumé d'appel par IA | Android 9 (API 28) | Internet et votre propre clé (Gemini, Groq, Mistral ou Cloudflare) |
 | Verre liquide | Android 12 (API 31), complet dès Android 13 (API 33) | Rien. Avant : affichage simple et léger |
@@ -74,6 +75,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 | Entendre l'autre plus fort que le maximum | Android 12 (API 31) | Shizuku. Avant : volume au maximum |
 | Assistant qui répond (expérimental) | Android 13 (API 33) | Shizuku, une clé d'IA et un téléphone qui le permet |
 | Parler en texte (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
+| Mode standard et répondeur (expérimental) | Android 13 (API 33) | Shizuku et un téléphone qui le permet. L'IA est facultative |
 | Voix modifiée pendant un appel | Android 13 (API 33), 64 bits | Shizuku, 57 Mo de voix à télécharger une fois et un téléphone qui le permet |
 | Essayer les voix modifiées sur soi | Android 9 (API 28), 64 bits | Les voix téléchargées |
 
@@ -106,7 +108,7 @@ Un réglage est grisé ? **Infos de l'appli → menu en haut à droite → Autor
 | Assistant qui répond | 🧪 expérimental, avec Shizuku | ⚠️ Pixel surtout ; manuel en France | ❌ | ❌ | ❌ |
 | Démarchage français reconnu (Arcep) | ✅ | non documenté | ❌ | ❌ | ❌ |
 | Tout refuser avec durée et SMS | ✅ | non documenté | ❌ | ❌ | ❌ |
-| Widgets | ✅ 15 | non comparé | ❌ | 1 | ❌ |
+| Widgets | ✅ 18 | non comparé | ❌ | 1 | ❌ |
 | Verre liquide | ✅ | ❌ | ❌ | ✅ | ✅ |
 | Fonctionne sans accès à Internet | ⚠️ oui, sauf listes et IA | non documenté | ✅ aucune permission Internet | ⚠️ | ⚠️ |
 | Langues | 7 | des dizaines | environ 80 | environ 18 | 8 |

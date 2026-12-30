@@ -14,7 +14,7 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 
 - Skills for each subject are in `.claude/skills`: read the one that fits before changing anything.
 - `core/` pure helpers and settings, `data/` providers and SQLite, `spam/` call filter,
-  `telecom/` calls, `ai/` summaries, `assistant/` answers calls, `recording/` recorder front, `system/` Android integration, `ui/` Compose.
+  `telecom/` calls, `ai/` summaries, `assistant/` answers calls, `desk/` the switchboard, `recording/` recorder front, `system/` Android integration, `ui/` Compose.
 - `dev/lyo/callrec`, `:userservice`, `:aidl`: engine from Joynix Androcord. The package name stays.
 - `Graph` is the whole dependency injection. No Hilt, Room, DataStore or navigation library.
 
@@ -49,6 +49,9 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 - While a `Bridge` is open the sound of the call belongs to it: `CallManager.takeSound` when it opens, `giveSound` once it is closed. Android moves the sound of a call only for the owner of its mode, and that is Shizuku's part then. Buttons show `CallManager.ui` (the last wish), never ask Android themselves.
 - `system/Rights` only puts back what the user had given. `system/Admin` asks for no policy, and must stay that way.
 - `assistant/TextCall` speaks typed words in a call. It shares the way into the line with the assistant (`assistantWay`, `assistantProven`) and the "played by the phone itself" of the changed voice. It must work without any AI and with "Do not use the Internet". `PhoneEar` gives the sound of the call to Android's speech recognition, never the microphone.
+- `desk/` is the switchboard (off until asked for). What a caller goes through is `DeskTalk`: pure, tested, twenty milliseconds at a time, the same on the line (`Desk`) and in the rehearsal (`Rehearsal`). Whose calls: `DeskRules` and `DeskPlan`, pure and tested, one line of text each in the settings; a value this version does not know must keep its usual one.
+- The switchboard answers before Android rings, so every doubt is settled first, in `Desk.wants`: when it says yes the app has to ring if need be (`Ringer.promise`). To Telecom the call is active from the first second: the screens are told `CallPhase.DESK` or `RINGING` instead (`CallManager.hold`), and `UiCall.connected` tells the truth. A phone that rings over an open line needs `Ringer.startOver`: loudspeaker by hand, silent mode and Do Not Disturb looked at by us.
+- Sounds of the switchboard are ready before the first call (`DeskSounds.prepare`), at 16 kHz and at one loudness (`Levels`). The music is computed (`Tunes`): old pieces or our own, no recording. `[standard]` in a commit message tests it on the emulator, with `caller.pcm` in place of the caller.
 - Languages of a call come from `Tongues.known` (the usual one first) and change only through `Tongue`. The app's own sentences are read in the language of the conversation with `Tongues.words`, never with `ctx.getString`.
 - `assistant/Paths`, `assistant/Turns` and `data/Origins` are pure and tested. The assistant never ends a call before `Farewell` agrees.
 - AI requests go through `ai/Relay`, never through one client: `Rota` (pure, tested) decides who rests and who is asked. A 503 rests the whole service, a 429 only its key.

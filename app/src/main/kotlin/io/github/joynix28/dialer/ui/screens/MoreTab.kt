@@ -102,6 +102,7 @@ object Hue {
     val recordings = Color(0xFF8B45D6)
     val ai = Color(0xFF5B5BE6)
     val assistant = Color(0xFF0C8F9E)
+    val desk = Color(0xFF0B7A75)
     val contacts = Color(0xFF1D7FE0)
     val look = Color(0xFFD8408C)
     val keypad = Color(0xFF16A34A)
@@ -150,6 +151,8 @@ private val settings = calling + data + listOf(
     Section(Dest.WIDGETS, R.string.widgets, R.string.widgets_text, R.drawable.ic_widgets, Hue.widgets),
     Section(Dest.SET_RECORDING, R.string.set_recording, R.string.set_recording_text, R.drawable.ic_record, Hue.recordings),
     Section(Dest.SET_AI, R.string.set_ai, R.string.set_ai_text, R.drawable.ic_ai, Hue.ai),
+    Section(Dest.DESK, R.string.desk, R.string.desk_short, R.drawable.ic_desk, Hue.desk),
+    Section(Dest.MESSAGES, R.string.desk_messages, R.string.desk_messages_text, R.drawable.ic_voicemail, Hue.desk),
     Section(Dest.DEAD, R.string.dead_mode, R.string.dead_text, R.drawable.ic_offline, Hue.dead),
 )
 
@@ -231,6 +234,13 @@ private fun Menu(nav: Navigator) {
         val shizuku = rememberShizuku()
         val off = shizuku != null && shizuku != io.github.joynix28.dialer.system.ShizukuWatch.State.READY
         TileRow(stringResource(R.string.assistant), stringResource(if (off) R.string.needs_shizuku else if (assistant) R.string.assistant_ready else R.string.assistant_short), R.drawable.ic_assistant, Hue.assistant, faded = off) { nav.open(Dest.SET_ASSISTANT) }
+        val desk by s.desk.flow.collectAsStateWithLifecycle()
+        val away by s.deskAway.flow.collectAsStateWithLifecycle()
+        val fresh by s.deskNew.flow.collectAsStateWithLifecycle()
+        TileRow(
+            stringResource(R.string.desk), stringResource(if (off) R.string.needs_shizuku else if (!desk) R.string.desk_short else if (away) R.string.desk_away_short else R.string.desk_on_short), R.drawable.ic_desk, Hue.desk,
+            badge = fresh.size.takeIf { it > 0 }?.toString(), faded = off,
+        ) { nav.open(Dest.DESK) }
         val typed by s.textCall.flow.collectAsStateWithLifecycle()
         TileRow(stringResource(R.string.text_call), stringResource(if (off) R.string.needs_shizuku else if (typed) R.string.text_on else R.string.text_short), R.drawable.ic_keyboard, Hue.assistant, faded = off) { nav.open(Dest.SET_TEXT) }
     }

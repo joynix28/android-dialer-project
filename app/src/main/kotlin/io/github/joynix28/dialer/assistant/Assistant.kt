@@ -26,6 +26,7 @@ import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.dialer.telecom.CallPhase
+import io.github.joynix28.dialer.telecom.Hush
 import io.github.joynix28.dialer.telecom.RouteKind
 import io.github.joynix28.dialer.telecom.UiCall
 import java.time.LocalDateTime
@@ -237,7 +238,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
                 withContext(Dispatchers.Main) {
                     if (CallManager.ui.value.calls.none { it.id == callId && it.phase == CallPhase.RINGING }) { _ui.value = AssistantUi(); return@withContext }
                     _ui.update { it.copy(active = true, phase = AssistantUi.Phase.CONNECTING, asking = !proven(), openMic = proven() && settings.assistantOpenMic.value) }
-                    CallManager.answer(callId)
+                    CallManager.answer(callId, quiet = true)
                 }
                 if (_ui.value.active) hold(callId)
             } catch (e: CancellationException) { throw e } catch (t: Throwable) {
@@ -249,6 +250,8 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
     private suspend fun hold(callId: String) = coroutineScope {
         withTimeoutOrNull(8_000) { CallManager.ui.first { u -> u.calls.any { it.id == callId && it.phase == CallPhase.ACTIVE } } } ?: run { reset(); return@coroutineScope }
+        // The switchboard had it before, and gives the line back first.
+        withTimeoutOrNull(4_000) { Graph.desk.ui.first { !it.closing } }
         // Before anything else: the caller must never hear the room, nor the user the caller.
         withContext(Dispatchers.Main) { CallManager.setMuted(true) }
         hush(true)
@@ -378,24 +381,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
         fail(AssistantUi.Problem.PHONE)
     }
 
-    /** The call's own volume at its lowest: whatever the phone still lets through stays inaudible. */
-    private fun hush(on: Boolean) {
-        val am = ctx.getSystemService(AudioManager::class.java) ?: return
-        val held = settings.heldVolume
-        runCatching {
-            if (on) {
-                if (held.value < 0) held.value = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
-                am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, am.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL), 0)
-            } else if (held.value >= 0) {
-                am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, held.value, 0)
-                held.value = -1
-            } else return
-            Logbook.add("sound", "call volume ${if (on) "turned down" else "given back"}: now ${am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)} of ${am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)}")
-        }
-    }
-
-    /** At start: the app was stopped while the assistant held the volume down. */
-    fun recover() { if (settings.heldVolume.value >= 0 && !_ui.value.active) hush(false) }
+    private fun hush(on: Boolean) = Hush.set(ctx, on)
 
     // --- Limits
 

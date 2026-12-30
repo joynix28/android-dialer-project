@@ -72,6 +72,7 @@ class LocalMicClient(private val ctx: Context) : RecorderClient {
         override fun stopBridge() = Unit
         override fun bridgeInfo(): String? = null
         override fun bridgeUplink(): Int = -1
+        override fun silenceCall(on: Boolean) = Unit
         override fun startBoost(db: Int, device: Int, owner: android.os.IBinder): Int = 0
         override fun openBoost(on: Boolean) = Unit
         override fun boostPeak(): Int = -1

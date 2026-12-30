@@ -115,15 +115,19 @@ internal class Voice(private val ctx: Context) {
     private fun file(text: String, locale: Locale) = File(ctx.cacheDir, "voice-" + Integer.toHexString((locale.toLanguageTag() + Graph.settings.assistantVoice.value.id + text).hashCode()) + ".wav")
     private fun store(f: File, s: Pair<ShortArray, Int>) = runCatching { f.writeBytes(Pcm.wav(s.first, s.second)) }
 
-    /** Asks the service, once, to say this sentence with the voice of its live conversations. A greeting and an answer in two voices sound broken. */
-    suspend fun keep(text: String, locale: Locale) {
+    /**
+     * Asks the service, once, to say this sentence with the voice of its live conversations. A greeting and an answer in two voices sound broken.
+     * @return true once it is on the phone.
+     */
+    suspend fun keep(text: String, locale: Locale): Boolean {
         val f = file(text, locale)
-        if (f.exists()) return
+        if (f.exists()) return true
         val all = ArrayList<ShortArray>()
         var rate = 0
-        if (!borrowed(text, true) { s, r -> all += s; rate = r }) return
+        if (!borrowed(text, true) { s, r -> all += s; rate = r }) return false
         store(f, join(all) to rate)
         lock.withLock { if (last?.first == text) last = null }
+        return f.exists()
     }
 
     private fun read(f: File): Pair<ShortArray, Int>? = if (f.exists()) runCatching { Pcm.parseWav(f.readBytes()) }.getOrNull() else null

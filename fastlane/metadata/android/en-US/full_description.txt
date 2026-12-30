@@ -6,7 +6,7 @@ A complete phone app, free software, without an account.
 * Contacts: duplicates found and merged, with undo, .vcf import and export
 * Call recording, with both voices when Shizuku is installed (optional)
 * Call summaries and an assistant that answers, both optional, with your own Gemini, Groq, Mistral or Cloudflare key: nothing is sent until you enter one
-* Fifteen widgets, eight styles, liquid glass on recent phones, a simple display for people who see poorly
+* Eighteen widgets, eight styles, liquid glass on recent phones, a simple display for people who see poorly
 * Seven languages, tablets, Android 9 and later
 
 Tell people before you record them: in many countries the law requires it.

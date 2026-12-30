@@ -22,6 +22,11 @@ Only write what was said. Never guess a name, a date, an amount or an intention:
             " \"me\" is the owner of the phone. The call took place on ${now(at)}: resolve words like \"tomorrow\" from that date.\n" +
             "Write title, summary, points and actions in ${language(l)}. " + (if (words) "Keep the transcript in the language spoken, one entry per turn, complete but without hesitations." else "Leave \"transcript\" empty.") + "\n" + SHAPE
 
+    /** What somebody said to the switchboard after the beep. */
+    fun message(l: Locale, them: String?, at: LocalDateTime): String =
+        "This is a voice message left on an answering machine, on ${now(at)}, for the owner of the phone. The only person who speaks is \"other\"" + (if (them != null) ", who is $them" else "") + ". Resolve words like \"tomorrow\" from that date.\n" +
+            "Write title, summary, points and actions in ${language(l)}: what they want, and how and when to reach them back. Put everything that was said in the transcript, word for word, in the language spoken. If nobody speaks, leave every field empty.\n" + SHAPE
+
     /** After a call the assistant took: the transcript already exists. */
     fun assistantSummary(l: Locale, them: String?, at: LocalDateTime): String =
         "An automatic assistant answered a phone call for its owner, on ${now(at)}. Summarise it for the owner: who called" + (if (them != null) " ($them)" else "") + ", why, what they want, how to reach them back.\n" +

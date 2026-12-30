@@ -124,6 +124,12 @@ interface IRecorderService {
      */
     int bridgeUplink() = 46;
 
+    /**
+     * While a bridge is open: the call's own volume at zero, or as it was. Android then lets a ringtone be as loud as
+     * usual, which it does not under a call. Given back with stopBridge in any case.
+     */
+    void silenceCall(boolean on) = 47;
+
     /** What went wrong, or which routes are used and how much sound went through. For the test page. */
     @nullable
     String bridgeInfo() = 44;

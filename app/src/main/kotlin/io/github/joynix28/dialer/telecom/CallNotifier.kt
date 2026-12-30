@@ -47,7 +47,7 @@ class CallNotifier(private val service: Service) {
         val call = calls.primary
         if (call == null || !call.phase.live) { clear(); return }
         loadAvatar(call)
-        post(build(call))
+        post(build(call), call)
     }
 
     fun clear() {
@@ -64,7 +64,7 @@ class CallNotifier(private val service: Service) {
         Graph.scope.launch(Dispatchers.IO) {
             val b = Avatars.bitmap(service, c.name ?: c.number, c.caller?.photoUri, Avatars.NOTIFICATION_PX)
             withContext(Dispatchers.Main) {
-                if (key == avatarKey) { avatar = b; if (shown) calls.primary?.let { post(build(it)) } }
+                if (key == avatarKey) { avatar = b; if (shown) calls.primary?.let { post(build(it), it) } }
             }
         }
     }
@@ -91,12 +91,17 @@ class CallNotifier(private val service: Service) {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addPerson(person)
 
-        if (ringing) {
-            // Opens the screen and answers there: the screen must exist before audio starts.
-            val answer = PendingIntent.getActivity(
-                service, 2, CallActivity.intent(service).setAction(CallActivity.ACTION_ANSWER),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+        // Opens the screen and answers there: the screen must exist before audio starts.
+        val answer = PendingIntent.getActivity(
+            service, 2, CallActivity.intent(service).setAction(CallActivity.ACTION_ANSWER),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (c.phase == CallPhase.DESK) {
+            // The switchboard is talking: one may come in, or end it.
+            b.setPriority(NotificationCompat.PRIORITY_LOW)
+            if (c.connectedAt > 0) b.setUsesChronometer(true).setWhen(c.connectedAt).setShowWhen(true)
+            b.setStyle(NotificationCompat.CallStyle.forScreeningCall(person, hangUp, answer))
+        } else if (ringing) {
             b.setPriority(NotificationCompat.PRIORITY_MAX)
             if ((c.verdict?.action ?: SpamAction.ALLOW) < SpamAction.SILENCE) b.setFullScreenIntent(screen, true)
             b.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, hangUp, answer).setIsVideo(false))
@@ -125,21 +130,23 @@ class CallNotifier(private val service: Service) {
         return if (rec.phase == RecorderUi.Phase.RECORDING) status + " · " + service.getString(R.string.recording) else status
     }
 
-    private fun post(n: Notification) {
+    private fun post(n: Notification, c: UiCall) {
+        // Android only opens the screen of a call for a notification that is new: one that was there, for the switchboard, is not.
+        val id = if (c.greeted && c.phase == CallPhase.RINGING) Notices.ID_RINGING else Notices.ID_CALL
         // CallStyle is refused outside a foreground service, hence no plain notify() here.
         val ok = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
                 val mic = service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 if (mic && rec.busy) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                service.startForeground(Notices.ID_CALL, n, type)
+                service.startForeground(id, n, type)
             } else {
-                service.startForeground(Notices.ID_CALL, n)
+                service.startForeground(id, n)
             }
         }.recoverCatching {
             // Without it Android 17 takes the sound away from an app that is not on screen.
             Logbook.bad("call", "service not in the foreground as asked", it)
-            service.startForeground(Notices.ID_CALL, n)
+            service.startForeground(id, n)
         }.isSuccess
         shown = shown || ok
     }

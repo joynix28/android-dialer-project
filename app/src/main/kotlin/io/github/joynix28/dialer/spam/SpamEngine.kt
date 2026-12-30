@@ -82,10 +82,7 @@ object SpamEngine {
         if (pattern.isEmpty()) return 0
         return when (rule.type) {
             RuleType.EXACT -> if (PhoneNumbers.same(number, pattern, iso)) 1000 else 0
-            RuleType.PREFIX -> {
-                val p = canonicalPrefix(pattern, iso)
-                if (p.length >= 2 && forms(number, iso).any { it.startsWith(p) }) 100 + p.length else 0
-            }
+            RuleType.PREFIX -> if (begins(number, pattern, iso)) 100 + canonicalPrefix(pattern, iso).length else 0
             RuleType.WILDCARD -> {
                 val rx = wildcard(pattern) ?: return 0
                 if (forms(number, iso).any { rx.matches(it) }) 50 + pattern.count { it.isDigit() } else 0
@@ -96,6 +93,9 @@ object SpamEngine {
             }
         }
     }
+
+    /** However both are written: "+33162" and "0162" are the same beginning. */
+    fun begins(number: String, prefix: String, iso: String): Boolean = canonicalPrefix(prefix.trim(), iso).let { p -> p.length >= 2 && forms(number, iso).any { it.startsWith(p) } }
 
     /** Spellings a rule may target: 0162…, 00331 62…, +33162…. */
     private fun forms(number: String, iso: String): List<String> {

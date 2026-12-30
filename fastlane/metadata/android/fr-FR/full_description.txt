@@ -6,7 +6,7 @@ Une appli Téléphone complète, libre et sans compte.
 * Contacts : doublons retrouvés et fusionnés, fusion annulable, import et export .vcf
 * Enregistrement des appels, avec les deux voix si Shizuku est installé (facultatif)
 * Résumé des appels et assistant qui répond, facultatifs, avec votre propre clé Gemini, Groq, Mistral ou Cloudflare : rien n'est envoyé tant que vous n'en mettez pas
-* Quinze widgets, huit styles, verre liquide sur les téléphones récents, affichage simple pour qui voit mal
+* Dix-huit widgets, huit styles, verre liquide sur les téléphones récents, affichage simple pour qui voit mal
 * Sept langues, tablettes, Android 9 et plus récents
 
 Avant d'enregistrer quelqu'un, prévenez-le : dans beaucoup de pays, la loi l'exige.

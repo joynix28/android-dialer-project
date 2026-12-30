@@ -353,6 +353,21 @@ class Settings(context: Context) {
     val textKeep = bool("text_keep", true)
     val textPhrases = lines("text_phrases", emptyList())
 
+    // --- The switchboard, see desk/Desk.kt
+    val desk = bool("desk", false)
+    /** Nobody rings: every caller is told so, and may leave a message. */
+    val deskAway = bool("desk_away", false)
+    /** One line each, see DeskPlan. Empty: the usual one. */
+    val deskPlans = lines("desk_plans", emptyList())
+    val deskSpeaker = enum("desk_speaker", Speaker.PHONE)
+    /** Messages are put in writing by the user's AI service. */
+    val deskWrite = bool("desk_write", false)
+    /** Of messages nobody has listened to yet, by call id. */
+    val deskNew = lines("desk_new", emptyList())
+    /** Why the last call could not be greeted, a Desk.Trouble; empty: it was. */
+    val deskTrouble = text("desk_trouble", "")
+    val deskConsentSeen = bool("desk_consent_seen", false)
+
     /** Everything the app does is written down on the phone, see core/Logbook.kt. */
     val logs = bool("logs", true)
 
@@ -412,6 +427,8 @@ class Settings(context: Context) {
             // A backup never opens the door to the internet by itself.
             "no_internet",
             "onboarding_done", "record_consent_seen", "busy_mode", "dead_mode", "dead_until", "call_picture", "launcher_icon", "ai_consent_seen", "ai_verified", "shizuku_used", "assistant_alone", "assistant_refused", "assistant_path", "assistant_open_mic", "simple_before", "held_place", "held_volume", "restricted_done", "arcep_prefixes", "arcep_updated_at",
+            // Nobody's phone starts to answer by itself because a backup was read.
+            "desk", "desk_away", "desk_new", "desk_trouble", "desk_consent_seen",
             // Addresses that only mean something on this phone.
             "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )

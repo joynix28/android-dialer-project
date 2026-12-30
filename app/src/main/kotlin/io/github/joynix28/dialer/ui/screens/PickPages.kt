@@ -37,6 +37,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.core.Labels
 import io.github.joynix28.dialer.data.Contact
+import io.github.joynix28.dialer.desk.DeskNumber
 import io.github.joynix28.dialer.data.Db
 import io.github.joynix28.dialer.telecom.Placer
 import io.github.joynix28.dialer.ui.Dest
@@ -72,7 +73,7 @@ fun PickContactPage(arg: String, nav: Navigator) {
     val tone = rememberContactTone { messages.show(ctx.getString(R.string.ring_saved)) }
     Page(
         stringResource(
-            when { arg == PICK_STAR -> R.string.add_favourite; arg == PICK_RING -> R.string.ring_one; arg.startsWith(PICK_SPEED) -> R.string.speed_dial; else -> R.string.add_to_contact },
+            when { arg.startsWith(PICK_DESK) -> R.string.desk_add_contact; arg == PICK_STAR -> R.string.add_favourite; arg == PICK_RING -> R.string.ring_one; arg.startsWith(PICK_SPEED) -> R.string.speed_dial; else -> R.string.add_to_contact },
         ),
         onBack = nav::back, large = false,
     ) { p ->
@@ -82,6 +83,7 @@ fun PickContactPage(arg: String, nav: Navigator) {
                 when {
                     arg == PICK_RING -> tone(c.id, null)
                     arg == PICK_STAR -> { scope.launch { Graph.contacts.star(c.id, true); nav.back() } }
+                    arg.startsWith(PICK_DESK) -> { desk(arg.removePrefix(PICK_DESK), c); nav.back() }
                     arg.startsWith(PICK_SPEED) -> when (c.phones.size) {
                         0 -> Unit
                         1 -> assign(c, c.phones[0].number)
@@ -99,6 +101,14 @@ fun PickContactPage(arg: String, nav: Navigator) {
             dismissButton = { TextButton(onClick = { choose = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** Every number of this person, for a reception of the switchboard. @param where "<reception>:only" or "<reception>:except" */
+private fun desk(where: String, c: Contact) {
+    val p = Graph.desk.plans().firstOrNull { it.id == where.substringBefore(':').toIntOrNull() } ?: return
+    val more = c.phones.map { DeskNumber(DeskNumber.Kind.ONE, it.number, name = c.name) }
+    fun List<DeskNumber>.with() = this + more.filter { m -> none { it.kind == m.kind && it.a == m.a } }
+    Graph.desk.save(if (where.endsWith(":only")) p.copy(only = p.only.with()) else p.copy(except = p.except.with()))
 }
 
 /** Keys 2 to 9 hold a number each. [arg]: empty, a slot to fill, or "0:<number>:<name>" to place somebody. */

@@ -138,6 +138,8 @@ class MainActivity : ComponentActivity() {
             TARGET_RECORDINGS -> ShellRequest.Open(null, Dest.RECORDINGS)
             TARGET_NEW_CONTACT -> ShellRequest.Open(Tab.CONTACTS, Dest.EDIT_CONTACT, "new:" + i.getStringExtra(EXTRA_NUMBER).orEmpty())
             TARGET_CONTACTS -> ShellRequest.Open(Tab.CONTACTS)
+            TARGET_DESK -> ShellRequest.Open(null, Dest.DESK)
+            TARGET_MESSAGES -> ShellRequest.Open(null, Dest.MESSAGES, i.getStringExtra(EXTRA_NUMBER).orEmpty())
             TARGET_SUMMARY -> ShellRequest.Open(null, Dest.SUMMARY, i.getStringExtra(EXTRA_NUMBER).orEmpty())
             else -> null
         }
@@ -162,6 +164,8 @@ class MainActivity : ComponentActivity() {
         const val TARGET_RECORDINGS = "recordings"
         const val TARGET_NEW_CONTACT = "new_contact"
         const val TARGET_CONTACTS = "contacts"
+        const val TARGET_DESK = "desk"
+        const val TARGET_MESSAGES = "messages"
         private const val TARGET_SUMMARY = "summary"
 
         val keys = kotlinx.coroutines.flow.MutableSharedFlow<Char>(extraBufferCapacity = 32)
@@ -170,6 +174,9 @@ class MainActivity : ComponentActivity() {
         val visible: kotlinx.coroutines.flow.StateFlow<Boolean> = shown
 
         fun summary(ctx: Context, callId: String): Intent = intent(ctx, TARGET_SUMMARY).putExtra(EXTRA_NUMBER, callId)
+
+        /** The messages left with the switchboard, this one open. */
+        fun message(ctx: Context, callId: String): Intent = intent(ctx, TARGET_MESSAGES).putExtra(EXTRA_NUMBER, callId)
 
         fun intent(ctx: Context, target: String): Intent = Intent(ctx, MainActivity::class.java)
             .setAction(ACTION_OPEN).putExtra(EXTRA_TARGET, target)
