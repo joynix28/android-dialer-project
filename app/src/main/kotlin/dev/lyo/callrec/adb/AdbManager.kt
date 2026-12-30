@@ -67,7 +67,8 @@ class AdbManager private constructor(context: Context) : AbsAdbConnectionManager
     fun shell(command: String): Result<String> = runCatching {
         val stream: AdbStream = openStream("shell:$command")
         try {
-            stream.openInputStream().bufferedReader().use { it.readText() }
+            // A command that says nothing may be over before anybody reads: that is an end, not a refusal.
+            try { stream.openInputStream().bufferedReader().use { it.readText() } } catch (e: java.io.IOException) { if (stream.isClosed || "closed" in e.message.orEmpty().lowercase()) "" else throw e }
         } finally {
             runCatching { stream.close() }
         }

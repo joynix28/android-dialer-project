@@ -176,7 +176,7 @@ private fun Week(all: List<FilteredCall>, onClick: () -> Unit) {
                         Modifier.width(18.dp).height(if (n == 0) 4.dp else (6 + 46 * n / top).dp).clip(RoundedCornerShape(6.dp))
                             .background(if (n == 0) c.surfaceContainerHighest else CallColors.answer),
                     )
-                    Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 }
             }
         }

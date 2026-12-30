@@ -86,6 +86,7 @@ fun ShizukuPage(nav: Navigator) {
         if (now != state) { state = now; if (now != null) ShizukuWatch.check(ctx); Widgets.refresh(ctx) }; delay(if (now == null) 400 else 1_500) } }
     val s = state
     val ready = s == ShizukuWatch.State.READY
+    val ours by OwnLink.service.collectAsStateWithLifecycle()
     Page(stringResource(R.string.link_title), onBack = nav::back) { p ->
         GroupColumn(p) {
             val c = MaterialTheme.colorScheme
@@ -97,7 +98,7 @@ fun ShizukuPage(nav: Navigator) {
                         if (s == null) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp) else AppIcon(if (ready) R.drawable.ic_check else R.drawable.ic_bolt, tint = ink, modifier = Modifier.size(28.dp))
                     }
                     Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Text(stringResource(when (s) { null -> R.string.shizuku_looking; ShizukuWatch.State.READY -> if (OwnLink.service.value != null) R.string.own_works else R.string.shizuku_works; else -> s.text }), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(when (s) { null -> R.string.shizuku_looking; ShizukuWatch.State.READY -> if (ours != null) R.string.own_works else R.string.shizuku_works; else -> s.text }), style = MaterialTheme.typography.titleLarge)
                         Text(stringResource(if (ready) R.string.shizuku_nothing else R.string.shizuku_what), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -127,7 +128,7 @@ fun ShizukuPage(nav: Navigator) {
             if (Graph.recorder.privilegedSupported) {
                 KeepGroup(s)
                 // Only about Shizuku: of no use to those who do without.
-                if (OwnLink.service.value == null && s != ShizukuWatch.State.OWN_OFF) StopsGroup()
+                if (ours == null && s != ShizukuWatch.State.OWN_OFF) StopsGroup()
                 Group { NavRow(stringResource(R.string.con_title), stringResource(R.string.con_short), R.drawable.ic_history) { nav.open(Dest.CONSOLE) } }
             }
             if (RootLink.possible) {

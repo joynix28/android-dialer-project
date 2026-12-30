@@ -1274,6 +1274,7 @@
     <string name="own_perks">Lo que permite</string>
     <string name="own_prepare">Preparar el enlace sin Shizuku</string>
     <string name="own_prepare_text">Una sola vez, dos minutos, con guía</string>
+    <string name="own_remind">Avisarme cuando se pare el enlace</string>
     <string name="own_reminder_text">Una notificación cuando se pierde el enlace y la app no puede reabrirlo sola</string>
     <string name="own_reminder_title">Reabra el enlace</string>
     <string name="own_settings">Ajustes del enlace</string>

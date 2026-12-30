@@ -81,16 +81,16 @@ fun Modifier.noTouch(): Modifier = pointerInput(Unit) { awaitPointerEventScope {
 fun plateColor(): Color = if (LocalLook.current.cards == CardStyle.FILLED) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
 
 @Composable
-fun Plate(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.large, content: @Composable () -> Unit) = Surface(
-    modifier, shape, plateColor(), MaterialTheme.colorScheme.onSurface, border = if (LocalLook.current.cards == CardStyle.OUTLINED) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null, content = content,
+fun Plate(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.large, /** Over something else than the background: never see-through. */ solid: Boolean = false, content: @Composable () -> Unit) = Surface(
+    modifier, shape, if (solid) MaterialTheme.colorScheme.surfaceContainer else plateColor(), MaterialTheme.colorScheme.onSurface, border = if (LocalLook.current.cards == CardStyle.OUTLINED) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null, content = content,
 )
 
 /** Rounded card holding related rows, with an optional heading above. */
 @Composable
-fun Group(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Group(title: String? = null, modifier: Modifier = Modifier, solid: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier) {
         if (title != null) SectionTitle(title)
-        Plate(Modifier.fillMaxWidth()) { Column(Modifier.padding(vertical = 4.dp), content = content) }
+        Plate(Modifier.fillMaxWidth(), solid = solid) { Column(Modifier.padding(vertical = 4.dp), content = content) }
     }
 }
 

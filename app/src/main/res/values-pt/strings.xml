@@ -1274,6 +1274,7 @@
     <string name="own_perks">O que permite</string>
     <string name="own_prepare">Preparar a ligação sem Shizuku</string>
     <string name="own_prepare_text">Uma só vez, dois minutos, guiado</string>
+    <string name="own_remind">Avisar-me quando a ligação parar</string>
     <string name="own_reminder_text">Uma notificação quando a ligação se perde e a app não a consegue reabrir sozinha</string>
     <string name="own_reminder_title">Reabra a ligação</string>
     <string name="own_settings">Definições da ligação</string>

@@ -209,13 +209,14 @@ fun AboutPage(nav: Navigator) {
             Group(stringResource(R.string.thanks)) {
                 NavRow("Joynix Androcord", stringResource(R.string.thanks_androcord)) { web("https://github.com/joynix28/joynix-androcord") }
                 NavRow("VoiceMaude", stringResource(R.string.thanks_voicemaude)) { web("https://github.com/joynix28/VoiceMaude") }
+                NavRow("whisper.cpp", "ggml authors, MIT. Whisper, OpenAI, MIT") { web("https://github.com/ggml-org/whisper.cpp") }
                 NavRow("Phosphor Icons", "MIT") { web("https://github.com/phosphor-icons/core") }
                 NavRow("Shizuku", "RikkaApps, Apache-2.0") { web("https://github.com/RikkaApps/Shizuku-API") }
                 NavRow("libadb-android", "Muntashir Al-Islam, GPL-3.0-or-later / Apache-2.0") { web("https://github.com/MuntashirAkon/libadb-android") }
                 NavRow("Liquid-Glass-Android, liquid-glass", "QWEA0, nikdelvin, MIT") { web("https://github.com/QWEA0/Liquid-Glass-Android") }
                 NavRow("PrismalAGSL", "Saurav Sajeev, MIT") { web("https://github.com/styropyr0/PrismalAGSL") }
                 NavRow("numeros-fr", "pdg-yns, MIT. Arcep, Licence Ouverte") { web("https://github.com/pdg-yns/numeros-fr") }
-                NavRow(stringResource(R.string.thanks_ideas), "One Dialer, NeonDialer, Dial, Diller, RPhone, NovaDial, Fossify Phone, Saracroche", chevron = false) { web("$PROJECT_URL#credits") }
+                NavRow(stringResource(R.string.thanks_ideas), "One Dialer, NeonDialer, Dial, Diller, Parlo, CallVault, RPhone, NovaDial, Fossify Phone, Saracroche", chevron = false) { web("$PROJECT_URL#credits") }
             }
         }
     }

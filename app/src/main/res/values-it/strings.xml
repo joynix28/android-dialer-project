@@ -1274,6 +1274,7 @@
     <string name="own_perks">Cosa rende possibile</string>
     <string name="own_prepare">Prepara il collegamento senza Shizuku</string>
     <string name="own_prepare_text">Una volta sola, due minuti, guidato</string>
+    <string name="own_remind">Avvisami quando il collegamento si ferma</string>
     <string name="own_reminder_text">Una notifica quando il collegamento si perde e l\'app non può riaprirlo da sola</string>
     <string name="own_reminder_title">Riapra il collegamento</string>
     <string name="own_settings">Impostazioni del collegamento</string>

@@ -247,6 +247,7 @@ jobs:
           ]
           # Every language: ten minutes each, asked for with "[langues]" or "[langues ar pt]".
           if "[langues" in said: tours.append(tour("langs", "langs.py dist/telephone.apk langs-test", 100))
+          if "[images]" in said: tours.append(tour("pictures", "pictures.py dist/telephone.apk pictures-test", 60))
           # "[seul news]": that tour, and nothing else.
           if "[seul " in said: only = said.split("[seul ")[1].split("]")[0].split(); tours = [t for t in tours if t["name"] in only]
           print("tours=" + json.dumps(tours))

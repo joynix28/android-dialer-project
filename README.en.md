@@ -1,70 +1,107 @@
-<h1 align="center">Yet Another Dialer</h1>
-<p align="center"><b>(YAD, Phone)</b></p>
+<div align="center">
+  <img src="docs/images/icone.png" width="96" alt="Icon of Phone">
+  <h1>Phone</h1>
+  <p><sub>Yet Another Dialer</sub></p>
+  <p><b>The calling app that does everything, and that you shape to your taste.</b><br>Both voices recorded, summaries by AI, spam protection, liquid glass.<br>Free and open source, without an account, without ads.</p>
+  <p>
+    <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><img src="https://img.shields.io/github/v/release/joynix28/yet-another-dialer?label=version&color=16A34A" alt="Latest version"></a>
+    <img src="https://img.shields.io/badge/Android-9%20and%20up-3DDC84?logo=android&logoColor=white" alt="Android 9 and up">
+    <img src="https://img.shields.io/badge/languages-7-8A44D6" alt="Seven languages">
+    <a href="https://github.com/joynix28/yet-another-dialer/releases"><img src="https://img.shields.io/github/downloads/joynix28/yet-another-dialer/total?label=downloads&color=0C8F9E" alt="Downloads"></a>
+    <a href="https://github.com/joynix28/yet-another-dialer/actions"><img src="https://img.shields.io/github/check-runs/joynix28/yet-another-dialer/main?nameFilter=apk&label=build" alt="Build"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-3A66F0" alt="GPL-3.0 licence"></a>
+  </p>
+  <p><a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>Download the APK</b></a> · <a href="#install">Install</a> · <a href="#which-android-for-what">Which Android</a> · <a href="CHANGELOG.md">What is new</a> · <a href="https://github.com/joynix28/yet-another-dialer/issues">A problem?</a> · <a href="README.md">Français</a></p>
+</div>
 
-<p align="center"><b>The Android phone app that does more and asks for nothing in return.</b><br>
-Liquid glass, spam filter, recording, AI summaries and offline mode. Free, open source, no account, no ads.</p>
+<img src="docs/images/en/accueil.webp" alt="Three screens of the app: the list of calls, an incoming call with the picture of Inès, and the summary of a conversation">
 
-<p align="center">
-  <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/joynix28/yet-another-dialer?label=version&color=16A34A"></a>
-  <a href="https://github.com/joynix28/yet-another-dialer/actions"><img alt="Build" src="https://img.shields.io/github/check-runs/joynix28/yet-another-dialer/main?nameFilter=apk&label=build"></a>
-  <a href="https://github.com/joynix28/yet-another-dialer/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/joynix28/yet-another-dialer/total?label=downloads&color=0C8F9E"></a>
-  <a href="https://hits.sh/github.com/joynix28/yet-another-dialer/"><img alt="views" src="https://hits.sh/github.com/joynix28/yet-another-dialer.svg?label=views&color=8A44D6"></a>
-  <a href="https://github.com/joynix28/yet-another-dialer/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/joynix28/yet-another-dialer?label=stars&color=E08A00"></a>
-  <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white">
-  <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/GPL--3.0-or--later-3A66F0"></a>
-</p>
+## All that a phone should do
 
-<p align="center">
-  <a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>⬇️ Download the APK</b></a> ·
-  <a href="CHANGELOG.md">What's new</a> ·
-  <a href="https://github.com/joynix28/yet-another-dialer/issues">Report a bug</a> ·
-  <a href="README.md">🇫🇷 Français</a>
-</p>
+- **A clever keypad**: a few digits are enough to find a name. Dual SIM, speed dial, voicemail, codes of the operator.
+- **During a call**: conference, notes, call back later, answer by message, a bubble over the other apps, volume beyond the maximum.
+- **Contacts**: Google, phone and SIM together, twins found and joined, `.vcf` import and export.
+- **18 widgets**, one of them a whole keypad on the home screen.
 
-![The Phone app](docs/ecrans.jpg)
+## A conversation, then what matters
 
-<p align="center"><sub>Pictures taken on a simulated phone, in French. Names, numbers and the summary are made up.</sub></p>
+<img src="docs/images/en/enregistrer.webp" alt="The settings for calls of other apps, a call with its Record button, and transcription on the phone">
 
-## What it does
+- **Both voices**, clear and apart, without the loudspeaker.
+- **WhatsApp, Signal, Telegram, Discord…**: their calls too, all of them or when you say yes *(experimental)*.
+- **The summary** is there when the call ends: what matters, what is left to do, dates for your calendar. With your own Gemini, Groq, Mistral, Cloudflare or Grok key.
+- **Without a key or the internet**: the phone writes the conversation down by itself, in the language you choose.
+- **Google Drive, Nextcloud, a memory card**: everything is copied by itself to the folder you choose, with the account you want. It all stays on the phone too.
 
-- 📞 **Calls**: smart keypad, dual SIM, conference, reminders, quick messages, bubble
-- 👥 **Contacts**: Google, phone and SIM together, duplicates merged, `.vcf` import and export
-- 🎙️ **Call recording**: both voices *(with Shizuku)*, or the microphone without it
-- ✨ **AI summary of conversations**: the essentials, what to do, the dates *(your API key; Shizuku to hear both voices)*
-- 🤖 **AI answers when you are not available**: an assistant picks up and writes everything down, experimental *(Shizuku + API key)*
-- ⌨️ **Speak by text**: you type, a voice says it in the call, without your microphone; transcript with or without AI *(Shizuku)*
-- ☎️ **Switchboard**: calls are answered in your place with your welcome and music, then the phone rings; answering machine, hours, filters, several pieces of music, repeated messages, keys of your choice *(Shizuku)*
-- ⏸️ **Putting on hold**: during a call, the other person hears your music, a file or your voice *(Shizuku)*
-- 🎭 **Changed voice during a call**: 15 voices *(Shizuku)*
-- 🛡️ **Spam protection**: French telemarketing known from the start, public lists, your own rules
-- 🔕 **Silent mode** ("Offline mode" in the app): refuses every call for as long as you choose, except your favourites if you like. Emergencies always get through
-- 💧 **Liquid glass**, in the spirit of Apple's Liquid Glass: four strengths, one of them none
-- 🎨 **Deep customisation**: styles, colours, fonts, keypad, call screen, app icon (1,400 symbols, emoji or your picture, every colour)
-- 🧩 **18 widgets**, one of them a whole keypad on the home screen
-- 🌍 **Multilingual**: English, French, Spanish, German, Italian, Portuguese, Arabic
-- ✈️ **100% without the internet if you like**: one switch, and the app talks to nobody
-- 📜 **Live logs**: everything the app does, to filter, copy or share, without any name, number or message
-- 🔓 **Open source** (GPL-3.0) and **free**: no account, no ads, no tracking
+> [!IMPORTANT]
+> Tell the other person, and check the law where you live: many countries ask for their consent.
 
-Everything works **on Wi-Fi and on 4G/5G**. The **API key** is created at the service you choose (Gemini, Groq, Mistral, Cloudflare) and pasted into the app. **[Shizuku](https://shizuku.rikka.app)** is a free app, without root; on a rooted phone, root can take its place. Both are optional: everything else works without them.
+## With Shizuku, or with nothing to install
 
-## Install it
+<img src="docs/images/en/liaison.webp" alt="The recording settings, the link of the app explained step by step, and the copies to another folder">
 
-1. [Download the APK](https://github.com/joynix28/yet-another-dialer/releases/latest) and open it.
-2. Follow the welcome: default app, permissions, steps for your brand of phone.
-3. With Shizuku, one button grants all the rest.
+Android keeps the sound of calls behind a door. This app can open it in three ways, with the same functions:
 
-A setting is greyed out? **App info → menu at the top right → Allow restricted settings.** Then make a test call each way, and keep the original phone app installed.
+| | What it takes | After a restart |
+|---|---|---|
+| **The app itself** | Android 12 and two minutes: the six-digit code is typed in a notification | Links itself again as soon as there is Wi-Fi, if the phone allows it |
+| **[Shizuku](https://shizuku.rikka.app)** | That free app, without root | Shizuku has to be started again; the app tells you |
+| **Root** | A rooted phone | Links itself again |
 
-**Two versions**: [the normal one](https://github.com/joynix28/yet-another-dialer/releases/latest) and [the beta](https://github.com/joynix28/yet-another-dialer/releases), which gets what is new first and installs beside it.
+None of them is required. Without them recording goes through the microphone, and all the rest works.
+
+## To your taste
+
+<img src="docs/images/en/styles.webp" alt="Five looks of the app: night, ocean, candy, dusk, and the style studio">
+
+- **Liquid glass**, in the spirit of Apple's: four strengths, one of them none.
+- **The studio**: ready-made styles, any colour, background, cards, icons, typefaces, keypad, call screen, and the icon of the app with 1,400 symbols or your own picture.
+- **Your own styles** are kept, sent to a friend and received. One touch to go back.
+
+<img src="docs/images/en/epure.webp" alt="The full list of calls, the same in the light display, and the short settings menu">
+
+**Too much on the screen?** The light display keeps the essential, and takes no function away. One switch in the settings, and everything comes back when you want. For tired eyes, the simple display makes everything larger.
+
+## Left in peace
+
+<img src="docs/images/en/proteger.webp" alt="Spam protection, the offline mode and the widgets">
+
+- **Spam protection**: French cold calls are known from the start, with public lists and your own rules.
+- **Offline mode**: refuse everything for an hour or a night, except your favourites if you like. Emergency calls always get through.
+- **Switchboard**: the call is taken in your place, with your welcome and your music; answering machine, hours, keys of your choice *(experimental)*.
+- **An assistant** answers and writes everything down, or **you write and a voice speaks** for you *(experimental)*.
+- **Changed voice**: 15 voices, for fun or for privacy, never to deceive. Not available in emergency calls.
+
+## Your data
+
+- Contacts, call log, notes and recordings stay on the phone. No server of ours, no tracking.
+- A call only goes to an AI once you entered your key and agreed. A copy only goes to the folder you chose.
+- **"Do not use the internet"**: one switch, and the app sends and receives nothing any more.
+- For updates, it reads the list of versions on GitHub each day and says nothing about you. It can be turned off in the settings.
+- **A logbook** shows all that it does, to read or to share, without a name, a number or a message.
+
+## Install
+
+1. Get the APK of the [latest version](https://github.com/joynix28/yet-another-dialer/releases/latest) and open it on your phone.
+2. Follow the first steps: default app, permissions, settings of your brand.
+3. Make a test call each way, and keep the original app installed.
+
+A setting is greyed out? **App info → menu at the top right → Allow restricted settings.** After that the app updates itself or tells you, as you like.
+
+**Two versions**: the usual one, and [the beta](https://github.com/joynix28/yet-another-dialer/releases), which gets what is new first and installs beside it.
 
 ## Which Android for what
+
+<details>
+<summary><b>Feature by feature</b></summary>
 
 | Feature | From | What it takes |
 |---|---|---|
 | Calls, contacts, spam protection, offline mode, 18 widgets, looks | Android 9 (API 28) | Phone chosen as the default app |
 | Recording by microphone (mostly your voice) | Android 9 (API 28) | The app's accessibility switch |
-| Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral or Cloudflare) |
+| Call summary by AI | Android 9 (API 28) | Internet and your own key (Gemini, Groq, Mistral, Cloudflare or Grok) |
+| Transcription on the phone | Android 9 (API 28), 64 bits | A model downloaded once, from 60 to 574 MB |
+| Copies to Google Drive or another folder | Android 9 (API 28) | The app of the service, Drive for instance |
 | Liquid glass | Android 12 (API 31), complete from Android 13 (API 33) | Nothing. Before: a plain, light display |
 | Wallpaper colours | Android 12 (API 31) | Nothing |
 | Icon: 12 logos, 10 colours | Android 9 (API 28) | Nothing |
@@ -72,7 +109,8 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Doing without the internet | Android 9 (API 28) | Nothing |
 | Updates from the app | Android 9 (API 28), without a question from Android 12 (API 31) | Letting the app install its updates |
 | Root in place of Shizuku (experimental) | Android 12 (API 31) | A rooted phone |
-| Recording both voices | Android 12 (API 31) | Shizuku, or the built-in ADB link |
+| Recording both voices | Android 12 (API 31) | Shizuku, or the app itself |
+| Recording the calls of other apps (experimental) | Android 12 (API 31) | Shizuku or the app itself, and a phone that allows it |
 | Hearing the other person louder than the maximum | Android 12 (API 31) | Shizuku. Before: volume at its highest |
 | Assistant that answers (experimental) | Android 13 (API 33) | Shizuku, an AI key and a phone that allows it |
 | Speak by text (experimental) | Android 13 (API 33) | Shizuku and a phone that allows it. AI is optional |
@@ -80,23 +118,11 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | Changed voice during a call | Android 13 (API 33), 64 bits | Shizuku, 57 MB of voices downloaded once and a phone that allows it |
 | Trying the changed voices on yourself | Android 9 (API 28), 64 bits | The downloaded voices |
 
-**Shizuku** is a free, optional app, without root. It starts without a computer from Android 11 on, and has to be started again after each reboot. It also grants every permission in one touch and switches Wi-Fi calling from the app. **On Android 9, 10 and 11**, Phone works without it: the features of the table that need it only begin with Android 12.
+</details>
 
-**Languages**: 7, fully translated. English, French, Spanish, German, Italian, Portuguese, and Arabic laid out from right to left. Chosen in the app on every version, and in Android's settings too from version 13.
+**Languages**: 7, fully translated. English, French, Spanish, German, Italian, Portuguese, and Arabic laid out from right to left.
 
 **Checked on**: simulated Android 9 and 16, and a Xiaomi 15. Other phones should work, but have not been tried.
-
-> **Recording a call**: tell the other person, and check the law where you live.
->
-> **Changed voice**: for fun or for privacy, never to deceive. Not available in emergency calls.
-
-## Your data
-
-- Contacts, call log, notes and recordings stay on the phone. No server of ours.
-- A call only goes to an AI once you entered your key and agreed.
-- The voice is changed on the phone, nothing is sent.
-- **"Do not use the internet"** (first launch or settings): the app sends and receives nothing any more. Can be undone at any time.
-- For updates, the app reads the list of versions on GitHub each day and says nothing about you. It can be turned off in the settings.
 
 <details>
 <summary><b>Compared with other apps</b></summary>
@@ -104,8 +130,9 @@ A setting is greyed out? **App info → menu at the top right → Allow restrict
 | | **Phone** (this app) | Phone by Google | Fossify Phone | Rill Phone | One Dialer |
 |---|---|---|---|---|---|
 | Open source | ✅ GPL-3.0 | ❌ | ✅ GPL-3.0 | ✅ GPL-3.0 | ✅ GPL-3.0 |
-| Recording | ✅ both voices with Shizuku, microphone otherwise | ⚠️ depends on country and phone, an announcement tells the other person | ❌ | ❌ | ⚠️ with a second app |
+| Recording | ✅ both voices, with or without Shizuku | ⚠️ depends on country and phone, an announcement tells the other person | ❌ | ❌ | ⚠️ with a second app |
 | AI summary | ✅ with your key, from Android 9 | ⚠️ Pixel 9 and later, some countries | ❌ | ❌ | ❌ |
+| WhatsApp, Discord… calls recorded | 🧪 experimental | ❌ | ❌ | ❌ | ❌ |
 | Assistant that answers | 🧪 experimental, with Shizuku | ⚠️ mostly Pixel, some countries | ❌ | ❌ | ❌ |
 | French cold-call ranges (Arcep) | ✅ | not documented | ❌ | ❌ | ❌ |
 | Refuse everything, with duration and SMS | ✅ | not documented | ❌ | ❌ | ❌ |
@@ -132,6 +159,7 @@ An idea, a bug, a translation? [Open an issue](../../issues/new). To build it: J
 
 - **[VoiceMaude](https://github.com/joynix28/VoiceMaude)** — by Joy (joynix28), based on [Voracle](https://github.com/fox3000foxy/Voracle) by Foxy (fox3000foxy): the changed voice. The engine follows [Beatrice 2](https://github.com/ichigirl/beatrice-v2-kotlin-port) (Project Beatrice, IchiGirl).
 - **[Joynix Androcord](https://github.com/joynix28/joynix-androcord)**: the recording engine.
+- **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)** (ggml, MIT), with the [Whisper](https://github.com/openai/whisper) models by OpenAI: transcription on the phone.
 - **[Phosphor Icons](https://github.com/phosphor-icons/core)**: the icons.
 
 Data, ideas and every other project that helped are named in [NOTICE](NOTICE). Not affiliated with Google, Xiaomi, Apple or Orange.

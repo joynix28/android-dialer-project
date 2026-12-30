@@ -97,11 +97,7 @@ def desk(lang):
     """The pages of the switchboard, as on a phone where it works. Without Shizuku here: no call is taken."""
     f = f"/data/data/{PKG}/shared_prefs/settings.xml"
     if "desk_consent_seen" not in sh(f"cat {f}"):
-        from xml.sax.saxutils import escape
-        sh(f"am force-stop {PKG}"); time.sleep(1); t = sh(f"cat {f}")
-        put = dict(assistant_alone=sh("getprop ro.build.fingerprint").strip(), assistant_path="110", desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info&ring=20\nid=2&on=false")
-        t = t.replace("</map>", "".join(f'    <string name="{k}">{escape(v)}</string>\n' for k, v in put.items()) + "</map>")
-        open("settings.xml", "w", encoding="utf-8").write(t); adb("push", "settings.xml", "/data/local/tmp/settings.xml"); sh(f"cat /data/local/tmp/settings.xml > {f}")
+        run.write(assistant_alone=sh("getprop ro.build.fingerprint").strip(), assistant_path="110", desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info&ring=20\nid=2&on=false")
     # Left first: a page that is still open stays where it was scrolled to.
     page = lambda: (launch(), back(2), launch(), sh(f"am start -n {run.MAIN} -a io.github.joynix28.dialer.OPEN --es target desk"), time.sleep(3))
     sh(f"am force-stop {PKG}; cmd locale set-app-locales {PKG} --user 0 --locales {lang}"); time.sleep(1); launch(); time.sleep(3)

@@ -145,7 +145,7 @@ fun OwnLinkPage(onBack: () -> Unit, onConsole: (() -> Unit)?) {
                     }
                 }
                 Group {
-                    SwitchRow(stringResource(R.string.shizuku_reminder), Graph.settings.shizukuReminder, stringResource(R.string.own_reminder_text), R.drawable.ic_notifications)
+                    SwitchRow(stringResource(R.string.own_remind), Graph.settings.shizukuReminder, stringResource(R.string.own_reminder_text), R.drawable.ic_notifications)
                     if (onConsole != null) NavRow(stringResource(R.string.con_title), stringResource(R.string.con_short), R.drawable.ic_history, onClick = onConsole)
                     NavRow(stringResource(R.string.own_forget), stringResource(R.string.own_forget_text), R.drawable.ic_delete, danger = true, chevron = false) { scope.launch { OwnLink.forget(ctx); version++ } }
                 }

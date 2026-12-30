@@ -1274,6 +1274,7 @@
     <string name="own_perks">What it makes possible</string>
     <string name="own_prepare">Prepare the link without Shizuku</string>
     <string name="own_prepare_text">Once, two minutes, guided</string>
+    <string name="own_remind">Tell me when the link stops</string>
     <string name="own_reminder_text">A notification when the link is lost and the app cannot open it again by itself</string>
     <string name="own_reminder_title">Open the link again</string>
     <string name="own_settings">Settings of the link</string>

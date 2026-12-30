@@ -23,6 +23,11 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 - `spam/SpamEngine`, `core/PhoneNumbers`, `core/T9`, `core/KeypadSearch`, `core/Palette` and
   `data/CallGrouping` have no Android import. Keep it so, and test every change.
 - `CallManager` runs on the main thread only. A failure in filtering must let the call through.
+- `system/OwnLink` takes the place of Shizuku: the app pairs with the wireless debugging of its own phone (`PairService` takes the code in a notification) and starts `RootMain` with the `stay` words. It is the same service as Shizuku's, never a second one: what works with one works with the other. It only ever talks to 127.0.0.1, `NetTest` checks it. `ShizukuClient.link()` is the only door for the rest of the app.
+- `recording/AppCalls` records the calls of other apps: the mode of the phone says that one began, `AppCallTap` (privileged) whose it is and what the other side says. Off until asked for. Ordinary calls always go first.
+- `data/Copies` writes to a folder of another app (Drive, Nextcloud): only through an unstable client, or its crash ends ours. What to copy is decided by `CopyPlan`, pure and tested.
+- `ai/LocalEar` writes calls down on the phone with whisper.cpp (`:hearing`, bundled unchanged, see its NOTICE). The models are downloaded, checked by their SHA-256, never shipped. `EarPlan` cuts the speech and puts both sides in order, pure and tested.
+- Look: `Settings.show(Level)` changes how much is on screen, never the colours nor the glass. A new detail of the look is a setting, a line in `core/Styles.KEYS` so that it travels with the styles, a choice in `StylePages`, and an entry of the index in `MoreTab`. Rows lie on `Plate`/`plateColor()`, never on a `Surface` of their own.
 - Android rings by itself. The app only does it for a sound the user chose (`telecom/Ringer`), and
   only while the call's foreground service runs: Android 17 mutes everything else in the background.
 - Change `userServiceVersion` with every change in `:userservice` or its AIDL file.
@@ -30,7 +35,8 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 - Every text goes in the seven `values*/strings.xml`, with the same placeholders.
 - Person colours come from `ui/theme/Person.kt`. No new colour on the call screen.
 - Nothing about a call, a contact or a number may leave the phone, except the call the user asks the
-  AI service of their choice to summarise or to answer, after the consent dialog.
+  AI service of their choice to summarise or to answer, after the consent dialog, and the copies of recordings and
+  settings to the folder they chose themselves (`data/Copies`).
 - `system/DeadMode` refuses every call: emergency services always pass, a notification says it is on, and it is read
   through `Settings.deadNow`, never through `deadMode` alone.
 - After an emergency call (`core/Rescue`, `Settings.helpAwaited`) nothing answers in the user's place and no filter refuses for an hour, except the numbers they blocked themselves. Whatever is added that answers or refuses calls looks at it first.
@@ -69,7 +75,7 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
 - The beta is the same code under another name (`.beta`, `src/beta` holds only that), with its own version, `betaVersion`, and its own notes, `CHANGELOG-BETA.md`. What is risky is published there first.
 - `voice/` changes the user's voice in a call; off until asked for. The microphone of the call is shut first, given back whatever happens (`VoiceCall.recover`), and `recording/CallTap` gives recordings what really goes over the line. The engine in `:voicelab` is not ours: keep `voicelab/NOTICE`, and never commit or ship its voices.
 - No punctuation glued to a translation in the code: `x_is` for "name: value", `quoted` for quotes. `tools/device/langs.py` ("[langues]" in the message of a commit) walks through the seven languages.
-- `[essai]` in the message of a commit: built and tested, not published.
+- `[essai]` in the message of a commit: built and tested, not published. `[seul news looks]`: only these tours. `[images]`: the pictures of the READMEs, in both languages, put together by `tools/pictures/readme.py`.
 - What needs Shizuku says so (`ui/components/ShizukuParts`): greyed, with what is missed. Never a dead end, never a condition to go on.
 - A clock or a poll in a page runs in `WhileSeen`, never in a bare `LaunchedEffect`: a page left open in the background must cost nothing.
 - Lists show twins once (`Twins`, in `data/Origins`): anything that changes a contact goes through `Contact.ids`, not `id` alone.
@@ -81,6 +87,7 @@ JDK 21, compileSdk 37, minSdk 28 (Android 9); `tools/device/old.py` tries it on 
   It keeps animations on: a spring overshoots, and a negative padding, corner or weight throws.
 - `tools/device/deep.py` goes further: a cloud account as the default place for contacts, a real Shizuku, a fake AI
   service (`fake_google.py`), a recorded call and its summary. It cannot prove the assistant's sound: only a real call can.
+  With names of parts at the end it runs only those: `own_link app_calls outside ear` is the tour "news", with `:trialcall` in the part of WhatsApp.
 - Keys typed by users live in `ai/Keys`. Never in settings, logs, backups or tests.
 - The app is called "Téléphone" ("Phone" in English). Joynix is the author, not part of the name.
 - Never copy assets, names or layouts from Xiaomi or another vendor.

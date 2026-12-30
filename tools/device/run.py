@@ -205,6 +205,18 @@ def launch(action=None):
     time.sleep(2)
 
 
+def write(**values):
+    """Puts these into the settings of the app, the way it does itself. It only reads them when it starts: it is stopped meanwhile."""
+    from xml.sax.saxutils import escape
+    f = f"/data/data/{PKG}/shared_prefs/settings.xml"
+    sh(f"am force-stop {PKG}"); time.sleep(1); t = sh(f"cat {f}")
+    for k, v in values.items():
+        t = re.sub(rf'\s*<string name="{k}">.*?</string>', "", t, flags=re.S).replace("</map>", f'    <string name="{k}">{escape(v)}</string>\n</map>')
+    open("settings.xml", "w", encoding="utf-8").write(t); adb("push", "settings.xml", "/data/local/tmp/settings.xml")
+    # Written into the same file: another one would belong to somebody else.
+    sh(f"cat /data/local/tmp/settings.xml > {f}"); launch(); time.sleep(4)
+
+
 def gsm(cmd):
     france()
     print("  gsm", cmd, adb("emu", "gsm", *cmd.split()).strip())

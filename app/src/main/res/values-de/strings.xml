@@ -1274,6 +1274,7 @@
     <string name="own_perks">Was es ermöglicht</string>
     <string name="own_prepare">Verbindung ohne Shizuku vorbereiten</string>
     <string name="own_prepare_text">Einmal, zwei Minuten, mit Anleitung</string>
+    <string name="own_remind">Bescheid sagen, wenn die Verbindung endet</string>
     <string name="own_reminder_text">Eine Benachrichtigung, wenn die Verbindung verloren ist und die App sie nicht selbst wieder öffnen kann</string>
     <string name="own_reminder_title">Öffnen Sie die Verbindung wieder</string>
     <string name="own_settings">Einstellungen der Verbindung</string>

@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -96,7 +97,10 @@ fun PersonScaffold(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "header") {
-                Header(title, subtitle, avatarName, photoUri, tone, onPhoto, headerTop, short, if (panes) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp))
+                Header(title, subtitle, avatarName, photoUri, tone, onPhoto, headerTop, short, if (panes) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp)) {
+                    // Gone before it slides under the buttons of the bar.
+                    if (list.firstVisibleItemIndex > 0) 0f else 1f - (list.firstVisibleItemScrollOffset / with(density) { 76.dp.toPx() }).coerceIn(0f, 1f)
+                }
             }
             content()
         }
@@ -122,11 +126,11 @@ fun PersonScaffold(
 
 @Composable
 private fun Header(
-    title: String, subtitle: String?, avatarName: String, photoUri: String?, tone: PersonTone, onPhoto: (() -> Unit)?, top: androidx.compose.ui.unit.Dp, short: Boolean, shape: RoundedCornerShape,
+    title: String, subtitle: String?, avatarName: String, photoUri: String?, tone: PersonTone, onPhoto: (() -> Unit)?, top: androidx.compose.ui.unit.Dp, short: Boolean, shape: RoundedCornerShape, seen: () -> Float,
 ) {
     Box(Modifier.fillMaxWidth().clip(shape).background(tone.deep), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = top + if (short) 60.dp else 84.dp, bottom = 52.dp),
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().graphicsLayer { alpha = seen() }.padding(start = 24.dp, end = 24.dp, top = top + if (short) 60.dp else 84.dp, bottom = 52.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 16.dp)) {
@@ -167,7 +171,7 @@ private fun Modifier.pullUp(by: androidx.compose.ui.unit.Dp): Modifier = layout 
 /** First card: straddles the coloured header. */
 @Composable
 fun ActionsCard(content: @Composable RowScope.() -> Unit) = CardSlot(Modifier.pullUp(28.dp)) {
-    Group { Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, content = content) }
+    Group(solid = true) { Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, content = content) }
 }
 
 /** Recent calls with one person; the bar compares how long they lasted. */

@@ -81,7 +81,7 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
     fun request(r: Recording) {
         _latest.value = r.callId
         if (!ready()) { fail(r.callId, AiException(if (Net.closed) AiException.Kind.OFFLINE else AiException.Kind.NONE)); return }
-        set(r.callId, State.Working(SystemClock.elapsedRealtime()))
+        set(r.callId, State.Working(SystemClock.elapsedRealtime(), if (LocalEar.on) 0f else null))
         Journal.add("summary", "asked, ${r.durationMs / 1000} s of call, ${if (LocalEar.on) settings.earModel.value else settings.aiProvider.value}")
         SummaryService.start(ctx, r.callId, r.name)
     }
@@ -97,7 +97,7 @@ class Summaries(private val ctx: Context, private val settings: Settings, privat
         if (!running.add(callId)) return
         try {
             val t0 = SystemClock.elapsedRealtime()
-            set(callId, State.Working(t0))
+            set(callId, State.Working(t0, if (LocalEar.on) 0f else null))
             var why = AiException(AiException.Kind.NETWORK)
             while (true) {
                 try {

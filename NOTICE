@@ -38,6 +38,12 @@ THIRD-PARTY CODE INCLUDED IN THIS REPOSITORY
   texts of the licences in voicelab/. The voices are downloaded from Voracle's release,
   are not part of this repository, and keep their own terms.
 
+  whisper.cpp 1.9.6 and ggml, by the ggml authors, MIT License
+  https://github.com/ggml-org/whisper.cpp
+  Transcription on the phone, in hearing/src/main/cpp/whisper, unchanged. Details in
+  hearing/NOTICE. The models are Whisper by OpenAI (MIT License), downloaded by the user
+  from https://huggingface.co/ggerganov/whisper.cpp, not part of this repository.
+
   Phosphor Icons, Copyright (c) 2023 Phosphor Icons, MIT License (text in LICENSES)
   https://github.com/phosphor-icons/core
   Icons in app/src/main/res/drawable/ic_*.xml, converted by tools/icons/phosphor.py.
@@ -83,7 +89,7 @@ LIBRARIES DOWNLOADED WHEN BUILDING
 INSPIRATION, no code copied
 
   One Dialer (syedarhamraza), NeonDialer (saeedBzdev), Dial (Hk-178), Diller
-  (technicalnihilist-lgtm), RPhone (Goodwy), NovaDial (dhilipmpms), Fossify Phone
+  (technicalnihilist-lgtm), Parlo (alok-debnath), CallVault (madkongo), ShizuCallRecorder, RPhone (Goodwy), NovaDial (dhilipmpms), Fossify Phone
   (FossifyOrg), Saracroche (cbouvat), liquid-glass-skill (haider-nawaz).
 
 French number ranges come from the numbering plan published by the Arcep.

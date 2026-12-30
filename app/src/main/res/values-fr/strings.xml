@@ -1274,6 +1274,7 @@
     <string name="own_perks">Ce que cela permet</string>
     <string name="own_prepare">Préparer la liaison sans Shizuku</string>
     <string name="own_prepare_text">Une seule fois, deux minutes, guidé</string>
+    <string name="own_remind">Me prévenir quand la liaison s\'arrête</string>
     <string name="own_reminder_text">Une notification quand la liaison est perdue et que l\'appli ne peut pas la rouvrir seule</string>
     <string name="own_reminder_title">Rouvrez la liaison</string>
     <string name="own_settings">Réglages de la liaison</string>

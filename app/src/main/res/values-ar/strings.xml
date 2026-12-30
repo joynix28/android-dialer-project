@@ -1274,6 +1274,7 @@
     <string name="own_perks">ما الذي يتيحه</string>
     <string name="own_prepare">تحضير الاتصال بدون Shizuku</string>
     <string name="own_prepare_text">مرة واحدة، دقيقتان، مع إرشاد</string>
+    <string name="own_remind">أخبرني عند توقف الاتصال</string>
     <string name="own_reminder_text">إشعار عند فقدان الاتصال وعجز التطبيق عن إعادة فتحه</string>
     <string name="own_reminder_title">أعد فتح الاتصال</string>
     <string name="own_settings">إعدادات الاتصال</string>

@@ -8,7 +8,7 @@ The Google account is a row in the emulator's own database and the AI service is
 nothing here talks to anybody.
 """
 import json, os, re, subprocess, sys, time
-from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, reach, see, settings, settle, sh, shot, slide, tab, tap, tree
+from run import APK, MAIN, OUT, PKG, adb, active, back, box, find, gsm, launch, problems, reach, see, settings, settle, sh, shot, slide, tab, tap, tree, write
 import run
 
 SHIZUKU = sys.argv[3]
@@ -402,18 +402,6 @@ def greeted(number, name):
         if until("desk: now ", 16, n, ("desk: not ", "desk: left to ring", "desk: failed")) is not None: return n
         print("  not taken:\n" + "\n".join(logs().splitlines()[n:])[-1800:]); gsm("cancel " + number); time.sleep(6)
     problems.append(f"{name}: the switchboard did not take the call"); return len(logs().splitlines())
-
-
-def write(**values):
-    """Puts these into the settings of the app, the way it does itself. It only reads them when it starts: it is stopped meanwhile."""
-    from xml.sax.saxutils import escape
-    f = f"/data/data/{PKG}/shared_prefs/settings.xml"
-    sh(f"am force-stop {PKG}"); time.sleep(1); t = sh(f"cat {f}")
-    for k, v in values.items():
-        t = re.sub(rf'\s*<string name="{k}">.*?</string>', "", t, flags=re.S).replace("</map>", f'    <string name="{k}">{escape(v)}</string>\n</map>')
-    open("settings.xml", "w", encoding="utf-8").write(t); adb("push", "settings.xml", "/data/local/tmp/settings.xml")
-    # Written into the same file: another one would belong to somebody else.
-    sh(f"cat /data/local/tmp/settings.xml > {f}"); launch(); time.sleep(4)
 
 
 def proven():
@@ -824,10 +812,11 @@ def own_link():
     time.sleep(3); sh("cmd statusbar expand-notifications"); time.sleep(2.5); shot("own-notification")
     if tap("Taper le code", must=False, wait=1.5):
         sh("input text " + code.group(1)); time.sleep(0.8); shot("own-typed"); sh("input keyevent 66"); time.sleep(12)
-    shot("own-paired"); sh("cmd statusbar collapse")
+    shot("own-paired"); see("L'appli fonctionne toute seule"); sh("cmd statusbar collapse")
     settings("Liaison avancée"); time.sleep(4); reach("Réglages de la liaison", wait=4, must=False); shot("own-works")
     alive = sh("ps -A -o USER,NAME | grep phone:link").strip(); print("  process:", alive)
-    if "shell" not in alive: problems.append("the link of the app does not run"); print(logs("link")[-3000:]); print(sh("logcat -d -v time | grep -iE 'OwnLink|AdbManager|Callrec' | tail -30")); return
+    # Root here: the debugging of this machine runs as such for the needs of the test.
+    if "phone:link" not in alive: problems.append("the link of the app does not run"); print(logs("link")[-3000:]); print(sh("logcat -d -v time | grep -iE 'OwnLink|AdbManager|Callrec' | tail -30")); return
     see("L'appli fonctionne toute seule")
     # Without the app, then without Wi-Fi.
     sh(f"am force-stop {PKG}"); time.sleep(3); launch(); time.sleep(8); print("  after the app was stopped:", sh("ps -A -o USER,NAME | grep phone:link").strip(), "|", logs("link").splitlines()[-2:])
@@ -871,7 +860,7 @@ def outside():
     tap("Choisir le dossier", exact=True, wait=3); shot("copies-window")
     if not find("Copies", exact=True):
         tap("Show roots", must=False, wait=1.5); shot("copies-roots"); tap("sdk_gphone", must=False, wait=2)
-    reach("Copies", exact=True, wait=2, must=False); shot("copies-folder"); tap("Use this folder", must=False, wait=2) or tap("USE THIS FOLDER", must=False, wait=2); tap("Allow", must=False, wait=2) or tap("ALLOW", must=False, wait=2)
+    reach("Copies", exact=True, wait=2, must=False); shot("copies-folder"); tap("Use this folder", must=False, wait=2) or tap("USE THIS FOLDER", must=False, wait=2); tap("ALLOW", exact=True, must=False, wait=2) or tap("Allow", exact=True, must=False, wait=2)
     time.sleep(12); shot("copies-on"); there = sh("ls -l /sdcard/Copies"); print(there)
     if "telephone-settings.json" not in there: problems.append("the settings were not copied"); print(logs("copies"))
     have = sh(f"ls /sdcard/Android/data/{PKG}/files/recordings").split()

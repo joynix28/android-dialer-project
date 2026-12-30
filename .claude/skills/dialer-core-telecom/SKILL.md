@@ -39,7 +39,9 @@ Androcord's engine, package `dev.lyo.callrec`, kept under its own name. Order: S
 
 ## AIDL
 
-Methods of `IRecorderService` have fixed numbers. Add with a free number, never reuse one, then raise `userServiceVersion` in `userservice/build.gradle.kts` and `USER_SERVICE_VERSION` in `ShizukuClient.kt` together. `AdbRecorderService` and `LocalMicClient` implement the interface too.
+Methods of `IRecorderService` have fixed numbers. Add with a free number, never reuse one, then raise `userServiceVersion` in `userservice/build.gradle.kts`. `LocalMicClient` implements the interface too.
+
+The same service is reached through Shizuku, through root (`system/RootLink`) and through the app itself (`system/OwnLink`): test a new method with at least two of them.
 
 ## Check
 
