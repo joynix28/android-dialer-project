@@ -505,6 +505,12 @@ def desk_calls():
     if "now RINGING" in j or "now AWAY" not in j: problems.append("away: the phone rang, or nobody was told")
     settings("Standard"); tap("Présent", exact=True, wait=2); settings("Widgets", must=False); shot("desk-widgets"); reach("Messages vocaux", must=False, tries=4, wait=0.5); shot("desk-widgets-2")
     print("  journal:\n" + journal(" desk")[-5000:])
+    # What was played and what was kept, to be listened to and measured afterwards.
+    os.makedirs(f"{OUT}/desk", exist_ok=True)
+    paths = sh(f"ls /data/data/{PKG}/files/desk/*.pcm /data/data/{PKG}/cache/tune1-*.pcm; sqlite3 /data/data/{PKG}/databases/joynix-phone.db 'select path from recordings'").split()
+    for f in paths:
+        if f.startswith("/"): sh(f"cp '{f}' /data/local/tmp/pull; chmod 644 /data/local/tmp/pull"); adb("pull", "/data/local/tmp/pull", f"{OUT}/desk/" + os.path.basename(f))
+    print("  sounds:", len(paths))
 
 
 def relay():
