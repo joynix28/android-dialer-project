@@ -75,6 +75,7 @@ class AppCallService : Service() {
     /** From the first sound of a call to a moment after its last. */
     private var call: Job? = null
     private var app: String? = null
+    private var since = 0L
     private var ending: Job? = null
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
@@ -129,7 +130,7 @@ class AppCallService : Service() {
         }
         if (who.isEmpty() || who == packageName || CallManager.ui.value.calls.isNotEmpty()) { Logbook.add("apps", "a call of nobody we know"); return }
         if (who in Graph.settings.appCallsSkip.value) { Logbook.add("apps", "left alone, by choice"); return }
-        app = who
+        app = who; since = System.currentTimeMillis()
         Logbook.add("apps", "a call begins")
         if (Graph.settings.appCalls.value == AppCallMode.ALL) record(who) else Notices.appCallAsk(this, AppCalls.label(this, who), action(RECORD))
         show()
@@ -138,7 +139,7 @@ class AppCallService : Service() {
     private fun record(who: String, byHand: Boolean = false) {
         Notices.hideAppCallAsk(this)
         if (Graph.recorder.app != null) return
-        Graph.recorder.start(RecordedCall("", AppCalls.label(this, who) ?: getString(R.string.app_calls), incoming = true, app = who), auto = !byHand)
+        Graph.recorder.start(RecordedCall("", AppCalls.label(this, who) ?: getString(R.string.app_calls), incoming = true, app = who, id = "$who $since"), auto = !byHand)
     }
 
     private fun over() {

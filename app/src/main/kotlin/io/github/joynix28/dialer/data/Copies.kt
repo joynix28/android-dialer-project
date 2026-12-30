@@ -112,7 +112,7 @@ object Copies {
         plan.tasks.forEachIndexed { i, t ->
             currentCoroutineContext().ensureActive()
             // The network belongs to whoever is talking.
-            if (CallManager.ui.value.calls.isNotEmpty()) throw IOException("a call, later")
+            if (CallManager.ui.value.calls.isNotEmpty() || ctx.getSystemService(android.media.AudioManager::class.java)?.mode == android.media.AudioManager.MODE_IN_COMMUNICATION) throw IOException("a call, later")
             _state.value = State(busy = true, done = i, total = plan.tasks.size)
             t.stale?.let { delete(c, tree, it) }
             val r = all.first { it.callId == t.item.id }

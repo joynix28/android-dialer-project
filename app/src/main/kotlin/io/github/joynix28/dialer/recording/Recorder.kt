@@ -59,7 +59,7 @@ data class RecorderUi(
 }
 
 /** Which call is being recorded; copied so it survives the end of the call. */
-data class RecordedCall(val number: String, val name: String?, val incoming: Boolean, /** Package of another app, when the call is one of its own. */ val app: String? = null)
+data class RecordedCall(val number: String, val name: String?, val incoming: Boolean, /** Package of another app, when the call is one of its own. */ val app: String? = null, /** The same for everything recorded in one call. */ val id: String = "")
 
 /**
  * Records the current call with Androcord's engine and files the result.
@@ -106,6 +106,9 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
     private var auto = false
     /** The other person forbade it, until the end of this call. */
     @Volatile private var refused = false
+    /** What this call already gave: somebody may stop and begin again. Goes with the rest when it is forbidden. */
+    private val pieces = LinkedHashSet<String>()
+    private var lastId = ""
     /** Being closed: the button already says so, whatever the capture still tells. */
     @Volatile private var closing = false
 
@@ -157,6 +160,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         starting = scope.launch {
             lock.withLock {
                 call = c
+                if (c.id != lastId) { lastId = c.id; pieces.clear() }
                 callId = storage.newCallId() + "-" + java.lang.Long.toString(System.currentTimeMillis(), 36)
                 startedWall = System.currentTimeMillis()
                 startedTick = SystemClock.elapsedRealtime()
@@ -221,6 +225,19 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         close(summary = false, byHand = false, over = false)
     }
 
+    /** Nothing stays: neither this file, nor what the same call gave before. Written over first, so that nothing is left to find again. */
+    private suspend fun forget(f: File?) = withContext(Dispatchers.IO) {
+        f?.let(RecordingFiles::wipe)
+        if (pieces.isEmpty()) return@withContext
+        val before = db.recordingsNow().filter { it.callId in pieces }
+        before.forEach { if (!it.path.startsWith("content:")) RecordingFiles.wipe(File(it.path)) }
+        RecordingFiles.delete(ctx, before)
+        Logbook.add("recording", "${before.size} earlier of this call deleted too")
+        // A summary that was still being written.
+        val late = pieces.toList(); pieces.clear()
+        scope.launch { delay(120_000); late.forEach { db.deleteSummary(it) } }
+    }
+
     /** @param over the call has ended: the next one starts from nothing. */
     private fun close(summary: Boolean, byHand: Boolean, over: Boolean): Job {
         // As the person saw it: the time the capture takes to close does not count.
@@ -233,7 +250,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
         return scope.launch {
             opening?.join()
             try { lock.withLock {
-                val c = call ?: run { if (_ui.value.phase != RecorderUi.Phase.IDLE && (over || !refused)) _ui.value = RecorderUi(); return@withLock }
+                val c = call ?: run { if (_ui.value.phase != RecorderUi.Phase.IDLE && (over || !refused)) _ui.value = RecorderUi(); if (refused) forget(null); return@withLock }
                 call = null
                 val out = controller.stop()
                 val (file, method, micOnly) = when (out) {
@@ -246,7 +263,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 _ui.value = RecorderUi()
                 val f = File(file.path)
                 if (refused) {
-                    f.delete()
+                    forget(f)
                     val why = ctx.getString(R.string.rec_refused)
                     if (!over) _ui.value = RecorderUi(RecorderUi.Phase.FAILED, error = why)
                     withContext(Dispatchers.Main) { ctx.toast(why) }
@@ -268,6 +285,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 val folder = settings.recordFolder.value
                 if (folder.isNotEmpty()) withContext(Dispatchers.IO) { RecordingFiles.moveToFolder(ctx, rec, folder) }?.let { rec = rec.copy(path = it) }
                 db.saveRecording(rec)
+                pieces += rec.callId
                 Copies.soon(ctx)
                 Logbook.add("recording", "kept: $method, ${f.length() / 1024} KB, ${duration / 1000} s${if (micOnly) ", microphone only" else ""}")
                 val sent = summary || settings.aiAutoSummary.value && Graph.summaries.agreed() && Graph.summaries.ready() && duration >= AUTO_SUMMARY_MS
@@ -275,7 +293,7 @@ class Recorder(private val ctx: Context, private val scope: CoroutineScope, priv
                 else Journal.add("summary", "not asked: on=${settings.aiAutoSummary.value} agreed=${Graph.summaries.agreed()} key=${Graph.summaries.ready()} ${duration / 1000} s of call")
                 // The summary brings its own notification.
                 if (settings.recordNotify.value && !sent) Notices.recorded(ctx, rec, micOnly)
-            } } finally { closing = false; if (over) refused = false }
+            } } finally { closing = false; if (over) { refused = false; pieces.clear() } }
         }
     }
 

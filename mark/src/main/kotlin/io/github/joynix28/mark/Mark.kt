@@ -6,6 +6,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -78,11 +79,15 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     private var opening = 0L
     /** After that a little more than usual, for a whole minute from the first word on. */
     private var minute = 0L
+    private var quiet = false; private var turn = 0L
+    private var plainly = 0L; private var again = 8L * Mark.RATE
     fun open(seconds: Float = 4f) { opening = (seconds * Mark.RATE).toLong(); minute = 60L * Mark.RATE }
 
     private val chance = java.util.Random(28)
     /** The breath is nobody's voice: it may be moved much further. */
     private val deep = 9f
+    /** Less where the ear is keenest: a breath, not a hiss. */
+    private val soft = FloatArray(Mark.N / 2 + 1) { i -> (800f / (i * Mark.RATE / Mark.N.toFloat()).coerceAtLeast(320f)).pow(0.75f) }
     private val hop = Mark.N / 4
     private val window = FloatArray(Mark.N) { sqrt(0.5f - 0.5f * cos(2 * PI * it / Mark.N).toFloat()) }
     private val fourier = Fourier()
@@ -112,7 +117,10 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
         System.arraycopy(past, hop, past, 0, Mark.N - hop)
         for (i in 0 until hop) past[Mark.N - hop + i] = waiting[i].toFloat()
         for (i in 0 until Mark.N) { re[i] = past[i] * window[i]; im[i] = 0f }
-        val early = opening > 0
+        // Now and then during the first minute, everything is said plainly again for three seconds.
+        if (minute > 0 && at >= again) { plainly = at + 3L * Mark.RATE; again = at + (Mark.RATE * (8f + 7f * chance.nextFloat())).toLong() }
+        val plain = minute > 0 && at < plainly
+        val early = opening > 0 || plain
         val strength = if (early) max(strength, EARLY) else if (minute > 0) max(strength, FIRST) else strength
         // Under a voice it may rise with it: the voice hides it.
         var breath = breath
@@ -122,6 +130,11 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
             if (loud > SPOKEN && opening > 0) opening -= hop
             if (loud > SPOKEN || minute < 60L * Mark.RATE) minute -= hop
             if (breath > 0f) breath = max(breath * 1.6f, loud * UNDER)
+        }
+        // After the first seconds, hardly there half of the time: on a good line that is enough. When, is left to chance.
+        if (at > FULLY) {
+            if (at >= turn) { quiet = !quiet; turn = at + (Mark.RATE * (2f + 1.5f * chance.nextFloat())).toLong() }
+            if (quiet && !plain) breath *= STEALTH
         }
         fourier.run(re, im)
         val place = at.toDouble() / (Mark.LOOKS * Mark.HOP)
@@ -135,7 +148,7 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
             if (db != 0f) {
                 val g = 10f.pow(strength * db / 20)
                 re[i] *= g; im[i] *= g
-                if (breath > 0f) { val h = breath * AIR * 10f.pow(deep * db / 20); re[i] += h * chance.nextGaussian().toFloat(); im[i] += h * chance.nextGaussian().toFloat() }
+                if (breath > 0f) { val h = breath * AIR * soft[i] * 10f.pow(deep * db / 20); re[i] += h * chance.nextGaussian().toFloat(); im[i] += h * chance.nextGaussian().toFloat() }
                 if (i in 1 until Mark.N / 2) { re[Mark.N - i] = re[i]; im[Mark.N - i] = -im[i] }
             }
         }
@@ -147,7 +160,8 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     }
 
     /** From a loudness, as 16-bit samples have it, to that of one frequency. */
-    private companion object { const val AIR = 17f; const val EARLY = 6f; const val FIRST = 4f; const val UNDER = 0.12f; const val SPOKEN = 300f }
+    private companion object { const val AIR = 17f; const val EARLY = 6f; const val FIRST = 4f; const val UNDER = 0.12f; const val SPOKEN = 300f
+        const val FULLY = 5L * Mark.RATE; const val STEALTH = 0.4f }
 }
 
 /**
@@ -163,6 +177,9 @@ class Finder {
     /** How much it looks like the pattern, 1 being the pattern itself. */
     private var like = 0f
     var most = 0f
+        private set
+    /** The same in the very first second, when chance is more generous. */
+    var first = 0f
         private set
     private var alike = 0
     @Volatile var found = false
@@ -212,7 +229,7 @@ class Finder {
 
     /** Nothing more will come: what was heard so far decides. */
     fun end(): Boolean {
-        if (!found && seen > 2 * Mark.LOOKS) { twice = 2; judge() }
+        if (!found && seen > 2 * Mark.LOOKS) { twice = 4; judge() }
         return found
     }
 
@@ -271,22 +288,37 @@ class Finder {
             for (v in a) q += v * v
             if (q > 0f) { rows++; mine += q; for (v in wanted[(t - top + Mark.PERIOD) % Mark.PERIOD]) its += v * v }
         }
-        like = if (rows >= SHORT && mine > 0f) whole[top] / sqrt(mine * its) else 0f
+        val near = if (rows >= TINY && mine > 0f) whole[top] / sqrt(mine * its) else 0f
+        like = if (rows >= SHORT) near else 0f
         most = max(most, like)
+        if (rows < SHORT) first = max(first, near)
+        // Each half of the bands has to say it for itself: a horn or a siren fills a few of them, never both in this way.
+        val both = near > PART && halves(Mark.PERIOD) { t, f -> f(sums[t], wanted[(t - top + Mark.PERIOD) % Mark.PERIOD]) } > PART
         val soon = lately()
         brief = max(brief, soon)
         briefly = if (soon > BRIEF) briefly + 1 else 0
         // A chance meeting does not stay, and is seldom seen by both halves.
         twice = if (score > ENOUGH && above(top) { even[it] } > HALF && above(top) { whole[it] - even[it] } > HALF) twice + 1 else 0
-        alike = if (like > ALIKE) alike + 1 else 0
-        if (twice >= 3 || twice >= 1 && score > SURE || alike >= 2 || briefly >= 2) found = true
+        alike = if (both && (like > ALIKE || near > PLAIN)) alike + 1 else 0
+        if (twice >= 5 || twice >= 1 && score > SURE || alike >= 2 || briefly >= 2) found = true
         // Lines slip and clocks drift: what is half a minute old counts for half.
-        for (r in sums) for (b in r.indices) r[b] *= 0.9954f
+        for (r in sums) for (b in r.indices) r[b] *= 0.9977f
+    }
+
+    /** The likeness of the half of the bands that shows least of it. */
+    private inline fun halves(count: Int, row: (Int, (FloatArray, FloatArray) -> Unit) -> Unit): Float {
+        val c = FloatArray(2); val q = FloatArray(2); val z = FloatArray(2)
+        for (i in 0 until count) row(i) { a, w ->
+            var any = false
+            for (v in a) if (v != 0f) { any = true; break }
+            if (any) for (b in 0 until pairs) { val h = b and 1; c[h] += a[b] * w[b]; q[h] += a[b] * a[b]; z[h] += w[b] * w[b] }
+        }
+        return min(if (q[0] > 0f) c[0] / sqrt(q[0] * z[0]) else 0f, if (q[1] > 0f) c[1] / sqrt(q[1] * z[1]) else 0f)
     }
 
     /** Like [like], for [fresh] alone. */
     private fun lately(): Float {
-        var top = 0f
+        var top = 0f; var place = 0
         val from = max(0L, seen - FRESH)
         for (j in 0 until Mark.PERIOD) {
             var both = 0f; var mine = 0f; var its = 0f; var rows = 0
@@ -296,8 +328,9 @@ class Finder {
                 for (b in 0 until pairs) { q += a[b] * a[b]; c += a[b] * w[b]; z += w[b] * w[b] }
                 if (q > 0f) { rows++; mine += q; its += z; both += c }
             }
-            if (rows >= FULL && mine > 0f) top = max(top, both / sqrt(mine * its))
+            if (rows >= FULL && mine > 0f) { val v = both / sqrt(mine * its); if (v > top) { top = v; place = j } }
         }
+        if (top > BRIEF && halves((seen - from).toInt()) { i, f -> val k = from + i; f(fresh[(k % FRESH).toInt()], wanted[((k - place) % Mark.PERIOD + Mark.PERIOD).toInt() % Mark.PERIOD]) } <= PART) return 0f
         return top
     }
 
@@ -312,14 +345,17 @@ class Finder {
     }
 
     private companion object {
-        const val EVERY = 10
-        const val ENOUGH = 6.4f
+        const val EVERY = 5
+        const val ENOUGH = 6.7f
         const val SURE = 7.5f
         const val SHORT = 6 * Mark.LOOKS
-        const val ALIKE = 0.62f
+        const val ALIKE = 0.74f
+        const val PART = 0.35f
+        const val TINY = 4 * Mark.LOOKS
+        const val PLAIN = 0.8f
         const val FRESH = 120
         const val FULL = 90
-        const val BRIEF = 0.5f
+        const val BRIEF = 0.64f
         const val HALF = 3f
     }
 }

@@ -86,6 +86,18 @@ object RecordingFiles {
         }.isSuccess
     }
 
+    /** Emptied before it is deleted: whoever still holds it open, or looks for deleted files, finds zeros. */
+    fun wipe(f: File) {
+        runCatching {
+            java.io.RandomAccessFile(f, "rw").use { r ->
+                val zeros = ByteArray(1 shl 16); var left = r.length()
+                while (left > 0) { val n = minOf(left, zeros.size.toLong()).toInt(); r.write(zeros, 0, n); left -= n }
+                r.fd.sync(); r.setLength(0)
+            }
+        }
+        f.delete()
+    }
+
     suspend fun delete(ctx: Context, items: List<Recording>) = withContext(Dispatchers.IO) {
         items.forEach { r ->
             if (outside(r.path)) runCatching { DocumentsContract.deleteDocument(ctx.contentResolver, Uri.parse(r.path)) } else File(r.path).delete()

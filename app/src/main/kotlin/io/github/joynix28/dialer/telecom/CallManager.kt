@@ -355,7 +355,7 @@ object CallManager {
 
     private fun startRecording(c: UiCall, auto: Boolean = false) {
         recordedId = c.id
-        Graph.recorder.start(RecordedCall(c.number, c.name, c.incoming), auto)
+        Graph.recorder.start(RecordedCall(c.number, c.name, c.incoming, id = c.id), auto)
     }
 
     private fun stopRecording(byHand: Boolean = false) {
