@@ -855,6 +855,35 @@ def app_calls():
     settings("Enregistrement automatique", wait=2); reach("Appels des autres applis", wait=2); tap("Enregistrer WhatsApp", wait=2); shot("apps-off")
 
 
+def marks(*a): return subprocess.run(["java", "-jar", "bench.jar", *a], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def protector():
+    """Protector on the same phone: linked by the phone app, its signal in the microphone of another app; and the phone app, which obeys that signal."""
+    trial, prot, d = "io.github.joynix28.trialcall", "io.github.joynix28.phone.shield", os.path.dirname(APK)
+    subprocess.run(["bash", "-lc", "kotlinc tools/mark/Bench.kt mark/src/main/kotlin/io/github/joynix28/mark/Mark.kt -include-runtime -d bench.jar"], check=True)
+    subprocess.run("curl -sSfL -o speech.mp3 https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.mp3 && ffmpeg -v error -y -stream_loop 4 -i speech.mp3 -ar 16000 -ac 1 -f s16le speech.raw", shell=True, check=True)
+    marks("mark", "speech.raw", "marked.raw", "2.5", "54321")
+    adb("install", "-r", "-g", f"{d}/trialcall.apk"); print(adb("install", "-r", "-g", f"{d}/protector.apk"))
+    def put(app, f, name): sh(f"mkdir -p /sdcard/Android/data/{app}/files"); adb("push", f, f"/data/local/tmp/{name}"); u = sh(f"stat -c %u /data/data/{app}").strip(); sh(f"cp /data/local/tmp/{name} /sdcard/Android/data/{app}/files/{name}; chown {u}:1078 /sdcard/Android/data/{app}/files /sdcard/Android/data/{app}/files/{name}; chmod 660 /sdcard/Android/data/{app}/files/{name}")
+    # First the phone app alone: somebody on the line whose voice carries the signal.
+    settings("Enregistrement automatique", wait=2); reach("Appels des autres applis", wait=2); tap("Enregistrer WhatsApp", wait=2); tap("J'ai compris", exact=True, must=False, tries=2, wait=2); tap("Allow", exact=True, must=False, tries=1); reach("Tous les enregistrer", wait=6)
+    where = f"/sdcard/Android/data/{PKG}/files/recordings"; count = lambda: set(sh(f"ls {where} 2>/dev/null").split())
+    for name, f, kept_ in (("plain", "speech.raw", True), ("signal", "marked.raw", False)):
+        put(trial, f, "other.raw"); before = count(); sh(f"am start -n {trial}/.Main"); time.sleep(32); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("obey-" + name); sh("cmd statusbar collapse"); sh(f"am force-stop {trial}"); time.sleep(9)
+        new = count() - before; print(f"  {name}: files {sorted(new)} |", logs(" recording").splitlines()[-3:])
+        if bool(new) != kept_: problems.append(f"{name} voice: {len(new)} file kept")
+    settings("Enregistrement automatique", wait=2); reach("Appels des autres applis", wait=2); tap("Enregistrer WhatsApp", wait=2)
+    # Then Protector.
+    put(prot, "speech.raw", "voice.raw"); sh(f"cmd locale set-app-locales {prot} --user 0 --locales fr-FR"); sh(f"am start -n {prot}/io.github.joynix28.shield.Main --ez on true"); time.sleep(16); shot("prot-on")
+    for i in range(6): sh("input swipe 540 1800 540 700 300"); time.sleep(1); shot(f"prot-{i + 2}")
+    journal = lambda: sh(f"cat /data/data/{prot}/files/journal.txt"); print(journal())
+    sh(f"am start -n {trial}/.Main"); time.sleep(35); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("prot-call"); sh("cmd statusbar collapse")
+    adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal())
+    said = marks("find", "mic.raw"); print("  what the other app heard:", said)
+    if float(said.split("\t")[1]) < 0: problems.append("the signal is not in what the other app hears: " + said); print(sh("logcat -d -v time | grep -E 'Callrec|Shield|AudioPolicy|APM' | tail -60"))
+
+
 def outside():
     """Recordings and settings copied to a folder chosen with Android's own window: Drive shows itself in the same one."""
     sh("mkdir -p /sdcard/Copies"); settings("Enregistrement automatique", wait=2); reach("Copies ailleurs", wait=2); shot("copies-off")

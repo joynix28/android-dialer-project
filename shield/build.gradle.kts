@@ -51,7 +51,7 @@ android {
         }
     }
 
-    buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug") } }
+    buildTypes { debug { signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug") }; release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug") } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
