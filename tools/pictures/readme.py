@@ -15,11 +15,11 @@ W, H = 2400, 1320
 
 # Name: ground, then the phones: picture, place of the centre, top, width, tilt. Those written first stand behind.
 STRIPS = {
-    "accueil": ("green", [("calls", 420, 200, 640, -6), ("summary", 1980, 200, 640, 6), ("ringing", 1200, 90, 700, 0)]),
-    "enregistrer": ("violet", [("apps", 420, 210, 640, -5), ("ear", 1980, 210, 640, 5), ("call", 1200, 100, 700, 0)]),
-    "liaison": ("teal", [("copies", 1980, 210, 640, 5), ("link", 1200, 100, 700, 0), ("recording", 420, 210, 640, -5)]),
+    "accueil": ("green", [("calls", 420, 200, 640, -6), ("settings", 1980, 200, 640, 6), ("ringing", 1200, 90, 700, 0)]),
+    "enregistrer": ("violet", [("ai", 420, 210, 640, -5), ("ear", 1980, 210, 640, 5), ("call", 1200, 100, 700, 0)]),
+    "liaison": ("teal", [("copies", 1980, 210, 640, 5), ("shizuku", 1200, 100, 700, 0), ("recording", 420, 210, 640, -5)]),
     "styles": ("rainbow", [("night-calls", 300, 250, 540, -7), ("ocean-calls", 2100, 250, 540, 7), ("candy-keypad", 760, 160, 560, -3), ("dusk-keypad", 1640, 160, 560, 3), ("look", 1200, 80, 600, 0)]),
-    "epure": ("mist", [("light-settings", 1980, 200, 640, 5), ("light-calls", 1200, 90, 700, 0), ("calls", 420, 200, 640, -5)]),
+    "epure": ("mist", [("light-contacts", 1980, 200, 640, 5), ("light-calls", 1200, 90, 700, 0), ("calls", 420, 200, 640, -5)]),
     "proteger": ("red", [("protection", 420, 210, 640, -5), ("dead", 1200, 100, 700, 0), ("widgets", 1980, 210, 640, 5)]),
 }
 GROUNDS = {
@@ -42,7 +42,7 @@ def picture(lang, name):
 def page(lang, strip):
     ground, phones = STRIPS[strip]; a, b, c, d = GROUNDS[ground]
     out = "".join(
-        f'<div class="phone" style="left:{x - w // 2}px;top:{y}px;width:{w}px;transform:rotate({t}deg);--r:{w * .125:.0f}px"><img src="{data(picture(lang, n), w - 24)}"></div>' for n, x, y, w, t in phones
+        f'<div class="phone" style="left:{x - w // 2}px;top:{y}px;width:{w}px;transform:rotate({t}deg);--r:{w * .075:.0f}px"><img src="{data(picture(lang, n), w - 24)}"></div>' for n, x, y, w, t in phones
     )
     # Long soft waves: the sound of a call, and the light under the glass of the app.
     waves = "".join(f'<path d="M-100 {y} C 500 {y - k} 900 {y + k} 1300 {y} S 2100 {y - k} 2500 {y + 40}" stroke="{col}" stroke-width="{s}" stroke-opacity="{o}" fill="none" stroke-linecap="round"/>' for y, k, col, s, o in ((260, 210, c, 5, .55), (330, 250, "#fff", 3, .35), (640, 330, d, 90, .22), (900, 260, c, 130, .16), (1080, 300, "#fff", 4, .3), (1160, 240, c, 6, .4)))

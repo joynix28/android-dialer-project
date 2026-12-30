@@ -14,7 +14,7 @@
   <p><a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>Download the APK</b></a> · <a href="#install">Install</a> · <a href="#which-android-for-what">Which Android</a> · <a href="CHANGELOG.md">What is new</a> · <a href="https://github.com/joynix28/yet-another-dialer/issues">A problem?</a> · <a href="README.md">Français</a></p>
 </div>
 
-<img src="docs/images/en/accueil.webp" alt="Three screens of the app: the list of calls, an incoming call with the picture of Inès, and the summary of a conversation">
+<img src="docs/images/en/accueil.webp" alt="Three screens of the app: the list of calls, an incoming call with the picture of Inès, and the settings">
 
 ## All that a phone should do
 
@@ -25,7 +25,7 @@
 
 ## A conversation, then what matters
 
-<img src="docs/images/en/enregistrer.webp" alt="The settings for calls of other apps, a call with its Record button, and transcription on the phone">
+<img src="docs/images/en/enregistrer.webp" alt="The settings for summaries by AI, a call with its Record button, and transcription on the phone">
 
 - **Both voices**, clear and apart, without the loudspeaker.
 - **WhatsApp, Signal, Telegram, Discord…**: their calls too, all of them or when you say yes *(experimental)*.
@@ -38,7 +38,7 @@
 
 ## With Shizuku, or with nothing to install
 
-<img src="docs/images/en/liaison.webp" alt="The recording settings, the link of the app explained step by step, and the copies to another folder">
+<img src="docs/images/en/liaison.webp" alt="The recording settings, the advanced link and its choices: Shizuku, or the app by itself, and the copies to another folder">
 
 Android keeps the sound of calls behind a door. This app can open it in three ways, with the same functions:
 
@@ -58,7 +58,7 @@ None of them is required. Without them recording goes through the microphone, an
 - **The studio**: ready-made styles, any colour, background, cards, icons, typefaces, keypad, call screen, and the icon of the app with 1,400 symbols or your own picture.
 - **Your own styles** are kept, sent to a friend and received. One touch to go back.
 
-<img src="docs/images/en/epure.webp" alt="The full list of calls, the same in the light display, and the short settings menu">
+<img src="docs/images/en/epure.webp" alt="The full list of calls, the same in the light display, and the contacts in that display">
 
 **Too much on the screen?** The light display keeps the essential, and takes no function away. One switch in the settings, and everything comes back when you want. For tired eyes, the simple display makes everything larger.
 

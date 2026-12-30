@@ -14,7 +14,7 @@
   <p><a href="https://github.com/joynix28/yet-another-dialer/releases/latest"><b>Télécharger l'APK</b></a> · <a href="#installer">Installer</a> · <a href="#quel-android-pour-quoi">Quel Android</a> · <a href="CHANGELOG.md">Nouveautés</a> · <a href="https://github.com/joynix28/yet-another-dialer/issues">Un problème ?</a> · <a href="README.en.md">English</a></p>
 </div>
 
-<img src="docs/images/fr/accueil.webp" alt="Trois écrans de Téléphone : la liste des appels, un appel entrant avec la photo d'Inès, et le résumé d'une conversation">
+<img src="docs/images/fr/accueil.webp" alt="Trois écrans de Téléphone : la liste des appels, un appel entrant avec la photo d'Inès, et les réglages">
 
 ## Tout ce qu'on attend d'un téléphone
 
@@ -25,7 +25,7 @@
 
 ## Une conversation, et l'essentiel ensuite
 
-<img src="docs/images/fr/enregistrer.webp" alt="Le réglage des appels des autres applis, un appel en cours avec le bouton Enregistrer, et la transcription sur le téléphone">
+<img src="docs/images/fr/enregistrer.webp" alt="Le réglage des résumés par IA, un appel en cours avec le bouton Enregistrer, et la transcription sur le téléphone">
 
 - **Les deux voix**, claires et séparées, sans haut-parleur.
 - **WhatsApp, Signal, Telegram, Discord…** : leurs appels aussi, en entier ou quand vous dites oui *(expérimental)*.
@@ -38,7 +38,7 @@
 
 ## Avec Shizuku, ou sans rien installer
 
-<img src="docs/images/fr/liaison.webp" alt="Les réglages d'enregistrement, la liaison de l'appli expliquée étape par étape, et les copies vers un autre dossier">
+<img src="docs/images/fr/liaison.webp" alt="Les réglages d'enregistrement, la liaison avancée et ses choix : Shizuku, ou l'appli toute seule, et les copies vers un autre dossier">
 
 Android garde le son des appels derrière une porte. Téléphone sait l'ouvrir de trois façons, avec les mêmes fonctions :
 
@@ -58,7 +58,7 @@ Aucune n'est obligatoire. Sans elles, l'enregistrement passe par le micro, et to
 - **L'atelier** : styles tout prêts, toutes les couleurs, fond, cartes, icônes, polices, clavier, écran d'appel, icône de l'appli avec 1 400 symboles ou votre image.
 - **Vos propres styles** se gardent, s'envoient à un ami et se reçoivent. Un geste pour revenir en arrière.
 
-<img src="docs/images/fr/epure.webp" alt="La liste des appels complète, la même en affichage épuré, et le menu des réglages court">
+<img src="docs/images/fr/epure.webp" alt="La liste des appels complète, la même en affichage épuré, et les contacts dans cet affichage">
 
 **Trop de choses à l'écran ?** L'affichage épuré ne garde que l'essentiel, sans rien enlever aux fonctions. Un interrupteur dans les réglages, et tout revient quand vous voulez. Pour qui voit mal, l'affichage simple agrandit tout.
 
