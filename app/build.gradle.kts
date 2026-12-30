@@ -13,11 +13,11 @@ val keystore = Properties().apply {
 }
 
 // The CI publishes it as soon as it is new, like versionName below.
-val betaVersion = "1.12.0-beta2"
+val betaVersion = "1.12.1-beta1"
 
 android {
     namespace = "io.github.joynix28.dialer"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         // Must match appPackageId in :userservice, which refuses any other caller.

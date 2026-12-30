@@ -38,7 +38,8 @@ def calm_bar():
 
 
 def open_(target, extra="", wait=3):
-    launch(); back(2); sh(f"am start -n {MAIN} -a io.github.joynix28.dialer.OPEN --es target {target} {extra}"); time.sleep(wait)
+    # From nothing: what is still on its way to an app that starts slowly would close the page just opened.
+    sh(f"am force-stop {PKG}"); time.sleep(1); sh(f"am start -W -n {MAIN} -a io.github.joynix28.dialer.OPEN --es target {target} {extra}"); time.sleep(wait + 2)
 
 
 def tour(lang):
