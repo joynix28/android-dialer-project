@@ -1,7 +1,8 @@
-**Protector 0.2**
+**Protector 0.3**
 
-- Appels d'applis (Discord, WhatsApp…) : le signal part vraiment, sans plantage.
-- Appels normaux : l'appli vérifie que le signal est sur la ligne, et le dit.
-- Fewer failures in app calls, and a check on the line in ordinary calls.
+- Le signal part dès que la ligne s'ouvre, avant même le premier mot, et se répète pendant tout l'appel. Il est renforcé pendant la première minute.
+- Appels normaux : la bonne voie est essayée en premier, et réessayée jusqu'à ce que la ligne s'ouvre.
+- Pour l'arrêt le plus rapide, la personne en face doit avoir Téléphone 1.13.2 ou plus.
+- The signal leaves as soon as the line opens, before the first word, and goes on for the whole call.
 
 Android 12 ou plus, Android 13 pour les appels normaux. / Android 12 or newer, 13 for ordinary calls.

@@ -73,9 +73,12 @@ internal class Fourier(private val n: Int = Mark.N) {
  * @param breath how loud the breath of the line is, which carries the pattern while nobody speaks: a call begins before the first word.
  */
 class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f) {
-    /** While a call begins, everything is said more plainly: the other side has to know before anything is worth keeping. In samples. */
+    /** While a call begins, everything is said more plainly: the other side has to know before anything is worth keeping.
+     * Only what is said counts: nobody speaks while it rings. In samples. */
     private var opening = 0L
-    fun open(seconds: Float = 4f) { opening = at + (seconds * Mark.RATE).toLong() }
+    /** After that a little more than usual, for a whole minute from the first word on. */
+    private var minute = 0L
+    fun open(seconds: Float = 4f) { opening = (seconds * Mark.RATE).toLong(); minute = 60L * Mark.RATE }
 
     private val chance = java.util.Random(28)
     /** The breath is nobody's voice: it may be moved much further. */
@@ -109,11 +112,17 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
         System.arraycopy(past, hop, past, 0, Mark.N - hop)
         for (i in 0 until hop) past[Mark.N - hop + i] = waiting[i].toFloat()
         for (i in 0 until Mark.N) { re[i] = past[i] * window[i]; im[i] = 0f }
-        val early = at < opening
-        val strength = if (early) max(strength, EARLY) else strength
+        val early = opening > 0
+        val strength = if (early) max(strength, EARLY) else if (minute > 0) max(strength, FIRST) else strength
         // Under a voice it may rise with it: the voice hides it.
         var breath = breath
-        if (early && breath > 0f) { var e = 0f; for (i in 0 until Mark.N) e += past[i] * past[i]; breath = max(breath * 1.6f, sqrt(e / Mark.N) * UNDER) }
+        if (minute > 0) {
+            var e = 0f; for (v in past) e += v * v
+            val loud = sqrt(e / Mark.N)
+            if (loud > SPOKEN && opening > 0) opening -= hop
+            if (loud > SPOKEN || minute < 60L * Mark.RATE) minute -= hop
+            if (breath > 0f) breath = max(breath * 1.6f, loud * UNDER)
+        }
         fourier.run(re, im)
         val place = at.toDouble() / (Mark.LOOKS * Mark.HOP)
         val now = Mark.signs[(place.toLong() % Mark.STEPS).toInt()]; val next = Mark.signs[((place.toLong() + 1) % Mark.STEPS).toInt()]
@@ -138,7 +147,7 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     }
 
     /** From a loudness, as 16-bit samples have it, to that of one frequency. */
-    private companion object { const val AIR = 17f; const val EARLY = 6f; const val UNDER = 0.12f }
+    private companion object { const val AIR = 17f; const val EARLY = 6f; const val FIRST = 4f; const val UNDER = 0.12f; const val SPOKEN = 300f }
 }
 
 /**
@@ -276,7 +285,7 @@ class Finder {
 
     private companion object {
         const val EVERY = 10
-        const val ENOUGH = 6.2f
+        const val ENOUGH = 6.4f
         const val SURE = 7.5f
         const val SHORT = 6 * Mark.LOOKS
         const val ALIKE = 0.62f
