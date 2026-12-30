@@ -62,10 +62,13 @@ fun FeatureCard(
     val lit by animateFloatAsState(if (checked) 1f else 0f, tween(320), label = "lit")
     val ink = lerp(c.onSurface, Color.White, lit)
     val brush = shine(color)
+    // A few lines between a picture and a switch make a narrow column: they get the whole width instead.
+    val under = text.length > 80
+    @Composable fun said(modifier: Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.88f), modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite })
     Plate(shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().drawBehind { drawRect(brush, alpha = lit) }) {
             Row(
-                Modifier.fillMaxWidth().then(if (onChange == null) Modifier else Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)).padding(20.dp),
+                Modifier.fillMaxWidth().then(if (onChange == null) Modifier else Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (under) 14.dp else 20.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(lerp(color, Color.White.copy(alpha = 0.22f), lit)), contentAlignment = Alignment.Center) {
@@ -73,13 +76,14 @@ fun FeatureCard(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleLarge, color = ink)
-                    Text(text, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.88f), modifier = Modifier.padding(top = 2.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                    if (!under) said(Modifier.padding(top = 2.dp))
                 }
                 if (onChange != null) Switch(
                     checked, null, enabled = enabled,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color.White.copy(alpha = 0.95f), checkedThumbColor = color, checkedBorderColor = Color.Transparent),
                 )
             }
+            if (under) said(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp))
             if (content != null) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
         }
     }

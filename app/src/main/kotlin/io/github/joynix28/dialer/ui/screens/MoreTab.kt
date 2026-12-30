@@ -206,35 +206,27 @@ private fun Menu(nav: Navigator) {
 
     val recording = consent && mode != RecordMode.OFF && mode != RecordMode.MANUAL
     val short by s.menuShort.flow.collectAsStateWithLifecycle()
-    Pair2(
-        { m ->
-            Tile(
-                R.string.protection, if (!spam) stringResource(R.string.off_f) else if (week == 0) stringResource(R.string.on_f) else pluralStringResource(R.plurals.filtered_week, week, week), R.drawable.ic_shield, Hue.protection, spam, m,
-                { s.spamEnabled.value = it },
-            ) { nav.open(Dest.PROTECTION) }
-        },
-        { m ->
-            Tile(
-                R.string.dead_mode, if (!dead) stringResource(R.string.dead_tile_off) else until.toLongOrNull()?.let { stringResource(R.string.dead_until_short, Labels.time(ctx, it)) } ?: stringResource(R.string.dead_on_text), R.drawable.ic_offline, Hue.dead, dead, m,
-                { DeadMode.set(ctx, it) },
-            ) { nav.open(Dest.DEAD) }
-        },
+    val main = listOf(
+        Feature(
+            R.string.protection, if (!spam) stringResource(R.string.off_f) else if (week == 0) stringResource(R.string.on_f) else pluralStringResource(R.plurals.filtered_week, week, week), R.drawable.ic_shield, Hue.protection, spam,
+            { s.spamEnabled.value = it },
+        ) { nav.open(Dest.PROTECTION) },
+        Feature(
+            R.string.dead_mode, if (!dead) stringResource(R.string.dead_tile_off) else until.toLongOrNull()?.let { stringResource(R.string.dead_until_short, Labels.time(ctx, it)) } ?: stringResource(R.string.dead_on_text), R.drawable.ic_offline, Hue.dead, dead,
+            { DeadMode.set(ctx, it) },
+        ) { nav.open(Dest.DEAD) },
+        Feature(
+            R.string.w_record_long, if (recording) stringResource(R.string.record_tile_auto) else if (recordings.isEmpty()) stringResource(R.string.record_tile_manual) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size), R.drawable.ic_record, Hue.recordings, recording,
+            // What the law asks is read on the page before anything records by itself.
+            { if (!consent) nav.open(Dest.SET_RECORDING) else s.recordMode.value = if (it) RecordMode.ALL else RecordMode.MANUAL },
+        ) { nav.open(Dest.SET_RECORDING) },
+        Feature(
+            R.string.ai_tile, stringResource(if (offline && !own) R.string.net_stopped else if (!ai) R.string.ai_tile_key else if (auto) R.string.ai_tile_on else R.string.off), R.drawable.ic_ai, Hue.ai, ai && auto,
+            { if (own || !Net.missing()) { if (ai) s.aiAutoSummary.value = it else nav.open(Dest.SET_AI) } },
+        ) { nav.open(Dest.SET_AI) },
     )
-    Pair2(
-        { m ->
-            Tile(
-                R.string.w_record_long, if (recording) stringResource(R.string.record_tile_auto) else if (recordings.isEmpty()) stringResource(R.string.record_tile_manual) else pluralStringResource(R.plurals.recordings_n, recordings.size, recordings.size), R.drawable.ic_record, Hue.recordings, recording, m,
-                // What the law asks is read on the page before anything records by itself.
-                { if (!consent) nav.open(Dest.SET_RECORDING) else s.recordMode.value = if (it) RecordMode.ALL else RecordMode.MANUAL },
-            ) { nav.open(Dest.SET_RECORDING) }
-        },
-        { m ->
-            Tile(
-                R.string.ai_tile, stringResource(if (offline && !own) R.string.net_stopped else if (!ai) R.string.ai_tile_key else if (auto) R.string.ai_tile_on else R.string.off), R.drawable.ic_ai, Hue.ai, ai && auto, m,
-                { if (own || !Net.missing()) { if (ai) s.aiAutoSummary.value = it else nav.open(Dest.SET_AI) } },
-            ) { nav.open(Dest.SET_AI) }
-        },
-    )
+    if (short) Group { main.forEach { FeatureRow(it) } }
+    else main.chunked(2).forEach { (a, b) -> Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) { Tile(a, Modifier.weight(1f).fillMaxHeight()); Tile(b, Modifier.weight(1f).fillMaxHeight()) } }
     Fold(short, R.string.set_group_tools, R.drawable.ic_widgets, Hue.protection, plain = true) {
         TileRow(stringResource(R.string.my_rules), stringResource(R.string.my_rules_text), R.drawable.ic_block, Hue.dead) { nav.open(Dest.RULES) }
         TileRow(stringResource(R.string.voicemail), stringResource(R.string.voicemail_call), R.drawable.ic_voicemail, Hue.network) { if (Placer.voicemail(ctx) != Placer.Result.Done) ctx.toast(R.string.voicemail_none) }
@@ -318,15 +310,31 @@ private fun current(d: Dest): String? {
 }
 
 @Composable
-private fun Pair2(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) =
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) { first(Modifier.weight(1f).fillMaxHeight()); second(Modifier.weight(1f).fillMaxHeight()) }
-
-@Composable
 private fun SectionRow(s: Section, nav: Navigator) = TileRow(stringResource(s.title), stringResource(s.text), s.icon, s.color) { nav.open(s.dest) }
 
-/** A function: coloured when it works. The switch switches, the rest opens its page. */
+/** One of the four things the app does by itself. The switch switches, the rest opens its page. */
+private class Feature(val title: Int, val text: String, val icon: Int, val color: Color, val on: Boolean, val onSwitch: (Boolean) -> Unit, val onOpen: () -> Unit) {
+    /** Said as an action: the name alone already belongs to the tile. */
+    val action: String @Composable get() = stringResource(R.string.x_is, stringResource(if (on) R.string.turn_off else R.string.turn_on), stringResource(title))
+}
+
+/** On one line, for the short menu. */
 @Composable
-private fun Tile(title: Int, text: String, icon: Int, color: Color, on: Boolean, modifier: Modifier, onSwitch: (Boolean) -> Unit, onOpen: () -> Unit) {
+private fun FeatureRow(f: Feature) = Row(
+    Modifier.fillMaxWidth().clickableRow(onClick = f.onOpen).heightIn(min = 64.dp).padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+) {
+    IconTile(f.icon, f.color)
+    Column(Modifier.weight(1f)) {
+        Text(stringResource(f.title), style = MaterialTheme.typography.bodyLarge)
+        Text(f.text, style = MaterialTheme.typography.bodySmall, color = if (f.on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    val name = f.action
+    Switch(f.on, f.onSwitch, Modifier.semantics { contentDescription = name })
+}
+
+/** Coloured when it works. */
+@Composable
+private fun Tile(f: Feature, modifier: Modifier) = with(f) {
     val c = MaterialTheme.colorScheme
     val lit by animateFloatAsState(if (on) 1f else 0f, tween(280), label = "lit")
     val ink = lerp(c.onSurface, Color.White, lit)
@@ -336,8 +344,7 @@ private fun Tile(title: Int, text: String, icon: Int, color: Color, on: Boolean,
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(lerp(color, Color.White.copy(alpha = 0.22f), lit)), contentAlignment = Alignment.Center) { AppIcon(icon, tint = Color.White, modifier = Modifier.size(24.dp)) }
                 Box(Modifier.weight(1f))
-                // Said as an action: the name alone already belongs to the tile.
-                val name = stringResource(R.string.x_is, stringResource(if (on) R.string.turn_off else R.string.turn_on), stringResource(title))
+                val name = action
                 Switch(
                     on, onSwitch, Modifier.semantics { contentDescription = name },
                     colors = SwitchDefaults.colors(checkedTrackColor = Color.White.copy(alpha = 0.95f), checkedThumbColor = color, checkedBorderColor = Color.Transparent),
