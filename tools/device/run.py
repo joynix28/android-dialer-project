@@ -12,7 +12,7 @@ APK, OUT = sys.argv[1], sys.argv[2]
 PKG = "io.github.joynix28.phone"
 MAIN = f"{PKG}/io.github.joynix28.dialer.ui.MainActivity"
 os.makedirs(OUT, exist_ok=True)
-problems, step_no = [], 0
+problems, step_no, BEGAN = [], 0, time.time()
 
 
 def adb(*args, check=False, binary=False, timeout=60):
@@ -56,10 +56,13 @@ def still_tree():
     for _ in range(4):
         sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
         xml = adb("exec-out", "cat", "/sdcard/ui.xml")
-        # The machine itself is late: its question stands before everything until it is answered.
-        late = re.search(r'(text="(?:Process system|System UI|Pixel Launcher)[^"]*isn.t responding")', xml) and re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+        # Somebody is late: Android's question stands before everything until it is answered.
+        who = re.search(r'text="([^"]*) isn.t responding"', xml)
+        late = who and re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
         if late:
-            x1, y1, x2, y2 = map(int, late.groups()); print("  the system was not responding", flush=True)
+            x1, y1, x2, y2 = map(int, late.groups()); print(f"  not responding: {who.group(1)}", flush=True)
+            # The machine that has just started has forty things to do at once: only later is it the app's own fault.
+            if who.group(1).startswith(("Phone", "Téléphone")) and time.time() - BEGAN > 300: problems.append("the app did not respond for five seconds")
             sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}"); time.sleep(4); continue
         if "<hierarchy" in xml:
             try:

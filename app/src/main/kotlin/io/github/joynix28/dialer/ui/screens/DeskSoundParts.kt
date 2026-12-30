@@ -154,7 +154,7 @@ internal fun SlotRow(p: DeskPlan, slot: DeskSlot, player: DeskPlayer, onClick: (
     val messages = LocalMessages.current
     val main = remember { Tongues.known(ctx).first() }
     val on = player.playing == slot.name
-    Row(Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 60.dp).padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().clickableRow(onClick = onClick).heightIn(min = 60.dp).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         IconAction(if (on) R.drawable.ic_pause else R.drawable.ic_play_arrow, if (on) R.string.stop else R.string.play, enabled = p.sound(slot, main, main) != DeskSound.None) {
             player.toggle(slot.name, { messages.show(ctx.getString(R.string.desk_sounds_missing)) }) { Graph.desk.sounds.sound(p, slot, direct(p, slot), main, true) }
         }

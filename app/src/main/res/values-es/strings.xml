@@ -488,6 +488,7 @@
     <string name="desk_nobody">Si nadie contesta</string>
     <string name="desk_nothing">Nada</string>
     <string name="desk_now_bye">Ha terminado su mensaje</string>
+    <string name="desk_now_end">Oye la despedida</string>
     <string name="desk_now_message">Está dejando un mensaje</string>
     <string name="desk_now_taking">La centralita está atendiendo</string>
     <string name="desk_now_told">Oye el anuncio</string>
@@ -580,7 +581,7 @@
     <string name="desk_try_over">La llamada ha terminado. No se ha dejado ningún mensaje.</string>
     <string name="desk_try_replay">Volver a empezar</string>
     <string name="desk_try_ringing">Tu teléfono sonaría ahora. Contesta, rechaza o deja que suene.</string>
-    <string name="desk_try_role">Eres quien llama</string>
+    <string name="desk_try_role">Lo que vive quien te llama</string>
     <string name="desk_try_speak">Deja un mensaje y pulsa #.</string>
     <string name="desk_try_speak_only">Deja un mensaje y cuelga.</string>
     <string name="desk_try_taken">Has contestado: a partir de aquí es una llamada como cualquier otra.</string>

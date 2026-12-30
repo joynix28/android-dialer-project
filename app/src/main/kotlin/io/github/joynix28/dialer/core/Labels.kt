@@ -109,7 +109,8 @@ object Labels {
             DeskUi.State.PAUSE, DeskUi.State.RINGING -> R.string.desk_now_waiting
             DeskUi.State.AWAY, DeskUi.State.BUSY, DeskUi.State.CLOSED, DeskUi.State.BEEP -> R.string.desk_now_told
             DeskUi.State.MESSAGE -> R.string.desk_now_message
-            DeskUi.State.AGAIN, DeskUi.State.BYE -> R.string.desk_now_bye
+            DeskUi.State.AGAIN -> R.string.desk_now_bye
+            DeskUi.State.BYE -> R.string.desk_now_end
         },
     )
 

@@ -488,6 +488,7 @@
     <string name="desk_nobody">Wenn niemand rangeht</string>
     <string name="desk_nothing">Nichts</string>
     <string name="desk_now_bye">Hat die Nachricht beendet</string>
+    <string name="desk_now_end">Hört die Verabschiedung</string>
     <string name="desk_now_message">Hinterlässt eine Nachricht</string>
     <string name="desk_now_taking">Die Zentrale nimmt an</string>
     <string name="desk_now_told">Hört die Ansage</string>
@@ -580,7 +581,7 @@
     <string name="desk_try_over">Der Anruf ist beendet. Es wurde keine Nachricht hinterlassen.</string>
     <string name="desk_try_replay">Noch einmal</string>
     <string name="desk_try_ringing">Jetzt würde dein Telefon klingeln. Nimm an, lehne ab oder lass es klingeln.</string>
-    <string name="desk_try_role">Du bist der Anrufer</string>
+    <string name="desk_try_role">Was dein Anrufer erlebt</string>
     <string name="desk_try_speak">Sprich eine Nachricht und drücke dann #.</string>
     <string name="desk_try_speak_only">Sprich eine Nachricht und leg dann auf.</string>
     <string name="desk_try_taken">Du bist rangegangen: Ab hier ist es ein Anruf wie jeder andere.</string>

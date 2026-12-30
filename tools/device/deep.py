@@ -396,21 +396,55 @@ def greeted(number, name):
     problems.append(f"{name}: the switchboard did not take the call"); return len(logs().splitlines())
 
 
+def proven():
+    """The app only answers by itself on a phone where its voice was heard. The part "typed" finds that out; without it the test writes it down."""
+    f = f"/data/data/{PKG}/shared_prefs/settings.xml"
+    known = "assistant_alone" in sh(f"cat {f}"); print("  proven:", known)
+    if known: return
+    # Written into the same file: another one would belong to somebody else.
+    sh(f"am force-stop {PKG}"); time.sleep(1)
+    sh(f"""sed "s#</map>#<string name=\\"assistant_alone\\">$(getprop ro.build.fingerprint)</string><string name=\\"assistant_path\\">110</string></map>#" {f} > /data/local/tmp/settings.xml && cat /data/local/tmp/settings.xml > {f}""")
+    launch(); time.sleep(4); print("  proven now:", "assistant_alone" in sh(f"cat {f}"))
+
+
+def word(name, lang=""):
+    """A text of the app in another language, as it stands in its files."""
+    t = open(f"{HERE}/../../app/src/main/res/values{'-' + lang if lang else ''}/strings.xml", encoding="utf-8").read()
+    return re.search(rf'<string name="{name}">(.*?)</string>', t, re.S).group(1).replace("\\'", "'").replace('\\"', '"')
+
+
+def desk_looks():
+    """The switchboard in the dark, with large letters, from right to left, and on a phone that lies on its side."""
+    def pages(tag, lang="fr"):
+        sh(f"am start -n {MAIN} -a io.github.joynix28.dialer.OPEN --es target desk"); time.sleep(3); shot(tag + "-desk")
+        if reach(word("desk_plan_n", lang).replace("%1$d", "1"), wait=2, must=False): shot(tag + "-plan"); sh("input swipe 540 1750 540 560 700"); time.sleep(1.2); shot(tag + "-plan-2")
+        settle(); back(2)
+
+    def call(tag, number, x=540):
+        settle(); back(2); n = greeted(number, tag); until("now RINGING", 40, n); time.sleep(3); shot(tag + "-ringing")
+        until("now MESSAGE", 60, n); launch(); time.sleep(1.5); sh(f"input tap {x} 130"); time.sleep(2.5); shot(tag + "-stage"); gsm("cancel " + number); time.sleep(6)
+    sh("cmd uimode night yes"); time.sleep(2); pages("dark"); sh("cmd uimode night no; settings put system font_scale 1.5"); time.sleep(3); pages("large"); call("large", "0199004540")
+    sh(f"settings put system font_scale 1.0; cmd locale set-app-locales {PKG} --user 0 --locales ar"); time.sleep(3); pages("arabic", "ar"); call("arabic", "0199004541")
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-FR; settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3)
+    call("side", "0199004542", 1200)
+    n = len(logs().splitlines()); sh(f"am start -n {MAIN} -a io.github.joynix28.dialer.OPEN --es target desk"); time.sleep(3); reach("Essayer comme un appelant", wait=3, must=False); until("rehearsal: RINGING", 40, n); time.sleep(1); shot("side-try")
+    sh("settings put system user_rotation 0"); time.sleep(3); settle(); back(2)
+
+
 def standard():
     """The switchboard: greeted without a ring, then the phone rings; nobody comes and a message is left; refused; picked up; away."""
-    if not saved("text_call"): settings("Parler en texte"); tap("Parler en texte", exact=True, wait=2, lowest=True)
-    print("  proven:", "assistant_alone" in sh(f"cat /data/data/{PKG}/shared_prefs/settings.xml"))
+    proven()
     settings("Standard"); time.sleep(1); shot("desk-off")
     tap("Répondre comme un standard", wait=2); shot("desk-consent"); tap("Activer", exact=True, must=False, wait=3); shot("desk-on")
     if not saved("desk"): problems.append("the switchboard could not be switched on")
     for i in range(3): sh("input swipe 540 1750 540 700 800"); time.sleep(1.2); shot(f"desk-page-{i}")
     settings("Standard"); reach("Accueil 1", wait=2); shot("desk-plan")
-    tap("Nom annoncé", exact=True, wait=2); sh("input text Martin"); time.sleep(2); shot("desk-name"); hide_keys(); tap("Enregistrer", exact=True, wait=2)
+    tap("Nom annoncé", exact=True, wait=2); sh("input text Martin"); time.sleep(2); shot("desk-name"); tap("Enregistrer", exact=True, wait=2)
     for i in range(6): sh("input swipe 540 1750 540 760 800"); time.sleep(1.2); shot(f"desk-plan-{i}")
-    settings("Standard"); reach("Accueil 1", wait=2); reach("Message d'accueil", wait=2.5); shot("desk-sound"); tap("Mon propre texte", exact=True, wait=2.5); shot("desk-words"); hide_keys(); tap("Annuler", exact=True, wait=1.5); sh("input keyevent 4"); time.sleep(1.5)
+    settings("Standard"); reach("Accueil 1", wait=2); reach("Message d'accueil", wait=2.5); shot("desk-sound"); tap("Mon propre texte", exact=True, wait=2.5); shot("desk-words"); tap("Annuler", exact=True, wait=1.5); sh("input keyevent 4"); time.sleep(1.5)
     reach("Musique d'attente", wait=2.5); shot("desk-music"); tap("Lire", exact=True, must=False, wait=3); shot("desk-music-on"); sh("input keyevent 4"); time.sleep(1.5)
     reach("Sonner pendant", wait=1.5); shot("desk-ring-long"); tap("10 s", exact=True, must=False, wait=1.5); reach("Appels pris", must=False, wait=1.5); shot("desk-who"); sh("input keyevent 4"); time.sleep(1)
-    settings("Standard"); reach("Accueil 1", wait=2); reach("Sauf", wait=2); shot("desk-except"); tap("Ajouter", exact=True, wait=2); shot("desk-add"); tap("Une plage de numéros", exact=True, wait=2); sh("input text 0141000000"); time.sleep(1.5); hide_keys(); tap("Suivant", exact=True, wait=2); shot("desk-range"); sh("input keyevent 123; input keyevent 67; input text 9"); time.sleep(1.5); hide_keys(); tap("Enregistrer", exact=True, must=False, wait=2); shot("desk-except-2")
+    settings("Standard"); reach("Accueil 1", wait=2); reach("Sauf", wait=2); shot("desk-except"); tap("Ajouter", exact=True, wait=2); shot("desk-add"); tap("Une plage de numéros", exact=True, wait=2); sh("input text 0141000000"); time.sleep(1.5); tap("Suivant", exact=True, wait=2); shot("desk-range"); sh("input keyevent 123; input keyevent 67; input text 9"); time.sleep(1.5); tap("Enregistrer", exact=True, must=False, wait=2); shot("desk-except-2")
     print("  ready:", until("sounds ready", 90), "s |", sh(f"ls -la /data/data/{PKG}/files/desk | tail -20"))
     # As a caller, on this phone.
     n = len(logs().splitlines()); settings("Standard"); reach("Essayer comme un appelant", wait=4); tap("Allow", must=False, tries=1); tap("While using", must=False, tries=1); shot("desk-try-0")
@@ -450,6 +484,7 @@ def standard():
     if "now RINGING" in j or "now AWAY" not in j: problems.append("away: the phone rang, or nobody was told")
     settings("Standard"); tap("Présent", exact=True, wait=2); settings("Widgets", must=False); shot("desk-widgets"); reach("Messages vocaux", must=False, tries=4, wait=0.5); shot("desk-widgets-2")
     print("  journal:\n" + journal(" desk")[-5000:])
+    desk_looks()
     settings("Standard"); tap("Répondre comme un standard", wait=2)
     if saved("desk"): problems.append("the switchboard could not be switched off")
 
@@ -662,7 +697,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", typed), ("[standard]", standard), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()
@@ -671,6 +706,8 @@ def main():
             shot("error-" + part.__name__)
     log = adb("logcat", "-d", "-v", "time", timeout=120)
     open(f"{OUT}/logcat.txt", "w").write(log)
+    # What the app itself wrote down, to read next to the pictures.
+    for name, f in (("logbook", "log/now.txt"), ("logbook-before", "log/before.txt"), ("journal", "journal.txt")): open(f"{OUT}/{name}.txt", "w").write(sh(f"cat /data/data/{PKG}/files/{f} 2>/dev/null"))
     if os.path.exists(LOG):
         open(f"{OUT}/google.log", "w").write(open(LOG).read())
     for b in [b for b in log.split("FATAL EXCEPTION")[1:] if PKG in b[:600]][:5]:

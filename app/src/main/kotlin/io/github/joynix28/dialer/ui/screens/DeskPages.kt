@@ -385,7 +385,7 @@ fun DeskNumbersPage(arg: String, nav: Navigator) {
     var begin by rememberSaveable { mutableStateOf("") }
     Page(
         stringResource(if (only) R.string.desk_only else R.string.desk_except), onBack = nav::back,
-        floating = { ExtendedFloatingActionButton(onClick = { add = true }, icon = { AppIcon(R.drawable.ic_add) }, text = { Text(stringResource(R.string.add)) }) },
+        floating = { ExtendedFloatingActionButton(onClick = { add = true }) { AppIcon(R.drawable.ic_add); HSpace(12.dp); Text(stringResource(R.string.add)) } },
     ) { p ->
         GroupColumn(p) {
             if (list.isEmpty()) EmptyState(R.drawable.ic_dialpad, stringResource(if (only) R.string.desk_only_none else R.string.desk_except_none), stringResource(R.string.desk_numbers_text))

@@ -639,8 +639,8 @@ private fun PageHost(nav: Navigator, modifier: Modifier, root: @Composable () ->
     }
 
     val low by Graph.settings.backLow.flow.collectAsStateWithLifecycle()
-    // The page beside the list on a wide window has the list to go back to, the demo call its own way out.
-    val back = low && nav.depth > 0 && !LocalInPane.current && target?.route?.dest != Dest.DEMO
+    // The page beside the list on a wide window has the list to go back to, the calls that are only played their own way out.
+    val back = low && nav.depth > 0 && !LocalInPane.current && target?.route?.dest != Dest.DEMO && target?.route?.dest != Dest.DESK_TRY
     var shown by remember(target?.key) { mutableStateOf(true) }
     val scroll = remember(target?.key) {
         object : NestedScrollConnection {

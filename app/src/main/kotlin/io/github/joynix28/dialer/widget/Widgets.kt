@@ -235,6 +235,7 @@ class MessagesWidget : BaseWidget() {
             )
         }
         return list(ctx, skin, title, R.drawable.ic_play_arrow, ctx.getString(R.string.desk_play), page, next?.let(::play) ?: page, if (rows.isEmpty()) ctx.getString(R.string.desk_messages_none) else null, rows)
+            .apply { setViewVisibility(R.id.w_round, if (next == null) View.GONE else View.VISIBLE) }
     }
 }
 

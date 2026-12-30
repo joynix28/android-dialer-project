@@ -16,7 +16,8 @@ La bêta est une deuxième appli, « Téléphone bêta », qui s'installe à cô
 - **Plusieurs langues** : un appelant étranger entend l'accueil dans sa langue, si elle fait partie des vôtres.
 - **Essayer comme un appelant** : tout le déroulé sur votre téléphone, message compris, sans passer d'appel.
 - **Trois widgets** (Standard, Messages vocaux, Présent ou absent) et un bouton dans les réglages rapides.
-- **À savoir** : il faut Shizuku et un téléphone où « Parler en texte » fonctionne. Pour le réseau, l'appel est décroché dès l'accueil. Les touches # et 1 sont reconnues à leur son, que certains réseaux ne transmettent pas : raccrocher termine toujours le message.
+- **Parler en texte** : votre phrase de présentation est gardée prête d'un appel à l'autre et part sans attendre. Une voix lente à se réveiller est attendue plus longtemps au lieu d'être abandonnée.
+- **À savoir** : il faut Shizuku et un téléphone où « Parler en texte » fonctionne. Pour le réseau, l'appel est décroché dès l'accueil. Les touches # et 1 sont reconnues à leur son, que certains réseaux ne transmettent pas : raccrocher termine toujours le message. Le mode standard est nouveau : il a été essayé sur un téléphone simulé, pas encore sur un vrai.
 
 ### Quel Android pour quoi
 
@@ -58,7 +59,8 @@ The beta is a second app, "Phone beta", installed beside the normal one. **On to
 - **Several languages**: a caller from abroad hears the welcome in their own language, if it is one of yours.
 - **Try it as a caller**: the whole course of a call on your phone, message included, without placing one.
 - **Three widgets** (Switchboard, Voice messages, There or away) and a button in the quick settings.
-- **Good to know**: it takes Shizuku and a phone on which Speak by text works. For the network the call is answered from the welcome on. The # and 1 keys are recognised by their sound, which some networks do not carry: hanging up always ends the message.
+- **Speak by text**: your first sentence is kept ready from one call to the next and is said without a wait. A voice that is slow to wake up is waited for longer instead of being given up.
+- **Good to know**: it takes Shizuku and a phone on which Speak by text works. For the network the call is answered from the welcome on. The # and 1 keys are recognised by their sound, which some networks do not carry: hanging up always ends the message. The switchboard is new: it was tried on a simulated phone, not on a real one yet.
 
 ### Which Android for what
 

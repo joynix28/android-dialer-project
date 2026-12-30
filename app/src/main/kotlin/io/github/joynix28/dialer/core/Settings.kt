@@ -387,6 +387,8 @@ class Settings(context: Context) {
     val assistantWay = int("assistant_path", -1)
     /** The microphone of the phone stays open whatever is tried: the user has to keep quiet. */
     val assistantOpenMic = bool("assistant_open_mic", false)
+    /** The voices of the phone as they were seen last, "fr-FR=engine/voice/rate/pitch": what was kept in another one is said again. */
+    val phoneVoices = lines("phone_voices", emptyList())
     /** Call volume to give back if the app was stopped while the assistant held it down; -1: nothing to give back. */
     val heldVolume = int("held_volume", -1)
     /** Account for new contacts to put back after a copy to the phone, see Transfer. */
@@ -430,7 +432,7 @@ class Settings(context: Context) {
             // Nobody's phone starts to answer by itself because a backup was read.
             "desk", "desk_away", "desk_new", "desk_trouble", "desk_consent_seen",
             // Addresses that only mean something on this phone.
-            "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
+            "phone_voices", "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )
     }
 }

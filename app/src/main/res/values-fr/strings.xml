@@ -488,6 +488,7 @@
     <string name="desk_nobody">Si personne ne répond</string>
     <string name="desk_nothing">Rien</string>
     <string name="desk_now_bye">A fini son message</string>
+    <string name="desk_now_end">Écoute l\'au revoir</string>
     <string name="desk_now_message">Laisse un message</string>
     <string name="desk_now_taking">Le standard décroche</string>
     <string name="desk_now_told">Écoute l\'annonce</string>
@@ -580,7 +581,7 @@
     <string name="desk_try_over">L\'appel est terminé. Aucun message n\'a été laissé.</string>
     <string name="desk_try_replay">Recommencer</string>
     <string name="desk_try_ringing">Votre téléphone sonnerait maintenant. Répondez, refusez ou laissez sonner.</string>
-    <string name="desk_try_role">Vous êtes l\'appelant</string>
+    <string name="desk_try_role">Ce que vit votre appelant</string>
     <string name="desk_try_speak">Laissez un message, puis appuyez sur #.</string>
     <string name="desk_try_speak_only">Laissez un message, puis raccrochez.</string>
     <string name="desk_try_taken">Vous avez répondu : à partir d\'ici, c\'est un appel comme les autres.</string>

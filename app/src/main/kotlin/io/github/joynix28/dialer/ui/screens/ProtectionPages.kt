@@ -212,10 +212,8 @@ fun RulesPage(nav: Navigator) {
     Page(
         stringResource(R.string.my_rules), onBack = nav::back,
         floating = {
-            ExtendedFloatingActionButton(
-                onClick = { edit = SpamRule(pattern = "", type = RuleType.PREFIX, action = SpamAction.BLOCK) },
-                icon = { AppIcon(R.drawable.ic_add) }, text = { Text(stringResource(R.string.add_rule)) },
-            )
+            // With "icon" and "text" apart, somebody who listens to the screen would hear a button without a name.
+            ExtendedFloatingActionButton(onClick = { edit = SpamRule(pattern = "", type = RuleType.PREFIX, action = SpamAction.BLOCK) }) { AppIcon(R.drawable.ic_add); HSpace(12.dp); Text(stringResource(R.string.add_rule)) }
         },
     ) { p ->
         GroupColumn(p) {

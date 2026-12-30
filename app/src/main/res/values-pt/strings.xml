@@ -488,6 +488,7 @@
     <string name="desk_nobody">Se ninguém atender</string>
     <string name="desk_nothing">Nada</string>
     <string name="desk_now_bye">Terminou a mensagem</string>
+    <string name="desk_now_end">Ouve a despedida</string>
     <string name="desk_now_message">Está a deixar uma mensagem</string>
     <string name="desk_now_taking">A central está a atender</string>
     <string name="desk_now_told">Ouve o anúncio</string>
@@ -580,7 +581,7 @@
     <string name="desk_try_over">A chamada terminou. Não foi deixada nenhuma mensagem.</string>
     <string name="desk_try_replay">Recomeçar</string>
     <string name="desk_try_ringing">O seu telefone tocaria agora. Atenda, recuse ou deixe tocar.</string>
-    <string name="desk_try_role">Você é quem liga</string>
+    <string name="desk_try_role">O que vive quem lhe liga</string>
     <string name="desk_try_speak">Deixe uma mensagem e depois prima #.</string>
     <string name="desk_try_speak_only">Deixe uma mensagem e depois desligue.</string>
     <string name="desk_try_taken">Atendeu: a partir daqui é uma chamada como as outras.</string>

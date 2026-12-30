@@ -488,6 +488,7 @@
     <string name="desk_nobody">إن لم يرد أحد</string>
     <string name="desk_nothing">لا شيء</string>
     <string name="desk_now_bye">أنهى رسالته</string>
+    <string name="desk_now_end">يسمع عبارة الوداع</string>
     <string name="desk_now_message">يترك رسالة</string>
     <string name="desk_now_taking">البدالة ترد</string>
     <string name="desk_now_told">يسمع الإعلان</string>
@@ -580,7 +581,7 @@
     <string name="desk_try_over">انتهت المكالمة. لم تُترك أي رسالة.</string>
     <string name="desk_try_replay">من جديد</string>
     <string name="desk_try_ringing">سيرن هاتفك الآن. رد أو ارفض أو دعه يرن.</string>
-    <string name="desk_try_role">أنت المتصل</string>
+    <string name="desk_try_role">ما يعيشه من يتصل بك</string>
     <string name="desk_try_speak">اترك رسالة ثم اضغط #.</string>
     <string name="desk_try_speak_only">اترك رسالة ثم أغلق الخط.</string>
     <string name="desk_try_taken">لقد رددت: من الآن هي مكالمة كغيرها.</string>

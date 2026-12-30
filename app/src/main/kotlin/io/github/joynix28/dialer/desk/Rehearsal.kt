@@ -89,8 +89,8 @@ internal class MicTake {
  * or lets it ring, and leaves a message through the microphone. The same [DeskTalk] as on the line does the work.
  */
 internal class Rehearsal(private val sounds: DeskSounds, private val scope: CoroutineScope) {
-    /** @param waiting the sounds are not ready yet. @param message what was left, once it is over. */
-    data class Ui(val state: DeskTalk.State? = null, val since: Long = 0, val waiting: Boolean = true, val message: ShortArray? = null, val noMic: Boolean = false) {
+    /** @param waiting the sounds are not ready yet. @param left there is a message, @param message is its sound, a moment later. */
+    data class Ui(val state: DeskTalk.State? = null, val since: Long = 0, val waiting: Boolean = true, val left: Boolean = false, val message: ShortArray? = null, val noMic: Boolean = false) {
         val over: Boolean get() = state == DeskTalk.State.OVER || state == DeskTalk.State.TAKEN
     }
 
@@ -149,8 +149,10 @@ internal class Rehearsal(private val sounds: DeskSounds, private val scope: Coro
         val t = talk ?: return
         mic?.let { mic = null; it.stop() }
         val taken = t.state == DeskTalk.State.TAKEN
-        val m = t.finish()?.sound()
-        _ui.update { it.copy(state = if (taken) DeskTalk.State.TAKEN else DeskTalk.State.OVER, message = m) }
+        val m = t.finish()
+        _ui.update { it.copy(state = if (taken) DeskTalk.State.TAKEN else DeskTalk.State.OVER, left = m != null) }
+        // Two minutes of sound to be made even: the screen does not wait for them.
+        if (m != null) scope.launch(Dispatchers.Default) { val s = m.sound(); if (talk === t) _ui.update { it.copy(message = s) } }
     }
 
     fun stop() {

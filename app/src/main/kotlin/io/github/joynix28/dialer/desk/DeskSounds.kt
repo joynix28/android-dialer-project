@@ -20,6 +20,7 @@ import io.github.joynix28.dialer.core.Speaker
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,8 +99,8 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
 
     private val byService: Boolean get() = settings.deskSpeaker.value == Speaker.AI && AiClient.ready(Graph.keys.counts.value)
 
-    private fun spoken(text: String, tag: String, service: Boolean): File {
-        val key = listOf(text, tag, if (service) settings.assistantVoice.value.id else "phone").joinToString("|")
+    private fun spoken(text: String, locale: Locale, service: Boolean): File {
+        val key = listOf(text, locale.toLanguageTag(), if (service) settings.assistantVoice.value.id else Voice.signature(locale)).joinToString("|")
         return File(dir, "say-" + MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).take(10).joinToString("") { "%02x".format(it) } + ".pcm")
     }
 
@@ -107,19 +108,18 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
     private suspend fun speech(text: String, language: String, patient: Boolean): ShortArray? {
         if (text.isBlank()) return null
         val locale = Tongues.locale(ctx, language)
-        val tag = locale.toLanguageTag()
         val service = byService
-        read(spoken(text, tag, service))?.let { return it }
-        if (!patient && service) read(spoken(text, tag, false))?.let { return it }
+        read(spoken(text, locale, service))?.let { return it }
+        if (!patient && service) read(spoken(text, locale, false))?.let { return it }
         val voice = if (patient) studio else live
         return (if (patient) studioLock else liveLock).withLock {
-            read(spoken(text, tag, service))?.let { return@withLock it }
+            read(spoken(text, locale, service))?.let { return@withLock it }
             val t0 = SystemClock.elapsedRealtime()
             val borrowed = service && patient && voice.keep(text, locale)
             val (s, rate) = voice.say(text, locale, keep = borrowed) ?: return@withLock null
             val o = shape(s, rate, false)
-            Logbook.add("desk", "a sentence of ${text.length} letters spoken in $tag by the ${if (borrowed) "service" else "phone"}, ${o.size / 16} ms of it, in ${SystemClock.elapsedRealtime() - t0} ms")
-            write(spoken(text, tag, borrowed), o)
+            Logbook.add("desk", "a sentence of ${text.length} letters spoken in ${locale.toLanguageTag()} by the ${if (borrowed) "service" else "phone"}, ${o.size / 16} ms of it, in ${SystemClock.elapsedRealtime() - t0} ms")
+            write(spoken(text, locale, borrowed), o)
             o
         }
     }
@@ -182,6 +182,8 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
         _state.value = State.WORKING
         var silent = false
         runCatching {
+            // The user may have given the phone another voice since: everything is said again in it.
+            if (!byService) studioLock.withLock { Tongues.known(ctx).forEach { studio.look(Tongues.locale(ctx, it)) } }
             for (p in plans.filter { it.on }) for (l in Tongues.known(ctx).map { Tongues.words(ctx, it).second to it }.distinctBy { it.first }.map { it.second }) {
                 for (slot in DeskSlot.entries.filter { it.words }) for (direct in listOf(false, true)) {
                     if (direct && (slot == DeskSlot.WELCOME || slot == DeskSlot.BUSY || slot == DeskSlot.AGAIN || slot == DeskSlot.BYE)) continue

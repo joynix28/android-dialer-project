@@ -488,6 +488,7 @@
     <string name="desk_nobody">If nobody answers</string>
     <string name="desk_nothing">Nothing</string>
     <string name="desk_now_bye">Has left a message</string>
+    <string name="desk_now_end">Hears the goodbye</string>
     <string name="desk_now_message">Is leaving a message</string>
     <string name="desk_now_taking">The switchboard is answering</string>
     <string name="desk_now_told">Hears the announcement</string>
@@ -580,7 +581,7 @@
     <string name="desk_try_over">The call is over. No message was left.</string>
     <string name="desk_try_replay">Begin again</string>
     <string name="desk_try_ringing">Your phone would ring now. Answer, decline, or let it ring.</string>
-    <string name="desk_try_role">You are the caller</string>
+    <string name="desk_try_role">What your caller goes through</string>
     <string name="desk_try_speak">Leave a message, then press #.</string>
     <string name="desk_try_speak_only">Leave a message, then hang up.</string>
     <string name="desk_try_taken">You answered: from here on it is a call like any other.</string>

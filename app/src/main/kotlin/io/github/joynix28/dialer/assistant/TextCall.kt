@@ -222,7 +222,7 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
             Out(script.typed(parts.joinToString(" "), now()).also { synchronized(told) { told[it] = TextUi.Told.WAITING } }, parts.first(), l, true, parts.drop(1).joinToString(" ").ifEmpty { null })
         }
         show()
-        launch(Dispatchers.IO) { if (hello == null) voice.warm(Tongues.locale(ctx, tongue.now)) else make(hello) }
+        launch(Dispatchers.IO) { if (hello != null) make(hello); voice.warm(Tongues.locale(ctx, tongue.now)) }
         launch(Dispatchers.Default) { guess("Hello, this is me.") }
         launch(Dispatchers.Default) { draft.collectLatest { t -> if (t.length >= 6 && !fixed) { delay(150); guessed = t to guess(t) } } }
         CallManager.ui.first { u -> u.calls.none { it.id == callId && it.phase != CallPhase.ACTIVE } }
