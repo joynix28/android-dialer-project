@@ -91,9 +91,38 @@ for g in STRENGTH:
     for k, w in enumerate([*WAYS, "both voices in one channel", "the same calls, not marked"]):
         t = np.array([float(r[k][1]) for r in all_]); z = np.array([float(r[k][2]) for r in all_]); ok = t[t >= 0]
         print(f"{g} dB, {w:28}: {100 * len(ok) / len(t):5.1f} % found in 30 s, half of them before {np.median(ok) if len(ok) else -1:4.1f} s, nine in ten before {np.percentile(ok, 90) if len(ok) else -1:4.1f} s, lowest score {z.min():.1f}, highest {z.max():.1f}", flush=True)
+# How a call begins: a breath before the first word, or the first word at once. What matters is the first seconds.
+def quiet_line(x, wide):
+    """With the silence savings of mobile networks: what is not a voice is hardly sent."""
+    if wide: return amr(x, True, "")
+    y = np.frombuffer(run("ffmpeg", "-v", "error", *RAW, "-i", "-", "-ar", "8000", "-f", "s16le", "-", input=np.clip(x, -32768, 32767).astype(np.int16).tobytes()), np.int16); e = ctypes.c_void_p(NB.Encoder_Interface_init(1)); o = ctypes.create_string_buffer(500); out = [b"#!AMR\n"]
+    for i in range(0, len(y) // 160 * 160, 160): out.append(o.raw[:NB.Encoder_Interface_Encode(e, 7, y[i:i + 160].copy().ctypes.data_as(ctypes.c_void_p), o, 0)])
+    NB.Encoder_Interface_exit(e)
+    return np.frombuffer(run("ffmpeg", "-v", "error", "-f", "amr", "-i", "-", *RAW, "-", input=b"".join(out)), np.int16).astype(float)
+STARTS = {**WAYS, "AMR-NB saving silence": lambda x, n: quiet_line(x, False)}
+def start(c):
+    i, (n, x) = c; x = x[24_000:24_000 + 160_000]; f = []; r = []
+    for lead in (0, 16_000, 160_000):
+        y = np.concatenate([np.zeros(lead), x])[:160_000]; save(f"{n}.sx", y); java("mark", f"{n}.sx", f"{n}.sm", "2.5", str((i * 7013) % 122_880), "50"); m = np.fromfile(f"{n}.sm", np.int16).astype(float)
+        f = [save(f"{n}-s{k}.raw", way(m, f"{n}-s{k}")) for k, way in enumerate(STARTS.values())]; r.append([float(l.split("\t")[1]) for l in java("find", *f).splitlines()])
+    return r
+z = np.array(list(pool.map(start, enumerate(calls))))
+for j, w in enumerate(("speaks at once", "speaks after 1 s", "never speaks")):
+    for k, way in enumerate(STARTS):
+        t = z[:, j, k]; print(f"beginning, {w:16}, {way:28}: " + ", ".join(f"{100 * ((t >= 0) & (t <= s)).mean():3.0f} % by {s} s" for s in (2, 3, 5, 10)), flush=True)
+# Music while one waits, and the tones of a telephone: neither is a voice.
+rs = np.random.RandomState(5); T = np.arange(16000 * 30) / 16000; odd = []
+for i in range(60):
+    beat = rs.choice([0.16, 0.25, 0.32, 0.5]); v = np.zeros(len(T))
+    for a in np.arange(0, 30, beat):
+        g = (T >= a) & (T < a + beat)
+        for h in rs.choice([262, 294, 330, 392, 440, 523, 587, 659, 784, 1047, 1319, 1568, 2093, 2637], 4): v[g] += np.sin(2 * np.pi * h * T[g]) * np.exp(-(T[g] - a) * rs.choice([2, 8]))
+    odd.append(save(f"odd-{i}.raw", v * 2500))
+odd.append(save("odd-ring.raw", 4000 * np.sin(2 * np.pi * 440 * T) * (T % 5 < 1.5))); odd.append(save("odd-noise.raw", rs.randn(len(T)) * 300))
+o = [l.split("\t") for l in java("find", *odd).splitlines()]; print(f"music, tones and noise: {sum(float(r[1]) >= 0 for r in o)} found in {len(o)}; best {max(float(r[2]) for r in o):.2f}, most alike {max(float(r[6]) for r in o):.3f}", flush=True)
 # Hours of people who never asked for anything: nothing may be found.
 res = [l.split("\t") for i in range(0, len(quiet), 40) for l in java("find", *quiet[i:i + 40]).splitlines()]
-z = np.array([float(r[2]) for r in res]); print(f"never marked: {sum(float(r[1]) >= 0 for r in res)} found in {len(res)} pieces, {len(res) / 120:.1f} h; best scores {np.sort(z)[-8:].round(2)}")
+z = np.array([float(r[2]) for r in res]); print(f"never marked: {sum(float(r[1]) >= 0 for r in res)} found in {len(res)} pieces, {len(res) / 120:.1f} h; best scores {np.sort(z)[-8:].round(2)}; most alike {np.sort([float(r[6]) for r in res])[-12:].round(3)}")
 # The same, one after the other, as in long calls.
 long = [];
 for i in range(0, len(quiet) - 40, 40): long.append(save(f"long-{i}.raw", np.concatenate([np.fromfile(q, np.int16).astype(float) for q in quiet[i:i + 40]])))
