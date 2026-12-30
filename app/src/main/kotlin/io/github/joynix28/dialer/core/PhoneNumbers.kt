@@ -78,7 +78,7 @@ object PhoneNumbers {
     /** `*#06#`, `#31#…`, `*21*…#`: handled by the network or the system, never by spam rules. */
     fun isServiceCode(raw: String?): Boolean = raw?.trim()?.firstOrNull().let { it == '*' || it == '#' }
 
-    private fun isInternationalForm(raw: String, iso: String?): Boolean {
+    fun isInternationalForm(raw: String, iso: String?): Boolean {
         val t = raw.trim()
         return t.startsWith("+") || digits(t).startsWith("00") ||
             ((iso == "US" || iso == "CA") && digits(t).startsWith("011"))

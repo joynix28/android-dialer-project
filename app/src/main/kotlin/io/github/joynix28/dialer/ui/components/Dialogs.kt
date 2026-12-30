@@ -19,19 +19,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.data.Sim
+import kotlinx.coroutines.delay
 
 /** The caller closes the dialog in both callbacks. */
 @Composable
@@ -54,7 +61,11 @@ fun TextDialog(
     title: String, initial: String, label: String, onDismiss: () -> Unit, text: String? = null, multiline: Boolean = false,
     keyboard: KeyboardType = KeyboardType.Text, validate: (String) -> Boolean = { true }, confirm: String = stringResource(R.string.save), onSave: (String) -> Unit,
 ) {
-    var v by rememberSaveable { mutableStateOf(initial) }
+    // Ready to be written on: the cursor stands at the end of what is there already.
+    var v by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
+    val focus = remember { FocusRequester() }
+    // A dialog is a window of its own: a keyboard asked for before it stands is not shown.
+    LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus() } }
     AlertDialog(
         modifier = Modifier.taps(), onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -63,11 +74,11 @@ fun TextDialog(
                 if (text != null) Text(text)
                 OutlinedTextField(
                     value = v, onValueChange = { v = it }, label = { Text(label) }, singleLine = !multiline, minLines = if (multiline) 3 else 1,
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
         },
-        confirmButton = { TextButton(enabled = validate(v), onClick = { onDismiss(); onSave(v) }) { Text(confirm) } },
+        confirmButton = { TextButton(enabled = validate(v.text), onClick = { onDismiss(); onSave(v.text) }) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

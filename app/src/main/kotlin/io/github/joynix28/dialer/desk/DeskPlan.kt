@@ -53,10 +53,9 @@ data class DeskNumber(val kind: Kind, val a: String, val b: String = "", val nam
         Kind.ONE -> PhoneNumbers.same(number, a, iso)
         Kind.PREFIX -> SpamEngine.begins(number, a, iso)
         Kind.RANGE -> {
-            fun whole(n: String) = PhoneNumbers.international(n, iso) ?: PhoneNumbers.digits(n)
-            val n = whole(number); val x = whole(a); val y = whole(b)
+            val (n, home) = whole(number, iso); val (x, xs) = whole(a, iso); val (y, ys) = whole(b, iso)
             // Of the same length, digits compare like the numbers they are.
-            n.isNotEmpty() && n.length == x.length && n.length == y.length && n in minOf(x, y)..maxOf(x, y)
+            n.isNotEmpty() && home == xs && home == ys && n.length == x.length && n.length == y.length && n in minOf(x, y)..maxOf(x, y)
         }
     }
 
@@ -64,8 +63,16 @@ data class DeskNumber(val kind: Kind, val a: String, val b: String = "", val nam
     fun valid(iso: String): Boolean = when (kind) {
         Kind.ONE -> a.count { it.isDigit() } >= 3
         Kind.PREFIX -> a.count { it.isDigit() } >= 2
-        Kind.RANGE -> PhoneNumbers.digits(a).length >= 3 && listOf(a, b).map { (PhoneNumbers.international(it, iso) ?: PhoneNumbers.digits(it)).length }.distinct().size == 1
+        Kind.RANGE -> {
+            val (x, xs) = whole(a, iso); val (y, ys) = whole(b, iso)
+            // One digit too many in one of them, and half of the country would be in between.
+            val alike = PhoneNumbers.isInternationalForm(a, iso) == PhoneNumbers.isInternationalForm(b, iso)
+            PhoneNumbers.digits(a).length >= 3 && xs == ys && x.length == y.length && (!alike || PhoneNumbers.digits(a).length == PhoneNumbers.digits(b).length)
+        }
     }
+
+    /** In one piece, and whether it is a number of a country: a short code is not. */
+    private fun whole(n: String, iso: String): Pair<String, Boolean> = PhoneNumbers.international(n, iso)?.let { it to true } ?: (PhoneNumbers.digits(n) to false)
 
     fun write(): String = listOf(kind.name, a, b, name).joinToString(";") { enc(it) }
 

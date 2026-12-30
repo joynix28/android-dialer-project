@@ -60,6 +60,10 @@ class DeskTest {
         val r = DeskNumber(Kind.RANGE, "0141000000", "01 41 00 00 99")
         assertEquals(listOf(true, true, true, false, false), m(r, "0141000000", "+33141000050", "0141000099", "0141000100", "0140999999"))
         assertTrue(r.valid(iso)); assertFalse(DeskNumber(Kind.RANGE, "0141000000", "014100").valid(iso)); assertFalse(DeskNumber(Kind.PREFIX, "0").valid(iso))
+        // One digit too many: not a range, in any country, and it holds nobody.
+        for (c in listOf("FR", "US", "DE")) { val x = DeskNumber(Kind.RANGE, "0141000000", "90141000000"); assertFalse(c, x.valid(c)); assertFalse(c, x.matches("0199004530", c)) }
+        // Written in two ways, still the same numbers.
+        val w = DeskNumber(Kind.RANGE, "+33141000000", "0141000099"); assertTrue(w.valid(iso)); assertTrue(w.matches("0141000050", iso)); assertFalse(w.matches("0141000100", iso))
         // The other way round is the same range.
         assertTrue(DeskNumber(Kind.RANGE, "0141000099", "0141000000").matches("0141000050", iso))
     }

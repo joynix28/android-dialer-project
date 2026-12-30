@@ -689,8 +689,11 @@ def dead():
     gsm("call 0639985511"); time.sleep(3)
     if ringing_now():
         problems.append("dead mode: the phone rings")
-    if "RINGING" in sh("dumpsys telecom | grep -m3 'state=RINGING'"):
-        problems.append("dead mode: the call was not refused")
+    # Refused at once, but the modem of a busy emulator takes its time to let go.
+    for _ in range(7):
+        if "RINGING" not in sh("dumpsys telecom | grep -m3 'state=RINGING'"): break
+        time.sleep(1)
+    else: problems.append("dead mode: the call was not refused")
     shot("dead-call"); gsm("cancel 0639985511"); time.sleep(2)
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("dead-notification")
     sh("cmd statusbar collapse"); time.sleep(1)

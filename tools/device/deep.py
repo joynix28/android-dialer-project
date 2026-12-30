@@ -378,11 +378,13 @@ def caller():
     sh(f"cp /data/local/tmp/caller.pcm /data/data/{PKG}/files/caller.pcm; chown $(stat -c %u:%g /data/data/{PKG}/files) /data/data/{PKG}/files/caller.pcm; restorecon /data/data/{PKG}/files/caller.pcm")
 
 
-def until(word, most=30, since=0):
-    """Waits for a line of the logbook that came after the first [since] of them. @return seconds, None when it never came."""
+def until(word, most=30, since=0, but=()):
+    """Waits for a line of the logbook that came after the first [since] of them. @param but no need to wait any longer after one of these. @return seconds, None when it never came."""
     t0 = time.time()
     while time.time() - t0 < most:
-        if word in "\n".join(logs().splitlines()[since:]): return round(time.time() - t0, 1)
+        l = "\n".join(logs().splitlines()[since:])
+        if word in l: return round(time.time() - t0, 1)
+        if any(b in l for b in but): return None
         time.sleep(0.6)
     return None
 
@@ -391,20 +393,27 @@ def greeted(number, name):
     """A call the switchboard has to take. The modem of an emulator sometimes refuses to answer: another try then."""
     for _ in range(3):
         n = len(logs().splitlines()); gsm("call " + number)
-        if until("now WELCOME", 16, n) is not None or until("now AWAY", 1, n) is not None: return n
+        if until("desk: now ", 16, n, ("desk: not ", "desk: left to ring", "desk: failed")) is not None: return n
         print("  not taken:\n" + "\n".join(logs().splitlines()[n:])[-1800:]); gsm("cancel " + number); time.sleep(6)
     problems.append(f"{name}: the switchboard did not take the call"); return len(logs().splitlines())
 
 
+def write(**values):
+    """Puts these into the settings of the app, the way it does itself. It only reads them when it starts: it is stopped meanwhile."""
+    from xml.sax.saxutils import escape
+    f = f"/data/data/{PKG}/shared_prefs/settings.xml"
+    sh(f"am force-stop {PKG}"); time.sleep(1); t = sh(f"cat {f}")
+    for k, v in values.items():
+        t = re.sub(rf'\s*<string name="{k}">.*?</string>', "", t, flags=re.S).replace("</map>", f'    <string name="{k}">{escape(v)}</string>\n</map>')
+    open("settings.xml", "w", encoding="utf-8").write(t); adb("push", "settings.xml", "/data/local/tmp/settings.xml")
+    # Written into the same file: another one would belong to somebody else.
+    sh(f"cat /data/local/tmp/settings.xml > {f}"); launch(); time.sleep(4)
+
+
 def proven():
     """The app only answers by itself on a phone where its voice was heard. The part "typed" finds that out; without it the test writes it down."""
-    f = f"/data/data/{PKG}/shared_prefs/settings.xml"
-    known = "assistant_alone" in sh(f"cat {f}"); print("  proven:", known)
-    if known: return
-    # Written into the same file: another one would belong to somebody else.
-    sh(f"am force-stop {PKG}"); time.sleep(1)
-    sh(f"""sed "s#</map>#<string name=\\"assistant_alone\\">$(getprop ro.build.fingerprint)</string><string name=\\"assistant_path\\">110</string></map>#" {f} > /data/local/tmp/settings.xml && cat /data/local/tmp/settings.xml > {f}""")
-    launch(); time.sleep(4); print("  proven now:", "assistant_alone" in sh(f"cat {f}"))
+    known = "assistant_alone" in sh(f"cat /data/data/{PKG}/shared_prefs/settings.xml"); print("  proven:", known)
+    if not known: write(assistant_alone=sh("getprop ro.build.fingerprint").strip(), assistant_path="110")
 
 
 def word(name, lang=""):
@@ -451,6 +460,16 @@ def standard():
     for i, w in enumerate(("rehearsal: PAUSE", "rehearsal: RINGING", "rehearsal: AWAY", "rehearsal: MESSAGE")): print("  ", w, until(w, 40, n)); time.sleep(0.8); shot(f"desk-try-{i + 1}")
     sh("input tap 540 2050"); time.sleep(1); shot("desk-try-key"); print("  ", "over", until("rehearsal: OVER", 40, n)); time.sleep(1); shot("desk-try-end"); sh("input keyevent 4"); time.sleep(1)
 
+    desk_calls()
+    desk_looks()
+    settings("Standard"); tap("Répondre comme un standard", wait=2)
+    if saved("desk"): problems.append("the switchboard could not be switched off")
+
+
+def desk_calls():
+    """The calls themselves. Alone ("[appels]" in the message of a commit) the settings are written down first."""
+    proven()
+    if not saved("desk"): n = len(logs().splitlines()); write(desk="true", desk_consent_seen="true", desk_plans="id=1&business=Martin&ring=10"); print("  ready:", until("sounds ready", 120, n))
     # Nobody comes: greeted, rung, told, and the message is begun again with the keys.
     caller(); settle(); launch(); back(2); sh("input keyevent 3"); time.sleep(1)
     n = greeted("0199004530", "message"); time.sleep(1.5); shot("desk-call-quiet"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-call-shade"); sh("cmd statusbar collapse"); time.sleep(1)
@@ -463,7 +482,8 @@ def standard():
         if w not in j: problems.append(f"switchboard: « {w} » never happened")
     if j.count("now MESSAGE") < 2: problems.append("the key 1 did not begin the message again")
     settings("Standard"); time.sleep(1); shot("desk-page-new"); reach("Messages vocaux", wait=2.5); shot("desk-messages"); tap("01 99 00 45 30", exact=True, must=False, wait=2); shot("desk-messages-open")
-    tab("Appels", must=False); time.sleep(2); shot("desk-recents")
+    # The message is shown with its call too, and played from there.
+    tab("Appels", must=False); time.sleep(2); shot("desk-recents"); tap("01 99 00 45 30", exact=True, must=False, wait=2); shot("desk-recents-open"); tap("Écouter le message", exact=True, wait=3); shot("desk-recents-play")
 
     # Declined, then picked up.
     settle(); back(2); n = greeted("0199004531", "declined"); until("now RINGING", 40, n); time.sleep(2.5); shot("desk-ringing-2"); tap("Refuser", exact=True, wait=2.5); shot("desk-declined")
@@ -484,9 +504,6 @@ def standard():
     if "now RINGING" in j or "now AWAY" not in j: problems.append("away: the phone rang, or nobody was told")
     settings("Standard"); tap("Présent", exact=True, wait=2); settings("Widgets", must=False); shot("desk-widgets"); reach("Messages vocaux", must=False, tries=4, wait=0.5); shot("desk-widgets-2")
     print("  journal:\n" + journal(" desk")[-5000:])
-    desk_looks()
-    settings("Standard"); tap("Répondre comme un standard", wait=2)
-    if saved("desk"): problems.append("the switchboard could not be switched off")
 
 
 def relay():
@@ -697,7 +714,7 @@ def main():
     tap("Démarrer", must=False)
     parts = (shizuku, slip, voice, bench, ai, summary, assistant, conversation, typed, standard, contacts, copies, relay, report)
     # "[bêta]" in the message of a commit: only that part, to know sooner.
-    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
+    for part in tuple(dict.fromkeys(f for w, f in (("[standard]", shizuku), ("[standard]", standard), ("[appels]", shizuku), ("[appels]", desk_calls), ("[son]", shizuku), ("[son]", ai), ("[son]", typed), ("[son]", link), ("[son]", conversation), ("[assistant]", shizuku), ("[assistant]", ai), ("[assistant]", conversation), ("[lien]", shizuku), ("[lien]", link), ("[lien]", ai), ("[lien]", typed), ("[texte]", shizuku), ("[texte]", ai), ("[texte]", typed), ("[texte]", relay), ("[icons]", run.icons), ("[maj]", run.update), ("[net]", run.offline)) if w in os.environ.get("MESSAGE", ""))) or ( (shizuku, slip) if "[slip]" in os.environ.get("MESSAGE", "") else (shizuku, root_link) if "[root]" in os.environ.get("MESSAGE", "") else (shizuku, slip, voice, bench) if "[bêta]" in os.environ.get("MESSAGE", "") else parts):
         print("==", part.__name__, flush=True)
         try:
             part()
