@@ -211,6 +211,14 @@ class RecorderService : IRecorderService.Stub() {
 
     override fun hearApps(on: Boolean): Boolean { verifyCaller(); if (on) return apps.arm(); apps.disarm(); return false }
     override fun appInCall(): String { verifyCaller(); return apps.talking() }
+    override fun lend(app: String, ticket: String, port: Int, word: String): Boolean {
+        verifyCaller()
+        // Of the same hand as whoever asks: the caller has just shown who it is.
+        val pm = ServiceContext.get().packageManager
+        if (runCatching { pm.checkSignatures(app, pm.getPackagesForUid(Binder.getCallingUid())!!.first()) }.getOrNull() != PackageManager.SIGNATURE_MATCH) return false
+        ProcessBuilder("sh", "-c", RootMain.command(app, ticket, port, word)).redirectErrorStream(true).start().also { p -> Thread({ runCatching { p.inputStream.readBytes() } }, "lend").apply { isDaemon = true; start() } }
+        return true
+    }
     override fun hearInfo(): String { verifyCaller(); return apps.info }
 
     private val swap by lazy { VoiceSwap(captureContext) }

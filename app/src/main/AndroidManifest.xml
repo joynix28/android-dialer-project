@@ -1678,6 +1678,12 @@
             android:authorities="${applicationId}.root"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- The other apps of this family, told by their signature. Nobody else gets an answer. -->
+        <provider
+            android:name=".system.LinkShare"
+            android:authorities="${applicationId}.link"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

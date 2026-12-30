@@ -1431,7 +1431,7 @@
     <string name="rec_method_mic_downlink">Mikrofon und Gegenstimme</string>
     <string name="rec_method_submix">Tonausgabe</string>
     <string name="rec_mic_only">Nur Mikrofon. Für die andere Person den Lautsprecher nutzen.</string>
-    <string name="rec_refused">Nicht aufgenommen, von der Person untersagt</string>
+    <string name="rec_refused">Aufnahme gestoppt, von der Person abgelehnt</string>
     <string name="rec_starting">Startet…</string>
     <string name="rec_tell_them">Sag der anderen Person, dass du aufnimmst</string>
     <string name="record">Aufnehmen</string>
