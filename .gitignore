@@ -17,3 +17,7 @@ keystore.properties
 *.aab
 
 __pycache__/
+
+# tools/hearing
+/engine/
+/words/

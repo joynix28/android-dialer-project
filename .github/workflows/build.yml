@@ -311,6 +311,32 @@ jobs:
           zip -qr "$FOLDER$SUFFIX.zip" "$FOLDER"
           gh release upload joynix-phone-latest "$FOLDER$SUFFIX.zip" --clobber --repo "$GITHUB_REPOSITORY"
 
+  # "[mots]": how much the transcription on the phone understands, measured on real voices. No phone needed.
+  words:
+    if: github.event_name != 'pull_request' && contains(github.event.head_commit.message, '[mots]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: true
+    steps:
+      - name: Get the code
+        env:
+          TOKEN: ${{ github.token }}
+        run: eval "$GET_CODE"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          cmake -S hearing/src/main/cpp -B engine -DCMAKE_BUILD_TYPE=Release -DJAVA="$JAVA_HOME" -DCMAKE_CXX_FLAGS="-I$JAVA_HOME/include -I$JAVA_HOME/include/linux" > /dev/null
+          cmake --build engine -j "$(nproc)"
+          python3 -u tools/hearing/words.py engine/libhearing.so
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: words
+          path: words/words.txt
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 40
