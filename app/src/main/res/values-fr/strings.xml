@@ -433,7 +433,7 @@
     <string name="desk_all_day">Toute la journée</string>
     <string name="desk_at_once">Tout de suite</string>
     <string name="desk_away">Absent</string>
-    <string name="desk_away_short">Absent : les appelants laissent un message</string>
+    <string name="desk_away_short">Absent : messages seulement</string>
     <string name="desk_beep_own">Le bip habituel</string>
     <string name="desk_business">Nom annoncé</string>
     <string name="desk_business_help">Votre nom ou celui de votre entreprise. Les phrases de l\'application le disent alors, dans toutes les langues.</string>
@@ -505,7 +505,7 @@
     <string name="desk_numbers_text">Un contact, un numéro, le début d\'un numéro ou toute une plage.</string>
     <string name="desk_off_short">Arrêté, les appels sonnent comme d\'habitude</string>
     <string name="desk_on">Répondre comme un standard</string>
-    <string name="desk_on_short">Les appelants sont accueillis, puis ça sonne</string>
+    <string name="desk_on_short">Accueil, puis ça sonne</string>
     <string name="desk_only">Ces numéros</string>
     <string name="desk_only_none">Aucun numéro : personne n\'est accueilli</string>
     <string name="desk_open_mic">Sur ce téléphone, le micro reste ouvert pendant ces appels. Le standard reste arrêté, pour que personne ne vous entende.</string>
@@ -1754,6 +1754,7 @@
     <string name="volte_text">Un son plus net, et la 4G reste active pendant l\'appel</string>
     <string name="w_add_widget">Ajouter le widget</string>
     <string name="w_away">Présent ou absent</string>
+    <string name="w_away_small">Répondeur</string>
     <string name="w_away_text">D\'un appui : rien ne sonne, les appelants laissent un message</string>
     <string name="w_busy_short">Contacts seuls</string>
     <string name="w_busy_text">Seuls les contacts sonnent</string>
@@ -1777,6 +1778,7 @@
     <string name="w_help_3">Cherchez Téléphone, puis glissez celui que vous voulez à sa place</string>
     <string name="w_help_3_xiaomi">Descendez jusqu\'à Widgets Android, choisissez Téléphone, puis glissez celui que vous voulez à sa place</string>
     <string name="w_help_allow">Autoriser le bouton Ajouter</string>
+    <string name="w_here_small">Ça sonne</string>
     <string name="w_install">Installer</string>
     <string name="w_keypad_text">Ouvre le clavier</string>
     <string name="w_listen">Écouter</string>

@@ -205,7 +205,8 @@ class AwayWidget : BaseWidget() {
     override suspend fun build(ctx: Context, skin: Skin, id: Int, w: Int, h: Int): RemoteViews {
         val s = Graph.settings
         val away = s.desk.value && s.deskAway.value
-        val text = ctx.getString(if (!s.desk.value) R.string.desk_off_short else if (away) R.string.desk_away_short else R.string.desk_on_short)
+        val small = w < 125
+        val text = ctx.getString(if (!s.desk.value) (if (small) R.string.off else R.string.desk_off_short) else if (away) (if (small) R.string.w_away_small else R.string.desk_away_short) else if (small) R.string.w_here_small else R.string.desk_on_short)
         return single(
             ctx, skin, w, h, if (away) R.drawable.ic_bedtime else R.drawable.ic_work, ctx.getString(if (away) R.string.desk_away else R.string.desk_here), text, away, Skin.RED,
             if (s.desk.value) act(ctx, 732, WidgetActions.AWAY) else open(ctx, 731, MainActivity.TARGET_DESK),

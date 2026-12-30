@@ -24,6 +24,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.system.Net
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -78,6 +79,17 @@ class RingEffects(private val ctx: Context) {
             main.postDelayed(this, if (torchOn) 120 else 480)
         }
     }
+
+    /** The switchboard has them: it will ring, but only in a moment. */
+    fun prepare(call: UiCall) {
+        Graph.scope.launch(Dispatchers.IO) {
+            // First the line of the caller, who is waiting.
+            delay(1_200)
+            ringer.ready(call.copy(caller = Graph.contacts.callerNow(call.number)))
+        }
+    }
+
+    fun forget() = ringer.forget()
 
     fun start(call: UiCall) {
         if (active) return

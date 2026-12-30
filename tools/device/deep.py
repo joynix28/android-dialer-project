@@ -454,7 +454,7 @@ def standard():
     if not saved("desk"): problems.append("the switchboard could not be switched on")
     for i in range(3): sh("input swipe 540 1750 540 700 800"); time.sleep(1.2); shot(f"desk-page-{i}")
     settings("Standard"); reach("Accueil 1", wait=2); shot("desk-plan")
-    tap("Nom annoncé", exact=True, wait=2); sh("input text Martin"); time.sleep(2); shot("desk-name"); tap("Enregistrer", exact=True, wait=2)
+    tap("Nom annoncé", exact=True, wait=2); sh("input text 'DRS%sInfo'"); time.sleep(2); shot("desk-name"); tap("Enregistrer", exact=True, wait=2)
     for i in range(6): sh("input swipe 540 1750 540 760 800"); time.sleep(1.2); shot(f"desk-plan-{i}")
     settings("Standard"); reach("Accueil 1", wait=2); reach("Message d'accueil", wait=2.5); shot("desk-sound"); tap("Mon propre texte", exact=True, wait=2.5); shot("desk-words"); tap("Annuler", exact=True, wait=1.5); sh("input keyevent 4"); time.sleep(1.5)
     reach("Musique d'attente", wait=2.5); shot("desk-music"); tap("Lire", exact=True, must=False, wait=3); shot("desk-music-on"); sh("input keyevent 4"); time.sleep(1.5)
@@ -475,7 +475,7 @@ def standard():
 def desk_calls():
     """The calls themselves. Alone ("[appels]" in the message of a commit) the settings are written down first."""
     proven()
-    if not saved("desk"): n = len(logs().splitlines()); write(desk="true", desk_consent_seen="true", desk_plans="id=1&business=Martin&ring=20"); print("  ready:", until("sounds ready", 120, n))
+    if not saved("desk"): n = len(logs().splitlines()); write(desk="true", desk_consent_seen="true", desk_plans="id=1&business=DRS+Info&ring=20"); print("  ready:", until("sounds ready", 120, n))
     # Nobody comes: greeted, rung, told, and the message is begun again with the keys.
     caller(); settle(); launch(); back(2); sh("input keyevent 3"); time.sleep(1)
     n = greeted("0199004530", "message"); time.sleep(1.5); shot("desk-call-quiet"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("desk-call-shade"); sh("cmd statusbar collapse"); time.sleep(1)
@@ -493,7 +493,9 @@ def desk_calls():
     tab("Appels", must=False); time.sleep(2); shot("desk-recents"); tap("01 99 00 45 30", exact=True, must=False, wait=2); shot("desk-recents-open"); tap("Écouter le message", exact=True, wait=3); shot("desk-recents-play")
 
     # Declined, then picked up.
-    settle(); back(2); n = greeted("0199004531", "declined"); until("now RINGING", 40, n); time.sleep(2.5); shot("desk-ringing-2"); tap("Refuser", exact=True, wait=2.5); shot("desk-declined")
+    settle(); back(2); n = greeted("0199004531", "declined"); until("now RINGING", 40, n); time.sleep(4)
+    # By its place: finding it by its name takes a slow emulator longer than the phone rings.
+    sh("input tap 214 1845"); time.sleep(2.5); shot("desk-declined")
     if until("now BUSY", 8, n) is None: problems.append("declining did not send the caller to the message")
     gsm("cancel 0199004531"); time.sleep(6)
     n = greeted("0199004532", "picked up"); until("now RINGING", 40, n); time.sleep(2.5); slide(); shot("desk-picked"); time.sleep(3); shot("desk-picked-2")

@@ -433,7 +433,7 @@
     <string name="desk_all_day">All day</string>
     <string name="desk_at_once">At once</string>
     <string name="desk_away">Away</string>
-    <string name="desk_away_short">Away: callers leave a message</string>
+    <string name="desk_away_short">Away: messages only</string>
     <string name="desk_beep_own">The usual beep</string>
     <string name="desk_business">Name callers hear</string>
     <string name="desk_business_help">Your name or that of your company. The app\'s own sentences then say it, in every language.</string>
@@ -505,7 +505,7 @@
     <string name="desk_numbers_text">A contact, one number, the beginning of a number, or a whole range.</string>
     <string name="desk_off_short">Off, calls ring as usual</string>
     <string name="desk_on">Answer like a switchboard</string>
-    <string name="desk_on_short">Callers are welcomed, then it rings</string>
+    <string name="desk_on_short">A welcome, then it rings</string>
     <string name="desk_only">These numbers</string>
     <string name="desk_only_none">No number yet: nobody is welcomed</string>
     <string name="desk_open_mic">On this phone the microphone stays open during such calls. The switchboard stays off, so that nobody is overheard.</string>
@@ -1754,6 +1754,7 @@
     <string name="volte_text">Clearer sound, and mobile data stays on during calls</string>
     <string name="w_add_widget">Add the widget</string>
     <string name="w_away">There or away</string>
+    <string name="w_away_small">Messages only</string>
     <string name="w_away_text">One touch: nobody rings, callers leave a message</string>
     <string name="w_busy_short">Contacts only</string>
     <string name="w_busy_text">Only contacts ring</string>
@@ -1777,6 +1778,7 @@
     <string name="w_help_3">Find Phone, then slide the one you want into place</string>
     <string name="w_help_3_xiaomi">Scroll down to Android widgets, choose Phone, then slide the one you want into place</string>
     <string name="w_help_allow">Allow the Add button</string>
+    <string name="w_here_small">It rings</string>
     <string name="w_install">Install</string>
     <string name="w_keypad_text">Opens the keypad</string>
     <string name="w_listen">Listen</string>

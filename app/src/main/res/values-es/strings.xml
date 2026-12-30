@@ -433,7 +433,7 @@
     <string name="desk_all_day">Todo el día</string>
     <string name="desk_at_once">Al instante</string>
     <string name="desk_away">Ausente</string>
-    <string name="desk_away_short">Ausente: quien llama deja un mensaje</string>
+    <string name="desk_away_short">Ausente: solo mensajes</string>
     <string name="desk_beep_own">La señal habitual</string>
     <string name="desk_business">Nombre que se anuncia</string>
     <string name="desk_business_help">Tu nombre o el de tu empresa. Las frases de la aplicación lo dirán en todos los idiomas.</string>
@@ -505,7 +505,7 @@
     <string name="desk_numbers_text">Un contacto, un número, el comienzo de un número o todo un rango.</string>
     <string name="desk_off_short">Apagada, las llamadas suenan como siempre</string>
     <string name="desk_on">Responder como una centralita</string>
-    <string name="desk_on_short">Se recibe a quien llama y luego suena</string>
+    <string name="desk_on_short">Bienvenida y luego suena</string>
     <string name="desk_only">Estos números</string>
     <string name="desk_only_none">Ningún número todavía: no se recibe a nadie</string>
     <string name="desk_open_mic">En este teléfono el micrófono sigue abierto en esas llamadas. La centralita queda apagada para que nadie te oiga.</string>
@@ -1754,6 +1754,7 @@
     <string name="volte_text">Sonido más claro y datos activos durante la llamada</string>
     <string name="w_add_widget">Añadir el widget</string>
     <string name="w_away">Presente o ausente</string>
+    <string name="w_away_small">Solo mensajes</string>
     <string name="w_away_text">Un toque: nada suena, quien llama deja un mensaje</string>
     <string name="w_busy_short">Solo contactos</string>
     <string name="w_busy_text">Solo suenan los contactos</string>
@@ -1777,6 +1778,7 @@
     <string name="w_help_3">Busca Teléfono y desliza el que quieras a su sitio</string>
     <string name="w_help_3_xiaomi">Baja hasta Widgets de Android, elige Teléfono y desliza el que quieras a su sitio</string>
     <string name="w_help_allow">Permitir el botón Añadir</string>
+    <string name="w_here_small">Suena</string>
     <string name="w_install">Instalar</string>
     <string name="w_keypad_text">Abre el teclado</string>
     <string name="w_listen">Escuchar</string>

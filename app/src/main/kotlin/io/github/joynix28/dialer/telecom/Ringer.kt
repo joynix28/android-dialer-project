@@ -47,6 +47,9 @@ class Ringer(private val ctx: Context) {
     /** In place of [tone] while another line is open. */
     private var player: MediaPlayer? = null
     @Volatile private var turn = 0
+    /** Opened before it is needed, for the call it is meant for: the phone then rings at the very moment it was told to. */
+    private var waiting: Pair<String, MediaPlayer>? = null
+    private var awaited: String? = null
 
     private val rise = object : Runnable {
         override fun run() {
@@ -83,6 +86,17 @@ class Ringer(private val ctx: Context) {
         vibrate(vibration, preview != null)
     }
 
+    /** The switchboard is greeting this caller, the phone will ring in a moment. Not on the main thread. */
+    fun ready(call: UiCall) {
+        synchronized(this) { awaited = call.id }
+        if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val p = sound(Graph.settings, call)?.let { address(ctx, it) }?.let(::open) ?: return
+        synchronized(this) { if (awaited == call.id && waiting == null) waiting = call.id to p else p.release() }
+    }
+
+    /** It will not ring for them any more. */
+    fun forget() = synchronized(this) { awaited = null; waiting?.second?.release(); waiting = null }
+
     /**
      * Rings although a line is open: the switchboard has greeted this caller, or is talking to somebody else. Android
      * would send a ringtone to the earpiece then: it is played here, on the loudspeaker. And as nothing of this is a
@@ -98,8 +112,11 @@ class Ringer(private val ctx: Context) {
         val uri = if (mode == AudioManager.RINGER_MODE_NORMAL) sound(s, call)?.let { address(ctx, it) } else null
         // From here, not from the main thread: the call screen is being drawn there, and the ring would wait for it.
         synchronized(this) { if (turn == my && mode != AudioManager.RINGER_MODE_SILENT) vibrate(s.ringVibration.value, false, mode == AudioManager.RINGER_MODE_VIBRATE) }
+        val held = synchronized(this) { awaited = null; waiting.also { waiting = null } }
+        val early = held?.second?.takeIf { uri != null && held.first == call.id }
+        if (held != null && early == null) held.second.release()
         // The phone's own sound is open to everybody, a file of the user may not be.
-        val p = if (uri == null) null else listOf(uri, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).distinct().firstNotNullOfOrNull(::open)
+        val p = early ?: if (uri == null) null else listOf(uri, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).distinct().firstNotNullOfOrNull(::open)
         if (uri != null && p == null) Logbook.bad("ring", "no ringtone could be opened")
         if (p == null) return
         val t0 = SystemClock.elapsedRealtime()

@@ -433,7 +433,7 @@
     <string name="desk_all_day">Tutto il giorno</string>
     <string name="desk_at_once">Subito</string>
     <string name="desk_away">Assente</string>
-    <string name="desk_away_short">Assente: chi chiama lascia un messaggio</string>
+    <string name="desk_away_short">Assente: solo messaggi</string>
     <string name="desk_beep_own">Il solito segnale</string>
     <string name="desk_business">Nome annunciato</string>
     <string name="desk_business_help">Il tuo nome o quello della tua azienda. Le frasi dell\'app lo diranno, in tutte le lingue.</string>
@@ -505,7 +505,7 @@
     <string name="desk_numbers_text">Un contatto, un numero, l\'inizio di un numero o un intero intervallo.</string>
     <string name="desk_off_short">Spento, le chiamate squillano come sempre</string>
     <string name="desk_on">Rispondere come un centralino</string>
-    <string name="desk_on_short">Chi chiama viene accolto, poi squilla</string>
+    <string name="desk_on_short">Benvenuto, poi squilla</string>
     <string name="desk_only">Questi numeri</string>
     <string name="desk_only_none">Ancora nessun numero: nessuno viene accolto</string>
     <string name="desk_open_mic">Su questo telefono il microfono resta aperto in queste chiamate. Il centralino resta spento, così nessuno ti sente.</string>
@@ -1754,6 +1754,7 @@
     <string name="volte_text">Audio più nitido e dati attivi in chiamata</string>
     <string name="w_add_widget">Aggiungi il widget</string>
     <string name="w_away">Presente o assente</string>
+    <string name="w_away_small">Segreteria</string>
     <string name="w_away_text">Un tocco: niente squilla, chi chiama lascia un messaggio</string>
     <string name="w_busy_short">Solo contatti</string>
     <string name="w_busy_text">Squillano solo i contatti</string>
@@ -1777,6 +1778,7 @@
     <string name="w_help_3">Cerca Telefono, poi trascina quello che vuoi al suo posto</string>
     <string name="w_help_3_xiaomi">Scorri fino a Widget Android, scegli Telefono, poi trascina quello che vuoi al suo posto</string>
     <string name="w_help_allow">Autorizza il pulsante Aggiungi</string>
+    <string name="w_here_small">Squilla</string>
     <string name="w_install">Installa</string>
     <string name="w_keypad_text">Apre il tastierino</string>
     <string name="w_listen">Ascolta</string>

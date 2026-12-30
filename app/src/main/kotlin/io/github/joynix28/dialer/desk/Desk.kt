@@ -73,6 +73,9 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
     val callId: String? get() = _ui.value.callId
     val active: Boolean get() = callId != null
     val busy: Boolean get() = _ui.value.closing
+    /** The phone will ring for the caller it has, unless they give up before. */
+    var rings = false
+        private set
 
     internal val sounds = DeskSounds(ctx, scope, settings)
     val messages = DeskMessages(ctx, scope, settings)
@@ -167,6 +170,7 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         name = p.caller?.name ?: c.name
         startedAt = System.currentTimeMillis()
         up = false
+        rings = t.start == DeskRules.Start.WELCOME
         val my = ++turn
         _ui.value = DeskUi(c.id, null, now(), t.plan)
         awake(true)

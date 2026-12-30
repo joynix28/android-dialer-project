@@ -433,7 +433,7 @@
     <string name="desk_all_day">Ganztägig</string>
     <string name="desk_at_once">Sofort</string>
     <string name="desk_away">Abwesend</string>
-    <string name="desk_away_short">Abwesend: Anrufer hinterlassen eine Nachricht</string>
+    <string name="desk_away_short">Abwesend: nur Nachrichten</string>
     <string name="desk_beep_own">Der übliche Signalton</string>
     <string name="desk_business">Angesagter Name</string>
     <string name="desk_business_help">Dein Name oder der deiner Firma. Die Sätze der App nennen ihn dann, in jeder Sprache.</string>
@@ -505,7 +505,7 @@
     <string name="desk_numbers_text">Ein Kontakt, eine Nummer, der Anfang einer Nummer oder ein ganzer Bereich.</string>
     <string name="desk_off_short">Aus, Anrufe klingeln wie gewohnt</string>
     <string name="desk_on">Wie eine Telefonzentrale antworten</string>
-    <string name="desk_on_short">Anrufer werden begrüßt, dann klingelt es</string>
+    <string name="desk_on_short">Begrüßung, dann klingelt es</string>
     <string name="desk_only">Diese Nummern</string>
     <string name="desk_only_none">Noch keine Nummer: Niemand wird begrüßt</string>
     <string name="desk_open_mic">Auf diesem Telefon bleibt das Mikrofon bei solchen Anrufen offen. Die Telefonzentrale bleibt aus, damit niemand mithört.</string>
@@ -1754,6 +1754,7 @@
     <string name="volte_text">Klarerer Ton, und Daten bleiben im Anruf aktiv</string>
     <string name="w_add_widget">Widget hinzufügen</string>
     <string name="w_away">Da oder abwesend</string>
+    <string name="w_away_small">Nur Nachrichten</string>
     <string name="w_away_text">Eine Berührung: Nichts klingelt, Anrufer hinterlassen eine Nachricht</string>
     <string name="w_busy_short">Nur Kontakte</string>
     <string name="w_busy_text">Nur Kontakte klingeln</string>
@@ -1777,6 +1778,7 @@
     <string name="w_help_3">Suche Telefon und zieh das gewünschte an seinen Platz</string>
     <string name="w_help_3_xiaomi">Scrolle zu Android-Widgets, wähle Telefon und zieh das gewünschte an seinen Platz</string>
     <string name="w_help_allow">Taste „Hinzufügen“ erlauben</string>
+    <string name="w_here_small">Es klingelt</string>
     <string name="w_install">Installieren</string>
     <string name="w_keypad_text">Öffnet die Wähltastatur</string>
     <string name="w_listen">Anhören</string>

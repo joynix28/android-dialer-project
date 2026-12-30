@@ -433,7 +433,7 @@
     <string name="desk_all_day">طوال اليوم</string>
     <string name="desk_at_once">فورًا</string>
     <string name="desk_away">غائب</string>
-    <string name="desk_away_short">غائب: يترك المتصلون رسالة</string>
+    <string name="desk_away_short">غائب: رسائل فقط</string>
     <string name="desk_beep_own">الصافرة المعتادة</string>
     <string name="desk_business">الاسم المُعلن</string>
     <string name="desk_business_help">اسمك أو اسم شركتك. ستذكره جمل التطبيق بكل اللغات.</string>
@@ -505,7 +505,7 @@
     <string name="desk_numbers_text">جهة اتصال أو رقم أو بداية رقم أو نطاق كامل.</string>
     <string name="desk_off_short">متوقفة، ترن المكالمات كالمعتاد</string>
     <string name="desk_on">الرد مثل البدالة</string>
-    <string name="desk_on_short">يُرحَّب بالمتصلين ثم يرن</string>
+    <string name="desk_on_short">ترحيب ثم رنين</string>
     <string name="desk_only">هذه الأرقام</string>
     <string name="desk_only_none">لا أرقام بعد: لا يُرحَّب بأحد</string>
     <string name="desk_open_mic">في هذا الهاتف يبقى الميكروفون مفتوحًا أثناء هذه المكالمات. تبقى البدالة متوقفة حتى لا يسمعك أحد.</string>
@@ -1754,6 +1754,7 @@
     <string name="volte_text">صوت أوضح وتبقى البيانات نشطة أثناء المكالمة</string>
     <string name="w_add_widget">إضافة الأداة</string>
     <string name="w_away">حاضر أو غائب</string>
+    <string name="w_away_small">رسائل فقط</string>
     <string name="w_away_text">بلمسة: لا شيء يرن ويترك المتصلون رسالة</string>
     <string name="w_busy_short">جهات الاتصال فقط</string>
     <string name="w_busy_text">ترن جهات الاتصال فقط</string>
@@ -1777,6 +1778,7 @@
     <string name="w_help_3">ابحث عن الهاتف ثم اسحب ما تريده إلى مكانه</string>
     <string name="w_help_3_xiaomi">انزل إلى أدوات أندرويد، اختر الهاتف، ثم اسحب ما تريده إلى مكانه</string>
     <string name="w_help_allow">السماح لزر الإضافة</string>
+    <string name="w_here_small">يرن</string>
     <string name="w_install">تثبيت</string>
     <string name="w_keypad_text">يفتح لوحة الاتصال</string>
     <string name="w_listen">استماع</string>

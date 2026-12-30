@@ -86,7 +86,7 @@ class InCall : InCallService() {
         CallManager.ui.value.calls.firstOrNull { it.id == id && it.phase == CallPhase.DESK }?.let { c ->
             notifier.quiet = true
             notifier.refresh()
-            if (Graph.desk.take(c)) return
+            if (Graph.desk.take(c)) { if (Graph.desk.rings) ring.prepare(c); return }
             CallManager.letRing(id)
         }
         val ringing = CallManager.ui.value.ringing
@@ -168,6 +168,7 @@ class InCall : InCallService() {
         super.onCallRemoved(call)
         CallManager.remove(call)
         if (CallManager.ui.value.calls.isEmpty()) notifier.quiet = false
+        if (!Graph.desk.active) ring.forget()
     }
 
     /** User opened the app or pressed "return to call" somewhere in the system. */
@@ -198,6 +199,7 @@ class InCall : InCallService() {
         main.removeCallbacksAndMessages(null)
         scope.cancel()
         ring.stop()
+        ring.forget()
         proximity.release()
         bubble.hide()
         notifier.clear()
