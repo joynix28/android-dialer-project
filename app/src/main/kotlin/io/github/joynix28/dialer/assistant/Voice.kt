@@ -42,6 +42,11 @@ internal class Voice(private val ctx: Context) {
     /** Nothing was said last time because no voice here speaks that language, not because the engine was too slow. */
     @Volatile var foreign = false
         private set
+    /** The last sentence came to its end: one that broke off is heard as it is, and never kept. */
+    @Volatile var whole = true
+        private set
+    /** The engine writes there too. One for each of us: several may be speaking at the same time. */
+    private val paper by lazy { File(ctx.cacheDir, "say-" + Integer.toHexString(System.identityHashCode(this)) + ".wav") }
     private var last: Triple<String, String, Pair<ShortArray, Int>>? = null
 
     /** A sentence on its way out of the engine. */
@@ -93,17 +98,21 @@ internal class Voice(private val ctx: Context) {
      */
     suspend fun flow(text: String, locale: Locale, keep: Boolean = false, ai: Boolean = false, give: suspend (ShortArray, Int) -> Unit): Boolean = lock.withLock {
         val tag = locale.toLanguageTag() + if (ai) "+" else ""
-        last?.takeIf { it.first == text && it.second == tag }?.let { give(it.third.first, it.third.second); return@withLock true }
+        last?.takeIf { it.first == text && it.second == tag }?.let { whole = true; give(it.third.first, it.third.second); return@withLock true }
         val kept = file(text, locale)
         // The sentences of every call are kept in the voice that will go on talking, when the service has one.
-        if (keep) (read(kept) ?: if (ai) null else mine(text, locale)?.let(::read))?.let { last = Triple(text, tag, it); give(it.first, it.second); return@withLock true }
+        if (keep) (read(kept) ?: if (ai) null else mine(text, locale)?.let(::read))?.let { last = Triple(text, tag, it); whole = true; give(it.first, it.second); return@withLock true }
         val all = ArrayList<ShortArray>()
         var rate = 0
         val pass: suspend (ShortArray, Int) -> Unit = { s, r -> all += s; rate = r; give(s, r) }
-        val service = ai && borrowed(text, false, pass)
-        val phone = !service && own(text, locale, pass)
-        val done = service || phone || !ai && borrowed(text, true, pass)
-        if (!done || all.isEmpty()) return@withLock false
+        var by = if (ai) borrowed(text, false, pass) else Got.NOTHING
+        val service = by != Got.NOTHING
+        if (!service) by = own(text, locale, pass)
+        val phone = !service && by != Got.NOTHING
+        if (by == Got.NOTHING && !ai) by = borrowed(text, true, pass)
+        if (by == Got.NOTHING || all.isEmpty()) return@withLock false
+        whole = by == Got.ALL
+        if (!whole) return@withLock true
         val sound = join(all) to rate
         last = Triple(text, tag, sound)
         if (keep && service) store(kept, sound) else if (keep && phone) mine(text, locale)?.let { store(it, sound) }
@@ -130,7 +139,8 @@ internal class Voice(private val ctx: Context) {
         if (f.exists()) return true
         val all = ArrayList<ShortArray>()
         var rate = 0
-        if (!borrowed(text, true) { s, r -> all += s; rate = r }) return false
+        // Not under the lock: somebody on the line may need the voice meanwhile.
+        if (borrowed(text, true) { s, r -> all += s; rate = r } != Got.ALL) return false
         store(f, join(all) to rate)
         lock.withLock { if (last?.first == text) last = null }
         return f.exists()
@@ -172,13 +182,16 @@ internal class Voice(private val ctx: Context) {
     /** Wakes the engine, and looks which voice the user gave it. */
     suspend fun look(locale: Locale) { lock.withLock { engine()?.let { withContext(Dispatchers.IO) { speaks(it, locale) } } } }
 
-    private suspend fun own(text: String, locale: Locale, give: suspend (ShortArray, Int) -> Unit): Boolean {
+    /** How much of a sentence came. */
+    private enum class Got { NOTHING, PART, ALL }
+
+    private suspend fun own(text: String, locale: Locale, give: suspend (ShortArray, Int) -> Unit): Got {
         for (chance in 1..2) {
-            val t = engine() ?: if (chance == 1) continue else { Journal.add("voice", "no speech engine on this phone, or it sleeps", true); return false }
-            if (!withContext(Dispatchers.IO) { speaks(t, locale) }) return false
+            val t = engine() ?: if (chance == 1) continue else { Journal.add("voice", "no speech engine on this phone, or it sleeps", true); return Got.NOTHING }
+            if (!withContext(Dispatchers.IO) { speaks(t, locale) }) return Got.NOTHING
             val u = Utterance("say${++number}")
             under = u
-            val f = File(ctx.cacheDir, "voice.wav")
+            val f = paper
             if (t.synthesizeToFile(text, Bundle(), f, u.id) != TextToSpeech.SUCCESS) {
                 // Android had put the engine away: woken up again, once.
                 Logbook.bad("voice", "the speech engine was gone")
@@ -204,13 +217,13 @@ internal class Voice(private val ctx: Context) {
                 if (!over) runCatching { t.stop() }
                 runCatching { f.delete() }
             }
-            if (got > 0) return true
+            if (got > 0) return if (u.failed) Got.PART else Got.ALL
             // It did its work: there was nothing in it to say.
-            if (over && !u.failed) return false
+            if (over && !u.failed) return Got.NOTHING
             Journal.add("voice", "the speech engine gave nothing, ${text.length} letters", true)
             if (chance == 1) close()
         }
-        return false
+        return Got.NOTHING
     }
 
     /** The service was late or refused: left alone until then, and nobody waits for it again and again. */
@@ -220,22 +233,23 @@ internal class Voice(private val ctx: Context) {
     val resting: Boolean get() = SystemClock.elapsedRealtime() < restUntil
 
     /** @param patient nobody is on the line. */
-    private suspend fun borrowed(text: String, patient: Boolean, give: suspend (ShortArray, Int) -> Unit): Boolean {
-        val client = AiClient.current() ?: return false
-        if (!patient && resting) return false
+    private suspend fun borrowed(text: String, patient: Boolean, give: suspend (ShortArray, Int) -> Unit): Got {
+        val client = AiClient.current() ?: return Got.NOTHING
+        if (!patient && resting) return Got.NOTHING
         val t0 = SystemClock.elapsedRealtime()
         val bits = Channel<Pair<ByteArray, Int>>(Channel.UNLIMITED)
         var any = false
+        var broken = false
         var why = "it has no voice"
         coroutineScope {
             val asked = launch(Dispatchers.IO) {
                 try { client.speak(text, Graph.settings.assistantVoice.value.id) { b, rate -> bits.send(b to rate) } }
-                catch (e: CancellationException) { throw e } catch (t: Throwable) { why = t.message ?: t.javaClass.simpleName } finally { bits.close() }
+                catch (e: CancellationException) { throw e } catch (t: Throwable) { why = t.message ?: t.javaClass.simpleName; broken = true } finally { bits.close() }
             }
             try {
                 while (true) {
                     val x = withTimeoutOrNull(if (any) 6_000L else if (patient) 14_000L else FIRST_MS) { bits.receiveCatching() }
-                    if (x == null) { why = "too late"; break }
+                    if (x == null) { why = "too late"; broken = true; break }
                     val (b, rate) = x.getOrNull() ?: break
                     if (!any) Logbook.add("voice", "the service began to speak after ${SystemClock.elapsedRealtime() - t0} ms")
                     any = true
@@ -249,7 +263,7 @@ internal class Voice(private val ctx: Context) {
         else if (!patient) { late++; restUntil = SystemClock.elapsedRealtime() + if (late > 1) 600_000L else 30_000L }
         if (any) Journal.add("voice", "borrowed from the service")
         else Journal.add("voice", "the service does not speak: $why" + if (patient) "" else ", the phone does for ${(restUntil - SystemClock.elapsedRealtime()) / 1000} s", true)
-        return any
+        return if (!any) Got.NOTHING else if (broken) Got.PART else Got.ALL
     }
 
     companion object {

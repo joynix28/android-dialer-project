@@ -438,6 +438,8 @@
     <string name="desk_business">الاسم المُعلن</string>
     <string name="desk_business_help">اسمك أو اسم شركتك. ستذكره جمل التطبيق بكل اللغات.</string>
     <string name="desk_business_text">لا شيء حاليًا</string>
+    <string name="desk_car">في السيارة يرن فورًا</string>
+    <string name="desk_car_text">عند الاتصال بسيارة يرن الهاتف فيها كالمعتاد وترد بأزرارها</string>
     <string name="desk_consent">هل تترك البدالة ترد؟</string>
     <string name="desk_consent_text">سيُرد على المكالمات فورًا نيابة عنك، ويُسجَّل على هذا الهاتف ما يقوله المتصلون بعد الصافرة. أبقِ في إعلانك ما يخبرهم بذلك: يطلبه القانون في بلدان كثيرة.</string>
     <string name="desk_except">ما عدا</string>
@@ -458,7 +460,7 @@
     <string name="desk_keys_text">يُخبر الإعلان المتصل بذلك</string>
     <string name="desk_know">معلومات مفيدة</string>
     <string name="desk_know_cost">تبدأ المكالمة فورًا</string>
-    <string name="desk_know_cost_text">بالنسبة إلى الشبكة تُعد مجابة منذ الترحيب: قد تُحتسب على المتصل من تلك اللحظة.</string>
+    <string name="desk_know_cost_text">بالنسبة إلى الشبكة تُعد مجابة منذ الترحيب: قد تُحتسب على المتصل من تلك اللحظة، وتتوقف مؤقتًا الموسيقى أو الفيديو على هذا الهاتف.</string>
     <string name="desk_know_headset">مع سماعة الرأس</string>
     <string name="desk_know_headset_text">رد من الشاشة: زر السماعة سيغلق الخط لأن المكالمة مفتوحة بالفعل.</string>
     <string name="desk_know_keys">المفتاحان # و1</string>
@@ -521,6 +523,7 @@
     <string name="desk_plan_name">اسم هذا الاستقبال</string>
     <string name="desk_plans">الاستقبالات</string>
     <string name="desk_play">استماع</string>
+    <string name="desk_play_message">استماع إلى الرسالة</string>
     <string name="desk_range_first">الرقم الأول</string>
     <string name="desk_range_last">الرقم الأخير</string>
     <string name="desk_range_last_text">كل الأرقام من %1$s إلى هذا الرقم، بعدد الخانات نفسه.</string>

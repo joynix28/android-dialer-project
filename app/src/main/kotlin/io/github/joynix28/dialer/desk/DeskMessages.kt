@@ -18,7 +18,9 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.ai.AiClient
 import io.github.joynix28.dialer.assistant.Pcm
 import io.github.joynix28.dialer.core.Logbook
+import io.github.joynix28.dialer.core.PhoneNumbers
 import io.github.joynix28.dialer.core.Settings
+import io.github.joynix28.dialer.data.CallGroup
 import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.widget.Widgets
@@ -80,7 +82,17 @@ class DeskMessages(private val ctx: Context, private val scope: CoroutineScope, 
         Graph.db.recordingsNow().firstOrNull { it.callId == callId } ?: r
     }
 
-    companion object { const val METHOD = "DESK" }
+    companion object {
+        const val METHOD = "DESK"
+
+        fun byCaller(all: List<Recording>, iso: String): Map<String, List<Recording>> = all.groupBy { if (it.number.isBlank()) "" else PhoneNumbers.key(it.number, iso) }
+
+        /** The newest message left during one of these calls. Android dates a call from its first ring, the message begins with the welcome. */
+        fun leftIn(g: CallGroup, all: Map<String, List<Recording>>, iso: String): Recording? {
+            val his = all[if (g.first.hidden) "" else PhoneNumbers.key(g.first.number, iso)] ?: return null
+            return g.entries.firstNotNullOfOrNull { e -> his.firstOrNull { it.startedAt - e.dateMillis in -5_000L..40_000L } }
+        }
+    }
 }
 
 /** Plays a message from its notification, without opening anything. */

@@ -438,6 +438,8 @@
     <string name="desk_business">Nom annoncé</string>
     <string name="desk_business_help">Votre nom ou celui de votre entreprise. Les phrases de l\'application le disent alors, dans toutes les langues.</string>
     <string name="desk_business_text">Aucun pour l\'instant</string>
+    <string name="desk_car">En voiture, sonner tout de suite</string>
+    <string name="desk_car_text">Relié à une voiture, le téléphone y sonne comme d\'habitude et vous répondez avec ses boutons</string>
     <string name="desk_consent">Laisser le standard répondre ?</string>
     <string name="desk_consent_text">Les appels seront pris tout de suite à votre place, et ce que les appelants disent après le bip est enregistré sur ce téléphone. Gardez une annonce qui le leur dit : dans beaucoup de pays, la loi le demande.</string>
     <string name="desk_except">Sauf</string>
@@ -458,7 +460,7 @@
     <string name="desk_keys_text">L\'annonce l\'indique à l\'appelant</string>
     <string name="desk_know">Bon à savoir</string>
     <string name="desk_know_cost">L\'appel commence tout de suite</string>
-    <string name="desk_know_cost_text">Pour le réseau, il est décroché dès l\'accueil : l\'appelant peut être facturé à partir de ce moment.</string>
+    <string name="desk_know_cost_text">Pour le réseau, il est décroché dès l\'accueil : l\'appelant peut être facturé à partir de ce moment, et la musique ou la vidéo de ce téléphone se met en pause.</string>
     <string name="desk_know_headset">Avec un casque</string>
     <string name="desk_know_headset_text">Répondez sur l\'écran : le bouton du casque raccrocherait, car l\'appel est déjà ouvert.</string>
     <string name="desk_know_keys">Les touches # et 1</string>
@@ -521,6 +523,7 @@
     <string name="desk_plan_name">Nom de cet accueil</string>
     <string name="desk_plans">Accueils</string>
     <string name="desk_play">Écouter</string>
+    <string name="desk_play_message">Écouter le message</string>
     <string name="desk_range_first">Premier numéro</string>
     <string name="desk_range_last">Dernier numéro</string>
     <string name="desk_range_last_text">Tous les numéros de %1$s à celui-ci, avec autant de chiffres.</string>

@@ -438,6 +438,8 @@
     <string name="desk_business">Nombre que se anuncia</string>
     <string name="desk_business_help">Tu nombre o el de tu empresa. Las frases de la aplicación lo dirán en todos los idiomas.</string>
     <string name="desk_business_text">Ninguno por ahora</string>
+    <string name="desk_car">En el coche, sonar al instante</string>
+    <string name="desk_car_text">Conectado a un coche, el teléfono suena en él como siempre y contestas con sus botones</string>
     <string name="desk_consent">¿Dejar que responda la centralita?</string>
     <string name="desk_consent_text">Las llamadas se atenderán al instante en tu lugar, y lo que digan después de la señal se graba en este teléfono. Mantén un anuncio que lo diga: en muchos países lo exige la ley.</string>
     <string name="desk_except">Excepto</string>
@@ -458,7 +460,7 @@
     <string name="desk_keys_text">El anuncio se lo dice a quien llama</string>
     <string name="desk_know">Conviene saberlo</string>
     <string name="desk_know_cost">La llamada empieza al instante</string>
-    <string name="desk_know_cost_text">Para la red está atendida desde la bienvenida: a quien llama se le puede cobrar desde ese momento.</string>
+    <string name="desk_know_cost_text">Para la red está atendida desde la bienvenida: a quien llama se le puede cobrar desde ese momento, y la música o el vídeo de este teléfono se pausa.</string>
     <string name="desk_know_headset">Con auriculares</string>
     <string name="desk_know_headset_text">Contesta en la pantalla: el botón de los auriculares colgaría, porque la llamada ya está abierta.</string>
     <string name="desk_know_keys">Las teclas # y 1</string>
@@ -521,6 +523,7 @@
     <string name="desk_plan_name">Nombre de esta recepción</string>
     <string name="desk_plans">Recepciones</string>
     <string name="desk_play">Escuchar</string>
+    <string name="desk_play_message">Escuchar el mensaje</string>
     <string name="desk_range_first">Primer número</string>
     <string name="desk_range_last">Último número</string>
     <string name="desk_range_last_text">Todos los números desde %1$s hasta este, con las mismas cifras.</string>

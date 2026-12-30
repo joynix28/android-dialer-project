@@ -82,7 +82,9 @@ import io.github.joynix28.dialer.core.TextSearch
 import io.github.joynix28.dialer.data.CallKind
 import io.github.joynix28.dialer.data.CallRow
 import io.github.joynix28.dialer.data.Contact
+import io.github.joynix28.dialer.data.Recording
 import io.github.joynix28.dialer.data.Sim
+import io.github.joynix28.dialer.desk.DeskMessages
 import io.github.joynix28.dialer.spam.SpamPacks
 import io.github.joynix28.dialer.system.Notices
 import io.github.joynix28.dialer.telecom.Placer
@@ -284,6 +286,7 @@ fun CallsTab(nav: Navigator, keypad: KeypadState, missedOnly: Boolean, onMissedO
                             },
                             onLong = { selected = selected.toggled(it.key) },
                             onCall = { caller.call(it.entry.number) },
+                            onMessage = { nav.open(Dest.MESSAGES, PLAY_NOW + it) },
                             actions = { r -> CallActions(r, nav, { openRow(r) }) { saving = r.entry.number } },
                         )
                     }
@@ -389,10 +392,15 @@ fun DayTitle(text: String) = Text(
 @Composable
 private fun RecentList(
     rows: List<CallRow>?, filter: CallFilter, sim: String?, sims: Map<String, Sim>, selected: List<Long>, expanded: Long, state: androidx.compose.foundation.lazy.LazyListState, bottom: Int,
-    onOpen: (CallRow) -> Unit, onLong: (CallRow) -> Unit, onCall: (CallRow) -> Unit, onDead: () -> Unit, actions: @Composable (CallRow) -> Unit,
+    onOpen: (CallRow) -> Unit, onLong: (CallRow) -> Unit, onCall: (CallRow) -> Unit, onDead: () -> Unit, onMessage: (String) -> Unit, actions: @Composable (CallRow) -> Unit,
 ) {
     val ctx = LocalContext.current
     val ask = rememberPermissionRequest()
+    // What was left with the switchboard is shown with its call.
+    val left by remember { Graph.desk.messages.all }.collectAsStateWithLifecycle(emptyList())
+    val fresh by Graph.settings.deskNew.flow.collectAsStateWithLifecycle()
+    val iso = remember { Graph.sims.countryIso }
+    val messages = remember(left) { DeskMessages.byCaller(left, iso) }
     val padding = tabListPadding(with(LocalDensity.current) { bottom.toDp() })
     if (rows == null) {
         Box(Modifier.fillMaxWidth().padding(top = 80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -432,8 +440,11 @@ private fun RecentList(
             when (l) {
                 is Line.Day -> DayTitle(Labels.day(ctx, l.millis))
                 is Line.Call -> CardItem(lines.getOrNull(i - 1) !is Line.Call, lines.getOrNull(i + 1) !is Line.Call, Modifier.animateItem()) {
-                    CallItem(l.row, l.row.key in selected, selected.isNotEmpty(), sims, { onOpen(l.row) }, { onLong(l.row) }, { onCall(l.row) })
-                    androidx.compose.animation.AnimatedVisibility(expanded == l.row.key && selected.isEmpty()) { actions(l.row) }
+                    val said = if (messages.isEmpty()) null else remember(l.row, messages) { DeskMessages.leftIn(l.row.group, messages, iso) }
+                    CallItem(l.row, l.row.key in selected, selected.isNotEmpty(), sims, { onOpen(l.row) }, { onLong(l.row) }, { onCall(l.row) }, said = said, new = said?.callId in fresh)
+                    androidx.compose.animation.AnimatedVisibility(expanded == l.row.key && selected.isEmpty()) {
+                        Column { if (said != null) ActionLine(R.drawable.ic_play_arrow, stringResource(R.string.desk_play_message)) { onMessage(said.callId) }; actions(l.row) }
+                    }
                 }
             }
         }
@@ -451,10 +462,11 @@ fun rememberManySims(): Map<String, Sim> {
     return m
 }
 
+/** @param said the message left during this call, @param new nobody listened to it yet. */
 @Composable
 fun CallItem(
     r: CallRow, selected: Boolean, selecting: Boolean, sims: Map<String, Sim>,
-    onOpen: () -> Unit, onLong: () -> Unit, onCall: () -> Unit, modifier: Modifier = Modifier,
+    onOpen: () -> Unit, onLong: () -> Unit, onCall: () -> Unit, modifier: Modifier = Modifier, said: Recording? = null, new: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
@@ -494,6 +506,15 @@ fun CallItem(
                     val line = listOf(r.label.ifBlank { country ?: e.location.orEmpty() }, Labels.time(ctx, e.dateMillis)).filter { it.isNotBlank() }.joinToString(", ")
                     Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     sims[e.accountId]?.let { HSpace(6.dp); SimBadge(it) }
+                    said?.let { m ->
+                        HSpace(6.dp)
+                        val ink = if (new) c.onPrimary else c.onSecondaryContainer
+                        Row(Modifier.clip(CircleShape).background(if (new) c.primary else c.secondaryContainer).padding(horizontal = 7.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon(R.drawable.ic_voicemail, stringResource(R.string.desk_message), Modifier.size(14.dp), ink)
+                            HSpace(4.dp)
+                            Text(Labels.clock((m.durationMs / 1000).coerceAtLeast(1)), style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
+                        }
+                    }
                     r.packId?.takeIf { it != SpamPacks.FR_GENERAL_INTEREST }?.let {
                         HSpace(6.dp)
                         Tag(stringResource(Labels.packTag(it)), color = c.errorContainer, onColor = c.onErrorContainer)

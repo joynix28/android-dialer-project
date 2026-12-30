@@ -81,9 +81,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** @param messages only what callers left with the switchboard. @param first call id of the one to open, "" for none. */
+/** Before the call id of a message that is to be heard, not only shown. */
+const val PLAY_NOW = "play:"
+
+/** @param messages only what callers left with the switchboard. @param first call id of the one to open, "" for none; @param at once it is played too. */
 @Composable
-fun RecordingsPage(nav: Navigator, messages: Boolean = false, first: String = "") {
+fun RecordingsPage(nav: Navigator, messages: Boolean = false, first: String = "", at: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val notes = LocalMessages.current
@@ -121,7 +124,7 @@ fun RecordingsPage(nav: Navigator, messages: Boolean = false, first: String = ""
     consent?.let { r -> AiConsent({ consent = null }) { consent = null; Graph.settings.aiConsentSeen.value = true; Graph.summaries.request(r) } }
     // Opened from its notification: this one is unfolded, and counts as seen.
     var led by rememberSaveable { mutableStateOf(first.isEmpty()) }
-    LaunchedEffect(all) { if (!led) all?.firstOrNull { it.callId == first }?.let { led = true; open = it.id } }
+    LaunchedEffect(all) { if (!led) all?.firstOrNull { it.callId == first }?.let { led = true; open = it.id; if (at) player.toggle(it) } }
     // Listened to from here on: nothing in the shade of the phone calls for it any more.
     LaunchedEffect(ui.id, ui.playing) { if (ui.playing) every?.firstOrNull { it.id == ui.id && it.method == DeskMessages.METHOD }?.let { Graph.desk.messages.heard(it.callId); Notices.hideMessage(ctx, it.callId) } }
     val list = all

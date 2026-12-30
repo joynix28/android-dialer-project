@@ -438,6 +438,8 @@
     <string name="desk_business">Nome annunciato</string>
     <string name="desk_business_help">Il tuo nome o quello della tua azienda. Le frasi dell\'app lo diranno, in tutte le lingue.</string>
     <string name="desk_business_text">Nessuno per ora</string>
+    <string name="desk_car">In auto, squilla subito</string>
+    <string name="desk_car_text">Collegato a un\'auto, il telefono squilla lì come sempre e rispondi con i suoi tasti</string>
     <string name="desk_consent">Lasciare rispondere il centralino?</string>
     <string name="desk_consent_text">Le chiamate verranno prese subito al posto tuo, e quello che viene detto dopo il segnale è registrato su questo telefono. Tieni un annuncio che lo dica: in molti paesi lo chiede la legge.</string>
     <string name="desk_except">Tranne</string>
@@ -458,7 +460,7 @@
     <string name="desk_keys_text">L\'annuncio lo dice a chi chiama</string>
     <string name="desk_know">Buono a sapersi</string>
     <string name="desk_know_cost">La chiamata inizia subito</string>
-    <string name="desk_know_cost_text">Per la rete è già risposta dal benvenuto: da quel momento chi chiama può pagare.</string>
+    <string name="desk_know_cost_text">Per la rete è già risposta dal benvenuto: da quel momento chi chiama può pagare, e la musica o il video di questo telefono va in pausa.</string>
     <string name="desk_know_headset">Con le cuffie</string>
     <string name="desk_know_headset_text">Rispondi sullo schermo: il tasto delle cuffie riattaccherebbe, perché la chiamata è già aperta.</string>
     <string name="desk_know_keys">I tasti # e 1</string>
@@ -521,6 +523,7 @@
     <string name="desk_plan_name">Nome di questa accoglienza</string>
     <string name="desk_plans">Accoglienze</string>
     <string name="desk_play">Ascolta</string>
+    <string name="desk_play_message">Ascolta il messaggio</string>
     <string name="desk_range_first">Primo numero</string>
     <string name="desk_range_last">Ultimo numero</string>
     <string name="desk_range_last_text">Tutti i numeri da %1$s a questo, con altrettante cifre.</string>

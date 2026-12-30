@@ -438,6 +438,8 @@
     <string name="desk_business">Angesagter Name</string>
     <string name="desk_business_help">Dein Name oder der deiner Firma. Die Sätze der App nennen ihn dann, in jeder Sprache.</string>
     <string name="desk_business_text">Noch keiner</string>
+    <string name="desk_car">Im Auto sofort klingeln</string>
+    <string name="desk_car_text">Mit einem Auto verbunden klingelt das Telefon dort wie gewohnt, und du nimmst mit dessen Tasten an</string>
     <string name="desk_consent">Soll die Telefonzentrale antworten?</string>
     <string name="desk_consent_text">Anrufe werden sofort an deiner Stelle angenommen, und was Anrufer nach dem Signalton sagen, wird auf diesem Telefon aufgenommen. Sag es ihnen in deiner Ansage: In vielen Ländern verlangt das Gesetz es.</string>
     <string name="desk_except">Außer</string>
@@ -458,7 +460,7 @@
     <string name="desk_keys_text">Die Ansage weist den Anrufer darauf hin</string>
     <string name="desk_know">Gut zu wissen</string>
     <string name="desk_know_cost">Der Anruf beginnt sofort</string>
-    <string name="desk_know_cost_text">Für das Netz ist er ab der Begrüßung angenommen: Ab dann kann er für den Anrufer etwas kosten.</string>
+    <string name="desk_know_cost_text">Für das Netz ist er ab der Begrüßung angenommen: Ab dann kann er für den Anrufer etwas kosten, und Musik oder ein Video auf diesem Telefon hält an.</string>
     <string name="desk_know_headset">Mit einem Headset</string>
     <string name="desk_know_headset_text">Nimm auf dem Bildschirm an: Die Taste des Headsets würde auflegen, weil der Anruf schon offen ist.</string>
     <string name="desk_know_keys">Die Tasten # und 1</string>
@@ -521,6 +523,7 @@
     <string name="desk_plan_name">Name dieses Empfangs</string>
     <string name="desk_plans">Empfänge</string>
     <string name="desk_play">Anhören</string>
+    <string name="desk_play_message">Nachricht anhören</string>
     <string name="desk_range_first">Erste Nummer</string>
     <string name="desk_range_last">Letzte Nummer</string>
     <string name="desk_range_last_text">Alle Nummern von %1$s bis zu dieser, mit gleich vielen Ziffern.</string>

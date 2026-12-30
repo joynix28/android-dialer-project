@@ -199,6 +199,13 @@ object CallManager {
         when (d?.bluetoothClass?.deviceClass) { 0x0420, 0x0408 -> RouteKind.CAR; 0x0428, 0x0940 -> RouteKind.HEARING; else -> RouteKind.BLUETOOTH }
     }.getOrDefault(RouteKind.BLUETOOTH)
 
+    /** Tied to a car for calls: they ring there, and are answered with its buttons. Not on the main thread. */
+    fun inCar(ctx: android.content.Context): Boolean = runCatching {
+        ctx.getSystemService(android.app.UiModeManager::class.java)?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_CAR ||
+            ctx.getSystemService(android.media.AudioManager::class.java)?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
+                .any { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO && bluetoothKind(it.productName?.toString().orEmpty()) == RouteKind.CAR }
+    }.getOrDefault(false)
+
     // --- Snapshot
 
     @Suppress("DEPRECATION")

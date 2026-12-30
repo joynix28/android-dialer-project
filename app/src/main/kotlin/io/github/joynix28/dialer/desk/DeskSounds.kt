@@ -119,7 +119,7 @@ internal class DeskSounds(private val ctx: Context, private val scope: Coroutine
             val (s, rate) = voice.say(text, locale, keep = borrowed) ?: return@withLock null
             val o = shape(s, rate, false)
             Logbook.add("desk", "a sentence of ${text.length} letters spoken in ${locale.toLanguageTag()} by the ${if (borrowed) "service" else "phone"}, ${o.size / 16} ms of it, in ${SystemClock.elapsedRealtime() - t0} ms")
-            write(spoken(text, locale, borrowed), o)
+            if (voice.whole) write(spoken(text, locale, borrowed), o)
             o
         }
     }

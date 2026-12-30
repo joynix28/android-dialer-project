@@ -366,6 +366,8 @@ class Settings(context: Context) {
     val deskNew = lines("desk_new", emptyList())
     /** Why the last call could not be greeted, a Desk.Trouble; empty: it was. */
     val deskTrouble = text("desk_trouble", "")
+    /** Tied to a car, the phone rings there at once. */
+    val deskCar = bool("desk_car", true)
     val deskConsentSeen = bool("desk_consent_seen", false)
 
     /** Everything the app does is written down on the phone, see core/Logbook.kt. */

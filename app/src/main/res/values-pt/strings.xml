@@ -438,6 +438,8 @@
     <string name="desk_business">Nome anunciado</string>
     <string name="desk_business_help">O seu nome ou o da sua empresa. As frases da aplicação passam a dizê-lo, em todas as línguas.</string>
     <string name="desk_business_text">Nenhum por agora</string>
+    <string name="desk_car">No carro, tocar de imediato</string>
+    <string name="desk_car_text">Ligado a um carro, o telefone toca nele como sempre e atende com os botões dele</string>
     <string name="desk_consent">Deixar a central atender?</string>
     <string name="desk_consent_text">As chamadas serão atendidas de imediato em seu lugar, e o que disserem depois do sinal fica gravado neste telefone. Mantenha um anúncio que o diga: em muitos países a lei exige-o.</string>
     <string name="desk_except">Exceto</string>
@@ -458,7 +460,7 @@
     <string name="desk_keys_text">O anúncio di-lo a quem liga</string>
     <string name="desk_know">Bom saber</string>
     <string name="desk_know_cost">A chamada começa de imediato</string>
-    <string name="desk_know_cost_text">Para a rede está atendida desde as boas-vindas: quem liga pode pagar a partir desse momento.</string>
+    <string name="desk_know_cost_text">Para a rede está atendida desde as boas-vindas: quem liga pode pagar a partir desse momento, e a música ou o vídeo deste telefone fica em pausa.</string>
     <string name="desk_know_headset">Com auriculares</string>
     <string name="desk_know_headset_text">Atenda no ecrã: o botão dos auriculares desligaria, porque a chamada já está aberta.</string>
     <string name="desk_know_keys">As teclas # e 1</string>
@@ -521,6 +523,7 @@
     <string name="desk_plan_name">Nome desta receção</string>
     <string name="desk_plans">Receções</string>
     <string name="desk_play">Ouvir</string>
+    <string name="desk_play_message">Ouvir a mensagem</string>
     <string name="desk_range_first">Primeiro número</string>
     <string name="desk_range_last">Último número</string>
     <string name="desk_range_last_text">Todos os números de %1$s até este, com os mesmos algarismos.</string>

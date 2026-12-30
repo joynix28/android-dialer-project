@@ -214,6 +214,7 @@ fun DeskPage(nav: Navigator) {
                     nav.open(Dest.DESK_PLAN, n.id)
                 }
             }
+            Group { SwitchRow(stringResource(R.string.desk_car), s.deskCar, stringResource(R.string.desk_car_text), R.drawable.ic_car) }
             Group(stringResource(R.string.desk_voice)) {
                 ChoiceRow(
                     stringResource(R.string.text_speaker), if (ai) speaker else Speaker.PHONE, listOfNotNull(Speaker.PHONE to stringResource(R.string.text_by_phone), (Speaker.AI to stringResource(R.string.text_by_ai)).takeIf { ai }),

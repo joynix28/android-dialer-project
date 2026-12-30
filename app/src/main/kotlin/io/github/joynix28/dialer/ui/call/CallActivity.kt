@@ -72,10 +72,12 @@ class CallActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             var before: CallPhase? = null
+            var watched = false
             CallManager.ui.collect { ui ->
                 val p = ui.primary?.phase
-                // The user did not come to the phone: the switchboard goes on without a screen.
-                val left = before == CallPhase.RINGING && p == CallPhase.DESK
+                // The user did not come to the phone: the switchboard goes on without a screen, unless somebody opened it to watch.
+                if (before == null) watched = p == CallPhase.DESK
+                val left = before == CallPhase.RINGING && p == CallPhase.DESK && !watched
                 before = p
                 if (left || ui.calls.isEmpty() && ui.ended == null) { finishAndRemoveTask(); return@collect }
                 val waiting = ui.calls.any { it.phase == CallPhase.RINGING || it.phase == CallPhase.DIALING }

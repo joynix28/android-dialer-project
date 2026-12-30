@@ -438,6 +438,8 @@
     <string name="desk_business">Name callers hear</string>
     <string name="desk_business_help">Your name or that of your company. The app\'s own sentences then say it, in every language.</string>
     <string name="desk_business_text">None for now</string>
+    <string name="desk_car">In a car, ring at once</string>
+    <string name="desk_car_text">Connected to a car, the phone rings there as usual, and you answer with its buttons</string>
     <string name="desk_consent">Let the switchboard answer?</string>
     <string name="desk_consent_text">Calls will be answered at once in your place, and what callers say after the beep is recorded on this phone. Keep telling them so in your announcement: in many countries the law asks for it.</string>
     <string name="desk_except">Except</string>
@@ -458,7 +460,7 @@
     <string name="desk_keys_text">The announcement tells the caller</string>
     <string name="desk_know">Good to know</string>
     <string name="desk_know_cost">The call begins at once</string>
-    <string name="desk_know_cost_text">For the network it is answered from the welcome on: the caller may be charged from that moment.</string>
+    <string name="desk_know_cost_text">For the network it is answered from the welcome on: the caller may be charged from that moment, and music or a video playing on this phone pauses.</string>
     <string name="desk_know_headset">With a headset</string>
     <string name="desk_know_headset_text">Answer on the screen: the button of the headset would hang up, because the call is open already.</string>
     <string name="desk_know_keys">The keys # and 1</string>
@@ -521,6 +523,7 @@
     <string name="desk_plan_name">Name of this reception</string>
     <string name="desk_plans">Receptions</string>
     <string name="desk_play">Listen</string>
+    <string name="desk_play_message">Play the message</string>
     <string name="desk_range_first">First number</string>
     <string name="desk_range_last">Last number</string>
     <string name="desk_range_last_text">All the numbers from %1$s to this one, with as many digits.</string>

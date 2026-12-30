@@ -138,6 +138,8 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
         if (!settings.desk.value) return false
         val t = choose(number, hidden, caller, 0) ?: run { Logbook.add("desk", "not for this call"); return false }
         if (CallManager.ui.value.inCall) { Logbook.add("desk", "left to ring: another call is going on"); return false }
+        // A car would show an open call from the first second, and its button would end it instead of answering.
+        if (t.start == DeskRules.Start.WELCOME && settings.deskCar.value && CallManager.inCar(ctx)) { Logbook.add("desk", "left to ring: in a car"); return false }
         val t0 = now()
         val why = withTimeoutOrNull(withinMs) { listOf(trouble()) }.let { if (it == null) Trouble.SHIZUKU else it[0] }
         if (why != null) { Journal.add("desk", "left to ring: $why", true); settings.deskTrouble.value = why.name; return false }

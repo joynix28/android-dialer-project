@@ -6,28 +6,28 @@ import io.github.joynix28.dialer.ui.screens.AboutPage
 import io.github.joynix28.dialer.ui.screens.AdbPage
 import io.github.joynix28.dialer.ui.screens.AiPage
 import io.github.joynix28.dialer.ui.screens.AssistantPage
-import io.github.joynix28.dialer.ui.screens.LanguagesPage
-import io.github.joynix28.dialer.ui.screens.TextPage
 import io.github.joynix28.dialer.ui.screens.BackupPage
 import io.github.joynix28.dialer.ui.screens.CallSettingsPage
 import io.github.joynix28.dialer.ui.screens.CodesPage
 import io.github.joynix28.dialer.ui.screens.ContactPage
 import io.github.joynix28.dialer.ui.screens.DeadPage
-import io.github.joynix28.dialer.ui.screens.EasePage
-import io.github.joynix28.dialer.ui.screens.EditContactPage
-import io.github.joynix28.dialer.ui.screens.FilteredPage
-import io.github.joynix28.dialer.ui.screens.HealthPage
 import io.github.joynix28.dialer.ui.screens.DeskNumbersPage
 import io.github.joynix28.dialer.ui.screens.DeskPage
 import io.github.joynix28.dialer.ui.screens.DeskPlanPage
 import io.github.joynix28.dialer.ui.screens.DeskTryPage
+import io.github.joynix28.dialer.ui.screens.EasePage
+import io.github.joynix28.dialer.ui.screens.EditContactPage
+import io.github.joynix28.dialer.ui.screens.FilteredPage
+import io.github.joynix28.dialer.ui.screens.HealthPage
 import io.github.joynix28.dialer.ui.screens.HistoryPage
 import io.github.joynix28.dialer.ui.screens.IconStudio
 import io.github.joynix28.dialer.ui.screens.KeypadSettingsPage
+import io.github.joynix28.dialer.ui.screens.LanguagesPage
 import io.github.joynix28.dialer.ui.screens.ListsPage
 import io.github.joynix28.dialer.ui.screens.LookPage
 import io.github.joynix28.dialer.ui.screens.NetworkPage
 import io.github.joynix28.dialer.ui.screens.NumberPage
+import io.github.joynix28.dialer.ui.screens.PLAY_NOW
 import io.github.joynix28.dialer.ui.screens.PickContactPage
 import io.github.joynix28.dialer.ui.screens.ProtectionPage
 import io.github.joynix28.dialer.ui.screens.RecorderPage
@@ -39,6 +39,7 @@ import io.github.joynix28.dialer.ui.screens.ShizukuPage
 import io.github.joynix28.dialer.ui.screens.SpeedDialPage
 import io.github.joynix28.dialer.ui.screens.SummaryPage
 import io.github.joynix28.dialer.ui.screens.TestsPage
+import io.github.joynix28.dialer.ui.screens.TextPage
 import io.github.joynix28.dialer.ui.screens.TransferPage
 import io.github.joynix28.dialer.ui.screens.TwinsPage
 import io.github.joynix28.dialer.ui.screens.UpdatePage
@@ -53,7 +54,7 @@ fun Pages(route: Route, nav: Navigator) = when (route.dest) {
     Dest.PICK_CONTACT -> PickContactPage(route.arg, nav)
     Dest.SPEED_DIAL -> SpeedDialPage(route.arg, nav)
     Dest.RECORDINGS -> RecordingsPage(nav)
-    Dest.MESSAGES -> RecordingsPage(nav, messages = true, first = route.arg)
+    Dest.MESSAGES -> RecordingsPage(nav, messages = true, first = route.arg.removePrefix(PLAY_NOW), at = route.arg.startsWith(PLAY_NOW))
     Dest.DESK -> DeskPage(nav)
     Dest.DESK_PLAN -> DeskPlanPage(route.arg.toIntOrNull() ?: -1, nav)
     Dest.DESK_NUMBERS -> DeskNumbersPage(route.arg, nav)
