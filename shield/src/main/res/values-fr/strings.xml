@@ -38,6 +38,9 @@
     <string name="auto">Automatique</string>
     <string name="auto_yes">Tous les appels, tout seul</string>
     <string name="auto_no">Le prochain appel seulement, puis ça se coupe</string>
+    <string name="native_ear">Le téléphone joue la voix</string>
+    <string name="native_ear_text">À changer si vous entendez l\'autre en double pendant un appel normal, ou pas du tout.</string>
+    <string name="sound">Son double ou absent</string>
     <string name="strong">Signal renforcé</string>
     <string name="strong_text">Pour les mauvaises lignes. Une oreille attentive peut le remarquer.</string>
     <string name="refusal">Refus dit à voix haute</string>

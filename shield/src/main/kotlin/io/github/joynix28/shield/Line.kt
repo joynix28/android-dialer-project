@@ -87,7 +87,8 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         for (w in (if (quick && good != null) listOf(good.first) else ways).filter { it !in out }.sortedByDescending { it == good?.first }) {
             if (!inCall()) return false
             val b = Bridge(ctx, service).apply { solo = true }
-            if (!withContext(Dispatchers.IO) { b.open(w) }) { withContext(NonCancellable + Dispatchers.IO) { b.close() }; out += w; continue }
+            // Ten thousand more leaves the earpiece to the phone, see CallBridge.
+            if (!withContext(Dispatchers.IO) { b.open(w + if (Shield.native.value) 10_000 else 0) }) { withContext(NonCancellable + Dispatchers.IO) { b.close() }; out += w; continue }
             if (through(b, w, good?.second.orEmpty(), out, again)) return true
             out += w
         }
@@ -103,7 +104,10 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
             // What comes out of the phone must not go back as if the user had said it, nor their words come back from the other phone.
             val here = EchoGate(30, if (route() == RouteKind.SPEAKER) 0.6f else 0.2f); val there = EchoGate(60)
             b.shape = { f -> there.own(f); if (there.echoing) for (i in f.indices) f[i] = (f[i] / 12).toShort() }
-            b.hearOn(route(), false, false)
+            val native = Shield.native.value
+            fun hear() = b.hearOn(route(), Shield.native.value, Shield.nativeLoud.value)
+            hear()
+            aloud = { b.aloud }
             coroutineScope {
                 val listen = launch(Dispatchers.IO) { b.listen { here.reference(it) } }
                 var most = 0
@@ -129,10 +133,13 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                     Shield.now.value = Now(Step.ON)
                     // What leaves for the network, listened to like the other phone will hear it.
                     proof = launch(Dispatchers.IO) { runInterruptible { prove(t0) { Shield.good = way to e.name.substringBefore('/'); Shield.now.value = Now(Step.ON, sure = true) } } }
-                    var on = route(); var checked = false
+                    fun now() = Triple(route(), Shield.native.value, Shield.nativeLoud.value)
+                    var on = now(); var checked = false
                     while (isActive && listen.isActive && talk.isActive && inCall() && !again()) {
                         delay(250)
-                        route().let { if (it != on) { on = it; b.hearOn(it, false, false) } }
+                        now().let { if (it != on) { on = it; hear() } }
+                        // Without the redirection the earpiece was turned down as the line opened: once more, then.
+                        if (!b.redirected && Shield.native.value != native) break
                         // The user has spoken, and nothing left the phone: this way leads nowhere.
                         if (!checked && most > 2_500) {
                             checked = true
@@ -151,7 +158,17 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                 }
             }
             return heard
-        } finally { withContext(NonCancellable + Dispatchers.IO) { b.close(); own.ear?.close(); unmute() } }
+        } finally { aloud = null; withContext(NonCancellable + Dispatchers.IO) { b.close(); own.ear?.close(); unmute() } }
+    }
+
+    @Volatile private var aloud: (() -> Boolean)? = null
+
+    /** The user hears the other person twice, or not at all: whichever it is, the other choice is the right one. */
+    fun swapSound() {
+        val here = aloud?.invoke() ?: return
+        val loud = route() == RouteKind.SPEAKER
+        Journal.add("call", "heard twice or not at all: ${if (here) "left to the phone" else "played here"}, ${route()}")
+        if (loud) Shield.nativeLoud(here) else Shield.native(here)
     }
 
     /** The microphone of the user, once there is one. */

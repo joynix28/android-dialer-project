@@ -43,6 +43,10 @@ object Shield {
     val auto = MutableStateFlow(true)
     val way = MutableStateFlow(Way.AUTO)
     val strong = MutableStateFlow(false)
+    /** During an ordinary call this phone goes on playing the other person at the ear by itself: played from here too, they are heard twice. */
+    val native = MutableStateFlow(false)
+    /** On the loudspeaker too. */
+    val nativeLoud = MutableStateFlow(false)
     val theme = MutableStateFlow(Theme.SYSTEM)
     val tint = MutableStateFlow(Tint.GREEN)
     /** The refusal said aloud, see Spoken. */
@@ -57,6 +61,8 @@ object Shield {
         store = ctx.getSharedPreferences("shield", Context.MODE_PRIVATE)
         on.value = store.getBoolean("on", false); auto.value = store.getBoolean("auto", true); strong.value = store.getBoolean("strong", false)
         say.value = store.getBoolean("say", false); law.value = store.getBoolean("law", true); own.value = store.getString("own", "").orEmpty()
+        // Known of these, as in the phone app; the others can say so during a call.
+        native.value = store.getBoolean("native", android.os.Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")); nativeLoud.value = store.getBoolean("native_loud", false)
         val here = java.util.Locale.getDefault().language
         tongue.value = of("tongue", Tongue.entries.firstOrNull { it.tag.substringBefore('-') == here } ?: Tongue.EN)
         way.value = of("way", Way.AUTO); theme.value = of("theme", Theme.SYSTEM); tint.value = of("tint", Tint.GREEN)
@@ -67,6 +73,8 @@ object Shield {
     fun turn(ctx: Context, v: Boolean) { store.edit().putBoolean("on", v).apply(); on.value = v; if (v) Guard.start(ctx) else Guard.stop(ctx); Button.refresh(ctx) }
     fun auto(v: Boolean) { store.edit().putBoolean("auto", v).apply(); auto.value = v }
     fun strong(v: Boolean) { store.edit().putBoolean("strong", v).apply(); strong.value = v }
+    fun native(v: Boolean) { store.edit().putBoolean("native", v).apply(); native.value = v }
+    fun nativeLoud(v: Boolean) { store.edit().putBoolean("native_loud", v).apply(); nativeLoud.value = v }
     fun say(v: Boolean) { store.edit().putBoolean("say", v).apply(); say.value = v }
     fun law(v: Boolean) { store.edit().putBoolean("law", v).apply(); law.value = v }
     fun tongue(v: Tongue) { store.edit().putString("tongue", v.name).apply(); tongue.value = v }

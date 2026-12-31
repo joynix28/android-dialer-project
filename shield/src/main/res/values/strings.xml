@@ -38,6 +38,9 @@
     <string name="auto">Automatic</string>
     <string name="auto_yes">Every call, by itself</string>
     <string name="auto_no">The next call only, then it goes off</string>
+    <string name="native_ear">The phone plays the voice</string>
+    <string name="native_ear_text">Change this if you hear the other person twice in an ordinary call, or not at all.</string>
+    <string name="sound">Heard twice or not at all</string>
     <string name="strong">Stronger signal</string>
     <string name="strong_text">For poor lines. An attentive ear may notice it.</string>
     <string name="refusal">Refusal said aloud</string>

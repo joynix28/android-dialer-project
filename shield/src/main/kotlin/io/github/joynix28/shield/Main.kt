@@ -129,6 +129,7 @@ private fun Screen() {
     val auto by Shield.auto.collectAsStateWithLifecycle()
     val way by Shield.way.collectAsStateWithLifecycle()
     val strong by Shield.strong.collectAsStateWithLifecycle()
+    val native by Shield.native.collectAsStateWithLifecycle()
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { if (Shield.on.value) Guard.start(ctx); while (isActive) { delay(1_000); tick++ } }
     val shizuku = remember(tick) { Shell.state(ctx) }
@@ -165,6 +166,7 @@ private fun Screen() {
             Card(R.string.protection) {
                 Toggle(R.string.auto, if (auto) R.string.auto_yes else R.string.auto_no, auto) { Shield.auto(it) }
                 Toggle(R.string.strong, R.string.strong_text, strong) { Shield.strong(it) }
+                Toggle(R.string.native_ear, R.string.native_ear_text, native) { Shield.native(it) }
             }
             Refusal()
             Link(way, phone)

@@ -147,6 +147,7 @@ class Guard : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             PROTECT -> byHand.value = maxOf(byHand.value, 0) + 1
+            SOUND -> line?.swapSound()
             SAY -> line?.let { l -> Shield.scope.launch { l.say() } }
             AGAIN -> turns.value++
             LEAVE -> byHand.value = -1
@@ -167,7 +168,10 @@ class Guard : Service() {
         val b = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_shield).setContentTitle(getString(title(n))).setContentText(text(this, n)).setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, Main::class.java), PendingIntent.FLAG_IMMUTABLE)).setColor(getColor(R.color.ground))
         when (n.step) {
-            Step.ON -> { b.addAction(act(R.string.say_now, SAY)); if (n.app.isEmpty()) b.addAction(act(R.string.deaf, DEAF)); b.addAction(act(R.string.leave, LEAVE)) }
+            Step.ON -> { if (n.app.isEmpty()) b.addAction(act(R.string.sound, SOUND))
+                // Three fit: once the signal is known to be on the line, they do hear.
+                if (n.app.isEmpty() && !n.sure) b.addAction(act(R.string.deaf, DEAF)) else b.addAction(act(R.string.say_now, SAY))
+                b.addAction(act(R.string.leave, LEAVE)) }
             Step.OPENING -> b.addAction(act(R.string.leave, LEAVE))
             Step.LEFT_ALONE, Step.NO_WAY -> b.addAction(act(R.string.protect_this, PROTECT))
             else -> b.addAction(act(R.string.stop, STOP))
@@ -186,7 +190,7 @@ class Guard : Service() {
 
     companion object {
         private const val CHANNEL = "guard"
-        private const val PROTECT = "protect"; private const val LEAVE = "leave"; private const val DEAF = "deaf"; private const val STOP = "stop"; private const val AGAIN = "again"; private const val SAY = "say"
+        private const val PROTECT = "protect"; private const val LEAVE = "leave"; private const val DEAF = "deaf"; private const val STOP = "stop"; private const val AGAIN = "again"; private const val SAY = "say"; private const val SOUND = "sound"
 
         fun start(ctx: Context) { runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java)) }.onFailure { Journal.add("guard", "${it.javaClass.simpleName} ${it.message}", true) } }
         /** The link changed: from the beginning. */
