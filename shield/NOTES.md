@@ -1,7 +1,7 @@
-**Protector 0.5**
+**Protector 0.6**
 
-- Appels normaux : vous n'entendez plus l'autre personne en double, surtout sur Xiaomi, Redmi et Poco.
-- Un bouton « Son double ou absent » dans la notification pendant l'appel, et un réglage dans la partie Protection.
-- Ordinary calls: the other person is no longer heard twice, with a button in the notification to change it.
+- Votre propre appli Téléphone ne prend plus votre signal pour un refus de l'autre personne. Il faut Téléphone 1.13.5 ou plus sur ce téléphone.
+- Le refus de l'autre personne reste toujours respecté.
+- Your own Phone app no longer takes your signal for a refusal by the other person, whose own refusal still counts. Needs Phone 1.13.5 on this device.
 
 Android 12 ou plus, Android 13 pour les appels normaux. / Android 12 or newer, 13 for ordinary calls.

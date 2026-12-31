@@ -93,6 +93,11 @@ object Shell {
     // --- The phone app in its place
 
     /** The phone app of the same hand, when it is there. */
+    /** Where our signal is in its pattern, for the phone apps here: what it finds there is their own user. @return one of them is recording. */
+    fun tell(ctx: Context, began: Long): Boolean = PHONES.filter { has(ctx, it) }.map { app ->
+        runCatching { ctx.contentResolver.call(Uri.parse("content://$app.link"), "voice", null, android.os.Bundle().apply { putLong("began", began) })?.getBoolean("recording") }.getOrNull() ?: false
+    }.any { it }
+
     fun phoneApp(ctx: Context): String? = PHONES.firstOrNull { has(ctx, it) }
 
     /** Our part goes on without the phone app once it is started: first the one that may still be there. */

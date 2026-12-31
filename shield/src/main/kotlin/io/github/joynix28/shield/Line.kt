@@ -16,6 +16,8 @@ import io.github.joynix28.dialer.telecom.RouteKind
 import io.github.joynix28.dialer.voice.Ear
 import io.github.joynix28.dialer.voice.Ears
 import io.github.joynix28.mark.Finder
+import io.github.joynix28.mark.Mine
+import java.util.concurrent.atomic.AtomicBoolean
 import io.github.joynix28.mark.Marker
 import java.io.File
 import java.io.FileOutputStream
@@ -215,7 +217,14 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         // Said in place of the user, whole and loud; they speak right after.
         var words = said; var at = 0
-        val marker = Marker(if (Shield.strong.value) 4f else 2.5f, if (Shield.strong.value) 50f else 20f).apply { open() }
+        val marker = Marker(if (Shield.strong.value) 4f else 2.5f, if (Shield.strong.value) 50f else 20f).apply { open(); repeat(3) { move() } }
+        val told = AtomicBoolean(); var records = false; var next = 10 + (0..3).random()
+        // The phone app on this very phone has to know this voice as its owner's.
+        fun tell() {
+            val began = marker.began(Mine.clock())
+            if (told.compareAndSet(false, true)) Shield.scope.launch(Dispatchers.IO) { try { records = Shell.tell(ctx, began) } finally { told.set(false) } }
+        }
+        tell()
         // A little ahead: what comes late once must not leave a hole.
         repeat(4) { to(ShortArray(Bridge.FRAME)) }
         val t0 = SystemClock.elapsedRealtime(); var made = 0L; var least = Long.MAX_VALUE; var turns = 0; var lost = 0L
@@ -223,6 +232,11 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
             // Behind the clock for a whole second: that much will never come.
             least = minOf(least, (SystemClock.elapsedRealtime() - t0) * Bridge.RATE / 1000 - made)
             if (++turns % 50 == 0) { if (least > 640) { marker.skip(least.toInt()); made += least; lost += least }; least = Long.MAX_VALUE; if (turns % 1_500 == 0) Journal.add("voice", "lost ${lost * 1000 / Bridge.RATE} ms in ${turns / 50} s") }
+            if (turns % 50 == 0 && (turns % 150 == 0 || records && turns / 50 >= next)) {
+                // Two of us may be at the same place by chance: not for long, while this phone records.
+                if (records && turns / 50 >= next) { marker.move(); next = turns / 50 + 15 + (0..10).random() }
+                tell()
+            }
             made += Bridge.FRAME
             val f = ShortArray(Bridge.FRAME)
             val ear = own.ear
