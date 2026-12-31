@@ -4,6 +4,7 @@ package io.github.joynix28.dialer
 import io.github.joynix28.mark.Finder
 import io.github.joynix28.mark.Mark
 import io.github.joynix28.mark.Marker
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,4 +82,33 @@ class MarkTest {
         assertTrue("${signal / change}", signal > 8 * change)
         assertTrue(abs(b.sumOf { it.toLong() * it }.toDouble() / a.sumOf { it.toLong() * it } - 1) < 0.25)
     }
+
+    /**
+     * This phone writes the mark itself while it records, moves it after eleven seconds, and says so a tenth of a second late.
+     * @param other the other person writes it too, at first at the very same place. @return seconds until it was found, -1 never.
+     */
+    private fun both(seconds: Int, other: Boolean, late: Int, mine: Float = 1f, seed: Long = 1): Float {
+        val a = voice(seconds, seed); val b = voice(seconds, seed + 7)
+        val x = Marker(2.5f, 20f).apply { open(); move() }; val y = Marker(2.5f, 20f).apply { open() }
+        var clock = 0L; var said: Long? = null; val soon = ArrayDeque<Pair<Long, Long>>()
+        // The other one is brought to where ours will appear.
+        while (Math.floorMod(x.began(0) + late - y.began(0), 7_680L) > 40) y.skip(320)
+        val f = Finder({ said }, { clock }); val line = ArrayDeque<ShortArray>(); repeat(late / 20) { line.addLast(ShortArray(320)) }
+        for (k in 0 until seconds * 50) {
+            clock = k * 20L
+            if (k == 550) x.move()
+            if (k % 150 == 0 || k == 550) soon.addLast(clock + 100 to x.began(clock))
+            while (soon.isNotEmpty() && soon.first().first <= clock) said = soon.removeFirst().second
+            val p = a.copyOfRange(k * 320, k * 320 + 320); x.write(p); line.addLast(p)
+            val q = if (other) b.copyOfRange(k * 320, k * 320 + 320).also { y.write(it) } else ShortArray(320)
+            val own = line.removeFirst()
+            val m = ByteArray(640); for (i in 0 until 320) { val v = (own[i] * mine + q[i]).toInt() / 2; m[2 * i] = v.toByte(); m[2 * i + 1] = (v shr 8).toByte() }
+            if (f.hear(m, 640)) return k / 50f
+        }
+        return -1f
+    }
+
+    @Test fun ourOwnIsPassedOver() { for (late in listOf(100, 500, 1_200)) assertEquals(-1f, both(60, false, late), 0f) }
+
+    @Test fun theirsCountsEvenAtTheSamePlace() { for (late in listOf(100, 500, 1_200)) for (mine in listOf(0.1f, 1f)) { val t = both(60, true, late, mine); println("$late ms, ours at $mine: $t s"); assertTrue("$late $mine: $t", t > 0) } }
 }

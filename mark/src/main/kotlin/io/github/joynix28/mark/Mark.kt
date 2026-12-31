@@ -40,6 +40,22 @@ object Mark {
     internal val signs: Array<FloatArray> = Array(STEPS) { s -> PATTERN.substring(s * 3, s * 3 + 3).toInt(16).let { v -> FloatArray(BANDS) { b -> if (v shr b and 1 == 1) 1f else -1f } } }
 }
 
+/**
+ * The voice that leaves this very phone may carry the pattern too: its owner refuses to be recorded by others, not by
+ * themselves. Whoever writes it says when the pattern began, on the clock both apps share, and that place alone is
+ * passed over. The same pattern from anybody else is at another place, and counts as ever.
+ */
+object Mine {
+    /** Milliseconds, the same for every app of the phone. */
+    fun clock(): Long = System.nanoTime() / 1_000_000
+    @Volatile private var began = 0L
+    @Volatile private var said = Long.MIN_VALUE
+
+    fun say(began: Long) { this.began = began; said = clock() }
+    /** Said again every few seconds: null once that has stopped. */
+    fun began(): Long? = if (said != Long.MIN_VALUE && clock() - said < 15_000) began else null
+}
+
 /** Fast Fourier transform of [Mark.N] points, in place. */
 internal class Fourier(private val n: Int = Mark.N) {
     private val c = FloatArray(n / 2) { cos(2 * PI * it / n).toFloat() }
@@ -83,7 +99,7 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     private var plainly = 0L; private var again = 8L * Mark.RATE
     fun open(seconds: Float = 4f) { opening = (seconds * Mark.RATE).toLong(); minute = 60L * Mark.RATE }
 
-    private val chance = java.util.Random(28)
+    private val chance = java.util.Random()
     /** The breath is nobody's voice: it may be moved much further. */
     private val deep = 9f
     /** Less where the ear is keenest: a breath, not a hiss. */
@@ -113,6 +129,13 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     /** Sound was lost on the way: the pattern goes on where the clock is, or the other side would lose its place. */
     fun skip(samples: Int) { at += samples / hop * hop }
 
+    /** Where in the pattern it began. Two people who both write it must not be at the same place. */
+    private var shift = 0L
+    /** To another place, far from this one. */
+    fun move() { shift += (Mark.PERIOD / 4 + chance.nextInt(Mark.PERIOD / 2)) * Mark.HOP.toLong() }
+    /** When the pattern began, if the next sample is said now. In milliseconds of [Mine.clock]. */
+    fun began(now: Long): Long = now - (at + shift) * 1000 / Mark.RATE
+
     private fun step() {
         System.arraycopy(past, hop, past, 0, Mark.N - hop)
         for (i in 0 until hop) past[Mark.N - hop + i] = waiting[i].toFloat()
@@ -137,7 +160,7 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
             if (quiet && !plain) breath *= STEALTH
         }
         fourier.run(re, im)
-        val place = at.toDouble() / (Mark.LOOKS * Mark.HOP)
+        val place = (at + shift).toDouble() / (Mark.LOOKS * Mark.HOP)
         val now = Mark.signs[(place.toLong() % Mark.STEPS).toInt()]; val next = Mark.signs[((place.toLong() + 1) % Mark.STEPS).toInt()]
         // From one step to the next in 32 ms: a jump would be heard.
         val turn = (((place - place.toLong()).toFloat() - 0.8f) / 0.2f).coerceIn(0f, 1f)
@@ -167,8 +190,34 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
 /**
  * Looks for the pattern in what it is given. Its beginning is not known: every place is tried at once, and the right one
  * has to stand far above all the others, in one half of the bands as in the other.
+ * @param own when the pattern written by this phone itself began, see [Mine]; null for none.
  */
-class Finder {
+class Finder(private val own: () -> Long? = { null }, private val clock: () -> Long = Mine::clock) {
+    private var began: Long? = null
+    /** Looks to let go by: what was on its way when our own pattern moved. */
+    private var hush = 0
+    private val passed = BooleanArray(Mark.PERIOD)
+
+    private fun ours() {
+        val b = own() ?: return
+        val was = began
+        began = b
+        if (was == null) return
+        val moved = Math.floorMod(b - was, WHOLE)
+        if (min(moved, WHOLE - moved) < 300) return
+        // What was written at the old place would now pass for somebody else's.
+        for (x in sums) java.util.Arrays.fill(x, 0f)
+        for (x in fresh) java.util.Arrays.fill(x, 0f)
+        twice = 0; alike = 0; briefly = 0; hush = HUSH
+    }
+
+    /** Our own voice comes back a little late from the microphone, later from the other end. */
+    private fun pass() {
+        val b = began ?: return
+        val here = Math.floorDiv(clock() - b, 20L)
+        for (j in passed.indices) { val late = Math.floorMod(here - (seen - 1 - j), Mark.PERIOD.toLong()); passed[j] = late <= LATE || late >= Mark.PERIOD - SOONER }
+    }
+
     /** How far the best place stands above the others, in standard deviations. For the logs and the tests. */
     var score = 0f
         private set
@@ -249,6 +298,8 @@ class Finder {
         // Only while somebody speaks: what lies under it is the noise of the line.
         val last = fresh[((seen - 1) % FRESH).toInt()]
         java.util.Arrays.fill(last, 0f)
+        ours()
+        if (hush > 0) { hush--; return }
         val worth = ((now - loud + 30f) / 15f).coerceIn(0f, 1f)
         if (now > 25f && worth > 0f) {
             val row = sums[((seen - 1) % Mark.PERIOD).toInt()]
@@ -268,6 +319,7 @@ class Finder {
     private val whole = FloatArray(Mark.PERIOD); private val even = FloatArray(Mark.PERIOD)
 
     private fun judge() {
+        pass()
         for (j in 0 until Mark.PERIOD) {
             var e = 0f; var o = 0f
             for (t in 0 until Mark.PERIOD) {
@@ -277,8 +329,8 @@ class Finder {
             }
             whole[j] = e + o; even[j] = e
         }
-        var top = 0
-        for (j in whole.indices) if (whole[j] > whole[top]) top = j
+        var top = passed.indexOf(false)
+        for (j in whole.indices) if (!passed[j] && whole[j] > whole[top]) top = j
         score = above(top) { whole[it] }
         best = max(best, score)
         // Early on, the places are too few to compare: but nothing else looks so much like the pattern for so long.
@@ -321,6 +373,7 @@ class Finder {
         var top = 0f; var place = 0
         val from = max(0L, seen - FRESH)
         for (j in 0 until Mark.PERIOD) {
+            if (passed[j]) continue
             var both = 0f; var mine = 0f; var its = 0f; var rows = 0
             for (k in from until seen) {
                 val a = fresh[(k % FRESH).toInt()]; val w = wanted[((k - j) % Mark.PERIOD + Mark.PERIOD).toInt() % Mark.PERIOD]
@@ -338,7 +391,7 @@ class Finder {
         var sum = 0.0; var square = 0.0; var n = 0
         for (j in 0 until Mark.PERIOD) {
             val d = abs(j - at).let { minOf(it, Mark.PERIOD - it) }
-            if (d > 12) { val x = v(j).toDouble(); sum += x; square += x * x; n++ }
+            if (d > 12 && !passed[j]) { val x = v(j).toDouble(); sum += x; square += x * x; n++ }
         }
         val mean = sum / n; val dev = sqrt(square / n - mean * mean)
         return if (dev > 1e-6) ((v(at) - mean) / dev).toFloat() else 0f
@@ -346,6 +399,10 @@ class Finder {
 
     private companion object {
         const val EVERY = 5
+        const val WHOLE = Mark.PERIOD * 20L
+        const val HUSH = 100
+        const val LATE = 75L
+        const val SOONER = 6L
         const val ENOUGH = 6.7f
         const val SURE = 7.5f
         const val SHORT = 6 * Mark.LOOKS

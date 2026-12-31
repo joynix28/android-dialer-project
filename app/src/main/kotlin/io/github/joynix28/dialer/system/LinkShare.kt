@@ -8,7 +8,9 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Process
+import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Logbook
+import io.github.joynix28.mark.Mine
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -19,7 +21,13 @@ class LinkShare : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context ?: return null
         val who = Binder.getCallingUid()
-        if (method != "link" || ctx.packageManager.checkSignatures(who, Process.myUid()) != PackageManager.SIGNATURE_MATCH) return null
+        if (ctx.packageManager.checkSignatures(who, Process.myUid()) != PackageManager.SIGNATURE_MATCH) return null
+        // The voice of this phone's owner carries a mark that is meant for others.
+        if (method == "voice") {
+            Mine.say(extras?.getLong("began") ?: return null)
+            return Bundle().apply { putBoolean("recording", runCatching { Graph.recorder.ui.value.busy }.getOrDefault(false)) }
+        }
+        if (method != "link") return null
         // With our own name from here on: what is asked next is ours to ask.
         val token = Binder.clearCallingIdentity()
         try {

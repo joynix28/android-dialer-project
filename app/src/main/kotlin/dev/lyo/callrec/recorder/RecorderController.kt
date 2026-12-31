@@ -16,6 +16,7 @@ import dev.lyo.callrec.storage.RecordingStorage
 import io.github.joynix28.dialer.R
 import io.github.joynix28.dialer.recording.CallTap
 import io.github.joynix28.mark.Finder
+import io.github.joynix28.mark.Mine
 import java.io.FileInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -614,7 +615,7 @@ class RecorderController(
             encoder = newEncoder(file).also { it.open(sampleRate, channels) }
             input = FileInputStream(pfd.fileDescriptor)
             val buf = ByteArray(8 * 1024)
-            val finder = Finder()
+            val finder = Finder(Mine::began)
             while (true) {
                 val n = input.read(buf)
                 if (n <= 0) { if (finder.end()) refused(); break }
@@ -636,7 +637,7 @@ class RecorderController(
         try {
             input = FileInputStream(pfd.fileDescriptor)
             val buf = ByteArray(8 * 1024)
-            val finder = Finder()
+            val finder = Finder(Mine::began)
             // Some phones hand over both voices on the side of the user, and nothing on the other.
             fun theirs() = side == 1 || (downlinkMeter?.let { it.maxRms < it.calibratedFloor + AUDIBLE_DELTA } ?: true)
             while (true) {
