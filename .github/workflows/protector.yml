@@ -126,4 +126,4 @@ jobs:
         run: |
           [ -d protector-test ] || exit 0
           zip -qr protector-test.zip protector-test
-          gh release upload joynix-phone-latest protector-test.zip --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload joynix-phone-latest protector-test.zip --clobber --repo "$GITHUB_REPOSITORY" || echo "no place for the pictures"
