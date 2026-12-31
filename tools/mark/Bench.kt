@@ -10,6 +10,6 @@ fun main(a: Array<String>) {
     } else for (f in a.drop(1)) {
         val b = File(f).readBytes(); val d = Finder(); var at = -1.0; var i = 0; val t = System.nanoTime(); val c = ByteArray(6400)
         while (i < b.size) { val n = minOf(1600, b.size - i); System.arraycopy(b, i, c, 0, n); if (d.hear(c, n) && at < 0) at = (i + n) / 32000.0; i += n }
-        println("$f\t$at\t${d.best}\t${d.score}\t${(System.nanoTime() - t) / 1000000}\t${b.size / 32000}\t${d.most}\t${d.brief}\t${d.first}\t${d.doubt}")
+        println("$f\t$at\t${d.best}\t${d.score}\t${(System.nanoTime() - t) / 1000000}\t${b.size / 32000}\t${d.most}\t${d.brief}\t${d.first}")
     }
 }
