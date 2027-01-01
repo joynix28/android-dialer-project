@@ -15,8 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
       - if: inputs.action == 'recuperer'
         uses: actions/cache/restore@v4
         with: { path: .signing, key: signing-good, fail-on-cache-miss: true }
