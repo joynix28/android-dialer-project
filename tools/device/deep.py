@@ -882,6 +882,13 @@ def protector():
     sh(f"am start -n {trial}/.Main"); time.sleep(35); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("prot-call"); sh("cmd statusbar collapse")
     adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal())
     shutil.copy("mic.raw", f"{OUT}/mic.raw"); said = marks("find", "mic.raw"); print("  what the other app heard:", said)
+    # An ordinary call, with the phone app of today: the mute button is the user's, and what it says goes for our voice.
+    gsm("call 0639981247"); time.sleep(5); gsm("accept 0639981247"); time.sleep(14); launch(); time.sleep(3); shot("mute-before")
+    print(journal()[-1200:])
+    for n in ("shut", "open"): tap("Muet", must=False, wait=4); shot("mute-" + n)
+    settle(); time.sleep(8); said = journal(); heard = logs(" sound"); print(said[-900:]); print("  phone app:", "\n    ".join(heard.splitlines()[-14:]))
+    if "Protector speaks for the user" not in heard: problems.append("the phone app was not told who speaks")
+    if "the mute button: true" not in said or "the mute button: false" not in said: problems.append("the mute button does not reach our voice")
     # The same with an app that calls through an ordinary microphone.
     sh(f"am start -n {trial}/.Main --ei source 1"); time.sleep(25); adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic1.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal()[-900:]); print("  through an ordinary microphone:", marks("find", "mic1.raw"))
     if float(said.split("\t")[1]) < 0: problems.append("the signal is not in what the other app hears: " + said); print(sh("logcat -d -v time | grep -E 'Callrec|Shield|AudioPolicy|APM' | tail -60"))
