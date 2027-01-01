@@ -93,10 +93,25 @@ object Shell {
     // --- The phone app in its place
 
     /** The phone app of the same hand, when it is there. */
-    /** Where our signal is in its pattern, for the phone apps here: what it finds there is their own user. @return one of them is recording. */
-    fun tell(ctx: Context, began: Long): Boolean = PHONES.filter { has(ctx, it) }.map { app ->
-        runCatching { ctx.contentResolver.call(Uri.parse("content://$app.link"), "voice", null, android.os.Bundle().apply { putLong("began", began) })?.getBoolean("recording") }.getOrNull() ?: false
-    }.any { it }
+    /** @param muted by the button of the phone app, null when it does not say. */
+    class Told(val recording: Boolean, val muted: Boolean?)
+
+    /**
+     * For the phone apps here. @param began where our signal is in its pattern: what they find there is their own user.
+     * @param speaks in an ordinary call, whether we speak in place of the microphone; null in the call of another app.
+     * @param was the microphone was shut by the user before we came.
+     */
+    fun tell(ctx: Context, began: Long?, speaks: Boolean? = null, was: Boolean = false): Told {
+        val said = PHONES.filter { has(ctx, it) }.mapNotNull { app ->
+            runCatching {
+                ctx.contentResolver.call(Uri.parse("content://$app.link"), "voice", null, android.os.Bundle().apply {
+                    if (began != null) putLong("began", began)
+                    if (speaks != null) { putBoolean("speaks", speaks); putBoolean("was", was) }
+                })
+            }.getOrNull()
+        }
+        return Told(said.any { it.getBoolean("recording") }, said.firstOrNull { it.containsKey("muted") }?.getBoolean("muted"))
+    }
 
     fun phoneApp(ctx: Context): String? = PHONES.firstOrNull { has(ctx, it) }
 

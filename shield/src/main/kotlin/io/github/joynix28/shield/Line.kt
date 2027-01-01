@@ -18,6 +18,7 @@ import io.github.joynix28.dialer.voice.Ears
 import io.github.joynix28.mark.Finder
 import io.github.joynix28.mark.Mine
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import io.github.joynix28.mark.Marker
 import java.io.File
 import java.io.FileOutputStream
@@ -89,16 +90,18 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         for (w in (if (quick && good != null) listOf(good.first) else ways).filter { it !in out }.sortedByDescending { it == good?.first }) {
             if (!inCall()) return false
             val b = Bridge(ctx, service).apply { solo = true }
+            // Our own shutting of it is not the user's.
+            val was = runCatching { audio.isMicrophoneMute }.getOrDefault(false)
             // Ten thousand more leaves the earpiece to the phone, see CallBridge.
             if (!withContext(Dispatchers.IO) { b.open(w + if (Shield.native.value) 10_000 else 0) }) { withContext(NonCancellable + Dispatchers.IO) { b.close() }; out += w; continue }
-            if (through(b, w, good?.second.orEmpty(), out, again)) return true
+            if (through(b, w, was, good?.second.orEmpty(), out, again)) return true
             out += w
         }
         return false
     }
 
     /** @return false when no microphone hears this way. */
-    private suspend fun through(b: Bridge, way: Int, first: String, out: MutableSet<Int>, again: () -> Boolean): Boolean {
+    private suspend fun through(b: Bridge, way: Int, was: Boolean, first: String, out: MutableSet<Int>, again: () -> Boolean): Boolean {
         val own = Own()
         val t0 = SystemClock.elapsedRealtime()
         var heard = false
@@ -116,7 +119,7 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                 // The signal goes first, while the microphones are still being tried.
                 val talk = launch(Dispatchers.IO) {
                     runInterruptible {
-                        mark(own, gate = { f -> if (!here.own(f)) f.fill(0) }) { f ->
+                        mark(own, speaks = true, was = was, gate = { f -> if (!here.own(f)) f.fill(0) }) { f ->
                             if (own.ear != null) most = maxOf(most, f.maxOf { kotlin.math.abs(it.toInt()) })
                             if (b.until - SystemClock.elapsedRealtime() > 400) b.flush()
                             there.reference(f); b.say(f)
@@ -160,7 +163,7 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                 }
             }
             return heard
-        } finally { aloud = null; withContext(NonCancellable + Dispatchers.IO) { b.close(); own.ear?.close(); unmute() } }
+        } finally { aloud = null; withContext(NonCancellable + Dispatchers.IO) { b.close(); own.ear?.close(); unmute(); Shell.tell(ctx, null, speaks = false) } }
     }
 
     @Volatile private var aloud: (() -> Boolean)? = null
@@ -213,16 +216,16 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     // --- The voice
 
     /** Blocking, until interrupted or the microphone ends. Frames of 20 ms. */
-    private fun mark(own: Own, gate: (ShortArray) -> Unit = {}, to: (ShortArray) -> Unit) {
+    private fun mark(own: Own, speaks: Boolean? = null, was: Boolean = false, gate: (ShortArray) -> Unit = {}, to: (ShortArray) -> Unit) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         // Said in place of the user, whole and loud; they speak right after.
         var words = said; var at = 0
         val marker = Marker(if (Shield.strong.value) 4f else 2.5f, if (Shield.strong.value) 50f else 20f).apply { open(); repeat(3) { move() } }
-        val told = AtomicBoolean(); var records = false; var next = 10 + (0..3).random()
+        val told = AtomicBoolean(); var records = false; val muted = AtomicReference<Boolean?>(null); var next = 10 + (0..3).random()
         // The phone app on this very phone has to know this voice as its owner's.
         fun tell() {
             val began = marker.began(Mine.clock())
-            if (told.compareAndSet(false, true)) Shield.scope.launch(Dispatchers.IO) { try { records = Shell.tell(ctx, began) } finally { told.set(false) } }
+            if (told.compareAndSet(false, true)) Shield.scope.launch(Dispatchers.IO) { try { Shell.tell(ctx, began, speaks, was).let { t -> records = t.recording; if (muted.getAndSet(t.muted) != t.muted) Journal.add("voice", "the mute button: ${t.muted}") } } finally { told.set(false) } }
         }
         tell()
         // A little ahead: what comes late once must not leave a hole.
@@ -236,12 +239,13 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                 // Two of us may be at the same place by chance: not for long, while this phone records.
                 if (records && turns / 50 >= next) { marker.move(); next = turns / 50 + 15 + (0..10).random() }
                 tell()
-            }
+            } else if (speaks != null && turns % 15 == 0) tell() // Whoever touches the mute button wants it now.
             made += Bridge.FRAME
             val f = ShortArray(Bridge.FRAME)
             val ear = own.ear
             if (ear == null) (t0 + made * 1000 / Bridge.RATE - SystemClock.elapsedRealtime()).let { if (it > 0) Thread.sleep(it) }
             else { if (ear.read(f) < 1) { Journal.add("voice", "${ear.name} ended", true); return }; gate(f) }
+            if (muted.get() == true) f.fill(0)
             if (words !== said) { words = said; at = 0 }
             words?.let { w -> if (at < w.size) { for (i in f.indices) f[i] = if (at + i < w.size) w[at + i] else 0; at += f.size } }
             marker.write(f); to(f)
