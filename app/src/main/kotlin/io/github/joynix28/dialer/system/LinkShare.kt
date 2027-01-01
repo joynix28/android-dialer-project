@@ -11,6 +11,7 @@ import android.os.Process
 import dev.lyo.callrec.userservice.Friends
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Logbook
+import io.github.joynix28.dialer.telecom.CallManager
 import io.github.joynix28.mark.Mine
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,8 +28,14 @@ class LinkShare : ContentProvider() {
         if (!same && (method != "link" || Friends.of(ctx.packageManager, who) == null)) return null
         // The voice of this phone's owner carries a mark that is meant for others.
         if (method == "voice") {
-            Mine.say(extras?.getLong("began") ?: return null)
-            return Bundle().apply { putBoolean("recording", runCatching { Graph.recorder.ui.value.busy }.getOrDefault(false)) }
+            if (extras == null) return null
+            if (extras.containsKey("began")) Mine.say(extras.getLong("began"))
+            // In an ordinary call it speaks in place of the microphone: the mute button is told to it from here.
+            if (extras.containsKey("speaks")) CallManager.spokenFor(extras.getBoolean("speaks"), extras.getBoolean("was"))
+            return Bundle().apply {
+                putBoolean("recording", runCatching { Graph.recorder.ui.value.busy }.getOrDefault(false))
+                CallManager.lentMuted?.let { putBoolean("muted", it) }
+            }
         }
         if (method != "link") return null
         // With our own name from here on: what is asked next is ours to ask.

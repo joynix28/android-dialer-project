@@ -447,8 +447,41 @@ object CallManager {
     @Volatile var silent: Boolean? = null
         set(v) { if (field != v) { field = v; publish() } }
 
+    /** Protector takes the real microphone off the line and speaks in its place: the button is about that voice then, as with [silent]. */
+    private var lent = false
+    /** Shut by the button when it was last given back, and when: it may be taken again at once, by another way. */
+    private var left = 0L
+    private val unlent = Runnable { lend(false, false) }
+
+    /** Any thread, several times a second while it speaks: left without news, the microphone is Android's again. @param was it was shut before. */
+    fun spokenFor(on: Boolean, was: Boolean) { main.post { lend(on, was) } }
+
+    private fun lend(on: Boolean, was: Boolean) {
+        if (on) {
+            if (tracked.isEmpty() || !lent && silent != null) return
+            main.removeCallbacks(unlent)
+            if (!lent) Logbook.add("sound", "Protector speaks for the user, microphone ${if (was) "shut" else "open"}")
+            lent = true
+            if (silent == null) silent = was || left != 0L && android.os.SystemClock.elapsedRealtime() - left < 10_000
+            left = 0
+            main.postDelayed(unlent, 5_000)
+        } else if (lent) {
+            main.removeCallbacks(unlent)
+            lent = false
+            val shut = silent == true
+            silent = null
+            Logbook.add("sound", "the microphone is given back, ${if (shut) "shut" else "open"}")
+            if (shut && tracked.isNotEmpty()) left = android.os.SystemClock.elapsedRealtime()
+            if (tracked.isNotEmpty()) service?.setMuted(shut)
+        }
+    }
+
+    /** What Protector has to do with the voice, null when it is not asked. */
+    val lentMuted: Boolean? get() = if (lent) silent == true else null
+
     fun setMuted(muted: Boolean) {
         Logbook.add("sound", "microphone: ${if (muted) "shut" else "open"} asked for${if (silent != null) ", of the changed voice" else ""}")
+        left = 0
         if (silent != null) silent = muted else service?.setMuted(muted)
     }
 

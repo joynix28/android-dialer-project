@@ -8,6 +8,7 @@
 
 - Open Flow, l'appli de dictée du même auteur, peut demander la liaison avancée à Téléphone, sans Shizuku. Téléphone la reconnaît à son nom et à sa signature, et refuse toutes les autres applis.
 - La liaison avancée vérifie mieux qui l'appelle.
+- Avec Protector, le bouton muet marche de nouveau pendant un appel : le micro ne se remet plus en muet tout seul.
 
 ### Quel Android pour quoi
 
@@ -44,6 +45,7 @@
 
 - Open Flow, the dictation app by the same author, may ask Phone for the advanced link, without Shizuku. Phone knows it by its name and its signature, and refuses every other app.
 - The advanced link checks its callers more closely.
+- With Protector, the mute button works again during a call: the microphone no longer goes back to mute by itself.
 
 ### Which Android for what
 
