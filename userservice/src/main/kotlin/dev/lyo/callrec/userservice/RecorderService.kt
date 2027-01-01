@@ -234,6 +234,7 @@ class RecorderService : IRecorderService.Stub() {
     override fun widenSwap(on: Boolean): Boolean { verifyCaller(); return swap.widen(on) }
     override fun swapOther(): String { verifyCaller(); return swap.other() }
     override fun emergency(): Int { verifyCaller(); return swap.emergency() }
+    override fun answered(): Int { verifyCaller(); return Answered.now() }
 
     private val booster by lazy { CallBooster(captureContext) }
 

@@ -4,6 +4,10 @@
     <string name="s_off">Protection off</string>
     <string name="s_no_link">Link missing</string>
     <string name="s_waiting">Protection on</string>
+    <string name="s_ringing">Waiting for an answer</string>
+    <string name="t_ringing">Nothing is touched until somebody answers</string>
+    <string name="s_linking">Linking…</string>
+    <string name="t_linking">A few seconds, the time for Shizuku or the Phone app to answer</string>
     <string name="s_opening">Getting ready…</string>
     <string name="s_on">Your voice is protected</string>
     <string name="s_no_way">This call is not protected</string>
@@ -12,11 +16,11 @@
     <string name="t_no_link">Neither Shizuku nor the Téléphone app answers</string>
     <string name="t_waiting">Ready for your next call, ordinary or in an app</string>
     <string name="t_waiting_calls">Ready for ordinary calls. This phone refuses those of other apps.</string>
-    <string name="t_opening">Your voice leaves as usual in the meantime</string>
+    <string name="t_opening">A second or two: the other person may not hear you meanwhile</string>
     <string name="t_on">Speak: the signal is being checked on the line. Do they hear you well?</string>
     <string name="t_on_sure">Checked: the signal is on the line</string>
     <string name="t_on_app">%s sends the signal with your voice</string>
-    <string name="t_no_way">This phone does not let the signal into calls</string>
+    <string name="t_no_way">The signal did not get in. Your voice leaves as usual.</string>
     <string name="t_no_way_app">This app took the microphone first. Hang up and call again.</string>
     <string name="t_alone">An emergency call, or by your choice</string>
     <string name="deaf">They can\'t hear me</string>

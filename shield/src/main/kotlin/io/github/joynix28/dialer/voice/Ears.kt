@@ -104,10 +104,11 @@ internal object Ears {
         return most > 0.6
     }
 
-    /** Opens the first one that hears although the microphone is off. @param first tried before the others. */
-    fun find(service: IRecorderService, first: String): Ear? {
+    /** Opens the first one that hears although the microphone is off. @param first tried before the others. @param until then the search is given up. */
+    fun find(service: IRecorderService, first: String, until: Long): Ear? {
         val tried = StringBuilder()
         for ((name, open) in all(service).sortedByDescending { it.first == first }) {
+            if (android.os.SystemClock.elapsedRealtime() > until) { tried.append(" no time left"); break }
             val e = runCatching(open).getOrNull()
             if (e == null) { tried.append(' ').append(name).append("=refused"); continue }
             val ok = runCatching { hears(e) }.getOrDefault(false)

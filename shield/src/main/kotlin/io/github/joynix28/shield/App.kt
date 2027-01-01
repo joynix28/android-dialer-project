@@ -22,7 +22,9 @@ class App : Application() {
 enum class Step {
     /** Nothing asked for. */ OFF,
     /** Nobody starts the privileged part. */ NO_LINK,
-    WAITING, OPENING,
+    WAITING,
+    /** Of an ordinary call: nobody has answered yet, nothing is touched. */ RINGING,
+    OPENING,
     /** The voice that leaves carries the signal. */ ON,
     /** This phone, or this app, does not let it in: the voice leaves as it is. */ NO_WAY,
     /** An emergency call, or by choice. */ LEFT_ALONE,
@@ -90,6 +92,16 @@ object Shield {
     var good: Pair<Int, String>?
         get() = store.getString("good", null)?.split('|')?.let { (it[0].toIntOrNull() ?: return null) to it.getOrElse(1) { "" } }
         set(v) { store.edit().putString("good", v?.let { "${it.first}|${it.second}" }).apply() }
+    /** What this phone answered to, and has to be asked again after an update of it or of this app. */
+    private val here get() = "${BuildConfig.VERSION_CODE}/${android.os.Build.VERSION.INCREMENTAL}"
+    /** Ways into an ordinary call that lead nowhere on this phone: not tried again at the expense of the user's voice. */
+    var bad: Set<Int>
+        get() = store.getString("bad", null)?.split('|')?.takeIf { it[0] == here }?.drop(1)?.mapNotNull { it.toIntOrNull() }?.toSet().orEmpty()
+        set(v) { store.edit().putString("bad", (listOf(here) + v).joinToString("|")).apply() }
+    /** Calls in a row where the good way was refused. */
+    var failed: Int
+        get() = store.getInt("failed", 0)
+        set(v) { store.edit().putInt("failed", v).apply() }
     var looked: Long
         get() = store.getLong("looked", 0)
         set(v) { store.edit().putLong("looked", v).apply() }

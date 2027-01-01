@@ -891,6 +891,17 @@ def protector():
     gsm("cancel 0639981247"); settle(); time.sleep(8); told = journal(); heard = logs(" sound"); print(told[-900:]); print("  phone app:", "\n    ".join(heard.splitlines()[-14:]))
     if "Protector speaks for the user" not in heard: problems.append("the phone app was not told who speaks")
     if "the mute button: true" not in told or "the mute button: false" not in told.split("the mute button: true")[-1]: problems.append("the mute button does not reach our voice")
+    # Nobody has answered yet: nothing is touched. Then a phone that refuses every way: the microphone is the user's, and it is said so.
+    dark = lambda: sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()
+    sh(f"touch /sdcard/Android/data/{prot}/files/refuse; chmod 666 /sdcard/Android/data/{prot}/files/refuse"); old = len(journal())
+    gsm("call 0639981248"); time.sleep(5); gsm("accept 0639981248"); shutfor = 0; seen = []
+    for _ in range(40):
+        m = dark(); seen.append(m); shutfor += bool(re.search(r"(?i)(fromApi|FromRestrictions|system)[= ]*true", m)); time.sleep(0.5)
+    sh("cmd statusbar expand-notifications"); time.sleep(2); shot("prot-refused"); sh("cmd statusbar collapse"); end = dark(); gsm("cancel 0639981248"); time.sleep(8); sh(f"rm /sdcard/Android/data/{prot}/files/refuse")
+    told = journal().splitlines()[-30:]; print("  refused:", "\n    ".join(told)); print("  microphone:", shutfor, "of 40 looks shut, at the end:", end)
+    if not any("REFUSED" in l for l in told): problems.append("the refusal was not tried")
+    if shutfor > 14: problems.append(f"the microphone was shut {shutfor} times of 40 by a way that does not open")
+    if re.search(r"(?i)fromApi[= ]*true", end): problems.append("the microphone stays shut after a refusal")
     # The same with an app that calls through an ordinary microphone.
     sh(f"am start -n {trial}/.Main --ei source 1"); time.sleep(25); adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic1.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal()[-900:]); print("  through an ordinary microphone:", marks("find", "mic1.raw"))
     if float(said.split("\t")[1]) < 0: problems.append("the signal is not in what the other app hears: " + said); print(sh("logcat -d -v time | grep -E 'Callrec|Shield|AudioPolicy|APM' | tail -60"))

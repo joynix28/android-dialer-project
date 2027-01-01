@@ -226,6 +226,9 @@ interface IRecorderService {
     /** An emergency call: 1 yes, 0 no, -1 when the phone does not say. */
     int emergency() = 115;
 
+    /** An ordinary call: 2 somebody answered, 1 not yet, 0 none, -1 when the phone does not say. */
+    int answered() = 118;
+
     /** Starts the same service for another app of this family, which it goes to by itself, see RootMain.command. @return false when the app is not one of them */
     boolean lend(String app, String ticket, int port, String word) = 103;
 }

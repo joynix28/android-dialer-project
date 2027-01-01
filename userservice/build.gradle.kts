@@ -21,7 +21,7 @@ val appPackageId = "io.github.joynix28.phone"
 //
 // 12: getBypassHealth() added; probeSource() and grantPermission() removed.
 //     AIDL contract changed — in-flight v11 daemon must respawn.
-val userServiceVersion = 36
+val userServiceVersion = 37
 
 // Auto-derive the release certificate's SHA-256 from the keystore so the
 // verifyCaller() pin always matches the APK we just signed — without forcing

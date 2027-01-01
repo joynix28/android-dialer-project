@@ -21,6 +21,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -50,6 +51,13 @@ object Shell {
         service.value = s; by.value = w
         runCatching { s.asBinder().linkToDeath({ if (service.value === s) { Journal.add("link", "gone"); service.value = null; by.value = null } }, 0) }
         Journal.add("link", "there, by $w")
+    }
+
+    /** An app that does not answer is no reason to say "getting ready" for ever. It may still come later. */
+    suspend fun soon(ctx: Context): IRecorderService? {
+        val app = ctx.applicationContext
+        val d = Shield.scope.async(Dispatchers.IO) { get(app) }
+        return withTimeoutOrNull(25_000) { d.await() } ?: run { if (!d.isCompleted) Journal.add("link", "no answer within 25 s", true); null }
     }
 
     /** @return null when it does not come. */

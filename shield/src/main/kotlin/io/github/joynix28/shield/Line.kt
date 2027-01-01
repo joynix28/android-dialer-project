@@ -78,33 +78,48 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     /** Ways into a call, see CallBridge: first those that keep the true voice off the line for certain. */
     private val ways = listOf(110, 100, 111, 101, 102, 103, 1010, 1000, 1012, 1002, 10, 0, 11, 1, 12, 2, 13, 3)
 
-    /**
-     * Lasts as long as the call, or until [again] says that the other person hears nothing.
-     * @param out ways that were tried and not good; the one that just failed is added.
-     * @param quick only the way that was good last time: all of them take half a minute, and the line may open meanwhile.
-     * @return false when none is left.
-     */
-    suspend fun call(out: MutableSet<Int>, quick: Boolean, again: () -> Boolean): Boolean {
+    /** How a try ended. Whichever it is, the microphone is the user's again. */
+    enum class Went { /** The call is over, or was protected until then. */ OVER, /** To be opened again, the same way. */ AGAIN, /** The phone does not open it. */ REFUSED, /** Open, and nobody heard. */ SILENT }
+
+    /** In the order to try them: the one that was good, then those that are not known to lead nowhere. */
+    fun order(all: Boolean): List<Int> {
         // On a Xiaomi 15 the first ones are refused, each after more than a second: that one was not.
-        val good = Shield.good ?: if (android.os.Build.MANUFACTURER.equals("xiaomi", true)) 111 to "" else null
-        for (w in (if (quick && good != null) listOf(good.first) else ways).filter { it !in out }.sortedByDescending { it == good?.first }) {
-            if (!inCall()) return false
-            val b = Bridge(ctx, service).apply { solo = true }
-            // Our own shutting of it is not the user's.
-            val was = runCatching { audio.isMicrophoneMute }.getOrDefault(false)
+        val good = good()?.first; val bad = if (all) emptySet() else Shield.bad
+        return ways.filter { it !in bad || it == good }.sortedByDescending { it == good }
+    }
+    fun good(): Pair<Int, String>? = Shield.good ?: if (android.os.Build.MANUFACTURER.equals("xiaomi", true) && 111 !in Shield.bad) 111 to "" else null
+
+    /**
+     * One way, for as long as the call lasts, or until [deaf] says that the other person hears nothing.
+     * @param patience for the search of a microphone: meanwhile nobody hears the user.
+     */
+    suspend fun call(way: Int, patience: Long, deaf: () -> Boolean): Went {
+        if (!inCall()) return Went.OVER
+        val b = Bridge(ctx, service).apply { solo = true }
+        // Our own shutting of it is not the user's.
+        val was = runCatching { audio.isMicrophoneMute }.getOrDefault(false)
+        var open = false
+        try {
             // Ten thousand more leaves the earpiece to the phone, see CallBridge.
-            if (!withContext(Dispatchers.IO) { b.open(w + if (Shield.native.value) 10_000 else 0) }) { withContext(NonCancellable + Dispatchers.IO) { b.close() }; out += w; continue }
-            if (through(b, w, was, good?.second.orEmpty(), out, again)) return true
-            out += w
+            withContext(Dispatchers.IO) { open = b.open(way + if (Shield.native.value) 10_000 else 0) && !refused() }
+            return if (open) through(b, way, was, good()?.takeIf { it.first == way }?.second.orEmpty(), patience, deaf) else Went.REFUSED
+        } finally {
+            // Even when all of this is given up halfway: a line left open keeps the microphone of the phone shut until the end of the call.
+            withContext(NonCancellable + Dispatchers.IO) { b.close(); giveBack(was) }
         }
-        return false
     }
 
-    /** @return false when no microphone hears this way. */
-    private suspend fun through(b: Bridge, way: Int, was: Boolean, first: String, out: MutableSet<Int>, again: () -> Boolean): Boolean {
+    /** The user is heard again. Asked until it is so: some phones are slow to let go. */
+    private fun giveBack(was: Boolean) {
+        if (was) return
+        for (i in 0 until 8) { if (!runCatching { audio.isMicrophoneMute }.getOrDefault(false)) { if (i > 0) Journal.add("call", "microphone given back after ${i * 150} ms"); return }; unmute(); Thread.sleep(150) }
+        Journal.add("call", "the microphone stays shut", true)
+    }
+
+    private suspend fun through(b: Bridge, way: Int, was: Boolean, first: String, patience: Long, deaf: () -> Boolean): Went {
         val own = Own()
         val t0 = SystemClock.elapsedRealtime()
-        var heard = false
+        var went = Went.SILENT
         try {
             // What comes out of the phone must not go back as if the user had said it, nor their words come back from the other phone.
             val here = EchoGate(30, if (route() == RouteKind.SPEAKER) 0.6f else 0.2f); val there = EchoGate(60)
@@ -128,43 +143,47 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                 }
                 val e = withContext(Dispatchers.IO) {
                     if (way % 1000 >= 100) delay(300) else unmute()
-                    (trial() ?: Ears.find(service, first)?.let { x -> if (x.name.startsWith("shell-2") && Ears.echoes(b, x)) { x.close(); null } else x }).also { own.ear = it }
+                    (trial() ?: Ears.find(service, first, t0 + patience)?.let { x -> if (x.name.startsWith("shell-2") && Ears.echoes(b, x)) { x.close(); null } else x }).also { own.ear = it }
                 }
                 var proof: Job? = null
-                if (e == null) Journal.add("call", "way $way: nobody hears", true)
+                if (e == null) Journal.add("call", "way $way: nobody hears, after ${SystemClock.elapsedRealtime() - t0} ms", true)
                 else {
-                    heard = true
                     Journal.add("call", "way $way through ${e.name}, after ${SystemClock.elapsedRealtime() - t0} ms, ${b.info()}")
                     Shield.now.value = Now(Step.ON)
                     // What leaves for the network, listened to like the other phone will hear it.
                     proof = launch(Dispatchers.IO) { runInterruptible { prove(t0) { Shield.good = way to e.name.substringBefore('/'); Shield.now.value = Now(Step.ON, sure = true) } } }
                     fun now() = Triple(route(), Shield.native.value, Shield.nativeLoud.value)
                     var on = now(); var checked = false
-                    while (isActive && listen.isActive && talk.isActive && inCall() && !again()) {
+                    went = Went.OVER
+                    while (isActive && inCall()) {
+                        if (deaf()) { went = Went.SILENT; break }
+                        // The line fell, or the microphone ended, and the call goes on.
+                        if (!listen.isActive || !talk.isActive) { went = Went.AGAIN; break }
                         delay(250)
                         now().let { if (it != on) { on = it; hear() } }
                         // Without the redirection the earpiece was turned down as the line opened: once more, then.
-                        if (!b.redirected && Shield.native.value != native) break
+                        if (!b.redirected && Shield.native.value != native) { went = Went.AGAIN; break }
                         // The user has spoken, and nothing left the phone: this way leads nowhere.
                         if (!checked && most > 2_500) {
                             checked = true
                             val left = withContext(Dispatchers.IO) { b.uplink() }
                             Journal.add("call", "way $way: loudest sound out $left, ${b.info()}")
-                            if (left in 0..30) { out += way; break }
+                            if (left in 0..30) { went = Went.SILENT; break }
                         }
                     }
                 }
                 // Before anything waits for them: both only end once the line is given back.
                 withContext(NonCancellable + Dispatchers.IO) { b.close() }
                 talk.cancel(); listen.cancel(); proof?.cancel(); runCatching { service.stop() }
-                if (e != null) {
-                    // A few seconds and no complaint: tried first next time.
-                    if (again()) out += way else if (SystemClock.elapsedRealtime() - t0 > 8_000 && way !in out) Shield.good = way to e.name.substringBefore('/')
-                }
+                // A few seconds and no complaint: tried first next time.
+                if (e != null && went != Went.SILENT && SystemClock.elapsedRealtime() - t0 > 8_000) Shield.good = way to e.name.substringBefore('/')
             }
-            return heard
+            return went
         } finally { aloud = null; withContext(NonCancellable + Dispatchers.IO) { b.close(); own.ear?.close(); unmute(); Shell.tell(ctx, null, speaks = false) } }
     }
+
+    /** For the tests: a phone that lets nothing into its calls. */
+    private fun refused() = BuildConfig.DEBUG && File(ctx.getExternalFilesDir(null), "refuse").exists()
 
     @Volatile private var aloud: (() -> Boolean)? = null
 

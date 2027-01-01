@@ -146,8 +146,8 @@ private fun Screen() {
         Column(Modifier.safeDrawingPadding().widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = c.onBackground, modifier = Modifier.fillMaxWidth().padding(start = 6.dp).semantics { heading() })
             Power(on, now) { if (!on && !granted) ask.launch(wanted.toTypedArray()); Shield.turn(ctx, !on) }
-            Text(stringResource(Guard.title(if (on && now.step == Step.OFF) Now(Step.OPENING) else now)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = c.onBackground, textAlign = TextAlign.Center)
-            Text(Guard.text(ctx, now), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(stringResource(if (on && now.step == Step.OFF) R.string.s_linking else Guard.title(now)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = c.onBackground, textAlign = TextAlign.Center)
+            Text(if (on && now.step == Step.OFF) stringResource(R.string.t_linking) else Guard.text(ctx, now), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
             if (now.step == Step.ON) FilledTonalButton({ Guard.say(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.say_now)) }
             if (on && (now.step == Step.LEFT_ALONE || now.step == Step.NO_WAY)) FilledTonalButton({ Guard.protect(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.protect_this)) }
             if (needShizuku || !granted) Card(R.string.to_do) {

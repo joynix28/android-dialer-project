@@ -4,6 +4,10 @@
     <string name="s_off">Protection coupée</string>
     <string name="s_no_link">Liaison absente</string>
     <string name="s_waiting">Protection activée</string>
+    <string name="s_ringing">En attente de la réponse</string>
+    <string name="t_ringing">Rien n\'est touché tant que personne n\'a décroché</string>
+    <string name="s_linking">Liaison en cours…</string>
+    <string name="t_linking">Quelques secondes, le temps que Shizuku ou l\'appli Téléphone réponde</string>
     <string name="s_opening">Mise en place…</string>
     <string name="s_on">Votre voix est protégée</string>
     <string name="s_no_way">Cet appel n\'est pas protégé</string>
@@ -12,11 +16,11 @@
     <string name="t_no_link">Ni Shizuku ni l\'appli Téléphone ne répond</string>
     <string name="t_waiting">Prêt pour votre prochain appel, normal ou dans une appli</string>
     <string name="t_waiting_calls">Prêt pour les appels normaux. Ce téléphone refuse ceux des autres applis.</string>
-    <string name="t_opening">En attendant, votre voix part comme d\'habitude</string>
+    <string name="t_opening">Une ou deux secondes, pendant lesquelles on peut ne pas vous entendre</string>
     <string name="t_on">Parlez : le signal est en cours de vérification sur la ligne. On vous entend bien ?</string>
     <string name="t_on_sure">Vérifié : le signal est bien sur la ligne</string>
     <string name="t_on_app">%s envoie le signal avec votre voix</string>
-    <string name="t_no_way">Ce téléphone ne laisse pas entrer le signal dans les appels</string>
+    <string name="t_no_way">Le signal n\'a pas pu entrer. Votre voix part comme d\'habitude.</string>
     <string name="t_no_way_app">Cette appli a pris le micro avant. Raccrochez et rappelez.</string>
     <string name="t_alone">Appel d\'urgence, ou par votre choix</string>
     <string name="deaf">On ne m\'entend pas</string>

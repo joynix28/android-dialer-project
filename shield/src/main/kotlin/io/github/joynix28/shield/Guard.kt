@@ -85,14 +85,14 @@ class Guard : Service() {
         if (began == 0L) began = SystemClock.elapsedRealtime()
         if (hand < 0) { Shield.now.value = Now(Step.LEFT_ALONE); return }
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { Shield.now.value = Now(Step.NO_WAY); return }
-        val s = Shell.get(this) ?: run { Shield.now.value = Now(Step.NO_LINK); return }
+        val s = Shell.soon(this) ?: run { Shield.now.value = Now(Step.NO_LINK); return }
         if (kind == Kind.APP) app(s) else call(s, hand > 0)
     }
 
     /** Ready for the next one: the rule for the calls of other apps has to be there before they begin. */
     private suspend fun wait() {
         while (kotlin.coroutines.coroutineContext.isActive) {
-            val s = Shell.get(this)
+            val s = Shell.soon(this)
             val ok = s != null && runCatching { s.widenSwap(false); s.armSwap(true) }.getOrDefault(false)
             if (s != null && !ok) Journal.add("app", "not armed: ${runCatching { s.swapInfo() }.getOrDefault("")}", true)
             Shield.now.value = Now(if (s == null) Step.NO_LINK else Step.WAITING, sure = ok)
@@ -129,20 +129,50 @@ class Guard : Service() {
             -1 -> if (!asked) { Shield.now.value = Now(Step.LEFT_ALONE); return }
         }
         val line = Line(this, s).also(::tell)
-        val out = HashSet<Int>()
-        var rounds = 0; var deafOnce = false
-        while (line.inCall()) {
+        deaf = false
+        // Nothing of the line before somebody is there to listen: it does not open any sooner, and the microphone is the user's.
+        var known = answered(s)
+        if (known == 1) { Shield.now.value = Now(Step.RINGING); while (line.inCall() && known == 1) { delay(300); known = answered(s) } }
+        val good = line.good()?.first
+        val list = line.order(asked)
+        Journal.add("call", "answered=$known, good $good, ${list.size} ways left${if (asked) ", asked for" else ""}")
+        // While a way is tried nobody hears the user. By itself: a few seconds of a call at most, in pieces. The rest is for the next call.
+        var silent = 0L; var tries = 0; var i = 0; var again = 0
+        while (i < list.size && line.inCall() && silent < (if (asked) 30_000 else PATIENCE) && (asked || tries < 4)) {
+            val w = list[i]
             Shield.now.value = Now(Step.OPENING)
-            if (deaf) deafOnce = true
-            deaf = false
-            if (!line.call(out, quick = !deafOnce && rounds % 6 < 4) { deaf }) {
-                // Nobody has answered yet, perhaps: the line opens then.
-                if (++rounds > 60 || out.size > 12 && deaf) break
-                out.clear(); delay(700)
+            val t0 = SystemClock.elapsedRealtime()
+            val went = line.call(w, if (asked) 9_000 else PATIENCE) { deaf }
+            Journal.add("call", "way $w: $went after ${SystemClock.elapsedRealtime() - t0} ms")
+            tries++
+            when (went) {
+                Line.Went.OVER -> { Shield.failed = 0; if (!line.inCall()) return; break }
+                Line.Went.AGAIN -> { if (++again > 5) break; if (SystemClock.elapsedRealtime() - t0 > 5_000) { silent = 0; tries = 0 }; delay(300); continue }
+                // Their voice comes before the signal: by itself, nothing more is tried in this call.
+                Line.Went.SILENT -> {
+                    silent += SystemClock.elapsedRealtime() - t0
+                    // Said by the user: at once. Measured, of the good one: it may have been a silence of theirs, once.
+                    if (w != good || deaf || ++Shield.failed >= 2) drop(w, good)
+                    if (deaf || !asked) break
+                    i++
+                }
+                Line.Went.REFUSED -> {
+                    silent += SystemClock.elapsedRealtime() - t0
+                    // The good one may be refused once by chance. Three calls in a row are no chance.
+                    if (w == good) { if (again++ == 0) { Shield.now.value = Now(Step.NO_WAY); delay(1_500); continue }; if (++Shield.failed >= 3) drop(w, good) } else if (known == 2) drop(w, good)
+                    i++
+                }
             }
+            // Between two of them the user is heard.
+            if (i < list.size) { Shield.now.value = Now(Step.NO_WAY); delay(1_200) }
         }
+        deaf = false
         if (line.inCall()) Shield.now.value = Now(Step.NO_WAY)
     }
+
+    private fun drop(way: Int, good: Int?) { Shield.bad += way; if (way == good) { Shield.good = null; Shield.failed = 0 } }
+
+    private suspend fun answered(s: IRecorderService): Int = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { s.answered() }.getOrDefault(-1) }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -151,7 +181,7 @@ class Guard : Service() {
             SAY -> line?.let { l -> Shield.scope.launch { l.say() } }
             AGAIN -> turns.value++
             LEAVE -> byHand.value = -1
-            DEAF -> { Shield.good = null; deaf = true }
+            DEAF -> deaf = true
             STOP -> { Shield.turn(this, false); return START_NOT_STICKY }
         }
         return START_STICKY
@@ -172,7 +202,7 @@ class Guard : Service() {
                 // Three fit: once the signal is known to be on the line, they do hear.
                 if (n.app.isEmpty() && !n.sure) b.addAction(act(R.string.deaf, DEAF)) else b.addAction(act(R.string.say_now, SAY))
                 b.addAction(act(R.string.leave, LEAVE)) }
-            Step.OPENING -> b.addAction(act(R.string.leave, LEAVE))
+            Step.RINGING, Step.OPENING -> b.addAction(act(R.string.leave, LEAVE))
             Step.LEFT_ALONE, Step.NO_WAY -> b.addAction(act(R.string.protect_this, PROTECT))
             else -> b.addAction(act(R.string.stop, STOP))
         }
@@ -190,6 +220,8 @@ class Guard : Service() {
 
     companion object {
         private const val CHANNEL = "guard"
+        /** Of silence, for one call, when nobody asked for anything. */
+        private const val PATIENCE = 3_500L
         private const val PROTECT = "protect"; private const val LEAVE = "leave"; private const val DEAF = "deaf"; private const val STOP = "stop"; private const val AGAIN = "again"; private const val SAY = "say"; private const val SOUND = "sound"
 
         fun start(ctx: Context) { runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java)) }.onFailure { Journal.add("guard", "${it.javaClass.simpleName} ${it.message}", true) } }
@@ -200,13 +232,13 @@ class Guard : Service() {
         fun protect(ctx: Context) { runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java).setAction(PROTECT)) } }
 
         fun title(n: Now): Int = when (n.step) {
-            Step.OFF -> R.string.s_off; Step.NO_LINK -> R.string.s_no_link; Step.WAITING -> R.string.s_waiting; Step.OPENING -> R.string.s_opening
+            Step.OFF -> R.string.s_off; Step.NO_LINK -> R.string.s_no_link; Step.WAITING -> R.string.s_waiting; Step.RINGING -> R.string.s_ringing; Step.OPENING -> R.string.s_opening
             Step.ON -> R.string.s_on; Step.NO_WAY -> R.string.s_no_way; Step.LEFT_ALONE -> R.string.s_alone
         }
 
         fun text(ctx: Context, n: Now): String = when (n.step) {
             Step.OFF -> ctx.getString(R.string.t_off); Step.NO_LINK -> ctx.getString(R.string.t_no_link)
-            Step.WAITING -> ctx.getString(if (n.sure) R.string.t_waiting else R.string.t_waiting_calls); Step.OPENING -> ctx.getString(R.string.t_opening)
+            Step.WAITING -> ctx.getString(if (n.sure) R.string.t_waiting else R.string.t_waiting_calls); Step.RINGING -> ctx.getString(R.string.t_ringing); Step.OPENING -> ctx.getString(R.string.t_opening)
             Step.ON -> if (n.app.isEmpty()) ctx.getString(if (n.sure) R.string.t_on_sure else R.string.t_on) else ctx.getString(R.string.t_on_app, runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(n.app, 0)).toString() } }.getOrDefault(n.app))
             Step.NO_WAY -> ctx.getString(if (n.app.isEmpty()) R.string.t_no_way else R.string.t_no_way_app); Step.LEFT_ALONE -> ctx.getString(R.string.t_alone)
         }
