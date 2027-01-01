@@ -76,6 +76,7 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.botillon.flowscribe" />
         <package android:name="com.cbouvat.android.saracroche" />
         <!-- Automatic start and calling pages, see system/Device.kt -->
         <package android:name="com.android.phone" />

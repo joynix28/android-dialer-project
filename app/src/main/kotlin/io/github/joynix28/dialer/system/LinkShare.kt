@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Process
+import dev.lyo.callrec.userservice.Friends
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.mark.Mine
@@ -21,7 +22,9 @@ class LinkShare : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context ?: return null
         val who = Binder.getCallingUid()
-        if (ctx.packageManager.checkSignatures(who, Process.myUid()) != PackageManager.SIGNATURE_MATCH) return null
+        val same = ctx.packageManager.checkSignatures(who, Process.myUid()) == PackageManager.SIGNATURE_MATCH
+        // A friend signs with its own key: it may ask for the link, and only that.
+        if (!same && (method != "link" || Friends.of(ctx.packageManager, who) == null)) return null
         // The voice of this phone's owner carries a mark that is meant for others.
         if (method == "voice") {
             Mine.say(extras?.getLong("began") ?: return null)

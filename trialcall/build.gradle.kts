@@ -7,7 +7,8 @@ android {
     namespace = "io.github.joynix28.trialcall"
     compileSdk = 37
     defaultConfig {
-        applicationId = "io.github.joynix28.trialcall"
+        // Under the name of another app, to see that a name alone opens nothing.
+        applicationId = providers.gradleProperty("trialId").getOrElse("io.github.joynix28.trialcall")
         minSdk = 31
         targetSdk = 36
         versionCode = 1

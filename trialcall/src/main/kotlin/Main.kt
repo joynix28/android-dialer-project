@@ -19,6 +19,14 @@ class Main : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(TextView(this).apply { text = "In a call"; textSize = 30f; setPadding(80, 300, 80, 80) })
+        // A stranger who asks the phone app for its link, and for what only its own family may ask.
+        if (intent.hasExtra("ask")) {
+            for (m in listOf("link", "voice")) {
+                val said = runCatching { contentResolver.call(android.net.Uri.parse("content://io.github.joynix28.phone.link"), m, null, Bundle().apply { putLong("began", 1) }) }
+                android.util.Log.i("TrialAsk", "$packageName $m: ${said.fold({ if (it == null) "refused" else "ANSWERED ${it.keySet()}" }, { "refused, ${it.javaClass.simpleName}" })}")
+            }
+            finish(); return
+        }
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
         val rate = 48_000
         // One second goes round without a seam.

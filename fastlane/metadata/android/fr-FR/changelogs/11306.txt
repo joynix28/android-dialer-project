@@ -1,0 +1,2 @@
+• Open Flow peut demander la liaison avancée à Téléphone, sans Shizuku
+• La liaison avancée vérifie mieux qui l'appelle

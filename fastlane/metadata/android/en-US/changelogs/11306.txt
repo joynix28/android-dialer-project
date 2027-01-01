@@ -1,0 +1,2 @@
+• Open Flow may ask Phone for the advanced link, without Shizuku
+• The advanced link checks its callers more closely

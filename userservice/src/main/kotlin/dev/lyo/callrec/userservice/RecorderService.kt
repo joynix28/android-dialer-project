@@ -212,10 +212,14 @@ class RecorderService : IRecorderService.Stub() {
     override fun hearApps(on: Boolean): Boolean { verifyCaller(); if (on) return apps.arm(); apps.disarm(); return false }
     override fun appInCall(): String { verifyCaller(); return apps.talking() }
     override fun lend(app: String, ticket: String, port: Int, word: String): Boolean {
-        verifyCaller()
-        // Of the same hand as whoever asks: the caller has just shown who it is.
         val pm = ServiceContext.get().packageManager
-        if (runCatching { pm.checkSignatures(app, pm.getPackagesForUid(Binder.getCallingUid())!!.first()) }.getOrNull() != PackageManager.SIGNATURE_MATCH) return false
+        val friend = Friends.of(pm, Binder.getCallingUid())
+        // A friend has its own part started, never that of another app.
+        if (friend != null) { if (app != friend) return false } else {
+            verifyCaller()
+            // Of the same hand as whoever asks: the caller has just shown who it is.
+            if (runCatching { pm.checkSignatures(app, pm.getPackagesForUid(Binder.getCallingUid())!!.first()) }.getOrNull() != PackageManager.SIGNATURE_MATCH) return false
+        }
         ProcessBuilder("sh", "-c", RootMain.command(app, ticket, port, word)).redirectErrorStream(true).start().also { p -> Thread({ runCatching { p.inputStream.readBytes() } }, "lend").apply { isDaemon = true; start() } }
         return true
     }
@@ -246,9 +250,9 @@ class RecorderService : IRecorderService.Stub() {
 
     override fun stopEar() { verifyCaller(); synchronized(earLock) { ear?.stop(); ear = null } }
 
-    override fun getState(): Int = state.get()
+    override fun getState(): Int { verifyCaller(); return state.get() }
 
-    override fun getLastError(): String? = lastError.get()
+    override fun getLastError(): String? { verifyCaller(); return lastError.get() }
 
     /**
      * Defence in depth: with `daemon=true` the Binder lives across our app's

@@ -97,6 +97,10 @@ jobs:
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleRelease :trialcall:assembleDebug --stacktrace
+          mkdir -p trial
+          cp trialcall/build/outputs/apk/debug/trialcall-debug.apk trial/trialcall.apk
+          ./gradlew :trialcall:assembleDebug -PtrialId=com.botillon.flowscribe
+          cp trialcall/build/outputs/apk/debug/trialcall-debug.apk trial/impostor.apk
 
       # What the test of the updates starts from.
       - name: Build an older version
@@ -139,7 +143,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk dist/telephone.apk
           (cd dist && sha256sum *.apk | tee sha256.txt)
           if [ -d beta ]; then cp beta/*.apk dist/telephone-beta.apk; fi
-          cp trialcall/build/outputs/apk/debug/trialcall-debug.apk dist/trialcall.apk || true
+          cp trial/*.apk dist/
           if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then new=false; else new=true; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
@@ -243,6 +247,7 @@ jobs:
               tour("looks", "run.py dist/telephone.apk looks-test ease looks light dead", 60),            # what changes the look
               tour("old", "old.py dist/telephone.apk old-test", 50, 28),                                 # Android 9, the oldest one
               tour("news", "deep.py dist/telephone.apk news-test shizuku.apk own_link app_calls outside ear", 60),  # without Shizuku: the link of the app, and what rests on it
+              tour("family", "deep.py dist/telephone.apk family-test shizuku.apk own_link family", 45),     # who is lent the link, and who is not
               tour("deep", "deep.py dist/telephone.apk deep-test shizuku.apk", 130),                      # Google account, Shizuku, AI service
           ]
           # Every language: ten minutes each, asked for with "[langues]" or "[langues ar pt]".
@@ -282,6 +287,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk && ls -l shizuku.apk
+      - name: Get the rest of the family
+        if: matrix.name == 'family'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R joynix28/Open-Flow -p '*android-universal.apk' -O dist/openflow.apk
+          tag="$(gh release list -R "$GITHUB_REPOSITORY" -L 50 --json tagName -q '[.[].tagName|select(startswith("protector-v"))][0]')"
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*.apk' -O dist/protector.apk
+          signer="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          for f in openflow protector impostor trialcall telephone; do echo "== $f"; "$signer" verify --print-certs "dist/$f.apk" | grep -i 'SHA-256'; done
       - name: Let the emulator use the processor's virtualization
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

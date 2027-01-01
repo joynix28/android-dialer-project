@@ -793,6 +793,35 @@ def kept(word="kept:"):
     return (logs(word).splitlines() or [""])[-1]
 
 
+def family():
+    """Who is lent the link of this app: Protector, which has its signature, and Open Flow, by its name and its own. Nobody else."""
+    d, flow, prot, trial = os.path.dirname(APK), "com.botillon.flowscribe", "io.github.joynix28.phone.shield", "io.github.joynix28.trialcall"
+    part = lambda app: [l for l in sh("ps -A -o USER,PID,NAME").splitlines() if f"{app}:link" in l]
+    def wait(app, s=60):
+        for _ in range(s):
+            if part(app): break
+            time.sleep(1)
+        print(f"  {app}:", part(app)); return bool(part(app))
+    # A stranger, then one who only took the name.
+    for apk, app in (("trialcall", trial), ("impostor", flow)):
+        print("  " + apk, adb("install", "-r", f"{d}/{apk}.apk").strip()[-60:]); adb("logcat", "-c"); sh(f"am start -W -n {app}/{trial}.Main --es ask yes"); time.sleep(14)
+        said = sh("logcat -d -s TrialAsk:I").strip().splitlines()[-2:]; print("  ", said)
+        if len([l for l in said if "refused" in l]) != 2 or part(app): problems.append(f"{apk} was not refused: {said} {part(app)}")
+        adb("uninstall", app)
+    print("  the shell asks:", sh("content call --uri content://io.github.joynix28.phone.link --method link").strip()[:200])
+    print("  openflow", adb("install", "-r", "-g", f"{d}/openflow.apk").strip()[-60:]); sh(f"am start -W -n {flow}/.MainActivity")
+    if not wait(flow): problems.append("Open Flow is not linked"); print(sh("logcat -d | grep -E 'OpenFlow|Callrec' | tail -30"))
+    shot("family-openflow")
+    print("  protector", adb("install", "-r", "-g", f"{d}/protector.apk").strip()[-60:]); sh(f"cmd locale set-app-locales {prot} --user 0 --locales fr-FR; am start -W -n {prot}/io.github.joynix28.shield.Main"); time.sleep(4)
+    for _ in range(6):
+        at = find("Activer la protection")
+        if at: sh(f"input tap {at[0]} {at[1]}"); break
+        time.sleep(1)
+    if not wait(prot): problems.append("Protector is not linked"); print(sh(f"cat /data/data/{prot}/files/journal.txt")[-1500:])
+    shot("family-protector"); print("  logbook:", logs("link").splitlines()[-6:])
+    if not part(PKG): problems.append("the link of the app itself is gone")
+
+
 def own_link():
     """The app in place of Shizuku: paired like a person does it, with the code typed in the notification."""
     sh("settings put global development_settings_enabled 1; svc wifi enable; appops set " + PKG + " POST_NOTIFICATION allow"); time.sleep(6)
