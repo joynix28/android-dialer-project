@@ -883,10 +883,10 @@ def protector():
     adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal())
     shutil.copy("mic.raw", f"{OUT}/mic.raw"); said = marks("find", "mic.raw"); print("  what the other app heard:", said)
     # An ordinary call, with the phone app of today: the mute button is the user's, and what it says goes for our voice.
-    gsm("call 0639981247"); time.sleep(5); gsm("accept 0639981247"); time.sleep(14); launch(); time.sleep(3); shot("mute-before")
+    gsm("call 0639981247"); time.sleep(5); gsm("accept 0639981247"); time.sleep(14); launch(); time.sleep(3); tap("Revenir", must=False, wait=3); shot("mute-before")
     print(journal()[-1200:])
     for n in ("shut", "open"): tap("Muet", must=False, wait=4); shot("mute-" + n)
-    settle(); time.sleep(8); said = journal(); heard = logs(" sound"); print(said[-900:]); print("  phone app:", "\n    ".join(heard.splitlines()[-14:]))
+    gsm("cancel 0639981247"); settle(); time.sleep(8); said = journal(); heard = logs(" sound"); print(said[-900:]); print("  phone app:", "\n    ".join(heard.splitlines()[-14:]))
     if "Protector speaks for the user" not in heard: problems.append("the phone app was not told who speaks")
     if "the mute button: true" not in said or "the mute button: false" not in said: problems.append("the mute button does not reach our voice")
     # The same with an app that calls through an ordinary microphone.
