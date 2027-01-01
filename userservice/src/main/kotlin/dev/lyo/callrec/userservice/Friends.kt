@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 /**
  * Other apps of ours that keep their own signing key. They may ask for the link and have their own part started by it,
  * nothing else: every other call still goes through the check of the signature.
+ * What is started is the code of that app, with the rights of the shell, as with Shizuku.
  */
 object Friends {
     /** Package, then the SHA-256 of the certificate that signs it. Both have to match. */
