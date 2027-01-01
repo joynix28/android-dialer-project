@@ -885,10 +885,12 @@ def protector():
     # An ordinary call, with the phone app of today: the mute button is the user's, and what it says goes for our voice.
     gsm("call 0639981247"); time.sleep(5); gsm("accept 0639981247"); time.sleep(14); launch(); time.sleep(3); tap("Revenir", must=False, wait=3); shot("mute-before")
     print(journal()[-1200:])
-    for n in ("shut", "open"): tap("Muet", must=False, wait=4); shot("mute-" + n)
-    gsm("cancel 0639981247"); settle(); time.sleep(8); said = journal(); heard = logs(" sound"); print(said[-900:]); print("  phone app:", "\n    ".join(heard.splitlines()[-14:]))
+    # By the button of the notification of the call, which does what that of the screen does.
+    sh("input tap 967 193"); time.sleep(3); shot("mute-screen")
+    for n in ("shut", "open"): print("  ", sh(f"am broadcast -n {PKG}/io.github.joynix28.dialer.telecom.CallActionReceiver -a io.github.joynix28.dialer.MUTE").strip()[-60:]); time.sleep(4); shot("mute-" + n)
+    gsm("cancel 0639981247"); settle(); time.sleep(8); told = journal(); heard = logs(" sound"); print(told[-900:]); print("  phone app:", "\n    ".join(heard.splitlines()[-14:]))
     if "Protector speaks for the user" not in heard: problems.append("the phone app was not told who speaks")
-    if "the mute button: true" not in said or "the mute button: false" not in said: problems.append("the mute button does not reach our voice")
+    if "the mute button: true" not in told or "the mute button: false" not in told.split("the mute button: true")[-1]: problems.append("the mute button does not reach our voice")
     # The same with an app that calls through an ordinary microphone.
     sh(f"am start -n {trial}/.Main --ei source 1"); time.sleep(25); adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic1.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal()[-900:]); print("  through an ordinary microphone:", marks("find", "mic1.raw"))
     if float(said.split("\t")[1]) < 0: problems.append("the signal is not in what the other app hears: " + said); print(sh("logcat -d -v time | grep -E 'Callrec|Shield|AudioPolicy|APM' | tail -60"))
