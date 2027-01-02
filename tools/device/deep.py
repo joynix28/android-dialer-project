@@ -977,7 +977,7 @@ def strict(own, inside, guard, journal):
     sh(f"rm -f {inside}/said.pcm; touch {inside}/said.pcm"); own("said.pcm"); n = len(logs().splitlines())
     # Called from here: this machine answers by itself after a moment. Until then the ears are tried, and in the call none is left.
     sh("am start -a android.intent.action.CALL -d tel:0639981255"); time.sleep(1.5); policy("strict-rings"); time.sleep(9); policy("strict-first"); shot("strict-first"); gsm("cancel 0639981255"); settle(); time.sleep(6)
-    first = voice(n); print("  called from here:\n" + first[-2600:])
+    first = voice(n); print("  called from here:\n" + first[-2600:]); print("  Protector:\n" + journal()[-900:])
     if "ears:" not in first: problems.append("no ear was tried while it rang")
     k = len(logs().splitlines()); gsm("call 0639981256"); time.sleep(5); gsm("accept 0639981256"); time.sleep(1.5); mute(); time.sleep(1); policy("strict-mute"); shot("strict-mute"); time.sleep(2); mute(); time.sleep(15); policy("strict-on"); shot("strict-on")
     gsm("cancel 0639981256"); settle(); time.sleep(6); said = voice(k); print("  first call:\n" + said[-3800:])
