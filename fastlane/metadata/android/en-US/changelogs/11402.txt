@@ -1,0 +1,3 @@
+• "Mute" shuts the real microphone again after a changed voice
+• Sound on hold and louder volume are back after it
+• Protector 0.10: the signal leaves inside your voice, and you are heard

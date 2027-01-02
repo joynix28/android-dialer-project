@@ -1,0 +1,3 @@
+• « Muet » coupe de nouveau le vrai micro après une voix modifiée
+• Son d'attente et volume renforcé retrouvés après elle
+• Protector 0.10 : le signal part dans votre voix, et on vous entend

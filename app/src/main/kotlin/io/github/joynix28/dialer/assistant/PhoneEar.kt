@@ -155,9 +155,12 @@ internal class PhoneEar(private val ctx: Context, private val scope: CoroutineSc
             }
         } finally {
             over.set(true)
-            withContext(NonCancellable + Dispatchers.Main) { runCatching { ear.destroy() } }
-            runCatching { pipe[0].close() }
-            writer.cancel()
+            // All of it in there: see VoiceCall.
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main) { runCatching { ear.destroy() } }
+                runCatching { pipe[0].close() }
+                writer.cancel()
+            }
         }
         if (all.isNotBlank()) wrote = true
         all.toString().trim()

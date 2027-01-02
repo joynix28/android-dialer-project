@@ -205,7 +205,17 @@ internal object VoiceCall {
             try { run(ctx.applicationContext) } catch (e: CancellationException) { throw e } catch (t: Throwable) {
                 Journal.add("voice", "stopped: ${t.javaClass.simpleName} ${t.message}", true)
                 _now.value = Now(State.BROKEN)
-            } finally { if (onSince != 0L) lasted = SystemClock.elapsedRealtime() - onSince; onSince = 0; _signs.value = false; withContext(NonCancellable + Dispatchers.IO) { release(ctx.applicationContext, bridge); bridge = null }; trial.value = 0; wanted.value = false; busy.value = false; if (!again) { withContext(NonCancellable + Dispatchers.Main) { CallManager.silent = null }; Logbook.add("voice", "over, the mute button is the phone's again") } }
+            } finally {
+                // All of it in there: a job that was cancelled and comes back from another thread drops whatever follows, and the mute
+                // button went on being about a voice that was over. The real microphone did not hear of it any more.
+                withContext(NonCancellable) {
+                    if (onSince != 0L) lasted = SystemClock.elapsedRealtime() - onSince
+                    onSince = 0; _signs.value = false
+                    withContext(Dispatchers.IO) { release(ctx.applicationContext, bridge) }
+                    bridge = null; trial.value = 0; wanted.value = false; busy.value = false
+                    if (!again) { withContext(Dispatchers.Main) { CallManager.silent = null }; Logbook.add("voice", "over, the mute button is the phone's again") }
+                }
+            }
         }
     }
 
@@ -396,8 +406,14 @@ internal object VoiceCall {
                 if (lost.get()) Journal.add("voice", "the line was closed from outside, ${b.info()}", true)
             }
             // First of all, and here: everything else can wait.
-            finally { proof?.cancel(); CallTap.close(); CallTap.raw = null; withContext(NonCancellable + Dispatchers.IO) { release(ctx, b) }; bridge = null
-                Graph.scope.launch { if (withTimeoutOrNull(3_000) { listening.join(); true } != true) Journal.add("voice", "the line is still listened to", true) } }
+            finally {
+                withContext(NonCancellable) {
+                    proof?.cancel(); CallTap.close(); CallTap.raw = null
+                    withContext(Dispatchers.IO) { release(ctx, b) }
+                    bridge = null
+                    Graph.scope.launch { if (withTimeoutOrNull(3_000) { listening.join(); true } != true) Journal.add("voice", "the line is still listened to", true) }
+                }
+            }
             if (isActive) _now.value = Now(if (lost.get()) State.BROKEN else State.NO_MIC)
         } finally { signer = null; withContext(NonCancellable + Dispatchers.IO) { early?.close(); mic?.close(); changer.close() } }
     }
