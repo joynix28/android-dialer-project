@@ -1608,7 +1608,7 @@
     <string name="settings">Settings</string>
     <string name="setup_left_text">So that no call is missed</string>
     <string name="sg_ask">This phone gives no way to check it. Ask the other person whether they hear you well.</string>
-    <string name="sg_deaf">They can\'t hear me</string>
+    <string name="sg_deaf">They hear me badly, or not at all</string>
     <string name="sg_on">Protected voice</string>
     <string name="sg_sure">Checked: the signal does leave with your voice.</string>
     <string name="sg_text">Protector asked for it. A very faint signal travels in your voice: at the other end, a recording made with Phone stops and is erased. Yours goes on.</string>

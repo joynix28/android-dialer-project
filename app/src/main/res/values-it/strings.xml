@@ -1608,7 +1608,7 @@
     <string name="settings">Impostazioni</string>
     <string name="setup_left_text">Per non perdere nessuna chiamata</string>
     <string name="sg_ask">Questo telefono non permette di verificarlo. Chiedi all\'altra persona se ti sente bene.</string>
-    <string name="sg_deaf">Non mi sentono</string>
+    <string name="sg_deaf">Mi sentono male o per niente</string>
     <string name="sg_on">Voce protetta</string>
     <string name="sg_sure">Verificato: il segnale parte con la tua voce.</string>
     <string name="sg_text">L\'ha chiesta Protector. Un segnale molto discreto viaggia nella tua voce: dall\'altra parte la registrazione di Telefono si ferma e si cancella. La tua continua.</string>

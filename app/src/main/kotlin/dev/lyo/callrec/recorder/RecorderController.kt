@@ -643,7 +643,7 @@ class RecorderController(
             while (true) {
                 val n = input.read(buf)
                 if (n <= 0) { if (finder.end() && theirs()) refused(); break }
-                if (line && CallTap.on) CallTap.raw?.invoke(buf, n)
+                if (line) CallTap.raw?.invoke(buf, n)
                 CallTap.replace(buf, n, side)
                 if (finder.hear(buf, n) && theirs()) refused()
                 sink.write(side, buf, n)

@@ -29,6 +29,9 @@ internal class EchoGate(private val reach: Int, start: Float = 0.12f) {
     @Volatile var echoing = false
         private set
 
+    /** The loudspeaker was turned on: the echo is that loud at least, until it is heard. */
+    @Synchronized fun expect(least: Float) { if (coupling < least) coupling = least }
+
     @Synchronized fun reference(frame: ShortArray) { ref[(refAt++ % ref.size).toInt()] = level(frame) }
 
     /** @return true when this frame of 20 ms is a voice of its own. */

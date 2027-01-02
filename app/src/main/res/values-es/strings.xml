@@ -1608,7 +1608,7 @@
     <string name="settings">Ajustes</string>
     <string name="setup_left_text">Para no perder ninguna llamada</string>
     <string name="sg_ask">Este teléfono no permite comprobarlo. Pregunta a la otra persona si te oye bien.</string>
-    <string name="sg_deaf">No me oyen</string>
+    <string name="sg_deaf">Me oyen mal o no me oyen</string>
     <string name="sg_on">Voz protegida</string>
     <string name="sg_sure">Comprobado: la señal sale con tu voz.</string>
     <string name="sg_text">Protector la ha pedido. Una señal muy discreta viaja en tu voz: al otro lado, la grabación de Teléfono se detiene y se borra. La tuya sigue.</string>

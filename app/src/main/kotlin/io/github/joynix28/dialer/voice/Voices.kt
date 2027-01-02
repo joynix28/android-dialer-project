@@ -67,6 +67,20 @@ internal class Voices(private val ctx: Context) {
     var unheard: Set<Int>
         get() = sp.getString("unheard", null)?.split(' ')?.takeIf { it[0] == here }?.drop(1)?.mapNotNull { it.toIntOrNull() }?.toSet().orEmpty()
         set(v) = sp.edit().putString("unheard", (listOf(here) + v).joinToString(" ")).apply()
+    private fun ways(key: String): Set<Int> = names(key).mapNotNull { it.toIntOrNull() }.toSet()
+    private fun names(key: String): Set<String> = sp.getString(key, null)?.split(' ')?.takeIf { it[0] == here }?.drop(1)?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+    private fun names(key: String, v: Set<Any>) = sp.edit().putString(key, (listOf<Any>(here) + v).joinToString(" ")).apply()
+
+    /** Ways that leave the microphone to the driver's own switch, and where it was seen to be off the line, see [Witness]. */
+    var clear: Set<Int> get() = ways("clear"); set(v) = names("clear", v)
+    /** Those where it was still on the line, three calls in a row: the other person would hear both voices. */
+    val leaks: Set<Int> get() = seen().groupBy { it }.filterValues { it.size > 2 }.keys
+    private fun seen() = sp.getString("leaks", null)?.split(' ')?.takeIf { it[0] == here }?.drop(1)?.mapNotNull { it.toIntOrNull() }.orEmpty()
+    fun leak(way: Int) = sp.edit().putString("leaks", (listOf(here) + (seen() + way).takeLast(40)).joinToString(" ")).apply()
+    /** The ears that do not hear through the usual mute of a call. */
+    var silent: Set<String> get() = names("silent"); set(v) = names("silent", v)
+    /** The one that hears while the microphone is open, in a call. */
+    var open: String get() = names("open").firstOrNull().orEmpty(); set(v) = names("open", setOf(v))
     private val here get() = Build.VERSION.INCREMENTAL.replace(' ', '_')
 
     /** The line was taken and not given back yet. Written down: it outlives a crash. */

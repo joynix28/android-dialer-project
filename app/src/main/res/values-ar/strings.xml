@@ -1608,7 +1608,7 @@
     <string name="settings">الإعدادات</string>
     <string name="setup_left_text">كي لا تفوتك أي مكالمة</string>
     <string name="sg_ask">لا يتيح هذا الهاتف التحقق من ذلك. اسأل الطرف الآخر إن كان يسمعك جيدًا.</string>
-    <string name="sg_deaf">لا يسمعونني</string>
+    <string name="sg_deaf">يسمعونني بشكل سيئ أو لا يسمعونني</string>
     <string name="sg_on">صوتك محمي</string>
     <string name="sg_sure">تم التحقق: الإشارة تخرج فعلًا مع صوتك.</string>
     <string name="sg_text">طلبها تطبيق Protector. تنتقل إشارة خافتة جدًا مع صوتك: عند الطرف الآخر يتوقف تسجيل تطبيق الهاتف ويُمحى، أما تسجيلك فيستمر.</string>
