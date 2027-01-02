@@ -78,7 +78,9 @@ object Lab {
     @Volatile private var made: Voices? = null
     internal fun voices(ctx: Context): Voices = made ?: synchronized(this) { made ?: Voices(ctx.applicationContext).also { made = it } }
 
+    /** The line is held for the user's voice, changed or only signed. */
     val busy: StateFlow<Boolean> = VoiceCall.busy
+    val changed: StateFlow<Boolean> = VoiceCall.changed
     suspend fun follow(ctx: Context) = VoiceCall.follow(ctx)
     fun recover(ctx: Context) = VoiceCall.recover(ctx)
 
@@ -96,7 +98,10 @@ object Lab {
         val v = voices(ctx)
         val shown by v.on.collectAsStateWithLifecycle()
         val ready by v.ready.collectAsStateWithLifecycle()
-        val now by VoiceCall.now.collectAsStateWithLifecycle()
+        val said by VoiceCall.now.collectAsStateWithLifecycle()
+        val changed by VoiceCall.changed.collectAsStateWithLifecycle()
+        // The line may be held for Protector alone: this button is not about that.
+        val now = if (changed) said else VoiceCall.Now()
         val picked by v.picked.collectAsStateWithLifecycle()
         val calls by CallManager.ui.collectAsStateWithLifecycle()
         val assistant by Graph.assistant.ui.collectAsStateWithLifecycle()

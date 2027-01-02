@@ -215,7 +215,7 @@ class TextCall(private val ctx: Context, private val scope: CoroutineScope, priv
 
     private suspend fun hold(callId: String, again: Boolean) = coroutineScope {
         // The changed voice has the same line: it lets go first.
-        if (VoiceCall.busy.value) { withContext(Dispatchers.Main) { VoiceCall.stop() }; withTimeoutOrNull(4_000) { VoiceCall.busy.first { !it } }; delay(200) }
+        VoiceCall.leave()
         withContext(Dispatchers.Main) { CallManager.setMuted(true) }
         // The engine takes a second to wake up, and so does the finder of languages: not while somebody waits.
         val hello = if (again || !settings.textHello.value) null else greeting(tongue.now).let { (parts, l) ->

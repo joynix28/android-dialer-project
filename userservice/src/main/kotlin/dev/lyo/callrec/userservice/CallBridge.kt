@@ -52,7 +52,7 @@ import kotlin.math.abs
  * A refused track silently falls back to the loudspeaker: the routes checked by [start] tell.
  */
 @SuppressLint("NewApi", "MissingPermission", "BlockedPrivateApi", "DiscouragedPrivateApi", "SoonBlockedPrivateApi")
-internal class CallBridge(private val ctx: Context) {
+internal class CallBridge(private val ctx: Context, /** A recording of the same call that is under way, for what it hears of the other person. */ private val recording: () -> AudioRecorderJob? = { null }) {
     private val audio: AudioManager? by lazy {
         // Bound to the shell's identity: Android writes down who asked for the mode.
         runCatching { AudioManager::class.java.getConstructor(Context::class.java).newInstance(ctx) }.getOrNull() ?: ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -78,11 +78,14 @@ internal class CallBridge(private val ctx: Context) {
     @Volatile private var inPeak = 0
     @Volatile private var outPeak = 0
 
+    @Volatile private var lentFrames = 0L
+    @Volatile private var lentPeak = 0
+
     private var opened: String? = null
     private var note: String? = null
 
     val info: String?
-        get() = listOfNotNull(opened, note, if (inFrames + outFrames > 0) "in=$inFrames/$inPeak out=$outFrames/$outPeak lost=$modeLost locks=$locks" else null).joinToString(" ").ifBlank { null }
+        get() = listOfNotNull(opened, note, if (inFrames + outFrames > 0) "in=$inFrames/$inPeak out=$outFrames/$outPeak lost=$modeLost locks=$locks" else null, if (lentFrames > 0) "lent=$lentFrames/$lentPeak" else null).joinToString(" ").ifBlank { null }
 
     fun probe(): Int {
         opened = null; note = null
@@ -100,7 +103,7 @@ internal class CallBridge(private val ctx: Context) {
     fun start(rate: Int, way: Int, heard: ParcelFileDescriptor, spoken: ParcelFileDescriptor): Int {
         stop()
         opened = null; note = null
-        inFrames = 0; outFrames = 0; inPeak = 0; outPeak = 0; modeLost = 0; locks = 0
+        inFrames = 0; outFrames = 0; inPeak = 0; outPeak = 0; modeLost = 0; locks = 0; lentFrames = 0; lentPeak = 0
         pipes = listOf(heard, spoken)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) { note = "Android < 13"; closePipes(); return 0 }
         val before = audio?.mode
@@ -354,18 +357,35 @@ internal class CallBridge(private val ctx: Context) {
         val from = r.sampleRate
         val buf = ByteArray(from / 50 * 2)
         var gone = false
+        // Of two who listen to the same call, some phones give one of them nothing but zeros. A recording that was there first hears
+        // the other person all the same: then it lends what it hears.
+        val lent = ArrayBlockingQueue<ByteArray>(6)
+        var lender: AudioRecorderJob? = null
+        var zeros = 0
         try {
             FileOutputStream(fd.fileDescriptor).use { out ->
                 while (running) {
                     val n = r.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
                     if (n <= 0) break
                     inFrames++
-                    if (inFrames < 3_000) inPeak = maxOf(inPeak, peak(buf, n))
+                    val top = peak(buf, n)
+                    if (inFrames < 3_000) inPeak = maxOf(inPeak, top)
+                    zeros = if (top == 0) zeros + 1 else 0
+                    if (zeros >= 10) {
+                        val now = recording()
+                        if (now !== lender) {
+                            lender?.also = null; lender = now; lent.clear()
+                            // The oldest goes first: it is the call that counts, as it is now.
+                            now?.also = { b, k -> val c = if (now.sampleRate == rate) b.copyOf(k) else convert(b, k, now.sampleRate, rate); while (!lent.offer(c)) lent.poll() }
+                        }
+                        val c = lent.poll()
+                        if (c != null) { lentFrames++; if (lentFrames < 3_000) lentPeak = maxOf(lentPeak, peak(c, c.size)); out.write(c); continue }
+                    }
                     val b = if (from == rate) buf else convert(buf, n, from, rate)
                     out.write(b, 0, if (from == rate) n else b.size)
                 }
             }
-        } catch (_: java.io.IOException) { gone = running }
+        } catch (_: java.io.IOException) { gone = running } finally { lender?.also = null }
         runCatching { fd.close() }
         // The app is gone: the line goes back to the earpiece and the microphone.
         if (gone) Thread({ stop() }, "bridge-end").start()

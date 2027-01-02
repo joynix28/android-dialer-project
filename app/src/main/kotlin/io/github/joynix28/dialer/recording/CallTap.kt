@@ -13,6 +13,9 @@ internal object CallTap {
     @Volatile var on = false
         private set
 
+    /** Hears what the phone captured of the user's side, before it is replaced: whether what is said gets as far as the modem. From the thread of the recording. */
+    @Volatile var raw: ((ByteArray, Int) -> Unit)? = null
+
     @Synchronized fun open() { said.size = 0; heard.size = 0; on = true }
     @Synchronized fun close() { on = false }
 

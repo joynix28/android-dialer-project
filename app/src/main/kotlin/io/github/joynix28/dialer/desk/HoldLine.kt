@@ -57,7 +57,7 @@ class HoldLine(private val ctx: Context, private val scope: CoroutineScope, priv
 
     /** For this call, right now. */
     fun offered(c: UiCall): Boolean = settings.holdSound.value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && Graph.assistant.supported() && Graph.assistant.proven() && !settings.assistantOpenMic.value &&
-        c.phase == CallPhase.ACTIVE && !c.emergency && !c.conference && !Graph.assistant.ui.value.active && !Graph.text.active && !Graph.desk.active && !Graph.desk.busy && !Lab.busy.value
+        c.phase == CallPhase.ACTIVE && !c.emergency && !c.conference && !Graph.assistant.ui.value.active && !Graph.text.active && !Graph.desk.active && !Graph.desk.busy && !(Lab.busy.value && Lab.changed.value)
 
     fun start(c: UiCall) {
         if (active) return
@@ -77,6 +77,9 @@ class HoldLine(private val ctx: Context, private val scope: CoroutineScope, priv
         val l = Tongues.greet(ctx, c.number, c.name != null)
         val sounds = async(Dispatchers.IO) { Graph.desk.sounds.waiting(p, l) }
         val service = withTimeoutOrNull(6_000) { Health.helper(ctx) } ?: run { fail(c.id, my, "Shizuku does not answer"); return@coroutineScope }
+        // Given back by the signed voice, the microphone is not to be open while they wait.
+        io.github.joynix28.dialer.voice.VoiceCall.leave()
+        withContext(Dispatchers.Main) { CallManager.setMuted(true) }
         withContext(Dispatchers.IO) { Hush.set(ctx, true) }
         val b = withContext(Dispatchers.IO) {
             Bridge(ctx, service).apply { solo = true; tap = { heard, mine -> CallTap.heard(heard); CallTap.said(mine ?: ShortArray(Bridge.FRAME)) } }.takeIf { it.open(settings.assistantWay.value.coerceAtLeast(0)) }

@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicReference
  */
 internal class AudioRecorderJob(
     private val tag: String,
-    private val source: Int,
-    private val sampleRate: Int,
+    val source: Int,
+    val sampleRate: Int,
     private val channelMask: Int,
     private val outFd: ParcelFileDescriptor,
     private val context: Context,
@@ -45,6 +45,9 @@ internal class AudioRecorderJob(
     private var thread: Thread? = null
 
     val errorMessage: String? get() = lastError.get()
+
+    /** Somebody else here wants to hear the same, at once: see [CallBridge]. */
+    @Volatile var also: ((ByteArray, Int) -> Unit)? = null
 
     fun init(): Boolean {
         val encoding = AudioFormat.ENCODING_PCM_16BIT
@@ -174,9 +177,10 @@ internal class AudioRecorderJob(
         try {
             rec.startRecording()
             while (running.get()) {
-                val n = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
+                // A quarter of a second at a time spares the battery; whoever listens to a call cannot wait that long.
+                val n = rec.read(buf, 0, if (also == null) buf.size else sampleRate / 50 * 2, AudioRecord.READ_BLOCKING)
                 when {
-                    n > 0 -> out.write(buf, 0, n)
+                    n > 0 -> { also?.invoke(buf, n); out.write(buf, 0, n) }
                     n == AudioRecord.ERROR_INVALID_OPERATION ||
                         n == AudioRecord.ERROR_BAD_VALUE ||
                         n == AudioRecord.ERROR_DEAD_OBJECT -> {

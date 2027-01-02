@@ -10,14 +10,15 @@ import kotlin.math.sqrt
  * clocks. Pure code, fed from two threads.
  *
  * @param reach how late an echo can be, in frames of 20 ms.
+ * @param start what is believed of [coupling] before anything was learnt: more with a loudspeaker.
  */
-internal class EchoGate(private val reach: Int) {
+internal class EchoGate(private val reach: Int, start: Float = 0.12f) {
     private val ref = FloatArray(SPAN + reach + 8)
     private val got = FloatArray(SPAN)
     private var refAt = 0L
     private var gotAt = 0L
     /** How loud the echo is beside what caused it. Learnt. */
-    var coupling = 0.12f
+    var coupling = start
         private set
     private var floor = 40f
     private var hold = 0

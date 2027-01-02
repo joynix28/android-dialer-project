@@ -596,6 +596,7 @@ private fun TalkingControls(ui: CallsUi, call: UiCall, tall: Boolean) {
     val panel by Graph.settings.callPanel.flow.collectAsStateWithLifecycle()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 14.dp else 10.dp)) {
         if (!keypad) SummaryChip(call)
+        if (!keypad) io.github.joynix28.dialer.voice.SignedChip()
         if (!keypad) TextProblem()
         val typed by Graph.settings.textCall.flow.collectAsStateWithLifecycle()
         if (!keypad && !typed) io.github.joynix28.dialer.voice.Lab.Chip(call)

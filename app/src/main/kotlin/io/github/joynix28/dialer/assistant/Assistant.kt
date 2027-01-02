@@ -318,6 +318,7 @@ class Assistant(private val ctx: Context, private val scope: CoroutineScope, pri
 
     /** Opens the next way worth trying, the remembered one first. @return false when none is left. */
     private suspend fun connect(service: IRecorderService, start: Int?): Boolean = withContext(Dispatchers.IO) {
+        io.github.joynix28.dialer.voice.VoiceCall.leave()
         while (true) {
             val p = Paths.next(start, said) ?: return@withContext false
             if (open(service, p)) return@withContext true

@@ -10,6 +10,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.dialer.core.Louder
 import io.github.joynix28.dialer.system.Health
+import io.github.joynix28.dialer.voice.Lab
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -31,13 +32,14 @@ internal object LouderVoice {
     @Volatile private var amplifying = false
 
     /** For as long as the call service lives. */
-    suspend fun follow(ctx: Context) = combine(CallManager.ui, Graph.recorder.ui, Graph.settings.louder.flow, Graph.assistant.ui, combine(io.github.joynix28.dialer.voice.Lab.busy, Graph.text.ui, Graph.desk.ui) { v, t, d -> v || t.active || d.closing }) { calls, rec, louder, assistant, voice ->
+    suspend fun follow(ctx: Context) = combine(CallManager.ui, Graph.recorder.ui, Graph.settings.louder.flow, Graph.assistant.ui, combine(Lab.busy, Lab.changed, Graph.text.ui, Graph.desk.ui) { v, c, t, d -> (v && c || t.active || d.closing) to v }) { calls, rec, louder, assistant, (voice, held) ->
         val c = calls.primary
         if (louder == Louder.OFF || c == null || c.phase != CallPhase.ACTIVE || assistant.active || voice) null
         else Want(
             louder,
             // The loudspeaker would send the louder voice back to whoever is talking. A recording needs the same source: it goes first.
-            if (c.emergency || rec.busy || !Graph.recorder.privilegedSupported) null else when (calls.audio.route?.kind) { RouteKind.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE; RouteKind.WIRED -> wired(ctx); else -> null },
+            // So does the line, held for a voice that is only signed: the call's own volume is all there is then.
+            if (c.emergency || rec.busy || held || !Graph.recorder.privilegedSupported) null else when (calls.audio.route?.kind) { RouteKind.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE; RouteKind.WIRED -> wired(ctx); else -> null },
         )
     }.distinctUntilChanged().collectLatest { w ->
         if (w == null) return@collectLatest

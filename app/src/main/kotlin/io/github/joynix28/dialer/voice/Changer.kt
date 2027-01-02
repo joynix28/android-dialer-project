@@ -50,13 +50,13 @@ internal class Down {
 }
 
 /** A voice in, another voice out, both at 16 kHz. Not from two threads at once. */
-internal class Changer(private val voices: Voices) : AutoCloseable {
+internal class Changer(private val voices: Voices) : Turner {
     private var voice = voices.picked.value
     private var engine = NativeVoice(voices.folder.path, voice.speaker)
     private val down = Down()
 
     /** @param x a multiple of 160 samples. */
-    fun push(x: ShortArray): ShortArray {
+    override fun push(x: ShortArray): ShortArray {
         val want = voices.picked.value
         if (want != voice) { val next = NativeVoice(voices.folder.path, want.speaker); engine.close(); engine = next; voice = want }
         return down.push(engine.push(FloatArray(x.size) { x[it] / 32_768f }, voices.pitch()))

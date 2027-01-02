@@ -2,21 +2,88 @@
 package io.github.joynix28.dialer.voice
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import dev.lyo.callrec.aidl.IRecorderService
 import io.github.joynix28.dialer.assistant.Bridge
+import io.github.joynix28.dialer.assistant.Pcm
 import io.github.joynix28.dialer.core.Journal
 import io.github.joynix28.voicelab.NativeMic
+import java.io.File
 import java.io.FileInputStream
 
 /** One open microphone at 16 kHz. [read] fills the array or says it is over with a number below one. */
 internal class Ear(val name: String, private val reader: (ShortArray) -> Int, private val closer: () -> Unit) : AutoCloseable {
     fun read(x: ShortArray): Int = reader(x)
     override fun close() { runCatching(closer) }
+}
+
+/** Perfect zeros: a muted microphone, or one that Android gave to somebody else. The quietest room is never that quiet. */
+internal fun dead(x: ShortArray): Boolean = x.count { it.toInt() != 0 } <= x.size / 10
+
+/**
+ * An ear that is open before the line is ours. What the user says while it changes hands is kept, and goes out right after: nobody
+ * loses their first words to it.
+ */
+internal class Early(private val ear: Ear) : AutoCloseable {
+    private val kept = ArrayDeque<ShortArray>()
+    private val lock = java.lang.Object()
+    @Volatile private var over = false
+
+    init {
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+            while (!over) {
+                val x = ShortArray(320)
+                if (runCatching { ear.read(x) }.getOrDefault(-1) < 1) break
+                synchronized(lock) { kept.addLast(x); while (kept.size > 100) kept.removeFirst(); lock.notifyAll() }
+            }
+            synchronized(lock) { over = true; lock.notifyAll() }
+        }, "ear-early").apply { isDaemon = true; start() }
+    }
+
+    /** The line is being taken from now on: what came before went out by the real microphone. */
+    fun cut() = synchronized(lock) { kept.clear() }
+
+    /** With the microphone off the line, this one still hears. Blocking, [ms] at most. */
+    fun hears(ms: Long): Boolean {
+        val end = SystemClock.elapsedRealtime() + ms
+        synchronized(lock) {
+            while (true) {
+                while (kept.isNotEmpty() && dead(kept.first())) kept.removeFirst()
+                if (kept.count { !dead(it) } >= 5) return true
+                val left = end - SystemClock.elapsedRealtime()
+                if (over || left <= 0) return false
+                lock.wait(left)
+            }
+        }
+        @Suppress("UNREACHABLE_CODE") return false
+    }
+
+    /** As an ordinary one, from what was kept on. */
+    fun ear() = Ear(ear.name, ::read, ::close)
+
+    private fun read(x: ShortArray): Int {
+        var got = 0
+        synchronized(lock) {
+            while (got < x.size) {
+                while (kept.isEmpty() && !over) lock.wait(1_000)
+                val f = kept.removeFirstOrNull() ?: return -1
+                val n = minOf(f.size, x.size - got)
+                f.copyInto(x, got, 0, n); got += n
+                if (n < f.size) kept.addFirst(f.copyOfRange(n, f.size))
+            }
+        }
+        return got
+    }
+
+    override fun close() { over = true; synchronized(lock) { lock.notifyAll() }; ear.close() }
 }
 
 /**
@@ -82,7 +149,7 @@ internal object Ears {
         for (i in 0 until 9) {
             if (e.read(x) < 1) return false
             // The first blocks may come from before the mute.
-            if (i >= 3 && x.count { it.toInt() != 0 } > x.size / 10 && ++alive >= 2) return true
+            if (i >= 3 && !dead(x) && ++alive >= 2) return true
         }
         return false
     }
@@ -104,10 +171,22 @@ internal object Ears {
         return most > 0.6
     }
 
-    /** Opens the first one that hears although the microphone is off. @param first tried before the others. */
-    fun find(service: IRecorderService, first: String): Ear? {
+    /** The one that was good last time, without asking whether it hears. */
+    fun early(ctx: Context, service: IRecorderService, name: String): Early? = (standIn(ctx) ?: all(service).firstOrNull { it.first == name }?.second?.runCatching { invoke() }?.getOrNull())?.let(::Early)
+
+    /** An emulator hears nothing: a test leaves a voice in a file, see tools/device/deep.py. It comes at the pace of a microphone. */
+    fun standIn(ctx: Context): Ear? {
+        if (Build.HARDWARE != "ranchu") return null
+        val all = File(ctx.filesDir, "voice.pcm").takeIf { it.exists() }?.let { Pcm.shorts(it.readBytes()) } ?: return null
+        var at = 0; var next = SystemClock.elapsedRealtime()
+        return Ear("file", { x -> for (i in x.indices) x[i] = all[(at + i) % all.size]; at += x.size; next += x.size * 1000L / RATE; Thread.sleep((next - SystemClock.elapsedRealtime()).coerceAtLeast(0)); x.size }) {}
+    }
+
+    /** Opens the first one that hears although the microphone is off. @param first tried before the others. @param until then the search is given up. */
+    fun find(service: IRecorderService, first: String, until: Long = Long.MAX_VALUE): Ear? {
         val tried = StringBuilder()
         for ((name, open) in all(service).sortedByDescending { it.first == first }) {
+            if (SystemClock.elapsedRealtime() > until) { tried.append(" no time left"); break }
             val e = runCatching(open).getOrNull()
             if (e == null) { tried.append(' ').append(name).append("=refused"); continue }
             val ok = runCatching { hears(e) }.getOrDefault(false)

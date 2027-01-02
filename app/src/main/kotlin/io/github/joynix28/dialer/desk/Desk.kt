@@ -253,6 +253,7 @@ class Desk(private val ctx: Context, private val scope: CoroutineScope, private 
 
     /** The way that was heard on this phone. Twice: an audio driver sometimes needs a moment after the call begins. */
     private suspend fun open(service: IRecorderService, my: Int): Bridge? = withContext(Dispatchers.IO) {
+        io.github.joynix28.dialer.voice.VoiceCall.leave()
         for (chance in 1..2) {
             val b = Bridge(ctx, service)
             if (b.open(settings.assistantWay.value.coerceAtLeast(0))) {

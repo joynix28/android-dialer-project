@@ -173,7 +173,7 @@ class RecorderService : IRecorderService.Stub() {
 
     // --- Added for the phone app: assistant and calling over Wi-Fi
 
-    private val bridge by lazy { CallBridge(captureContext) }
+    private val bridge by lazy { CallBridge(captureContext) { downlinkJob?.takeIf { it.source == android.media.MediaRecorder.AudioSource.VOICE_DOWNLINK } } }
 
     override fun bridgeProbe(): Int { verifyCaller(); return bridge.probe() }
 

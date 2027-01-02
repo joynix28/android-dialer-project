@@ -1607,6 +1607,12 @@
     <string name="set_ring_text">Por contacto, grupo, SIM</string>
     <string name="settings">Definições</string>
     <string name="setup_left_text">Para não perder nenhuma chamada</string>
+    <string name="sg_ask">Este telefone não permite verificá-lo. Pergunte à outra pessoa se o ouve bem.</string>
+    <string name="sg_deaf">Não me ouvem</string>
+    <string name="sg_on">Voz protegida</string>
+    <string name="sg_sure">Verificado: o sinal sai com a sua voz.</string>
+    <string name="sg_text">O Protector pediu-a. Um sinal muito discreto viaja na sua voz: do outro lado, a gravação do Telefone para e é apagada. A sua continua.</string>
+    <string name="sg_title">Proteção da sua voz</string>
     <string name="shape_bubble">Balão</string>
     <string name="shape_circle">Redonda</string>
     <string name="shape_clover">Trevo</string>

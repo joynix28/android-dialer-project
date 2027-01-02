@@ -63,6 +63,12 @@ internal class Voices(private val ctx: Context) {
     /** The user hears the other person twice, or not at all. Learnt for the output in use. */
     fun learn(loud: Boolean, twice: Boolean) { if (loud && (native.value || !twice)) nativeLoud = twice else native(twice) }
 
+    /** Ways by which the other person heard nothing of the signed voice: never taken again by itself. Another Android may do better. */
+    var unheard: Set<Int>
+        get() = sp.getString("unheard", null)?.split(' ')?.takeIf { it[0] == here }?.drop(1)?.mapNotNull { it.toIntOrNull() }?.toSet().orEmpty()
+        set(v) = sp.edit().putString("unheard", (listOf(here) + v).joinToString(" ")).apply()
+    private val here get() = Build.VERSION.INCREMENTAL.replace(' ', '_')
+
     /** The line was taken and not given back yet. Written down: it outlives a crash. */
     var held: Boolean
         get() = sp.getBoolean("held", false)

@@ -3,17 +3,23 @@ package io.github.joynix28.dialer.system
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import dev.lyo.callrec.userservice.Friends
 import io.github.joynix28.dialer.Graph
+import io.github.joynix28.dialer.assistant.Pcm
 import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.telecom.CallManager
+import io.github.joynix28.dialer.voice.VoiceCall
 import io.github.joynix28.mark.Mine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Another app signed by the same hand may ask for the privileged service, however this one reached it. */
@@ -37,6 +43,8 @@ class LinkShare : ContentProvider() {
                 CallManager.lentMuted?.let { putBoolean("muted", it) }
             }
         }
+        // The same voice has to carry that mark in our own calls: written here, where the line already is. Asked again and again while it is wanted.
+        if (method == "sign") return sign(ctx, extras ?: return null)
         if (method != "link") return null
         // With our own name from here on: what is asked next is ours to ask.
         val token = Binder.clearCallingIdentity()
@@ -44,6 +52,19 @@ class LinkShare : ContentProvider() {
             val s = runBlocking { withTimeoutOrNull(9_000) { Health.helper(ctx) } }
             Logbook.add("link", if (s == null) "asked for by another app, not there" else "lent to another app")
             return Bundle().apply { putBinder("service", s?.asBinder()) }
+        } finally { Binder.restoreCallingIdentity(token) }
+    }
+
+    private fun sign(ctx: Context, x: Bundle): Bundle? {
+        val token = Binder.clearCallingIdentity()
+        try {
+            @Suppress("DEPRECATION") x.getParcelable<ParcelFileDescriptor>("say")?.let { fd ->
+                // A sentence of a minute at most, 16 kHz.
+                val b = ParcelFileDescriptor.AutoCloseInputStream(fd).use { i -> val o = java.io.ByteArrayOutputStream(); val some = ByteArray(16_384); while (o.size() < 1_920_000) { val n = i.read(some); if (n < 0) break; o.write(some, 0, n) }; o.toByteArray() }
+                VoiceCall.say(Pcm.shorts(b.copyOf(b.size / 2 * 2)))
+            }
+            val said = runBlocking { withTimeoutOrNull(2_000) { withContext(Dispatchers.Main) { VoiceCall.sign(ctx, x.getString("what") ?: "ask", x.getBoolean("strong"), x.getBoolean("begin")) } } } ?: return null
+            return Bundle().apply { putString("state", said); putString("info", VoiceCall.info()); putBoolean("sure", VoiceCall.sure); putBoolean("recording", runCatching { Graph.recorder.ui.value.busy }.getOrDefault(false)) }
         } finally { Binder.restoreCallingIdentity(token) }
     }
 

@@ -388,7 +388,7 @@ class RecorderController(
             return null
         }
         val sink = StereoMixSink(encoder, sampleRate)
-        pumpThreads += spawnMixPump(upRead, sink, 0, upMeter).also { it.start() }
+        pumpThreads += spawnMixPump(upRead, sink, 0, upMeter, strategy.uplinkSource == android.media.MediaRecorder.AudioSource.VOICE_UPLINK).also { it.start() }
         pumpThreads += spawnMixPump(dnRead, sink, 1, dnMeter).also { it.start() }
         return Outcome.Dual(file, strategy)
     }
@@ -631,8 +631,8 @@ class RecorderController(
         }
     }, "callrec-pump-${file.tag}").apply { isDaemon = true }
 
-    /** One side of a dual recording; the sink closes the file once both sides ended. */
-    private fun spawnMixPump(pfd: ParcelFileDescriptor, sink: StereoMixSink, side: Int, meter: AudioLevelMeter): Thread = Thread({
+    /** One side of a dual recording; the sink closes the file once both sides ended. @param line it is what leaves for the network, not a microphone. */
+    private fun spawnMixPump(pfd: ParcelFileDescriptor, sink: StereoMixSink, side: Int, meter: AudioLevelMeter, line: Boolean = false): Thread = Thread({
         var input: FileInputStream? = null
         try {
             input = FileInputStream(pfd.fileDescriptor)
@@ -643,6 +643,7 @@ class RecorderController(
             while (true) {
                 val n = input.read(buf)
                 if (n <= 0) { if (finder.end() && theirs()) refused(); break }
+                if (line && CallTap.on) CallTap.raw?.invoke(buf, n)
                 CallTap.replace(buf, n, side)
                 if (finder.hear(buf, n) && theirs()) refused()
                 sink.write(side, buf, n)

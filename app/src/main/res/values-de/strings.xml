@@ -1607,6 +1607,12 @@
     <string name="set_ring_text">Nach Kontakt, Gruppe, SIM</string>
     <string name="settings">Einstellungen</string>
     <string name="setup_left_text">Damit kein Anruf verloren geht</string>
+    <string name="sg_ask">Dieses Telefon lässt sich nicht prüfen. Frag die andere Person, ob sie dich gut hört.</string>
+    <string name="sg_deaf">Man hört mich nicht</string>
+    <string name="sg_on">Stimme geschützt</string>
+    <string name="sg_sure">Geprüft: Das Signal geht mit deiner Stimme hinaus.</string>
+    <string name="sg_text">Protector hat darum gebeten. Ein sehr leises Signal reist in deiner Stimme mit: Auf der anderen Seite hält die Aufnahme von Telefon an und wird gelöscht. Deine läuft weiter.</string>
+    <string name="sg_title">Schutz deiner Stimme</string>
     <string name="shape_bubble">Sprechblase</string>
     <string name="shape_circle">Rund</string>
     <string name="shape_clover">Kleeblatt</string>
