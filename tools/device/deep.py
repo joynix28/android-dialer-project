@@ -957,7 +957,33 @@ def ordinary():
     if "signed, way" in "\n".join(logs().splitlines()[n:]): problems.append("the next call was signed though they could not hear")
     guard("protect"); time.sleep(11); shot("deaf-asked"); notices("deaf-asked-notice"); over("0639981254")
     print("  phone app:\n" + "\n".join(l for l in logs().splitlines() if re.search(r" (voice|sound)", l))[-3500:]); print("  Protector:\n" + journal()[-2500:])
+    strict(own, inside, guard, journal)
     open(f"{OUT}/protector.txt", "w").write(journal())
+
+
+def strict(own, inside, guard, journal):
+    """The driver of recent Snapdragon phones: no capture hears through the usual mute of a call, and a switch of its own takes the microphone
+    off the line alone. Which one it is gets known while it rings, and the real microphone stays until the switch is seen to work."""
+    mute = lambda: sh(f"am broadcast -n {PKG}/io.github.joynix28.dialer.telecom.CallActionReceiver -a io.github.joynix28.dialer.MUTE")
+    voice = lambda n: "\n".join(l for l in logs().splitlines()[n:] if re.search(r" (voice|sound|assistant)", l))
+    # Nothing is known of this phone any more, and the phone app begins again.
+    sh(f"am force-stop {PKG}; rm -f {inside}/../shared_prefs/voice_lab.xml; touch {inside}/strict"); own("strict"); sh(f"am start -n {run.MAIN}"); time.sleep(6)
+    sh(f"rm -f {inside}/said.pcm; touch {inside}/said.pcm"); own("said.pcm"); n = len(logs().splitlines())
+    # Called from here: this machine answers by itself after a moment. Until then the ears are tried, and in the call none is left.
+    sh("am start -a android.intent.action.CALL -d tel:0639981255"); time.sleep(1.5); policy("strict-rings"); time.sleep(9); policy("strict-first"); shot("strict-first"); gsm("cancel 0639981255"); settle(); time.sleep(6)
+    first = voice(n); print("  called from here:\n" + first[-2600:])
+    if "ears:" not in first: problems.append("no ear was tried while it rang")
+    k = len(logs().splitlines()); gsm("call 0639981256"); time.sleep(5); gsm("accept 0639981256"); time.sleep(1.5); mute(); time.sleep(1); policy("strict-mute"); shot("strict-mute"); time.sleep(2); mute(); time.sleep(15); policy("strict-on"); shot("strict-on")
+    gsm("cancel 0639981256"); settle(); time.sleep(6); said = voice(k); print("  first call:\n" + said[-3800:])
+    for what in ("the microphone left alone: heard", "the microphone is off the line", "signed, way"):
+        if what not in said: problems.append(f"the driver's own switch: no « {what} »")
+    adb("pull", f"{inside}/said.pcm", "said.raw"); shutil.copy("said.raw", f"{OUT}/said-strict.raw"); out = marks("find", "said.raw"); print("  what went to the modem:", out)
+    if float(out.split("\t")[1]) < 0: problems.append("the signal is not in what went to the modem, by the driver's own switch: " + out)
+    # Known from now on: at once.
+    k = len(logs().splitlines()); gsm("call 0639981257"); time.sleep(5); gsm("accept 0639981257"); time.sleep(9); policy("strict-again"); shot("strict-again"); gsm("cancel 0639981257"); settle(); time.sleep(6)
+    said = voice(k); print("  next call:\n" + said[-2000:])
+    if "signed, way" not in said or "left alone" in said: problems.append("the way that was seen to work is not taken at once")
+    sh(f"rm -f {inside}/strict"); print("  Protector:\n" + journal()[-1500:])
 
 
 def prot_link(prot, journal):
