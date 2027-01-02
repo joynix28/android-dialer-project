@@ -47,11 +47,16 @@ object Rights {
     }
 
     /** Looked at while the app is open: what is there now is what will be put back. */
-    suspend fun note(ctx: Context) = withContext(Dispatchers.IO) {
+    suspend fun note(ctx: Context) = withContext(Dispatchers.IO) { lock.withLock { write(ctx) } }
+
+    private suspend fun write(ctx: Context) {
         val s = Graph.settings
-        // Between an update and its repair, what is missing was not taken away by the user.
-        if (!s.rightsKeep.value || s.rightsDue.value) return@withContext
+        // Between an update, a restart or a forced stop and its repair, what is missing was not taken away by the user. Looked at again
+        // after the check, which takes a moment: written down then, a permission that Android had just taken would be forgotten for good.
+        fun calm() = s.rightsKeep.value && !s.rightsDue.value && s.rightsSeen.value == moment(ctx)
+        if (!calm()) return
         val now = Health.check(ctx).filter { it.status == Health.Status.OK && it.item in kept }.map { it.item.name } + listOfNotNull(ADMIN.takeIf { Admin.active(ctx) })
+        if (!calm()) return
         if (now.toSet() != s.rightsHeld.value.toSet()) s.rightsHeld.value = now
         // Only when somebody is there already: nobody is woken for it.
         Graph.recorder.shizuku.service.value?.let(::unlock)
@@ -88,8 +93,10 @@ object Rights {
     /** Not when it is only wiped from the list of recent apps: nothing is lost then, and the same reason is given. */
     private fun forced(ctx: Context): Long = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) 0 else runCatching {
         ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 12)
-            .firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED && it.description.orEmpty().startsWith("stop ") }?.timestamp ?: 0
+            .firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED && byForce.containsMatchIn(it.description.orEmpty()) }?.timestamp ?: 0
     }.getOrDefault(0)
+    /** "stop io.github… due to from pid 1", and since Android 12 "[FORCE STOP] stop io.github…". */
+    private val byForce = Regex("^(\\[[^\\]]*\\] ?)?stop ")
 
     /**
      * At each start of the app: was it replaced, or the phone started again, since the last time? The news of it
@@ -98,10 +105,13 @@ object Rights {
     suspend fun look(ctx: Context, told: Boolean = false) {
         val s = Graph.settings
         if (!s.rightsKeep.value) return
-        val now = moment(ctx)
-        if (told || s.rightsSeen.value != now) {
-            Console.add("app", "installed again, stopped by force, or the phone was restarted: looking for what was taken back")
-            s.rightsSeen.value = now; s.rightsDue.value = true
+        lock.withLock {
+            val now = moment(ctx)
+            if (told || s.rightsSeen.value != now) {
+                Console.add("app", "installed again, stopped by force, or the phone was restarted: looking for what was taken back")
+                // In this order: whoever looks in between must find that something is due.
+                s.rightsDue.value = true; s.rightsSeen.value = now
+            }
         }
         if (s.rightsDue.value) restore(ctx) else note(ctx)
     }
