@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 abstract class ToggleTile(private val title: Int) : TileService() {
     protected abstract fun isOn(): Boolean
@@ -81,8 +82,9 @@ class ShizukuTile : TileService() {
             show(state)
             if (state == ShizukuWatch.State.READY) return@launch
             if (ShizukuWatch.own) {
-                // Tapped again and again while it starts: the attempt under way answers all of them.
-                if (ShizukuWatch.wake(applicationContext)) show(ShizukuWatch.State.READY) else open(io.github.joynix28.dialer.ui.MainActivity.intent(this@ShizukuTile, io.github.joynix28.dialer.ui.MainActivity.TARGET_LINK))
+                // Tapped again and again while it starts: the attempt under way answers all of them. What takes longer is shown on its page.
+                busy()
+                if (withTimeoutOrNull(6_000) { ShizukuWatch.wake(applicationContext) } == true) show(ShizukuWatch.State.READY) else open(io.github.joynix28.dialer.ui.MainActivity.intent(this@ShizukuTile, io.github.joynix28.dialer.ui.MainActivity.TARGET_LINK))
             } else ShizukuWatch.openIntent(this@ShizukuTile)?.let { open(it) }
         }
     }
@@ -93,6 +95,12 @@ class ShizukuTile : TileService() {
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startActivityAndCollapse(PendingIntent.getActivity(this, 95, i, PendingIntent.FLAG_IMMUTABLE)) else startActivityAndCollapse(i)
         }
+    }
+
+    private fun busy() {
+        val t = qsTile ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) t.subtitle = getString(R.string.own_starting)
+        t.updateTile()
     }
 
     private fun show(state: ShizukuWatch.State) {

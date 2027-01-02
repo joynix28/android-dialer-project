@@ -950,8 +950,10 @@
     <string name="keep_forever">Immer</string>
     <string name="keep_group">Alles behalten</string>
     <string name="keep_rights">Meine Berechtigungen selbst zurückholen</string>
+    <string name="keep_rights_due">Werden zurückgeholt, sobald die Verbindung offen ist</string>
+    <string name="keep_rights_list">Bleiben erhalten</string>
     <string name="keep_rights_needs">Zum Einschalten muss Shizuku verbunden sein</string>
-    <string name="keep_rights_text">Nach Update oder Neustart die, die du erteilt hattest, samt eingeschränkter Einstellungen und Bedienungshilfen</string>
+    <string name="keep_rights_text">Nach Update, Neustart oder erzwungenem Beenden die, die du erteilt hattest, samt eingeschränkter Einstellungen und Bedienungshilfen. Nie eine, die du selbst entzogen hast.</string>
     <string name="keep_shizuku">Shizuku wach halten</string>
     <string name="keep_shizuku_done">Erledigt. Schalte jetzt den automatischen Start in der Shizuku-App ein.</string>
     <string name="keep_shizuku_done_17">Erledigt. Nach einem Neustart musst du Shizuku vielleicht noch selbst starten.</string>
@@ -1273,8 +1275,11 @@
     <string name="own_alone_no">Noch nicht erlaubt: Das Debugging über WLAN schaltet sich bei jedem Neustart aus und muss von Hand eingeschaltet werden</string>
     <string name="own_alone_yes">Die App verbindet sich selbst wieder, sobald WLAN da ist</string>
     <string name="own_brief_off">Verbindung gestoppt</string>
+    <string name="own_doing_connect">Verbindung mit dem Debugging über WLAN dieses Telefons</string>
+    <string name="own_doing_look">Suche nach einer bereits offenen Verbindung</string>
+    <string name="own_doing_start">Wird gestartet, einige Sekunden</string>
     <string name="own_forget">Diese Verbindung vergessen</string>
-    <string name="own_forget_text">Sie endet jetzt, und der Schlüssel der App wird gelöscht</string>
+    <string name="own_forget_text">Sie endet jetzt. Android behält „joynix-phone“ in der Liste der gekoppelten Geräte, dort kannst du es entfernen.</string>
     <string name="own_intro">Android hat dafür eine Tür, das Debugging über WLAN. Die App geht selbst hindurch: nichts zu installieren, kein Computer.</string>
     <string name="own_intro_title">Die App anstelle von Shizuku</string>
     <string name="own_lasts">Damit es hält</string>
@@ -1318,7 +1323,9 @@
     <string name="pair_code">6-stelliger Code</string>
     <string name="pair_code_text">Gib hier die sechs Ziffern von Android ein</string>
     <string name="pair_failed">Die Verbindung kam nicht zustande</string>
-    <string name="pair_failed_text">Schalte das Debugging über WLAN aus und ein und beginne neu</string>
+    <string name="pair_failed_text">Der Code war richtig, ein neuer ist nicht nötig. Tippe, um es erneut zu versuchen.</string>
+    <string name="pair_good">Der Code stimmt</string>
+    <string name="pair_good_text">Die Verbindung startet, noch einige Sekunden</string>
     <string name="pair_late">Zu spät</string>
     <string name="pair_late_text">Es kam rechtzeitig kein Code. Tippe erneut auf „Koppeln“, wenn du so weit bist.</string>
     <string name="pair_needs_notifications">Der Code wird in einer Benachrichtigung eingegeben: Erlaube sie dieser App</string>

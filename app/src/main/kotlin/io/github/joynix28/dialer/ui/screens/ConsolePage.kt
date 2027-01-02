@@ -197,6 +197,10 @@ fun KeepGroup(state: ShizukuWatch.State?) {
             busy = true
             scope.launch { val said = Rights.keep(ctx, on); busy = false; if (said.isNotEmpty()) messages.show(ctx.getString(R.string.con_fails)) }
         }
+        // Said, so that nobody has to wonder after an update.
+        val held by Graph.settings.rightsHeld.flow.collectAsStateWithLifecycle()
+        val due by Graph.settings.rightsDue.flow.collectAsStateWithLifecycle()
+        if (keep && held.isNotEmpty()) CheckLine(if (due) Check.WAIT else Check.YES, stringResource(if (due) R.string.keep_rights_due else R.string.keep_rights_list), namesOf(Rights.held(held)))
         SwitchRow(stringResource(R.string.admin_title), admin, stringResource(R.string.admin_text), R.drawable.ic_shield, enabled = !busy) { on ->
             busy = true
             scope.launch {

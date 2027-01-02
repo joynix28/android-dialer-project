@@ -21,10 +21,11 @@ import kotlinx.coroutines.launch
  * a notification, over that window: this service finds the port meanwhile, and stays for the three minutes Android gives it.
  */
 class PairService : Service() {
-    enum class Step { WAITING, CODE, WORKING, REFUSED, DONE, FAILED, LATE }
+    enum class Step { WAITING, CODE, WORKING, STARTING, REFUSED, DONE, FAILED, LATE }
 
     private var search: Job? = null
-    private var port = 0
+    @Volatile private var port = 0
+    @Volatile private var step = Step.WAITING
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Locales.own(base))
     override fun onBind(intent: Intent?): IBinder? = null
@@ -37,6 +38,7 @@ class PairService : Service() {
     }
 
     private fun show(step: Step) {
+        this.step = step
         val n = Notices.pairing(this, step)
         runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(Notices.ID_PAIRING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(Notices.ID_PAIRING, n) }
     }
@@ -46,8 +48,8 @@ class PairService : Service() {
         if (search?.isActive == true) return
         search = Graph.scope.launch {
             while (isActive) {
-                val p = AdbDiscovery.port(this@PairService, AdbDiscovery.PAIRING, 20_000) ?: continue
-                if (p != port) { port = p; show(Step.CODE) }
+                val p = AdbDiscovery.port(this@PairService, AdbDiscovery.PAIRING, 20_000)
+                if (p != null && p != port) { port = p; show(Step.CODE) }
                 kotlinx.coroutines.delay(1_500)
             }
         }
@@ -56,7 +58,7 @@ class PairService : Service() {
     private fun pair(code: String) {
         search?.cancel()
         Graph.scope.launch {
-            val refused = code.length != 6 || port == 0 || OwnLink.pair(this@PairService, port, code) != null
+            val refused = code.length != 6 || port == 0 || OwnLink.pair(this@PairService, port, code) { show(Step.STARTING) } != null
             if (refused) { port = 0; show(Step.REFUSED); look() } else end(if (OwnLink.service.value != null) Step.DONE else Step.FAILED)
         }
     }
@@ -68,7 +70,8 @@ class PairService : Service() {
         stopSelf()
     }
 
-    override fun onTimeout(startId: Int) = end(Step.LATE)
+    /** Too late for a code only when none was given: the right one is never said to be missing. */
+    override fun onTimeout(startId: Int) = end(if (step == Step.STARTING) Step.FAILED else Step.LATE)
 
     override fun onDestroy() { search?.cancel(); super.onDestroy() }
 

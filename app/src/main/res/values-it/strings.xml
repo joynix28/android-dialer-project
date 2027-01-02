@@ -950,8 +950,10 @@
     <string name="keep_forever">Sempre</string>
     <string name="keep_group">Non perdere nulla</string>
     <string name="keep_rights">Ripristina i miei permessi da sola</string>
+    <string name="keep_rights_due">Ripristinati appena il collegamento è aperto</string>
+    <string name="keep_rights_list">Mantenuti</string>
     <string name="keep_rights_needs">Shizuku deve essere collegato per attivarlo</string>
-    <string name="keep_rights_text">Dopo un aggiornamento o un riavvio, quelli che avevi dato, impostazioni con restrizioni e accessibilità comprese</string>
+    <string name="keep_rights_text">Dopo un aggiornamento, un riavvio o un arresto forzato, quelli che avevi dato, impostazioni con restrizioni e accessibilità comprese. Mai uno che hai tolto tu.</string>
     <string name="keep_shizuku">Aiuta Shizuku a restare attivo</string>
     <string name="keep_shizuku_done">Fatto. Ora attiva l\'avvio automatico nell\'app Shizuku.</string>
     <string name="keep_shizuku_done_17">Fatto. Dopo un riavvio potresti dover ancora avviare Shizuku tu.</string>
@@ -1273,8 +1275,11 @@
     <string name="own_alone_no">Non ancora consentito: il debug wireless di Android si spegne a ogni riavvio e va riacceso a mano</string>
     <string name="own_alone_yes">L\'app si ricollega da sola appena c\'è il Wi-Fi</string>
     <string name="own_brief_off">Collegamento fermo</string>
+    <string name="own_doing_connect">Connessione al debug wireless di questo telefono</string>
+    <string name="own_doing_look">Ricerca di un collegamento già aperto</string>
+    <string name="own_doing_start">Avvio, qualche secondo</string>
     <string name="own_forget">Dimentica questo collegamento</string>
-    <string name="own_forget_text">Si ferma ora e la chiave dell\'app viene distrutta</string>
+    <string name="own_forget_text">Si ferma ora. Android conserva «joynix-phone» nell\'elenco dei dispositivi associati, puoi rimuoverlo lì.</string>
     <string name="own_intro">Android ha una porta per questo, il debug wireless. L\'app ci passa da sola: niente da installare, nessun computer.</string>
     <string name="own_intro_title">L\'app al posto di Shizuku</string>
     <string name="own_lasts">Perché duri</string>
@@ -1318,7 +1323,9 @@
     <string name="pair_code">Codice di 6 cifre</string>
     <string name="pair_code_text">Scrivi qui le sei cifre mostrate da Android</string>
     <string name="pair_failed">Il collegamento non è riuscito</string>
-    <string name="pair_failed_text">Spegni e riaccendi il debug wireless, poi ricomincia</string>
+    <string name="pair_failed_text">Il codice era giusto, non ne serve un altro. Tocca per riprovare.</string>
+    <string name="pair_good">Il codice è giusto</string>
+    <string name="pair_good_text">Il collegamento si avvia, ancora qualche secondo</string>
     <string name="pair_late">Troppo tardi</string>
     <string name="pair_late_text">Nessun codice è arrivato in tempo. Tocca di nuovo «Associa» quando sei pronto.</string>
     <string name="pair_needs_notifications">Il codice si scrive in una notifica: consentile per questa app</string>

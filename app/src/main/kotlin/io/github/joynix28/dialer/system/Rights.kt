@@ -2,9 +2,13 @@
 package io.github.joynix28.dialer.system
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
+import dev.lyo.callrec.aidl.IRecorderService
 import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.core.Console
 import kotlinx.coroutines.Dispatchers
@@ -13,8 +17,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Android takes some permissions back from an app installed by hand each time it is updated, and some phones
- * after a reboot. Those the user had given are put back, once each time, never one they did not give.
+ * Android takes some permissions back from an app installed by hand each time it is updated, some phones after a reboot, and
+ * all of them switch its accessibility off when it is stopped by force. Those the user had given are put back, once each
+ * time, never one they did not give, nor one they took back themselves ([left]).
+ *
+ * Neither the administrator of the device nor the default phone app is spared from this. What does it is the link, and for
+ * the accessibility the app alone, see [alone].
  */
 object Rights {
     /** What can be put back without a question, by the name the privileged service gives it. */
@@ -45,10 +53,43 @@ object Rights {
         if (!s.rightsKeep.value || s.rightsDue.value) return@withContext
         val now = Health.check(ctx).filter { it.status == Health.Status.OK && it.item in kept }.map { it.item.name } + listOfNotNull(ADMIN.takeIf { Admin.active(ctx) })
         if (now.toSet() != s.rightsHeld.value.toSet()) s.rightsHeld.value = now
+        // Only when somebody is there already: nobody is woken for it.
+        Graph.recorder.shizuku.service.value?.let(::unlock)
     }
 
-    /** This installation and this start of the phone: the same version installed again takes permissions back just as well. */
-    private fun moment(ctx: Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L).toString() + "/" + Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0)
+    /** What is put back when it goes missing, in the order of the page of permissions. Null for the administrator. */
+    fun held(names: List<String>): List<Health.Item?> = Health.Item.entries.filter { it.name in names } + if (ADMIN in names) listOf(null) else emptyList()
+
+    /** Switched off while the app was there to see it: that was its user. Android says nothing when it takes it away with the app. */
+    fun left(i: Health.Item) {
+        val s = Graph.settings
+        if (!s.rightsKeep.value || i.name !in s.rightsHeld.value) return
+        s.rightsHeld.value = s.rightsHeld.value - i.name
+        Console.add("app", "$i was switched off by hand: not put back")
+    }
+
+    /**
+     * Apps installed by hand have a lock on some of their switches, and each one that falls back closes it again. Who has been
+     * through it once has opened it for good: the accessibility that is kept says so.
+     */
+    private fun unlock(helper: IRecorderService) {
+        if (Health.Item.ACCESSIBILITY.name !in Graph.settings.rightsHeld.value) return
+        val now = runCatching { helper.restrictedSettings() }.getOrDefault("")
+        if (now.isEmpty() || now == "allow") return
+        Console.add("app", "restricted settings were \"$now\", opened for good: " + runCatching { helper.setUp("restricted") }.getOrElse { it.message.orEmpty() }.ifEmpty { "done" })
+    }
+
+    /**
+     * This installation, this start of the phone, and the last time the app was stopped by force: each of them takes something
+     * back. The same version installed again does it just as well.
+     */
+    private fun moment(ctx: Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L).toString() + "/" + Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0) + "/" + forced(ctx)
+
+    /** Not when it is only wiped from the list of recent apps: nothing is lost then, and the same reason is given. */
+    private fun forced(ctx: Context): Long = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) 0 else runCatching {
+        ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 12)
+            .firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED && it.description.orEmpty().startsWith("stop ") }?.timestamp ?: 0
+    }.getOrDefault(0)
 
     /**
      * At each start of the app: was it replaced, or the phone started again, since the last time? The news of it
@@ -59,7 +100,7 @@ object Rights {
         if (!s.rightsKeep.value) return
         val now = moment(ctx)
         if (told || s.rightsSeen.value != now) {
-            Console.add("app", "installed again, or the phone was restarted: looking for what was taken back")
+            Console.add("app", "installed again, stopped by force, or the phone was restarted: looking for what was taken back")
             s.rightsSeen.value = now; s.rightsDue.value = true
         }
         if (s.rightsDue.value) restore(ctx) else note(ctx)
@@ -73,6 +114,7 @@ object Rights {
             suspend fun missing() = Health.check(ctx).filter { it.item in kept && it.status != Health.Status.OK && it.item.name in s.rightsHeld.value }.map { it.item }
             val helper = Health.helper(ctx)
             // First the lock that holds the others.
+            helper?.let(::unlock)
             var left = missing().sortedBy { if (it == Health.Item.RESTRICTED) 0 else 1 }
             val admin = ADMIN in s.rightsHeld.value && !Admin.active(ctx)
             if (helper != null) {

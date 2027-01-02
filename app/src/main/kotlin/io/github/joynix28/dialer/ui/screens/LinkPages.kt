@@ -117,7 +117,7 @@ fun OwnLinkPage(onBack: () -> Unit, onConsole: (() -> Unit)?) {
         GroupColumn(p) {
             FeatureCard(
                 R.drawable.ic_link, Hue.health, stringResource(if (works) R.string.own_works else if (status.busy) R.string.own_starting else if (paired) R.string.own_state_off else R.string.own_intro_title),
-                if (works) stringResource(R.string.own_works_text) else status.why?.let { why(ctx, it) } ?: stringResource(if (paired) R.string.own_paired_text else R.string.own_intro), works, null, busy = status.busy,
+                if (works) stringResource(R.string.own_works_text) else status.why?.let { why(ctx, it) } ?: stringResource(status.step?.let(::doing) ?: if (paired) R.string.own_paired_text else R.string.own_intro), works, null, busy = status.busy,
             ) {
                 if (paired && !works) Button({ if (status.why == OwnLink.Trouble.DEBUGGING) debugging(ctx) else if (status.why == OwnLink.Trouble.PAIR_AGAIN) pair() else again() }, Modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = !status.busy) {
                     Text(stringResource(when (status.why) { OwnLink.Trouble.DEBUGGING -> R.string.own_wireless_open; OwnLink.Trouble.PAIR_AGAIN -> R.string.pair; else -> R.string.start }))
@@ -154,6 +154,9 @@ fun OwnLinkPage(onBack: () -> Unit, onConsole: (() -> Unit)?) {
         }
     }
 }
+
+/** What the attempt is at, so that a wait never looks like nothing. */
+private fun doing(s: OwnLink.Step): Int = when (s) { OwnLink.Step.LOOK -> R.string.own_doing_look; OwnLink.Step.CONNECT -> R.string.own_doing_connect; OwnLink.Step.START -> R.string.own_doing_start }
 
 private fun why(ctx: Context, t: OwnLink.Trouble): String = ctx.getString(
     when (t) { OwnLink.Trouble.WIFI -> R.string.own_why_wifi; OwnLink.Trouble.DEBUGGING -> R.string.own_why_debugging; OwnLink.Trouble.PAIR_AGAIN -> R.string.own_why_pair; OwnLink.Trouble.NO_ANSWER -> R.string.own_why_silent },

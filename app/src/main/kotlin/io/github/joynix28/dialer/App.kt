@@ -87,6 +87,8 @@ class App : Application() {
             // The voices are ready before the first caller of the day.
             Graph.desk.prepare(10_000)
             runCatching { io.github.joynix28.dialer.system.Rights.look(this@App) }
+            // Stopped by force, the app loses its alarms too.
+            runCatching { io.github.joynix28.dialer.system.Reminders.restore(this@App) }
             runCatching { Graph.transfer.giveBack() }
             runCatching { LouderVoice.recover(this@App) }
             runCatching { io.github.joynix28.dialer.voice.Lab.recover(this@App) }

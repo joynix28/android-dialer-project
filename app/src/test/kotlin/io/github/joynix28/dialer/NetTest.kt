@@ -15,17 +15,21 @@ class NetTest {
 
     @Test fun oneDoorOnly() {
         assumeTrue(main != null)
-        val doors = Regex("""openConnection\(|openStream\(|\.createSocket\(|\bSocket\(|DownloadManager|WebView\(|DatagramSocket|SocketChannel|URL\([^)]*\)\.read""")
+        val doors = Regex("""openConnection\(|openStream\(|\.createSocket\(|\bSocket\(|DownloadManager|WebView\(|DatagramSocket|SocketChannel|AdbConnection\.Builder\(|URL\([^)]*\)\.read""")
         val found = files().filter { f -> f.readLines().any { l -> doors.containsMatchIn(l.substringBefore("//")) } }.map { it.name }.toSortedSet()
         // WebSocket opens one, and only Engines asks it to, after Net.
         // The two others talk to the phone itself, for the privileged service: see below.
-        assertEquals(sortedSetOf("AdbManager.kt", "Net.kt", "OwnLink.kt", "WebSocket.kt"), found)
+        assertEquals(sortedSetOf("AdbLine.kt", "Net.kt", "OwnLink.kt", "WebSocket.kt"), found)
     }
 
     @Test fun linkStaysInThePhone() {
         assumeTrue(main != null)
         val f = files().first { it.name == "OwnLink.kt" }.readText()
         Regex("""InetSocketAddress\(([^,]+),""").findAll(f).forEach { assertEquals("\"127.0.0.1\"", it.groupValues[1]) }
+        // And so does the debugging, for the key as for the commands.
+        val adb = listOf("AdbLine.kt" to """AdbConnection\.Builder\(([^,]+),""", "AdbManager.kt" to """\bpair\(([^,]+),""")
+        adb.forEach { (name, door) -> assertEquals(listOf("AdbDiscovery.LOOPBACK"), Regex(door).findAll(files().first { it.name == name }.readText()).map { it.groupValues[1] }.toList()) }
+        assertTrue("const val LOOPBACK = \"127.0.0.1\"" in files().first { it.name == "AdbDiscovery.kt" }.readText())
     }
 
     @Test fun webSocketsAskFirst() {

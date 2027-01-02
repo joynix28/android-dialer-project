@@ -950,8 +950,10 @@
     <string name="keep_forever">Siempre</string>
     <string name="keep_group">No perder nada</string>
     <string name="keep_rights">Recuperar mis permisos sola</string>
+    <string name="keep_rights_due">Vuelven en cuanto el enlace esté abierto</string>
+    <string name="keep_rights_list">Se mantienen</string>
     <string name="keep_rights_needs">Shizuku debe estar conectado para activarlo</string>
-    <string name="keep_rights_text">Tras una actualización o un reinicio, los que habías dado, incluidos ajustes restringidos y accesibilidad</string>
+    <string name="keep_rights_text">Tras una actualización, un reinicio o una detención forzada, los que habías dado, incluidos ajustes restringidos y accesibilidad. Nunca uno que hayas quitado tú.</string>
     <string name="keep_shizuku">Ayudar a Shizuku a seguir activo</string>
     <string name="keep_shizuku_done">Hecho. Activa ahora el inicio automático en la app Shizuku.</string>
     <string name="keep_shizuku_done_17">Hecho. Tras un reinicio quizá tengas que iniciar Shizuku tú mismo.</string>
@@ -1273,8 +1275,11 @@
     <string name="own_alone_no">Aún sin permiso: la depuración inalámbrica de Android se apaga con cada reinicio y hay que encenderla a mano</string>
     <string name="own_alone_yes">La app se enlaza sola en cuanto hay Wi-Fi</string>
     <string name="own_brief_off">Enlace parado</string>
+    <string name="own_doing_connect">Conectando con la depuración inalámbrica de este teléfono</string>
+    <string name="own_doing_look">Buscando un enlace ya abierto</string>
+    <string name="own_doing_start">Iniciando, unos segundos</string>
     <string name="own_forget">Olvidar este enlace</string>
-    <string name="own_forget_text">Se detiene ahora y se destruye la clave de la app</string>
+    <string name="own_forget_text">Se detiene ahora. Android conserva «joynix-phone» en su lista de dispositivos vinculados, puedes quitarlo allí.</string>
     <string name="own_intro">Android tiene una puerta para esto, la depuración inalámbrica. La app pasa por ella sola: nada que instalar, sin ordenador.</string>
     <string name="own_intro_title">La app en lugar de Shizuku</string>
     <string name="own_lasts">Para que dure</string>
@@ -1318,7 +1323,9 @@
     <string name="pair_code">Código de 6 cifras</string>
     <string name="pair_code_text">Escribe aquí las seis cifras que muestra Android</string>
     <string name="pair_failed">No se pudo hacer el enlace</string>
-    <string name="pair_failed_text">Apaga y enciende la depuración inalámbrica y vuelve a empezar</string>
+    <string name="pair_failed_text">El código era correcto, no hace falta otro. Toca para volver a intentarlo.</string>
+    <string name="pair_good">El código es correcto</string>
+    <string name="pair_good_text">El enlace se está iniciando, unos segundos más</string>
     <string name="pair_late">Demasiado tarde</string>
     <string name="pair_late_text">No se dio ningún código a tiempo. Toca de nuevo «Vincular» cuando estés listo.</string>
     <string name="pair_needs_notifications">El código se escribe en una notificación: permítelas para esta app</string>

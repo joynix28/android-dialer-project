@@ -171,12 +171,13 @@ object Notices {
         val (title, text) = when (step) {
             PairService.Step.WAITING -> R.string.pair_waiting to R.string.pair_waiting_text
             PairService.Step.WORKING -> R.string.pair_working to R.string.pair_working_text
+            PairService.Step.STARTING -> R.string.pair_good to R.string.pair_good_text
             PairService.Step.REFUSED -> R.string.pair_refused to R.string.pair_refused_text
             else -> R.string.pair_code to R.string.pair_code_text
         }
         val b = NotificationCompat.Builder(ctx, CH_LINK).setSmallIcon(R.drawable.ic_bolt).setContentTitle(ctx.getString(title)).setContentText(ctx.getString(text)).setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(text)))
             .setOngoing(true).setShowWhen(false).setPriority(NotificationCompat.PRIORITY_MAX).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setContentIntent(open(ctx, 55, MainActivity.TARGET_LINK))
-        if (step == PairService.Step.WORKING) b.setProgress(0, 0, true)
+        if (step == PairService.Step.WORKING || step == PairService.Step.STARTING) b.setProgress(0, 0, true)
         if (step == PairService.Step.CODE) b.addAction(
             NotificationCompat.Action.Builder(
                 R.drawable.ic_edit, ctx.getString(R.string.pair_type),

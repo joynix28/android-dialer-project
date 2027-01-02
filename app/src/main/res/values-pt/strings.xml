@@ -950,8 +950,10 @@
     <string name="keep_forever">Sempre</string>
     <string name="keep_group">Não perder nada</string>
     <string name="keep_rights">Repor as minhas autorizações sozinha</string>
+    <string name="keep_rights_due">Repostas assim que a ligação estiver aberta</string>
+    <string name="keep_rights_list">Mantidas</string>
     <string name="keep_rights_needs">O Shizuku tem de estar ligado para ativar</string>
-    <string name="keep_rights_text">Após uma atualização ou reinício, as que tinha dado, incluindo definições restritas e acessibilidade</string>
+    <string name="keep_rights_text">Após uma atualização, um reinício ou uma paragem forçada, as que tinha dado, incluindo definições restritas e acessibilidade. Nunca uma que tenha retirado.</string>
     <string name="keep_shizuku">Ajudar o Shizuku a ficar ligado</string>
     <string name="keep_shizuku_done">Feito. Ative agora o início automático na app Shizuku.</string>
     <string name="keep_shizuku_done_17">Feito. Após um reinício, talvez ainda tenha de iniciar o Shizuku.</string>
@@ -1273,8 +1275,11 @@
     <string name="own_alone_no">Ainda não permitido: a depuração sem fios do Android desliga-se a cada reinício e tem de ser ligada à mão</string>
     <string name="own_alone_yes">A app volta a ligar-se sozinha assim que houver Wi-Fi</string>
     <string name="own_brief_off">Ligação parada</string>
+    <string name="own_doing_connect">A ligar à depuração sem fios deste telefone</string>
+    <string name="own_doing_look">A procurar uma ligação já aberta</string>
+    <string name="own_doing_start">A iniciar, alguns segundos</string>
     <string name="own_forget">Esquecer esta ligação</string>
-    <string name="own_forget_text">Para agora, e a chave da app é destruída</string>
+    <string name="own_forget_text">Para agora. O Android mantém «joynix-phone» na lista de dispositivos emparelhados, pode retirá-lo lá.</string>
     <string name="own_intro">O Android tem uma porta para isto, a depuração sem fios. A app passa por ela sozinha: nada para instalar, sem computador.</string>
     <string name="own_intro_title">A app em vez do Shizuku</string>
     <string name="own_lasts">Para que dure</string>
@@ -1318,7 +1323,9 @@
     <string name="pair_code">Código de 6 dígitos</string>
     <string name="pair_code_text">Escreva aqui os seis algarismos mostrados pelo Android</string>
     <string name="pair_failed">Não foi possível fazer a ligação</string>
-    <string name="pair_failed_text">Desligue e ligue a depuração sem fios e recomece</string>
+    <string name="pair_failed_text">O código estava certo, não é preciso outro. Toque para tentar de novo.</string>
+    <string name="pair_good">O código está certo</string>
+    <string name="pair_good_text">A ligação está a iniciar, mais alguns segundos</string>
     <string name="pair_late">Tarde demais</string>
     <string name="pair_late_text">Nenhum código foi dado a tempo. Toque de novo em «Emparelhar» quando estiver pronto.</string>
     <string name="pair_needs_notifications">O código escreve-se numa notificação: permita-as para esta app</string>

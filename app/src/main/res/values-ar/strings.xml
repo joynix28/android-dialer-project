@@ -950,8 +950,10 @@
     <string name="keep_forever">دائمًا</string>
     <string name="keep_group">عدم فقدان أي شيء</string>
     <string name="keep_rights">استعادة أذوناتي تلقائيًا</string>
+    <string name="keep_rights_due">تُعاد فور فتح الاتصال</string>
+    <string name="keep_rights_list">محفوظة</string>
     <string name="keep_rights_needs">يجب أن يكون Shizuku متصلًا لتفعيلها</string>
-    <string name="keep_rights_text">بعد التحديث أو إعادة التشغيل، الأذونات التي منحتها، بما فيها الإعدادات المقيّدة وإمكانية الوصول</string>
+    <string name="keep_rights_text">بعد التحديث أو إعادة التشغيل أو الإيقاف الإجباري، الأذونات التي منحتها، بما فيها الإعدادات المقيّدة وإمكانية الوصول. ولا يُعاد أبدًا إذن سحبته بنفسك.</string>
     <string name="keep_shizuku">مساعدة Shizuku على البقاء مشغّلًا</string>
     <string name="keep_shizuku_done">تم. فعّل الآن التشغيل التلقائي في تطبيق Shizuku.</string>
     <string name="keep_shizuku_done_17">تم. بعد إعادة التشغيل قد تحتاج إلى تشغيل Shizuku بنفسك.</string>
@@ -1273,8 +1275,11 @@
     <string name="own_alone_no">غير مسموح بعد: يتوقف تصحيح الأخطاء اللاسلكي مع كل إعادة تشغيل ويجب تشغيله يدويًا</string>
     <string name="own_alone_yes">يعيد التطبيق الاتصال بنفسه فور توفر Wi-Fi</string>
     <string name="own_brief_off">الاتصال متوقف</string>
+    <string name="own_doing_connect">الاتصال بتصحيح الأخطاء اللاسلكي في هذا الهاتف</string>
+    <string name="own_doing_look">البحث عن اتصال مفتوح</string>
+    <string name="own_doing_start">جارٍ التشغيل، بضع ثوانٍ</string>
     <string name="own_forget">نسيان هذا الاتصال</string>
-    <string name="own_forget_text">يتوقف الآن ويُتلف مفتاح التطبيق</string>
+    <string name="own_forget_text">يتوقف الآن. يحتفظ أندرويد بـ «joynix-phone» في قائمة الأجهزة المقترنة، ويمكنك إزالته منها.</string>
     <string name="own_intro">لدى أندرويد باب لهذا هو تصحيح الأخطاء اللاسلكي. يمر التطبيق منه بنفسه: لا شيء لتثبيته ولا حاجة إلى حاسوب.</string>
     <string name="own_intro_title">التطبيق بدلًا من Shizuku</string>
     <string name="own_lasts">كي يدوم</string>
@@ -1318,7 +1323,9 @@
     <string name="pair_code">رمز من 6 أرقام</string>
     <string name="pair_code_text">اكتب هنا الأرقام الستة التي يعرضها أندرويد</string>
     <string name="pair_failed">تعذر إجراء الاتصال</string>
-    <string name="pair_failed_text">أوقف تصحيح الأخطاء اللاسلكي وشغّله ثم ابدأ من جديد</string>
+    <string name="pair_failed_text">كان الرمز صحيحًا ولا حاجة إلى رمز آخر. المس للمحاولة من جديد.</string>
+    <string name="pair_good">الرمز صحيح</string>
+    <string name="pair_good_text">الاتصال قيد التشغيل، بضع ثوانٍ أخرى</string>
     <string name="pair_late">فات الأوان</string>
     <string name="pair_late_text">لم يُدخل أي رمز في الوقت المناسب. المس «إقران» من جديد حين تكون مستعدًا.</string>
     <string name="pair_needs_notifications">يُكتب الرمز في إشعار: اسمح بالإشعارات لهذا التطبيق</string>

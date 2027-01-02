@@ -950,8 +950,10 @@
     <string name="keep_forever">Toujours</string>
     <string name="keep_group">Ne plus rien perdre</string>
     <string name="keep_rights">Remettre mes autorisations toute seule</string>
+    <string name="keep_rights_due">Remises dès que la liaison est ouverte</string>
+    <string name="keep_rights_list">Gardées en place</string>
     <string name="keep_rights_needs">Shizuku doit être relié pour l\'activer</string>
-    <string name="keep_rights_text">Après une mise à jour ou un redémarrage, celles que vous aviez données, paramètres restreints et accessibilité compris</string>
+    <string name="keep_rights_text">Après une mise à jour, un redémarrage ou un arrêt forcé, celles que vous aviez données, paramètres restreints et accessibilité compris. Jamais une que vous avez retirée vous-même.</string>
     <string name="keep_shizuku">Aider Shizuku à rester allumé</string>
     <string name="keep_shizuku_done">C\'est fait. Activez maintenant le démarrage automatique dans l\'appli Shizuku.</string>
     <string name="keep_shizuku_done_17">C\'est fait. Après un redémarrage, il faudra peut-être encore lancer Shizuku vous-même.</string>
@@ -1273,8 +1275,11 @@
     <string name="own_alone_no">Pas encore autorisé : le débogage sans fil d\'Android s\'éteint à chaque redémarrage, il faut le rallumer à la main</string>
     <string name="own_alone_yes">L\'appli se relie toute seule, dès qu\'il y a du Wi-Fi</string>
     <string name="own_brief_off">Liaison arrêtée</string>
+    <string name="own_doing_connect">Connexion au débogage sans fil de ce téléphone</string>
+    <string name="own_doing_look">Recherche d\'une liaison déjà ouverte</string>
+    <string name="own_doing_start">Démarrage, quelques secondes</string>
     <string name="own_forget">Oublier cette liaison</string>
-    <string name="own_forget_text">Elle s\'arrête maintenant, et la clé de l\'appli est détruite</string>
+    <string name="own_forget_text">Elle s\'arrête maintenant. Android garde « joynix-phone » dans sa liste d\'appareils associés, vous pouvez l\'y retirer.</string>
     <string name="own_intro">Android a une porte pour cela, le débogage sans fil. L\'appli l\'emprunte elle-même : rien à installer, pas d\'ordinateur.</string>
     <string name="own_intro_title">L\'appli à la place de Shizuku</string>
     <string name="own_lasts">Pour que ça dure</string>
@@ -1318,7 +1323,9 @@
     <string name="pair_code">Code à 6 chiffres</string>
     <string name="pair_code_text">Tapez ici les six chiffres affichés par Android</string>
     <string name="pair_failed">La liaison n\'a pas pu se faire</string>
-    <string name="pair_failed_text">Éteignez et rallumez le débogage sans fil, puis recommencez</string>
+    <string name="pair_failed_text">Le code était bon, inutile d\'en donner un autre. Touchez pour réessayer.</string>
+    <string name="pair_good">Le code est bon</string>
+    <string name="pair_good_text">La liaison démarre, encore quelques secondes</string>
     <string name="pair_late">Trop tard</string>
     <string name="pair_late_text">Aucun code n\'a été donné à temps. Touchez à nouveau « Associer » quand vous êtes prêt.</string>
     <string name="pair_needs_notifications">Le code se tape dans une notification : autorisez-les pour cette appli</string>

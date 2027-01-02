@@ -121,6 +121,11 @@ private fun textOf(i: Health.Item) = when (i) {
     Health.Item.RECORDING -> ItemText(R.drawable.ic_record, R.string.h_recording, R.string.h_recording_text, R.string.open)
 }
 
+/** Their names, for a list of several. */
+@Composable
+fun namesOf(items: List<Health.Item?>): String =
+    android.icu.text.ListFormatter.getInstance(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).format(items.map { stringResource(if (it == null) R.string.admin_title else textOf(it).title) })
+
 /** Opens the system question "use this app as the phone app?". */
 @Composable
 fun rememberDefaultAppRequest(onDone: () -> Unit = {}): () -> Unit {

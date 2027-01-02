@@ -14,6 +14,7 @@ import io.github.joynix28.dialer.system.ShizukuWatch
 import io.github.joynix28.dialer.system.Tiles
 import io.github.joynix28.dialer.widget.Widgets
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * One touch on the home screen or on the reminder: Shizuku works and a few words say so, or it does not
@@ -30,7 +31,8 @@ class ShizukuCheckActivity : ComponentActivity() {
             var state = ShizukuWatch.state(ctx, 1_500)
             if (state != ShizukuWatch.State.READY && ShizukuWatch.own) {
                 toast(R.string.own_starting)
-                if (ShizukuWatch.wake(ctx)) state = ShizukuWatch.State.READY else if (state == ShizukuWatch.State.STOPPED) state = ShizukuWatch.State.OWN_OFF
+                // Nothing is seen of this screen, and nothing else can be touched under it: what takes longer is shown on the page of the link.
+                state = if (withTimeoutOrNull(5_000) { ShizukuWatch.wake(ctx) } == true) ShizukuWatch.State.READY else ShizukuWatch.State.OWN_OFF
             }
             Graph.scope.launch { runCatching { ShizukuWatch.check(ctx) }; Widgets.refresh(ctx); Tiles.refresh(ctx) }
             when (state) {

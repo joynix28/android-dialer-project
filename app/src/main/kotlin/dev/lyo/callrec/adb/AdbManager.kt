@@ -4,7 +4,6 @@ package dev.lyo.callrec.adb
 import android.content.Context
 import android.os.Build
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
-import io.github.muntashirakon.adb.AdbStream
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
@@ -23,11 +22,12 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Date
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
- * Client ADB intégré. Après appairage au débogage sans fil, il parle à adbd
- * sur le même téléphone et ouvre des flux shell en UID 2000, sans root.
+ * The identity of the app for the debugging of this phone: its key, and how it gives it once with the six digits. What is
+ * said afterwards goes through an [AdbLine]. The library could hold a connection here as well: it never does, one that got
+ * stuck would stay for the life of the app.
  */
 class AdbManager private constructor(context: Context) : AbsAdbConnectionManager() {
     private val appContext = context.applicationContext
@@ -41,37 +41,31 @@ class AdbManager private constructor(context: Context) : AbsAdbConnectionManager
     init {
         ensureConscrypt()
         setApi(Build.VERSION.SDK_INT)
-        setTimeout(20, TimeUnit.SECONDS)
-        if (!keyFile.exists() || !certFile.exists()) generateIdentity()
-        privateKey = KeyFactory.getInstance("RSA")
-            .generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes()))
-        certificate = certFile.inputStream().use {
-            CertificateFactory.getInstance("X.509").generateCertificate(it)
-        }
+        // One that cannot be read any more (the phone went out while it was written) is made again: the phone then asks for a code.
+        val (key, card) = runCatching(::read).getOrElse { generateIdentity(); read() }
+        privateKey = key
+        certificate = card
     }
+
+    private fun read(): Pair<PrivateKey, Certificate> =
+        KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes())) to
+            certFile.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
 
     override fun getPrivateKey(): PrivateKey = privateKey
     override fun getCertificate(): Certificate = certificate
-    override fun getDeviceName(): String = "joynix-phone"
+    override fun getDeviceName(): String = NAME
 
-    fun pairLocal(host: String, port: Int, code: String): Result<Boolean> = runCatching {
+    /** @throws Exception why the phone did not take the code. */
+    fun pairLocal(port: Int, code: String, ms: Long): Boolean {
         ensureConscrypt()
-        pair(host, port, code)
+        // The one that got no answer keeps its lock: the next one has to be another.
+        return try { AdbLine.timed(ms) { pair(AdbDiscovery.LOOPBACK, port, code) } } catch (e: TimeoutException) { instance = null; throw e }
     }
 
-    fun connectLocal(host: String, port: Int): Result<Boolean> = runCatching {
+    /** A new one each time, see [AdbLine]. @throws Exception why it does not open. */
+    fun open(port: Int, ms: Long, strict: Boolean = false): AdbLine {
         ensureConscrypt()
-        connect(host, port)
-    }
-
-    fun shell(command: String): Result<String> = runCatching {
-        val stream: AdbStream = openStream("shell:$command")
-        try {
-            // A command that says nothing may be over before anybody reads: that is an end, not a refusal.
-            try { stream.openInputStream().bufferedReader().use { it.readText() } } catch (e: java.io.IOException) { if (stream.isClosed || "closed" in e.message.orEmpty().lowercase()) "" else throw e }
-        } finally {
-            runCatching { stream.close() }
-        }
+        return AdbLine.open(port, privateKey, certificate, Build.VERSION.SDK_INT, NAME, ms, strict)
     }
 
     private fun generateIdentity() {
@@ -79,8 +73,15 @@ class AdbManager private constructor(context: Context) : AbsAdbConnectionManager
             initialize(2048)
         }.generateKeyPair()
         val cert = selfSignedCertificate(keyPair)
-        keyFile.writeBytes(keyPair.private.encoded)
-        certFile.writeBytes(cert.encoded)
+        write(keyFile, keyPair.private.encoded)
+        write(certFile, cert.encoded)
+    }
+
+    /** Whole, or not at all. */
+    private fun write(f: File, b: ByteArray) {
+        val t = File(f.path + ".new")
+        t.writeBytes(b)
+        if (!t.renameTo(f)) f.writeBytes(b)
     }
 
     private fun selfSignedCertificate(keyPair: KeyPair): X509Certificate {
@@ -104,6 +105,8 @@ class AdbManager private constructor(context: Context) : AbsAdbConnectionManager
     }
 
     companion object {
+        /** In the list of Android's own page about wireless debugging. */
+        private const val NAME = "joynix-phone"
         @Volatile private var instance: AdbManager? = null
 
         fun getInstance(context: Context): AdbManager =

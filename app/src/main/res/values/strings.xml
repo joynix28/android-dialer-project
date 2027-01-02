@@ -950,8 +950,10 @@
     <string name="keep_forever">Forever</string>
     <string name="keep_group">Stay in place</string>
     <string name="keep_rights">Put my permissions back by itself</string>
+    <string name="keep_rights_due">Put back as soon as the link is open</string>
+    <string name="keep_rights_list">Kept in place</string>
     <string name="keep_rights_needs">Shizuku must be connected to switch this on</string>
-    <string name="keep_rights_text">After an update or a reboot, those you had given, restricted settings and accessibility included</string>
+    <string name="keep_rights_text">After an update, a reboot or a forced stop, those you had given, restricted settings and accessibility included. Never one you took back yourself.</string>
     <string name="keep_shizuku">Help Shizuku stay on</string>
     <string name="keep_shizuku_done">Done. Now switch on \"Start on boot\" in the Shizuku app.</string>
     <string name="keep_shizuku_done_17">Done. After a reboot you may still have to start Shizuku yourself.</string>
@@ -1273,8 +1275,11 @@
     <string name="own_alone_no">Not allowed yet: the wireless debugging of Android goes off with each restart, and has to be switched on by hand</string>
     <string name="own_alone_yes">The app links itself again, as soon as there is Wi-Fi</string>
     <string name="own_brief_off">Link stopped</string>
+    <string name="own_doing_connect">Reaching the wireless debugging of this phone</string>
+    <string name="own_doing_look">Looking for a link that is already open</string>
+    <string name="own_doing_start">Starting, a few seconds</string>
     <string name="own_forget">Forget this link</string>
-    <string name="own_forget_text">It stops now, and the key of the app is destroyed</string>
+    <string name="own_forget_text">It stops now. Android keeps \"joynix-phone\" in its list of paired devices, you can remove it there.</string>
     <string name="own_intro">Android has a door for this, wireless debugging. The app goes through it by itself: nothing to install, no computer.</string>
     <string name="own_intro_title">The app in place of Shizuku</string>
     <string name="own_lasts">So that it lasts</string>
@@ -1318,7 +1323,9 @@
     <string name="pair_code">6-digit code</string>
     <string name="pair_code_text">Type the six digits shown by Android here</string>
     <string name="pair_failed">The link could not be made</string>
-    <string name="pair_failed_text">Switch wireless debugging off and on, then start again</string>
+    <string name="pair_failed_text">The code was right, no other one is needed. Touch to try again.</string>
+    <string name="pair_good">The code is right</string>
+    <string name="pair_good_text">The link is starting, a few more seconds</string>
     <string name="pair_late">Too late</string>
     <string name="pair_late_text">No code was given in time. Touch \"Pair\" again when you are ready.</string>
     <string name="pair_needs_notifications">The code is typed in a notification: allow them for this app</string>
