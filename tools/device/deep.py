@@ -972,6 +972,7 @@ def strict(own, inside, guard, journal):
     off the line alone. Which one it is gets known while it rings, and the real microphone stays until the switch is seen to work."""
     mute = lambda: sh(f"am broadcast -n {PKG}/io.github.joynix28.dialer.telecom.CallActionReceiver -a io.github.joynix28.dialer.MUTE")
     voice = lambda n: "\n".join(l for l in logs().splitlines()[n:] if re.search(r" (voice|sound|assistant)", l))
+    print("  phone app:", sh(f"dumpsys package {PKG} | grep -m1 versionName").strip())
     # Nothing is known of this phone any more, and the phone app begins again.
     sh(f"am force-stop {PKG}; rm -f {inside}/../shared_prefs/voice_lab.xml; touch {inside}/strict"); own("strict"); sh(f"am start -n {run.MAIN}"); time.sleep(6)
     sh(f"rm -f {inside}/said.pcm; touch {inside}/said.pcm"); own("said.pcm"); n = len(logs().splitlines())
