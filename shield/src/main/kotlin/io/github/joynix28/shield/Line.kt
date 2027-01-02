@@ -143,42 +143,47 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
                         }
                     }
                 }
-                val e = withContext(Dispatchers.IO) {
-                    if (way % 1000 >= 100) delay(300) else unmute()
-                    (trial() ?: Ears.find(service, first, t0 + patience)?.let { x -> if (x.name.startsWith("shell-2") && Ears.echoes(b, x)) { x.close(); null } else x }).also { own.ear = it }
-                }
                 var proof: Job? = null
-                if (e == null) Journal.add("call", "way $way: nobody hears, after ${SystemClock.elapsedRealtime() - t0} ms", true)
-                else {
-                    Journal.add("call", "way $way through ${e.name}, after ${SystemClock.elapsedRealtime() - t0} ms, ${b.info()}")
-                    Shield.now.value = Now(Step.ON)
-                    // What leaves for the network, listened to like the other phone will hear it.
-                    proof = launch(Dispatchers.IO) { runInterruptible { prove(t0) { Shield.good = way to e.name.substringBefore('/'); Shield.now.value = Now(Step.ON, sure = true) } } }
-                    fun now() = Triple(route(), Shield.native.value, Shield.nativeLoud.value)
-                    var on = now(); var checked = false
-                    went = Went.OVER
-                    while (isActive && inCall()) {
-                        if (deaf()) { went = Went.SILENT; break }
-                        // The line fell, or the microphone ended, and the call goes on.
-                        if (!listen.isActive || !talk.isActive) { went = Went.AGAIN; break }
-                        delay(250)
-                        now().let { if (it != on) { on = it; hear() } }
-                        // Without the redirection the earpiece was turned down as the line opened: once more, then.
-                        if (!b.redirected && Shield.native.value != native) { went = Went.AGAIN; break }
-                        // The user has spoken, and nothing left the phone: this way leads nowhere.
-                        if (!checked && most > 2_500) {
-                            checked = true
-                            val left = withContext(Dispatchers.IO) { b.uplink() }
-                            Journal.add("call", "way $way: loudest sound out $left, ${b.info()}")
-                            if (left in 0..30) { went = Went.SILENT; break }
+                try {
+                    val e = withContext(Dispatchers.IO) {
+                        if (way % 1000 >= 100) delay(300) else unmute()
+                        (trial() ?: Ears.find(service, first, t0 + patience)?.let { x -> if (x.name.startsWith("shell-2") && Ears.echoes(b, x)) { x.close(); null } else x }).also { own.ear = it }
+                    }
+                    if (e == null) Journal.add("call", "way $way: nobody hears, after ${SystemClock.elapsedRealtime() - t0} ms", true)
+                    else {
+                        Journal.add("call", "way $way through ${e.name}, after ${SystemClock.elapsedRealtime() - t0} ms, ${b.info()}")
+                        Shield.now.value = Now(Step.ON)
+                        // What leaves for the network, listened to like the other phone will hear it.
+                        proof = launch(Dispatchers.IO) { runInterruptible { prove(t0) { Shield.good = way to e.name.substringBefore('/'); Shield.now.value = Now(Step.ON, sure = true) } } }
+                        fun now() = Triple(route(), Shield.native.value, Shield.nativeLoud.value)
+                        var on = now(); var checked = false
+                        went = Went.OVER
+                        while (isActive && inCall()) {
+                            if (deaf()) { went = Went.SILENT; break }
+                            // The line fell, or the microphone ended, and the call goes on.
+                            if (!listen.isActive || !talk.isActive) { went = Went.AGAIN; break }
+                            delay(250)
+                            now().let { if (it != on) { on = it; hear() } }
+                            // Without the redirection the earpiece was turned down as the line opened: once more, then.
+                            if (!b.redirected && Shield.native.value != native) { went = Went.AGAIN; break }
+                            // The user has spoken, and nothing left the phone: this way leads nowhere.
+                            if (!checked && most > 2_500) {
+                                checked = true
+                                val left = withContext(Dispatchers.IO) { b.uplink() }
+                                Journal.add("call", "way $way: loudest sound out $left, ${b.info()}")
+                                if (left in 0..30) { went = Went.SILENT; break }
+                            }
                         }
+                        // A few seconds and no complaint: tried first next time.
+                        if (went != Went.SILENT && SystemClock.elapsedRealtime() - t0 > 8_000) Shield.good = way to e.name.substringBefore('/')
+                    }
+                } finally {
+                    // Before anything waits for them, and also when all of this is given up halfway: both only end once the line is given back.
+                    withContext(NonCancellable) {
+                        withContext(Dispatchers.IO) { b.close(); runCatching { service.stop() } }
+                        talk.cancel(); listen.cancel(); proof?.cancel()
                     }
                 }
-                // Before anything waits for them: both only end once the line is given back.
-                withContext(NonCancellable + Dispatchers.IO) { b.close() }
-                talk.cancel(); listen.cancel(); proof?.cancel(); runCatching { service.stop() }
-                // A few seconds and no complaint: tried first next time.
-                if (e != null && went != Went.SILENT && SystemClock.elapsedRealtime() - t0 > 8_000) Shield.good = way to e.name.substringBefore('/')
             }
             return went
         } finally { aloud = null; withContext(NonCancellable + Dispatchers.IO) { b.close(); own.ear?.close(); unmute(); Shell.tell(ctx, null, speaks = false) } }

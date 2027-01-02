@@ -293,8 +293,8 @@ class Guard : Service() {
 
     companion object {
         private const val CHANNEL = "guard"
-        /** From this version on the phone app writes the signal in its own calls. */
-        private const val SIGNS = 11_401L
+        /** From this version on the phone app writes the signal in its own calls, and has its mute button back afterwards. */
+        private const val SIGNS = 11_402L
         /** Of silence, for one call, when nobody asked for anything. */
         private const val PATIENCE = 3_500L
         private const val PROTECT = "protect"; private const val LEAVE = "leave"; private const val DEAF = "deaf"; private const val STOP = "stop"; private const val AGAIN = "again"; private const val SAY = "say"; private const val SOUND = "sound"
