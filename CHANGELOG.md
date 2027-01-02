@@ -6,12 +6,12 @@
 
 **Français**
 
-- **Protector dans les appels normaux : c'est maintenant Téléphone qui glisse le signal dans votre voix**, pendant que vous parlez. Avant, les deux applis prenaient la même ligne et la personne ne vous entendait plus. Il faut Protector 0.10.
+- **Protector dans les appels normaux : c'est maintenant Téléphone qui glisse le signal dans votre voix**, pendant que vous parlez. Avant, la personne pouvait ne plus vous entendre. Il faut Protector 0.10, qui corrige sa part.
 - Votre enregistrement continue, avec les deux voix.
 - Un bouton « Voix protégée » s'affiche pendant l'appel. « On ne m'entend pas » rend votre vrai micro tout de suite, et rien ne recommence tout seul.
 - **Les autorisations gardées par l'appli reviennent aussi après un arrêt forcé** : elle ne le reconnaissait pas toujours.
 - Pendant une voix modifiée, l'enregistrement garde la voix de l'autre même sur les téléphones qui ne la donnent qu'une fois.
-- Un micro pris par une autre appli en plein appel est remarqué, et remplacé.
+- Un micro pris par une autre appli en plein appel est remarqué, et remplacé. Et après une voix modifiée, l'appli peut rouvrir le micro elle-même, quoi qu'il arrive à la liaison.
 
 ### Quel Android pour quoi
 
@@ -46,12 +46,12 @@
 
 **English**
 
-- **Protector in ordinary calls: Phone now slips the signal into your voice itself**, while you speak. Before, both apps took the same line and the other person no longer heard you. It takes Protector 0.10.
+- **Protector in ordinary calls: Phone now slips the signal into your voice itself**, while you speak. Before, the other person could stop hearing you. It takes Protector 0.10, which mends its own part.
 - Your own recording goes on, with both voices.
 - A "Protected voice" button shows during the call. "They can't hear me" gives your real microphone back at once, and nothing begins again by itself.
 - **Permissions kept by the app also come back after a forced stop**: it did not always recognise one.
 - With a changed voice, the recording keeps the other person's voice even on phones that hand it over only once.
-- A microphone taken by another app in the middle of a call is noticed, and replaced.
+- A microphone taken by another app in the middle of a call is noticed, and replaced. And after a changed voice, the app can open the microphone again by itself, whatever becomes of the link.
 
 ### Which Android for what
 
