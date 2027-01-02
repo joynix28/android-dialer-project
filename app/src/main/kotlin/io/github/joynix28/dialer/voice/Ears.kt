@@ -102,7 +102,7 @@ internal object Ears {
     private const val CALL = 7; private const val RAW = 9; private const val PERFORMANCE = 10; private const val HOTWORD = 1999
 
     /** What an ear is called, and how it opens. */
-    fun all(service: IRecorderService?): List<Pair<String, () -> Ear>> = (if (snapdragon) listOf(shell(service, TRANSLATED + RECOGNITION), shell(service, TRANSLATED + PLAIN)) else emptyList()) + listOf(
+    fun all(service: IRecorderService?): List<Pair<String, () -> Ear>> = (if (snapdragon) listOf(shell(service, TRANSLATED + PLAIN), shell(service, TRANSLATED + RECOGNITION)) else emptyList()) + listOf(
         direct(RECOGNITION, true), direct(RAW, true), direct(PERFORMANCE, true), direct(RECOGNITION, false),
         plain(RAW), plain(PERFORMANCE), plain(CAMERA), plain(CALL), plain(RECOGNITION),
         shell(service, HOTWORD), shell(service, RAW), shell(service, PLAIN), shell(service, UPLINK),

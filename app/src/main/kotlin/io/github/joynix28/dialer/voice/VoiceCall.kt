@@ -206,7 +206,10 @@ internal object VoiceCall {
                 // Telecom opens it again each time the call moves on.
                 shut = launch { while (true) { mute(ctx, true); delay(100) } }
                 delay(350)
-                Ears.find(service, "", skip = v.silent, going = { rings() && isActive }) { v.silent += it }?.let { e -> v.last = (if (xiaomi) 111 else 110) to e.name.substringBefore('/'); e.close(); Journal.add("voice", "${e.name} hears through the mute of this phone") }
+                Ears.find(service, "", skip = v.silent, going = { rings() && isActive }) { v.silent += it }?.let { e ->
+                    // The same mute in the call, and nothing more: the driver's own switch might silence this ear too.
+                    v.last = (if (xiaomi) 101 else 100) to e.name.substringBefore('/'); e.close(); Journal.add("voice", "${e.name} hears through the mute of this phone")
+                }
             } finally {
                 withContext(NonCancellable) {
                     shut?.cancelAndJoin()
@@ -415,7 +418,14 @@ internal object VoiceCall {
                     withContext(Dispatchers.IO) {
                         val kept = early
                         if (kept != null && p.muted && kept.hears(500)) mic = kept.ear()
-                        else {
+                        else if (kept != null && plain && !asked) {
+                            // It was good the last time, or while it rang. Another one is not looked for at the expense of the user's voice.
+                            val name = tip?.second.orEmpty()
+                            kept.close()
+                            if (voices.fail(name)) voices.silent += name
+                            if (voices.last?.second == name) voices.last = null; if (voices.good?.second == name) voices.good = null
+                            Journal.add("voice", "way ${p.way}: $name hears nothing any more", true)
+                        } else {
                             kept?.close()
                             // The mute reaches the driver a moment after it is asked for.
                             if (p.muted) delay(300)
@@ -530,14 +540,19 @@ internal object VoiceCall {
             b = second
             if (!ok) { out += p; return@withContext false }
             if (known) { button.cancelAndJoin(); mute(ctx, false) }
-            if (!kept.hears(700)) { Journal.add("voice", "way ${p.way}: ${e.name} hears nothing any more", true); return@withContext false }
+            if (!kept.hears(700)) {
+                Journal.add("voice", "way ${p.way}: the switch of the driver silences ${e.name} as well", true)
+                // The others that turn it would too. Three calls in a row are no chance.
+                out += plans.filter { !it.muted && it.way % 100 >= 10 }; voices.fail("${p.way}"); if (known) voices.clear -= p.way
+                return@withContext false
+            }
             if (!known) {
                 val t = now() + SETTLE
                 var says = Witness.Says.NOTHING
                 // In a quiet room it may take the first words: until they come there is nothing to miss.
                 until(6_000) { says = w.says(maxOf(t, from)); says != Witness.Says.NOTHING }
                 Journal.add("voice", "way ${p.way}, the switch of the driver: the microphone is ${when (says) { Witness.Says.OFF -> "off the line"; Witness.Says.ON -> "still on the line"; else -> "perhaps on the line" }}, ${w.info(t)}", says != Witness.Says.OFF)
-                if (says != Witness.Says.OFF) { out += p; if (says == Witness.Says.ON) voices.leak(p.way); return@withContext false }
+                if (says != Witness.Says.OFF) { out += p; if (says == Witness.Says.ON) voices.fail("${p.way}"); return@withContext false }
                 voices.clear += p.way
                 button.cancelAndJoin(); mute(ctx, false)
             }
