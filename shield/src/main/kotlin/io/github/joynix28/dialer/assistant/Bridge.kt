@@ -23,9 +23,14 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
     private var mouth: ParcelFileDescriptor? = null
     private var out: FileOutputStream? = null
     private val writer = Executors.newSingleThreadExecutor()
+    /** On an emulator a test reads what went to the modem, see tools/device/deep.py. */
+    private val trace = if (android.os.Build.HARDWARE == "ranchu") java.io.File(ctx.filesDir, "said.pcm").takeIf { it.exists() } else null
 
     /** When the last word said so far will have been heard, on the elapsed-time clock. */
     @Volatile var until = 0L
+        private set
+    /** The driver was asked to take the real microphone off the line with its own switch. */
+    @Volatile var switched = false
         private set
     /** Earpiece and microphone are off the line: nothing to mute. */
     @Volatile var redirected = false
@@ -43,6 +48,7 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
         heard[1].close()
         spoken[0].close()
         redirected = r and 16 != 0
+        switched = way % 100 >= 10
         // Bits: 1 hearing, 2 speaking, 8 speaking confirmed on the modem. Some phones do not name the route at all.
         val ok = r and 3 == 3 && (r and 8 != 0 || info().contains("=null"))
         Journal.add("assistant", "way $way ${if (ok) "open" else "refused"} in ${SystemClock.elapsedRealtime() - t0} ms, $r, ${info()}")
@@ -62,7 +68,8 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
             FileInputStream(fd.fileDescriptor).use { i ->
                 while (true) {
                     var got = 0
-                    while (got < b.size) { val n = i.read(b, got, b.size - got); if (n < 0) return; got += n }
+                    while (got < b.size) { val n = i.read(b, got, b.size - got); if (n < 0) break; got += n }
+                    if (got < b.size) break
                     val f = Pcm.shorts(b)
                     onFrame(f)
                     relay(f)
@@ -80,7 +87,7 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
         val whole = if (pcm.size % FRAME == 0) pcm else pcm.copyOf((pcm.size / FRAME + 1) * FRAME)
         synchronized(mine) { for (i in 0 until whole.size / FRAME) mine.addLast(whole.copyOfRange(i * FRAME, (i + 1) * FRAME)) }
         val b = Pcm.bytes(whole)
-        runCatching { writer.execute { runCatching { out?.write(b) } } }
+        runCatching { writer.execute { runCatching { out?.write(b); trace?.appendBytes(b) } } }
     }
 
     /** The call's own volume at zero, while the phone rings over it. Blocking. */

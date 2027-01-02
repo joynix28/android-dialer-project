@@ -29,6 +29,9 @@ internal class EchoGate(private val reach: Int, start: Float = 0.12f) {
     @Volatile var echoing = false
         private set
 
+    /** The loudspeaker was turned on: the echo is that loud at least, until it is heard. */
+    @Synchronized fun expect(least: Float) { if (coupling < least) coupling = least }
+
     @Synchronized fun reference(frame: ShortArray) { ref[(refAt++ % ref.size).toInt()] = level(frame) }
 
     /** @return true when this frame of 20 ms is a voice of its own. */
@@ -40,7 +43,7 @@ internal class EchoGate(private val reach: Int, start: Float = 0.12f) {
         var far = 0f
         // Once the delay is known, only what is due now, and the tail a room adds.
         for (k in if (known < 0) 0 until reach else (known - 3).coerceAtLeast(0)..known + 7) far = maxOf(far, past(k))
-        if (v < maxOf(70f, floor * 2.2f)) { if (hold > 0) hold--; echoing = hold > 0; return false }
+        if (v < maxOf(70f, floor * 2.2f)) { nothing(v); if (hold > 0) hold--; echoing = hold > 0; return false }
         if (far < 120f) { hold = 0; echoing = false; return true }
         // Two people talking look alike by chance, never twice at the same delay: an echo always comes back as late.
         val (like, lag) = likeness()
@@ -60,6 +63,21 @@ internal class EchoGate(private val reach: Int, start: Float = 0.12f) {
         // A gap between two syllables of an echo is not the start of a sentence.
         echoing = echo || hold > 0
         return !echoing
+    }
+
+    /**
+     * The other voice has been loud for as long as an echo may take, and next to nothing came back: it is that small at most. The phone
+     * takes it away by itself, or the ear keeps it in. Believed slowly: a soft word of ours must not be taken for it, nor lost.
+     */
+    private fun nothing(v: Float) {
+        var loud = 0f; var n = 0
+        for (k in 0 until reach) loud = maxOf(loud, past(k))
+        if (loud < 800f) return
+        var sum = 0f
+        for (k in 0 until reach) { val p = past(k); if (p > loud * 0.25f) { n++; sum += p } }
+        if (n * 3 < reach * 2) return
+        val most = v / (sum / n)
+        if (most < coupling) coupling += (most - coupling) * 0.05f
     }
 
     private fun past(k: Int): Float { val i = refAt - 1 - k; return if (i < 0 || k >= ref.size) 0f else ref[(i % ref.size).toInt()] }

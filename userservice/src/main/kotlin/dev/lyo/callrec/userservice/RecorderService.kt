@@ -4,6 +4,7 @@ package dev.lyo.callrec.userservice
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.os.Binder
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
@@ -251,15 +252,29 @@ class RecorderService : IRecorderService.Stub() {
         try { verifyCaller() } catch (t: Throwable) { runCatching { pcmFd.close() }; throw t }
         synchronized(earLock) {
             ear?.stop(); ear = null
-            val job = AudioRecorderJob("ear", source, sampleRate, AudioFormat.CHANNEL_IN_MONO, pcmFd, captureContext, live = true)
-            if (!job.init()) { runCatching { pcmFd.close() }; return 0 }
+            // Before it begins: the driver looks at it then.
+            translating(source >= TRANSLATED)
+            val job = AudioRecorderJob("ear", source % TRANSLATED, sampleRate, AudioFormat.CHANNEL_IN_MONO, pcmFd, captureContext, live = true)
+            if (!job.init()) { translating(false); runCatching { pcmFd.close() }; return 0 }
             ear = job
             job.start()
         }
         return 1
     }
 
-    override fun stopEar() { verifyCaller(); synchronized(earLock) { ear?.stop(); ear = null } }
+    override fun stopEar() { verifyCaller(); synchronized(earLock) { ear?.stop(); ear = null; translating(false) } }
+
+    private var translated = false
+
+    /**
+     * Recent Snapdragon drivers silence every capture of the microphone while a call is muted, but for the one of a phone that translates
+     * its calls: it takes the user's voice, and another one speaks in the call. That is the case here. Others know nothing of it.
+     */
+    private fun translating(on: Boolean) {
+        if (on == translated) return
+        translated = on
+        runCatching { AudioManager::class.java.getConstructor(Context::class.java).newInstance(captureContext).setParameters("translate_record=$on") }
+    }
 
     override fun getState(): Int { verifyCaller(); return state.get() }
 
@@ -329,6 +344,8 @@ class RecorderService : IRecorderService.Stub() {
         // logcat tag deliberately mirrors the app-side "Callrec" so a single
         // `adb logcat -s Callrec:V` shows both processes interleaved.
         private const val TAG = "Callrec"
+        /** That much more than the number of a source: see [translating]. */
+        private const val TRANSLATED = 10_000
 
         const val STATE_IDLE = 0
         const val STATE_STARTING = 1

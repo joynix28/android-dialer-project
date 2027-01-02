@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.joynix28.phone.shield"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.10"
+        versionCode = 11
+        versionName = "0.11"
     }
 
     signingConfigs {

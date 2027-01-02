@@ -85,11 +85,12 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
 
     /** In the order to try them: the one that was good, then those that are not known to lead nowhere. */
     fun order(all: Boolean): List<Int> {
-        // On a Xiaomi 15 those that end in 0 are refused, each after more than a second: 111 is not.
+        // On a Xiaomi 15 those that end in 0 are refused, each after more than a second: those that end in 1 are not.
         val good = good()?.first; val bad = if (all) emptySet() else Shield.bad
-        return ways.filter { it !in bad || it == good }.sortedWith(compareByDescending<Int> { it == good }.thenBy { xiaomi && it % 10 == 0 })
+        return ways.filter { it !in bad || it == good }.sortedWith(compareByDescending<Int> { it == good }.thenBy { xiaomi && it % 10 == 0 }.thenBy { xiaomi && it == 111 })
     }
-    fun good(): Pair<Int, String>? = Shield.good ?: if (xiaomi && 111 !in Shield.bad) 111 to "" else null
+    /** The usual mute and nothing more: the driver's own switch might silence the ear that hears through it, see RecorderService.translating. */
+    fun good(): Pair<Int, String>? = Shield.good ?: if (xiaomi && 101 !in Shield.bad) 101 to "" else null
 
     /**
      * One way, for as long as the call lasts, or until [deaf] says that the other person hears nothing.
