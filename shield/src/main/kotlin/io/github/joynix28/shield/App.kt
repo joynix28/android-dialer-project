@@ -31,8 +31,11 @@ enum class Step {
     /** An emergency call, or by choice. */ LEFT_ALONE,
 }
 
-/** @param app of the call, "" for an ordinary one. @param sure confirmed. */
-data class Now(val step: Step = Step.OFF, val app: String = "", val sure: Boolean = false)
+/**
+ * @param app of the call, "" for an ordinary one. @param sure confirmed. @param blind nothing on this phone can confirm it: only the other person.
+ * @param why in place of the usual words of this step.
+ */
+data class Now(val step: Step = Step.OFF, val app: String = "", val sure: Boolean = false, val blind: Boolean = false, val why: Int = 0)
 
 enum class Theme { SYSTEM, LIGHT, DARK }
 enum class Tint(val light: Long, val dark: Long) { GREEN(0xFF128A48, 0xFF6EDB98), BLUE(0xFF0B6BB8, 0xFF8CC8FF), VIOLET(0xFF6B4FD0, 0xFFC9B8FF), ROSE(0xFFBE2F6E, 0xFFFFB0CB) }
@@ -99,6 +102,10 @@ object Shield {
     var bad: Set<Int>
         get() = store.getString("bad", null)?.split('|')?.takeIf { it[0] == here }?.drop(1)?.mapNotNull { it.toIntOrNull() }?.toSet().orEmpty()
         set(v) { store.edit().putString("bad", (listOf(here) + v).joinToString("|")).apply() }
+    /** In an ordinary call the other person could not hear the user: nothing begins by itself any more, until it is asked for or something was updated. */
+    fun unheard(ctx: Context): Boolean = store.getString("unheard", null) == both(ctx)
+    fun unheard(ctx: Context, v: Boolean) { if (v != unheard(ctx)) store.edit().putString("unheard", if (v) both(ctx) else null).apply() }
+    private fun both(ctx: Context) = "$here/${Shell.phoneVersion(ctx)}"
     /** Calls in a row where the good way was refused. */
     var failed: Int
         get() = store.getInt("failed", 0)

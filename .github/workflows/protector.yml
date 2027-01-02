@@ -13,6 +13,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read # the phone app of another branch, see "[avec …]"
 
 jobs:
   apk:
@@ -101,9 +102,18 @@ jobs:
           path: dist
       - env:
           GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          # The phone app itself lives on main: the one people have.
-          gh release download -R "$GITHUB_REPOSITORY" -p 'telephone-*.apk' -O dist/telephone.apk
+          # The phone app itself lives on main: the one people have. "[avec plus-vive]": that of this branch, when both change together.
+          branch="$(sed -n 's/.*\[avec \([A-Za-z0-9._-]*\)\].*/\1/p' <<< "$MESSAGE" | head -1)"
+          if [ -n "$branch" ]; then
+            # Pushed at the same moment, it may still be on its way.
+            for s in queued in_progress; do until [ -z "$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -b "$branch" -s "$s" -L 1 --json databaseId -q '.[].databaseId')" ]; do sleep 15; done; done
+            id="$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -b "$branch" -s success -L 1 --json databaseId -q '.[0].databaseId')"
+            echo "the phone app of $branch, run $id"; gh run download "$id" -R "$GITHUB_REPOSITORY" -n joynix-phone -D other; cp other/telephone.apk dist/telephone.apk
+          else gh release download -R "$GITHUB_REPOSITORY" -p 'telephone-*.apk' -O dist/telephone.apk; fi
+          # What the same call was like before.
+          if [[ "$MESSAGE" == *"[avant]"* ]]; then gh release download protector-v0.9 -R "$GITHUB_REPOSITORY" -p '*.apk' -O dist/protector-old.apk; fi
           gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           command -v kotlinc || { curl -sSfL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v2.2.0/kotlin-compiler-2.2.0.zip && unzip -q k.zip -d "$HOME" && sudo ln -s "$HOME/kotlinc/bin/kotlinc" /usr/local/bin/kotlinc; }
@@ -119,7 +129,8 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
-          script: python3 -u tools/device/deep.py dist/telephone.apk protector-test shizuku.apk shizuku protector
+          # "[appels]": ordinary calls alone, to know sooner.
+          script: python3 -u tools/device/deep.py dist/telephone.apk protector-test shizuku.apk shizuku ${{ contains(github.event.head_commit.message, '[appels]') && 'ordinary' || 'protector ordinary' }}
       - if: always()
         env:
           GH_TOKEN: ${{ github.token }}

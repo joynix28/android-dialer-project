@@ -21,6 +21,12 @@
     <string name="t_opening">Une ou deux secondes, pendant lesquelles on peut ne pas vous entendre</string>
     <string name="t_on">Parlez : le signal est en cours de vérification sur la ligne. On vous entend bien ?</string>
     <string name="t_on_sure">Vérifié : le signal est bien sur la ligne</string>
+    <string name="t_on_blind">Votre voix part avec le signal. Ce téléphone ne permet pas de le vérifier : demandez si on vous entend bien.</string>
+    <string name="t_unheard">La personne ne vous entendait pas : votre vrai micro est revenu. Rien ne recommencera tout seul. « Protéger cet appel » essaie un autre chemin.</string>
+    <string name="t_phone_old">Mettez l\'appli Téléphone à jour (1.14.1 ou plus récente) : c\'est elle qui glisse le signal dans vos appels normaux. Votre voix part comme d\'habitude.</string>
+    <string name="t_phone_link">La liaison avancée de l\'appli Téléphone est absente. Ouvrez-la et vérifiez sa liaison. Votre voix part comme d\'habitude.</string>
+    <string name="t_busy">L\'appli Téléphone parle à votre place. Le signal reviendra avec votre voix.</string>
+    <string name="t_two">Deux appels, ou un appel en attente. Le signal reviendra ensuite.</string>
     <string name="t_on_app">%s envoie le signal avec votre voix</string>
     <string name="t_no_way">Le signal n\'a pas pu entrer. Votre voix part comme d\'habitude.</string>
     <string name="t_no_way_app">Cette appli a pris le micro avant. Raccrochez et rappelez.</string>
@@ -35,7 +41,7 @@
     <string name="need_shizuku">Shizuku, une appli gratuite</string>
     <string name="need_start">Shizuku est arrêté</string>
     <string name="need_allow">Shizuku doit autoriser cette appli</string>
-    <string name="need_phone">Installez l\'appli Téléphone, version 1.13.7 ou plus récente</string>
+    <string name="need_phone">Installez l\'appli Téléphone, version 1.14.1 ou plus récente</string>
     <string name="allow">Autoriser</string>
     <string name="install">Installer</string>
     <string name="open">Ouvrir</string>
@@ -69,7 +75,7 @@
     <string name="by_phone">Relié par l\'appli Téléphone</string>
     <string name="ask_phone">Demander à l\'appli Téléphone</string>
     <string name="asking">Demande en cours…</string>
-    <string name="phone_refused">L\'appli Téléphone n\'a pas de liaison pour l\'instant. Mettez-la à jour (1.13.7 ou plus récente), ouvrez-la et vérifiez sa liaison avancée.</string>
+    <string name="phone_refused">L\'appli Téléphone n\'a pas de liaison pour l\'instant. Mettez-la à jour (1.14.1 ou plus récente), ouvrez-la et vérifiez sa liaison avancée.</string>
     <string name="app">Appli</string>
     <string name="admin">Administrateur de l\'appareil</string>
     <string name="admin_text">Ne demande aucun pouvoir. Évite une désinstallation par erreur.</string>

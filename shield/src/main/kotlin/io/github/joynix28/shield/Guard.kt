@@ -23,6 +23,7 @@ import io.github.joynix28.dialer.core.Journal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -39,7 +40,7 @@ class Guard : Service() {
     private val mode = MutableStateFlow(AudioManager.MODE_NORMAL)
     /** The call that begins was coming in. */
     @Volatile private var rang = false
-    private val listener = AudioManager.OnModeChangedListener { m -> if (m == AudioManager.MODE_RINGTONE) rang = true else if (m == AudioManager.MODE_NORMAL) rang = false; mode.value = m }
+    private val listener = AudioManager.OnModeChangedListener { m -> mode.value = m; if (m == AudioManager.MODE_RINGTONE) { rang = true; ringing() } else if (m == AudioManager.MODE_NORMAL) rang = false }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private var work: Job? = null
     private var shown: Job? = null
@@ -47,6 +48,10 @@ class Guard : Service() {
     private val byHand = MutableStateFlow(0)
     private val turns = MutableStateFlow(0)
     @Volatile private var deaf = false
+    /** What the user touched while the phone app has the line: told to it at once. */
+    @Volatile private var wish: String? = null
+    private val poke = Channel<Unit>(Channel.CONFLATED)
+    private fun wish(what: String) { wish = what; poke.trySend(Unit) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -85,7 +90,12 @@ class Guard : Service() {
             return
         }
         if (began == 0L) began = SystemClock.elapsedRealtime()
-        if (hand < 0) { Shield.now.value = Now(Step.LEFT_ALONE); return }
+        if (hand < 0) { Shield.now.value = Now(Step.LEFT_ALONE); if (kind == Kind.CALL) Shell.sign(this, "off"); return }
+        if (kind == Kind.CALL) {
+            // The rule for the calls of other apps is nothing to an ordinary one, whose microphone is the real one: see VoiceSwap.
+            Shell.now?.let { s -> Shell.within(1_500) { s.armSwap(false) } }
+            if (phone(hand > 0)) return
+        }
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { Shield.now.value = Now(Step.NO_WAY); return }
         val s = Shell.soon(this) ?: run { Shield.now.value = Now(Step.NO_LINK); return }
         if (kind == Kind.APP) app(s) else call(s, hand > 0)
@@ -123,6 +133,58 @@ class Guard : Service() {
             if (!line.app(who)) { Shield.now.value = Now(Step.NO_WAY, who); return }
             Shield.now.value = Now(Step.OPENING, who)
             runCatching { s.armSwap(true) }
+        }
+    }
+
+    /** Asked while it still rings, the phone app has the signal in the very first words. */
+    private fun ringing() {
+        if (Shield.unheard(this)) return
+        Shield.scope.launch { var n = 0; while (mode.value == AudioManager.MODE_RINGTONE && Shield.on.value && n++ < 60) { val a = Shell.sign(this@Guard); if (a == null || a.state == "none" && n > 2) break; delay(2_000) } }
+    }
+
+    /**
+     * The phone app of the same hand makes this call. It has the line, the microphone and the recording in hand already: it writes the signal
+     * itself, and is only asked to. With two apps on one line, the other person heard neither.
+     * @return false when this call is none of its business.
+     */
+    private suspend fun phone(asked: Boolean): Boolean {
+        val charge = Shell.inCharge(this)
+        if (Shell.phoneApp(this) == null) return false
+        wish = null
+        if (charge && !asked && Shield.unheard(this)) { Journal.add("call", "nobody heard the user last time: left alone"); Shield.now.value = Now(Step.NO_WAY, why = R.string.t_unheard); return true }
+        var begin = asked; var none = 0; var was = ""; var since = 0L
+        while (true) {
+            val what = wish ?: "ask"; wish = null
+            val a = if (what == "say") Shell.sign(this, say = Spoken.sound(this)) else Shell.sign(this, what, begin)
+            begin = false
+            if (a == null) {
+                if (!charge) return false
+                // One from before: the real microphone stays where it is, and it is said what to do.
+                Journal.add("call", "the phone app is too old: ${Shell.phoneVersion(this)}", true); Shield.now.value = Now(Step.NO_WAY, why = R.string.t_phone_old); return true
+            }
+            // A call that begins takes a moment to reach it. One that it does not know is made by somebody else.
+            if (a.state == "none") { if (++none > if (charge) 20 else 4) return false; delay(200); continue }
+            none = 0
+            if (a.state != was) { was = a.state; since = SystemClock.elapsedRealtime(); Journal.add("call", "the phone app: ${a.state}, ${if (a.recording) "recording" else "not recording"}, ${a.info}") }
+            Shield.now.value = when (a.state) {
+                "on" -> Now(Step.ON, sure = a.sure, blind = !a.sure)
+                "opening" -> Now(Step.OPENING)
+                "ringing" -> Now(Step.RINGING)
+                "deaf" -> Now(Step.NO_WAY, why = R.string.t_unheard)
+                "busy" -> Now(Step.LEFT_ALONE, why = R.string.t_busy)
+                "two", "held" -> Now(Step.LEFT_ALONE, why = R.string.t_two)
+                "emergency" -> Now(Step.LEFT_ALONE)
+                "no link" -> Now(Step.NO_LINK, why = R.string.t_phone_link)
+                "off" -> if (what == "deaf") Now(Step.NO_WAY, why = R.string.t_unheard) else Now(Step.LEFT_ALONE)
+                else -> Now(Step.NO_WAY)
+            }
+            if (a.state == "deaf" || what == "deaf") { Journal.add("call", "nobody heard the user: the real microphone is back, ${a.info}", true); Shield.unheard(this, true); return true }
+            val on = a.state == "on"
+            // Asked for, and no complaint for a while: by itself again.
+            if (on && asked && SystemClock.elapsedRealtime() - since > 15_000) Shield.unheard(this, false)
+            // The refusal said aloud, when the user wants it: a breath after the other person says hello.
+            if (on && Shield.say.value && !told) { told = true; withTimeoutOrNull(1_200) { poke.receive() }; if (wish == null) wish = "say"; continue }
+            withTimeoutOrNull(if (on) 2_000L else 500L) { poke.receive() }
         }
     }
 
@@ -184,11 +246,11 @@ class Guard : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             PROTECT -> byHand.value = maxOf(byHand.value, 0) + 1
-            SOUND -> line?.swapSound()
-            SAY -> line?.let { l -> Shield.scope.launch { l.say() } }
+            SOUND -> line?.swapSound() ?: wish("sound")
+            SAY -> line?.let { l -> Shield.scope.launch { l.say() } } ?: wish("say")
             AGAIN -> { if (kind(mode.value) == Kind.NONE) Shield.now.value = Now(Step.LINKING); turns.value++ }
             LEAVE -> byHand.value = -1
-            DEAF -> deaf = true
+            DEAF -> { deaf = true; wish("deaf") }
             STOP -> { Shield.turn(this, false); return START_NOT_STICKY }
         }
         return START_STICKY
@@ -221,7 +283,7 @@ class Guard : Service() {
         shown?.cancel()
         val w = work
         val ctx = applicationContext
-        Shield.scope.launch { w?.cancel(); w?.join(); Shell.close(ctx); Shield.now.value = Now(); Button.refresh(ctx) }
+        Shield.scope.launch { w?.cancel(); w?.join(); Shell.sign(ctx, "off"); Shell.close(ctx); Shield.now.value = Now(); Button.refresh(ctx) }
         super.onDestroy()
     }
 
@@ -243,10 +305,10 @@ class Guard : Service() {
             Step.ON -> R.string.s_on; Step.NO_WAY -> R.string.s_no_way; Step.LEFT_ALONE -> R.string.s_alone
         }
 
-        fun text(ctx: Context, n: Now): String = when (n.step) {
+        fun text(ctx: Context, n: Now): String = if (n.why != 0) ctx.getString(n.why) else when (n.step) {
             Step.OFF -> ctx.getString(R.string.t_off); Step.NO_LINK -> ctx.getString(R.string.t_no_link); Step.LINKING -> ctx.getString(R.string.t_linking)
             Step.WAITING -> ctx.getString(if (n.sure) R.string.t_waiting else R.string.t_waiting_calls); Step.RINGING -> ctx.getString(R.string.t_ringing); Step.OPENING -> ctx.getString(R.string.t_opening)
-            Step.ON -> if (n.app.isEmpty()) ctx.getString(if (n.sure) R.string.t_on_sure else R.string.t_on) else ctx.getString(R.string.t_on_app, runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(n.app, 0)).toString() } }.getOrDefault(n.app))
+            Step.ON -> if (n.app.isEmpty()) ctx.getString(if (n.sure) R.string.t_on_sure else if (n.blind) R.string.t_on_blind else R.string.t_on) else ctx.getString(R.string.t_on_app, runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(n.app, 0)).toString() } }.getOrDefault(n.app))
             Step.NO_WAY -> ctx.getString(if (n.app.isEmpty()) R.string.t_no_way else R.string.t_no_way_app); Step.LEFT_ALONE -> ctx.getString(R.string.t_alone)
         }
     }

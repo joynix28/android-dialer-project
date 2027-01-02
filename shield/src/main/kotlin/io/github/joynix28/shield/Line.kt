@@ -81,13 +81,15 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
     /** How a try ended. Whichever it is, the microphone is the user's again. */
     enum class Went { /** The call is over, or was protected until then. */ OVER, /** To be opened again, the same way. */ AGAIN, /** The phone does not open it. */ REFUSED, /** Open, and nobody heard. */ SILENT }
 
+    private val xiaomi = android.os.Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")
+
     /** In the order to try them: the one that was good, then those that are not known to lead nowhere. */
     fun order(all: Boolean): List<Int> {
-        // On a Xiaomi 15 the first ones are refused, each after more than a second: that one was not.
+        // On a Xiaomi 15 those that end in 0 are refused, each after more than a second: 111 is not.
         val good = good()?.first; val bad = if (all) emptySet() else Shield.bad
-        return ways.filter { it !in bad || it == good }.sortedByDescending { it == good }
+        return ways.filter { it !in bad || it == good }.sortedWith(compareByDescending<Int> { it == good }.thenBy { xiaomi && it % 10 == 0 })
     }
-    fun good(): Pair<Int, String>? = Shield.good ?: if (android.os.Build.MANUFACTURER.equals("xiaomi", true) && 111 !in Shield.bad) 111 to "" else null
+    fun good(): Pair<Int, String>? = Shield.good ?: if (xiaomi && 111 !in Shield.bad) 111 to "" else null
 
     /**
      * One way, for as long as the call lasts, or until [deaf] says that the other person hears nothing.
@@ -239,8 +241,9 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         // Said in place of the user, whole and loud; they speak right after.
         var words = said; var at = 0
-        val marker = Marker(if (Shield.strong.value) 4f else 2.5f, if (Shield.strong.value) 50f else 20f).apply { open(); repeat(3) { move() } }
-        val told = AtomicBoolean(); var records = false; val muted = AtomicReference<Boolean?>(null); var next = 10 + (0..3).random()
+        // Nothing is added to the voice, unless the user asked for it: then a breath while nobody speaks.
+        val marker = Marker(if (Shield.strong.value) 5f else 3f, if (Shield.strong.value) 12f else 0f).apply { open(); repeat(3) { move() } }
+        val told = AtomicBoolean(); var records = false; val muted = AtomicReference<Boolean?>(null); var next = 25 + (0..5).random() // Each move makes the other phone begin again: not before it had the time to find the first place.
         // The phone app on this very phone has to know this voice as its owner's.
         fun tell() {
             val began = marker.began(Mine.clock())
@@ -256,7 +259,7 @@ internal class Line(private val ctx: Context, private val service: IRecorderServ
             if (++turns % 50 == 0) { if (least > 640) { marker.skip(least.toInt()); made += least; lost += least }; least = Long.MAX_VALUE; if (turns % 1_500 == 0) Journal.add("voice", "lost ${lost * 1000 / Bridge.RATE} ms in ${turns / 50} s") }
             if (turns % 50 == 0 && (turns % 150 == 0 || records && turns / 50 >= next)) {
                 // Two of us may be at the same place by chance: not for long, while this phone records.
-                if (records && turns / 50 >= next) { marker.move(); next = turns / 50 + 15 + (0..10).random() }
+                if (records && turns / 50 >= next) { marker.move(); next = turns / 50 + 30 + (0..10).random() }
                 tell()
             } else if (speaks != null && turns % 15 == 0) tell() // Whoever touches the mute button wants it now.
             made += Bridge.FRAME

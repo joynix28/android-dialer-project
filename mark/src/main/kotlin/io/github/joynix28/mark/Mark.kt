@@ -86,18 +86,17 @@ internal class Fourier(private val n: Int = Mark.N) {
 
 /**
  * Writes the pattern in a voice as it goes by. 32 ms late.
+ *
+ * The voice has to stay the voice. Moving its bands hardly costs it anything (PESQ 4.3 of 4.6 at 4 dB, 4.6 at 2.5 dB); any sound
+ * added under it does: a breath at a tenth of its loudness made it hoarse, and took PESQ down to 2.5. Nothing is added under a voice.
  * @param strength in decibels, how far a band is moved either way.
- * @param breath how loud the breath of the line is, which carries the pattern while nobody speaks: a call begins before the first word.
+ * @param breath how loud the breath of the line is, which carries the pattern while nobody speaks. None unless it is asked for.
  */
 class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f) {
-    /** While a call begins, everything is said more plainly: the other side has to know before anything is worth keeping.
-     * Only what is said counts: nobody speaks while it rings. In samples. */
-    private var opening = 0L
-    /** After that a little more than usual, for a whole minute from the first word on. */
+    /** A call begins: a little more than usual for a whole minute, counted from the first word. In samples. */
     private var minute = 0L
     private var quiet = false; private var turn = 0L
-    private var plainly = 0L; private var again = 8L * Mark.RATE
-    fun open(seconds: Float = 4f) { opening = (seconds * Mark.RATE).toLong(); minute = 60L * Mark.RATE }
+    fun open() { minute = 60L * Mark.RATE }
 
     private val chance = java.util.Random()
     /** The breath is nobody's voice: it may be moved much further. */
@@ -140,24 +139,19 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
         System.arraycopy(past, hop, past, 0, Mark.N - hop)
         for (i in 0 until hop) past[Mark.N - hop + i] = waiting[i].toFloat()
         for (i in 0 until Mark.N) { re[i] = past[i] * window[i]; im[i] = 0f }
-        // Now and then during the first minute, everything is said plainly again for three seconds.
-        if (minute > 0 && at >= again) { plainly = at + 3L * Mark.RATE; again = at + (Mark.RATE * (8f + 7f * chance.nextFloat())).toLong() }
-        val plain = minute > 0 && at < plainly
-        val early = opening > 0 || plain
-        val strength = if (early) max(strength, EARLY) else if (minute > 0) max(strength, FIRST) else strength
-        // Under a voice it may rise with it: the voice hides it.
+        val strength = if (minute > 0) max(strength, FIRST) else strength
         var breath = breath
-        if (minute > 0) {
+        if (minute > 0 || breath > 0f) {
             var e = 0f; for (v in past) e += v * v
             val loud = sqrt(e / Mark.N)
-            if (loud > SPOKEN && opening > 0) opening -= hop
-            if (loud > SPOKEN || minute < 60L * Mark.RATE) minute -= hop
-            if (breath > 0f) breath = max(breath * 1.6f, loud * UNDER)
+            if (minute > 0 && (loud > SPOKEN || minute < 60L * Mark.RATE)) minute -= hop
+            // Gone before the voice is there.
+            breath *= 1f - ((loud - ALONE) / ALONE).coerceIn(0f, 1f)
         }
         // After the first seconds, hardly there half of the time: on a good line that is enough. When, is left to chance.
         if (at > FULLY) {
             if (at >= turn) { quiet = !quiet; turn = at + (Mark.RATE * (2f + 1.5f * chance.nextFloat())).toLong() }
-            if (quiet && !plain) breath *= STEALTH
+            if (quiet) breath *= STEALTH
         }
         fourier.run(re, im)
         val place = (at + shift).toDouble() / (Mark.LOOKS * Mark.HOP)
@@ -183,7 +177,7 @@ class Marker(private val strength: Float = 2.5f, private val breath: Float = 0f)
     }
 
     /** From a loudness, as 16-bit samples have it, to that of one frequency. */
-    private companion object { const val AIR = 17f; const val EARLY = 6f; const val FIRST = 4f; const val UNDER = 0.12f; const val SPOKEN = 300f
+    private companion object { const val AIR = 17f; const val FIRST = 4f; const val ALONE = 100f; const val SPOKEN = 300f
         const val FULLY = 5L * Mark.RATE; const val STEALTH = 0.4f }
 }
 

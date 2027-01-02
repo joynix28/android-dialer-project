@@ -1,10 +1,10 @@
-**Protector 0.9**
+**Protector 0.10**
 
-- **La liaison ne peut plus rester bloquée.** Une demande coincée dans Shizuku ou dans l'appli Téléphone retenait toutes les suivantes. Chaque demande a maintenant une fin, et la suivante repart de zéro.
-- Une liaison perdue est rouverte tout de suite, et plus au bout d'une minute.
-- Deux boutons quand la liaison manque : « Réessayer » et « Ouvrir l'appli Téléphone ».
-- L'écran, la notification et le widget disent « Liaison en cours… » pendant la recherche.
-- À utiliser avec l'appli Téléphone 1.13.7 ou plus récente, qui corrige le même défaut de son côté.
-- The link can no longer get stuck: every request to Shizuku or the Téléphone app now has an end, a lost link is opened again at once, and two buttons help when it is missing. Best with the Téléphone app 1.13.7 or newer.
+- **On vous entend de nouveau pendant les appels normaux.** Tant que Protector était activé, la règle qu'il pose pour WhatsApp et les autres applis pouvait aussi remplacer le micro des appels normaux par un micro muet. Les appels normaux en sont maintenant exclus, et la règle est retirée pendant qu'ils durent.
+- **Appels normaux : c'est l'appli Téléphone qui glisse le signal dans votre voix**, en même temps que vous parlez. Elle a déjà la ligne, le micro et votre enregistrement : il n'y a plus deux applis sur une même ligne. Il faut **Téléphone 1.14.1 ou plus récente**.
+- Votre propre enregistrement continue, avec les deux voix.
+- **Plus de « échec » en boucle** : si le signal n'entre pas, votre vrai micro revient et rien ne recommence tout seul. « On ne m'entend pas » le rend d'un appui, et Protector s'en souvient.
+- **Le souffle ajouté sous votre voix a disparu**, aussi dans WhatsApp et les autres applis.
+- You are heard again in ordinary calls: the rule meant for other apps no longer touches their microphone. The signal is now written in your voice by the Téléphone app itself (1.14.1 or newer), your own recording goes on, nothing is tried over and over, and no breath is added under your voice any more.
 
 Android 12 ou plus, Android 13 pour les appels normaux. / Android 12 or newer, 13 for ordinary calls.

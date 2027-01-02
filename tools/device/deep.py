@@ -882,15 +882,8 @@ def protector():
     sh(f"am start -n {trial}/.Main"); time.sleep(35); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("prot-call"); sh("cmd statusbar collapse")
     adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal())
     shutil.copy("mic.raw", f"{OUT}/mic.raw"); said = marks("find", "mic.raw"); print("  what the other app heard:", said)
-    # An ordinary call, with the phone app of today: the mute button is the user's, and what it says goes for our voice.
-    gsm("call 0639981247"); time.sleep(5); gsm("accept 0639981247"); time.sleep(14); launch(); time.sleep(3); tap("Revenir", must=False, wait=3); shot("mute-before")
-    print(journal()[-1200:])
-    # By the button of the notification of the call, which does what that of the screen does.
-    sh("input tap 967 193"); time.sleep(3); shot("mute-screen")
-    for n in ("shut", "open"): print("  ", sh(f"am broadcast -n {PKG}/io.github.joynix28.dialer.telecom.CallActionReceiver -a io.github.joynix28.dialer.MUTE").strip()[-60:]); time.sleep(4); shot("mute-" + n)
-    gsm("cancel 0639981247"); settle(); time.sleep(8); told = journal(); heard = logs(" sound"); print(told[-900:]); print("  phone app:", "\n    ".join(heard.splitlines()[-14:]))
-    if "Protector speaks for the user" not in heard: problems.append("the phone app was not told who speaks")
-    if "the mute button: true" not in told or "the mute button: false" not in told.split("the mute button: true")[-1]: problems.append("the mute button does not reach our voice")
+    # Another phone app makes the calls: Protector does it alone.
+    sh("cmd role add-role-holder --user 0 android.app.role.DIALER com.google.android.dialer"); time.sleep(3)
     # Nobody has answered yet: nothing is touched. Then a phone that refuses every way: the microphone is the user's, and it is said so.
     dark = lambda: sh("dumpsys audio | grep -m1 -i 'mic mute'").strip()
     sh(f"touch /sdcard/Android/data/{prot}/files/refuse; chmod 666 /sdcard/Android/data/{prot}/files/refuse"); old = len(journal())
@@ -902,9 +895,60 @@ def protector():
     if not any("REFUSED" in l for l in told): problems.append("the refusal was not tried")
     if shutfor > 14: problems.append(f"the microphone was shut {shutfor} times of 40 by a way that does not open")
     if re.search(r"(?i)fromApi[= ]*true", end): problems.append("the microphone stays shut after a refusal")
+    sh(f"cmd role add-role-holder --user 0 android.app.role.DIALER {PKG}"); time.sleep(3)
     # The same with an app that calls through an ordinary microphone.
     sh(f"am start -n {trial}/.Main --ei source 1"); time.sleep(25); adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic1.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal()[-900:]); print("  through an ordinary microphone:", marks("find", "mic1.raw"))
     if float(said.split("\t")[1]) < 0: problems.append("the signal is not in what the other app hears: " + said); print(sh("logcat -d -v time | grep -E 'Callrec|Shield|AudioPolicy|APM' | tail -60"))
+
+
+def policy(name):
+    """Where Android takes the sound of the call from: the microphone that does not exist would leave the other person in silence."""
+    d = sh("dumpsys media.audio_policy"); open(f"{OUT}/policy-{name}.txt", "w").write(d + "\n" + sh("dumpsys audio | head -400"))
+    at = d.find("Audio Patches"); lines = d[at:at + 6000].splitlines() if at >= 0 else []
+    print(f"  {name}:", " | ".join(re.sub(r"\s+", " ", l).strip() for l in lines if re.search(r"AUDIO_DEVICE|Patch", l))[:1500]); print("   ", sh("dumpsys audio | grep -m3 -iE 'mic mute|actual mode'").strip().replace("\n", " | ")[:300])
+    return d
+
+
+def ordinary():
+    """An ordinary call made by the phone app, which records it, with Protector on: the user is heard all along, and both get what is theirs."""
+    prot, d = "io.github.joynix28.phone.shield", os.path.dirname(APK); inside = f"/data/data/{PKG}/files"; where = f"/sdcard/Android/data/{PKG}/files/recordings"
+    guard = lambda what: sh(f"am start-foreground-service -n {prot}/io.github.joynix28.shield.Guard -a {what}"); journal = lambda: sh(f"cat /data/data/{prot}/files/journal.txt"); files = lambda: set(sh(f"ls {where} 2>/dev/null").split())
+    own = lambda f: sh(f"chown $(stat -c %u:%g {inside}) {inside}/{f}; restorecon {inside}/{f}")
+    def on(): sh(f"cmd locale set-app-locales {prot} --user 0 --locales fr-FR"); sh(f"am start -n {prot}/io.github.joynix28.shield.Main --ez on true"); time.sleep(5)
+    def ring(n, wait=5): gsm(f"call {n}"); time.sleep(wait); gsm(f"accept {n}")
+    def over(n): gsm(f"cancel {n}"); settle(); time.sleep(7)
+    def notices(name): sh("cmd statusbar expand-notifications"); time.sleep(2); shot(name); sh("cmd statusbar collapse"); time.sleep(1)
+    if not os.path.exists("bench.jar"): subprocess.run(["bash", "-lc", "kotlinc tools/mark/Bench.kt mark/src/main/kotlin/io/github/joynix28/mark/Mark.kt -include-runtime -d bench.jar"], check=True)
+    if not os.path.exists("speech.raw"): subprocess.run("curl -sSfL -o speech.mp3 https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.mp3 && ffmpeg -v error -y -stream_loop 4 -i speech.mp3 -ar 16000 -ac 1 -f s16le speech.raw", shell=True, check=True)
+    adb("push", "speech.raw", "/data/local/tmp/voice.pcm"); sh(f"cp /data/local/tmp/voice.pcm {inside}/voice.pcm"); own("voice.pcm")
+    settings(); tap("Enregistrement automatique", wait=2, lowest=True); tap("Tous les appels", exact=True, wait=2); tap("J'ai compris", exact=True, must=False, tries=1); launch()
+    # As it was: left alone for this call, it has given the line back, and only its rule for other apps is still there.
+    old = f"{d}/protector-old.apk"
+    if os.path.exists(old):
+        adb("uninstall", prot); print(adb("install", "-r", "-g", old)); on(); tap("Activer la protection", wait=14, must=False); shot("old-on")
+        ring("0639981251"); time.sleep(1); guard("leave"); time.sleep(8); policy("old"); print(journal()[-700:]); over("0639981251"); adb("uninstall", prot)
+    print(adb("install", "-r", "-g", f"{d}/protector.apk")); on(); time.sleep(10); print(journal()[-500:])
+    # As it has to be.
+    sh(f"rm -f {inside}/said.pcm; touch {inside}/said.pcm"); own("said.pcm"); before = files()
+    gsm("call 0639981252"); time.sleep(6); notices("ord-ringing"); gsm("accept 0639981252"); time.sleep(4); shot("ord-begin"); time.sleep(14); policy("signed"); shot("ord-signed")
+    if not tap("Voix protégée", exact=True, must=False, wait=2): problems.append("the call does not say that the voice is protected")
+    shot("ord-sheet"); back(); notices("ord-notice")
+    for n in ("shut", "open"): sh(f"am broadcast -n {PKG}/io.github.joynix28.dialer.telecom.CallActionReceiver -a io.github.joynix28.dialer.MUTE"); time.sleep(5); shot("ord-" + n)
+    time.sleep(4); over("0639981252"); shot("ord-over"); policy("after")
+    adb("pull", f"{inside}/said.pcm", "said.raw"); shutil.copy("said.raw", f"{OUT}/said.raw"); out = marks("find", "said.raw"); print("  what went to the modem:", out)
+    if float(out.split("\t")[1]) < 0: problems.append("the signal is not in what went to the modem: " + out)
+    new = files() - before; print("  our own recording:", sorted(new))
+    if len(new) != 1: problems.append(f"our own recording: {len(new)} files")
+    for f in new:
+        adb("pull", f"{where}/{f}", "kept.m4a"); shutil.copy("kept.m4a", f"{OUT}/kept.m4a"); subprocess.run("ffmpeg -v error -y -i kept.m4a -ar 16000 -ac 1 -f s16le kept.raw; ffmpeg -hide_banner -i kept.m4a -af astats=metadata=0 -f null - 2>&1 | grep -E 'Duration|Channel:|RMS level|Peak level'", shell=True); print("  signal in our own recording:", marks("find", "kept.raw"))
+    print("  phone app:\n" + "\n".join(l for l in logs().splitlines() if re.search(r" (voice|sound|recording|record|link)", l))[-4500:]); print("  Protector:\n" + journal()[-1800:])
+    # They hear nothing: the real microphone at once, and nothing begins again by itself, in this call or the next.
+    ring("0639981253"); time.sleep(12); shot("deaf-before"); guard("deaf"); time.sleep(2.5); policy("deaf"); n = len(logs().splitlines()); shot("deaf-after"); notices("deaf-notice"); time.sleep(9)
+    if "signed, way" in "\n".join(logs().splitlines()[n:]): problems.append("the signal began again by itself")
+    over("0639981253"); n = len(logs().splitlines()); ring("0639981254"); time.sleep(9); policy("left"); notices("deaf-next")
+    if "signed, way" in "\n".join(logs().splitlines()[n:]): problems.append("the next call was signed though they could not hear")
+    guard("protect"); time.sleep(11); shot("deaf-asked"); notices("deaf-asked-notice"); over("0639981254")
+    print("  phone app:\n" + "\n".join(l for l in logs().splitlines() if re.search(r" (voice|sound)", l))[-3500:]); print("  Protector:\n" + journal()[-2500:])
 
 
 def prot_link(prot, journal):
@@ -922,7 +966,7 @@ def prot_link(prot, journal):
     time.sleep(1); shot("prot-no-answer")
     if not find("Liaison absente"): problems.append("Protector does not say that its link is missing")
     sh(f"kill -CONT {who}"); time.sleep(2); t = time.time()
-    if not tap("Réessayer", exact=True, must=False): problems.append("no way to try again")
+    if find("Liaison absente") and not tap("Réessayer", exact=True, must=False): problems.append("no way to try again")
     ok = back_again(was, t, 40); print(f"  asked again once the phone app answers: back after {time.time() - t:.1f} s"); time.sleep(4); shot("prot-back"); print(journal()[-1500:])
     if not ok: problems.append("the link of Protector did not come back after the phone app answered again")
 

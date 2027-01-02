@@ -11,9 +11,12 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
+import android.telecom.TelecomManager
 import dev.lyo.callrec.aidl.IRecorderService
 import dev.lyo.callrec.userservice.RecorderService
 import dev.lyo.callrec.userservice.RootMain
+import io.github.joynix28.dialer.assistant.Pcm
 import io.github.joynix28.dialer.core.Attempt
 import io.github.joynix28.dialer.core.Journal
 import java.net.InetSocketAddress
@@ -56,6 +59,9 @@ object Shell {
      * after it, whatever the user touches: the phone app had that very fault.
      */
     private val attempts = Attempt(Shield.scope, LONGEST, { if (it !is CancellationException) Journal.add("link", "given up: ${it.javaClass.simpleName} ${it.message}", true); false })
+
+    /** What is there right now, without asking for more. */
+    val now: IRecorderService? get() = service.value
 
     private fun took(s: IRecorderService, w: Way) {
         service.value = s; by.value = w
@@ -148,6 +154,36 @@ object Shell {
 
     /** The phone app of the same hand, when it is there. */
     fun phoneApp(ctx: Context): String? = PHONES.firstOrNull { has(ctx, it) }
+    fun phoneVersion(ctx: Context): Long = phoneApp(ctx)?.let { runCatching { ctx.packageManager.getPackageInfo(it, 0).longVersionCode }.getOrNull() } ?: 0
+    /** It is the one that makes the ordinary calls of this phone. */
+    fun inCharge(ctx: Context): Boolean = runCatching { ctx.getSystemService(TelecomManager::class.java).defaultDialerPackage }.getOrNull() in PHONES
+
+    /** @param state what became of it, in the words of VoiceCall in the phone app. @param sure the signal was found on what leaves the phone. */
+    class Signed(val state: String, val sure: Boolean, val recording: Boolean, val info: String)
+
+    /**
+     * In its own calls the phone app has the line, the microphone and the recording in hand: it writes the signal itself. Asked again every
+     * few seconds for as long as it is wanted; without news it stops by itself.
+     * @param what "ask", "off", "deaf", "sound". @param begin once more, another way. @param say a sentence in place of the user's voice, 16 kHz.
+     * @return null when there is no such app, or one from before all this.
+     */
+    suspend fun sign(ctx: Context, what: String = "ask", begin: Boolean = false, say: ShortArray? = null): Signed? {
+        var best: Signed? = null
+        for (app in PHONES.filter { has(ctx, it) }) {
+            val pipe = say?.let { ParcelFileDescriptor.createPipe() }
+            if (say != null && pipe != null) thread(isDaemon = true, name = "say") { runCatching { ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { it.write(Pcm.bytes(say)) } } }
+            val b = within(5_000) {
+                ctx.contentResolver.call(Uri.parse("content://$app.link"), "sign", null, Bundle().apply {
+                    putString("what", what); putBoolean("strong", Shield.strong.value); putBoolean("begin", begin)
+                    if (pipe != null) putParcelable("say", pipe[0])
+                })
+            }.onFailure { Journal.add("call", "the phone app does not answer: ${it.javaClass.simpleName} ${it.message}", true) }.getOrNull()
+            runCatching { pipe?.get(0)?.close() }
+            val s = b?.getString("state")?.let { Signed(it, b.getBoolean("sure"), b.getBoolean("recording"), b.getString("info").orEmpty()) } ?: continue
+            if (best == null || best.state == "none") best = s
+        }
+        return best
+    }
 
     /** Our part goes on without the phone app once it is started: first the one that may still be there. */
     private suspend fun phone(ctx: Context): Boolean {

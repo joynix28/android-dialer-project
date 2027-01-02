@@ -28,6 +28,10 @@ import java.util.concurrent.TimeUnit
  * Android looks at its rules when a recording begins: [arm] has to come before the call. An armed rule without a voice
  * would leave the other person in silence: [watch] takes it away as soon as nothing comes for a second, and Android gives the
  * app its real microphone back. The same happens by itself when this process dies.
+ *
+ * Android looks for the microphone of an ordinary call with that very mark, in nobody's name (number 0): without an exception
+ * for it, every ordinary call of the phone would get the microphone that does not exist, and the other person would hear
+ * nothing for as long as the rule is there. Never armed without that exception, and taken away during those calls all the same.
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "SoonBlockedPrivateApi", "BlockedPrivateApi", "MissingPermission", "NewApi")
 internal class VoiceSwap(private val ctx: Context) {
@@ -54,7 +58,7 @@ internal class VoiceSwap(private val ctx: Context) {
     fun arm(): Boolean {
         if (policy != null) return true
         // Our own microphone keeps the mark of a call, for its echo cancelling: it must not be sent to itself.
-        for (own in listOf(true, false)) for (who in listOf(ctx, null)) {
+        for (own in listOf(true, false)) for (who in listOf(ctx, null)) { // Two exceptions may be one too many: then only that of ordinary calls.
             val done = runCatching { register(who, own) }.onFailure { info = "rule: " + cause(it) }.getOrDefault(false)
             if (done) { info = "armed, named=${who != null}, own=$own"; Log.i(TAG, "swap: $info"); return true }
         }
@@ -69,7 +73,8 @@ internal class VoiceSwap(private val ctx: Context) {
             val mark = AudioAttributes.Builder().also { AudioAttributes.Builder::class.java.getMethod("setInternalCapturePreset", INT).invoke(it, MediaRecorder.AudioSource.VOICE_COMMUNICATION) }.build()
             rules.getMethod("addMixRule", INT, Any::class.java).invoke(b, MATCH_PRESET, mark)
             if (wide) for (source in OTHERS) rules.getMethod("addMixRule", INT, Any::class.java).invoke(b, MATCH_PRESET, AudioAttributes.Builder().also { AudioAttributes.Builder::class.java.getMethod("setInternalCapturePreset", INT).invoke(it, source) }.build())
-            if (own) rules.getMethod("excludeMixRule", INT, Any::class.java).invoke(b, MATCH_UID, Process.myUid())
+            rules.getMethod("excludeMixRule", INT, Any::class.java).invoke(b, MATCH_UID, NOBODY)
+            if (own && Process.myUid() != NOBODY) rules.getMethod("excludeMixRule", INT, Any::class.java).invoke(b, MATCH_UID, Process.myUid())
         }.let { rules.getMethod("build").invoke(it) }
         val mixes = Class.forName("android.media.audiopolicy.AudioMix\$Builder")
         val m = mixes.getDeclaredConstructor(Class.forName("android.media.audiopolicy.AudioMixingRule")).apply { isAccessible = true }.newInstance(rule).also { b ->
@@ -208,6 +213,7 @@ internal class VoiceSwap(private val ctx: Context) {
         val OTHERS = listOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.DEFAULT)
         const val MATCH_PRESET = 2    // AudioMixingRule.RULE_MATCH_ATTRIBUTE_CAPTURE_PRESET
         const val MATCH_UID = 4       // AudioMixingRule.RULE_MATCH_UID
+        const val NOBODY = 0          // who the microphone of an ordinary call is looked for, see AudioPolicyManager::updateCallRoutingInternal
         const val LOOP_BACK = 2       // AudioMix.ROUTE_FLAG_LOOP_BACK
         const val VIRTUAL_SOURCE = 15 // AudioAttributes.USAGE_VIRTUAL_SOURCE
         const val RATE = 16_000
