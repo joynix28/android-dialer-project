@@ -33,10 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -72,7 +72,7 @@ fun FeatureCard(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(lerp(color, Color.White.copy(alpha = 0.22f), lit)), contentAlignment = Alignment.Center) {
-                    if (busy) CircularProgressIndicator(Modifier.size(26.dp), color = Color.White, strokeWidth = 2.5.dp) else AppIcon(icon, tint = Color.White, modifier = Modifier.size(30.dp))
+                    if (busy) Waiting(Modifier.size(38.dp), Color.White) else AppIcon(icon, tint = Color.White, modifier = Modifier.size(30.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleLarge, color = ink)
@@ -97,7 +97,7 @@ fun <T> Segments(options: List<Pair<T, String>>, value: T, modifier: Modifier = 
         options.forEach { (v, label) ->
             val on = v == value
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) c.primary else Color.Transparent).selectable(on, role = Role.RadioButton) { onPick(v) }.heightIn(min = 44.dp).padding(horizontal = 6.dp, vertical = 8.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) c.primary else Color.Transparent).selectable(on, role = Role.RadioButton) { onPick(v) }.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurface, textAlign = TextAlign.Center, maxLines = 2) }
         }
@@ -108,7 +108,7 @@ fun <T> Segments(options: List<Pair<T, String>>, value: T, modifier: Modifier = 
 @Composable
 fun Expandable(title: String, text: String? = null, content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "turn")
+    val turn = animateFloatAsState(if (open) 180f else 0f, tween(220), label = "turn")
     Plate(Modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.fillMaxWidth().clickableRow { open = !open }.heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -116,7 +116,7 @@ fun Expandable(title: String, text: String? = null, content: @Composable ColumnS
                     Text(title, style = MaterialTheme.typography.bodyLarge)
                     if (text != null) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                AppIcon(R.drawable.ic_expand_more, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.rotate(turn))
+                AppIcon(R.drawable.ic_expand_more, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.graphicsLayer { rotationZ = turn.value })
             }
             AnimatedVisibility(open) { Column(Modifier.padding(bottom = 6.dp), content = content) }
         }

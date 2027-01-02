@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -115,7 +114,7 @@ private fun CropDialog(uri: Uri, clear: Boolean, onDismiss: () -> Unit, onSave: 
             Text(stringResource(R.string.photo_crop), color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val b = bitmap
-                if (b == null) CircularProgressIndicator(color = Color.White) else Box(
+                if (b == null) Waiting(color = Color.White) else Box(
                     Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = false).clipToBounds().onSizeChanged { side = it.width.toFloat() }.pointerInput(b) {
                         detectTransformGestures { _, pan, z, _ ->
                             zoom = (zoom * z).coerceIn(if (clear) 0.4f else 1f, 6f)

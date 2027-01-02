@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -140,6 +141,7 @@ fun JoynixTheme(dark: Boolean = isAppDark(), content: @Composable () -> Unit) {
     // Coloured pictures and lights follow the wallpaper too when the rest does.
     val seen = remember(look, dynamic, scheme) { if (dynamic) look.copy(accent = scheme.primary.toArgb()) else look }
     CompositionLocalProvider(LocalDensity provides scaled, LocalDark provides dark, LocalLook provides seen) {
-        MaterialTheme(colorScheme = scheme, shapes = round, typography = letters, content = content)
+        // Switches, menus and sheets move on springs, like the rest of the app; without a bounce for those who asked for calm.
+        MaterialTheme(colorScheme = scheme, motionScheme = if (look.calm) MotionScheme.standard() else MotionScheme.expressive(), shapes = round, typography = letters, content = content)
     }
 }

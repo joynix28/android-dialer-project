@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +74,7 @@ import io.github.joynix28.dialer.ui.components.CardItem
 import io.github.joynix28.dialer.ui.components.ConfirmDialog
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.IconAction
+import io.github.joynix28.dialer.ui.components.ListToCome
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.LocalTabShown
 import io.github.joynix28.dialer.ui.components.NavRow
@@ -169,7 +170,7 @@ fun ContactList(query: String, padding: PaddingValues, modifier: Modifier = Modi
     val index = remember(items, top) { items.mapIndexedNotNull { i, it -> (it as? Item.Letter)?.let { l -> l.text to i + top } } }
 
     if (people == null) {
-        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        ListToCome(modifier)
         return
     }
     Box(modifier.fillMaxWidth()) {
@@ -367,9 +368,9 @@ private fun LetterIndex(index: List<Pair<String, Int>>, modifier: Modifier, onJu
             }
         }
         if (active >= 0) {
-            val y = (maxHeight - total) / 2 + row * active + row / 2 - 28.dp
+            val y = ((maxHeight - total) / 2 + row * active + row / 2 - 28.dp).coerceAtLeast(0.dp)
             Box(
-                Modifier.offset(x = 24.dp, y = y.coerceAtLeast(0.dp)).size(56.dp).clip(CircleShape).background(c.primary),
+                Modifier.offset { IntOffset(24.dp.roundToPx(), y.roundToPx()) }.size(56.dp).clip(CircleShape).background(c.primary),
                 contentAlignment = Alignment.Center,
             ) { Text(index[active].first, style = MaterialTheme.typography.headlineSmall, color = c.onPrimary) }
         }

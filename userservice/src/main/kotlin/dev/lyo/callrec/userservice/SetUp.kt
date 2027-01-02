@@ -36,9 +36,19 @@ internal object SetUp {
         // What Shizuku needs to start again by itself after a reboot, and not to be put to sleep.
         "shizuku" -> shizuku()
         "permissions" -> permissions.map { run("pm", "grant", APP, "android.permission.$it") }.firstOrNull { it.isNotBlank() }.orEmpty()
+        // What Android would do some night while the phone charges: a new version is as fast as the old one at once.
+        "compile" -> compile()
         // Android 16 and later: while contacts are copied to the phone, new ones may go there.
         "contacts-phone" -> place("2")
         else -> if (what.startsWith("contacts-back:")) back(what.removePrefix("contacts-back:")) else "unknown"
+    }
+
+    /** Takes a minute and nobody waits for it. The app goes on meanwhile, and is not stopped. */
+    private fun compile(): String {
+        fun ask(vararg gently: String) = "Success" in run("cmd", "package", "compile", "-m", "speed-profile", *gently, "-f", APP)
+        // Android 14 and later know how to do it without taking the phone from who is using it.
+        Thread({ if (!ask("-p", "PRIORITY_BACKGROUND")) ask() }, "compile").apply { isDaemon = true; start() }
+        return ""
     }
 
     private fun accessibility(): String {

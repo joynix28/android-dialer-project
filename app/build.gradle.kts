@@ -25,8 +25,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // 1.9.0 is 10900: written here, not given by the CI, so that anybody building this version gets the same.
-        versionCode = 11307
-        versionName = "1.13.7"
+        versionCode = 11400
+        versionName = "1.14.0"
         // An older one out of the same code, for the test of the updates.
         (findProperty("trialVersion") as String?)?.let { versionName = it; versionCode = 10000 }
     }
@@ -74,6 +74,7 @@ android {
         compilerOptions {
             freeCompilerArgs.addAll(
                 "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+                "-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
                 "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
                 "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
             )

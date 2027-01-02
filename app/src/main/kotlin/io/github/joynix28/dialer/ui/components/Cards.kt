@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -100,7 +101,7 @@ fun SwipeRow(enabled: Boolean, onCall: () -> Unit, onMessage: () -> Unit, modifi
             Box(Modifier.matchParentSize().background(if (calling) CallColors.answer else MaterialTheme.colorScheme.primary).padding(horizontal = 26.dp)) {
                 AppIcon(
                     if (calling) R.drawable.ic_call else R.drawable.ic_message, tint = if (calling) Color.White else MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.align(if (calling) Alignment.CenterStart else Alignment.CenterEnd).scale(0.8f + 0.35f * (abs(x.value) / limit).coerceAtMost(1f)).size(26.dp),
+                    modifier = Modifier.align(if (calling) Alignment.CenterStart else Alignment.CenterEnd).graphicsLayer { val k = 0.8f + 0.35f * (abs(x.value) / limit).coerceAtMost(1f); scaleX = k; scaleY = k }.size(26.dp),
                 )
             }
         }

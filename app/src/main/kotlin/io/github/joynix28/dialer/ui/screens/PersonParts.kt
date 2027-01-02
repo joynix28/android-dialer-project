@@ -41,8 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -84,7 +84,7 @@ fun PersonScaffold(
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 110.dp.toPx() } }
     }
     val bar by animateColorAsState(if (collapsed) tone.deep else tone.deep.copy(alpha = 0f), label = "bar")
-    val titleAlpha by animateFloatAsState(if (collapsed) 1f else 0f, label = "title")
+    val titleAlpha = animateFloatAsState(if (collapsed) 1f else 0f, label = "title")
     LightStatusBarIcons(!panes)
     val inset = WindowInsets.safeDrawing.asPaddingValues()
     val top = topInset()
@@ -116,7 +116,7 @@ fun PersonScaffold(
                 if (!LocalInPane.current) BackAction(ground = Color.White.copy(alpha = 0.16f), onBack = onBack) else HSpace(14.dp)
                 Text(
                     title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).alpha(titleAlpha).padding(horizontal = 6.dp),
+                    modifier = Modifier.weight(1f).graphicsLayer { alpha = titleAlpha.value }.padding(horizontal = 6.dp),
                 )
                 actions()
             }

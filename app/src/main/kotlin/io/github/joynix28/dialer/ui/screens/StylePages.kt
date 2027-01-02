@@ -252,6 +252,8 @@ private val presets = listOf(
     Preset(R.string.ps_night, Accent.INDIGO, theme = ThemeMode.DARK, black = true, scene = CallScene.NIGHT, glass = GlassLevel.STRONG, weight = KeyWeight.THIN, keys = KeyShape.NONE),
     Preset(R.string.ps_paper, Accent.GRAPHITE, theme = ThemeMode.LIGHT, backdrop = Backdrop.PLAIN, glass = GlassLevel.STRONG, font = AppFont.SERIF, corners = Corners.SHARP, shape = AvatarShape.SQUARE, ink = AvatarInk.GREY, keys = KeyShape.SQUARE),
     Preset(R.string.ps_forest, Accent.MINT, backdrop = Backdrop.GLOW, scene = CallScene.FOREST, shape = AvatarShape.HEXAGON, ink = AvatarInk.ACCENT, keys = KeyShape.SQUARE),
+    Preset(R.string.ps_garden, Accent.PLUM, backdrop = Backdrop.AURORA, glass = GlassLevel.LIGHT, scene = CallScene.LAVENDER, corners = Corners.ROUND, shape = AvatarShape.CLOVER),
+    Preset(R.string.ps_summer, Accent.GOLD, backdrop = Backdrop.GLOW, scene = CallScene.SUNSET, corners = Corners.ROUND, shape = AvatarShape.SUN, keys = KeyShape.ROUND, tint = true),
     Preset(R.string.ps_minimal, Accent.GRAPHITE, backdrop = Backdrop.PLAIN, glass = GlassLevel.OFF, ink = AvatarInk.GREY, scene = CallScene.NIGHT, keys = KeyShape.NONE, weight = KeyWeight.THIN, density = Density.COMPACT, labels = BarLabels.NEVER),
 )
 
@@ -553,7 +555,8 @@ private fun ColumnScope.Lists() {
     Group(stringResource(R.string.st_pictures)) {
         SwitchRow(stringResource(R.string.st_photos), s.listPhotos, null, R.drawable.ic_account_circle)
         Pictures(
-            listOf(AvatarShape.CIRCLE to R.string.shape_circle, AvatarShape.SQUIRCLE to R.string.shape_squircle, AvatarShape.SQUARE to R.string.shape_square, AvatarShape.FLOWER to R.string.shape_flower, AvatarShape.HEXAGON to R.string.shape_hexagon),
+            listOf(AvatarShape.CIRCLE to R.string.shape_circle, AvatarShape.SQUIRCLE to R.string.shape_squircle, AvatarShape.SQUARE to R.string.shape_square, AvatarShape.FLOWER to R.string.shape_flower, AvatarShape.HEXAGON to R.string.shape_hexagon,
+                AvatarShape.CLOVER to R.string.shape_clover, AvatarShape.SUN to R.string.shape_sun, AvatarShape.LEAF to R.string.shape_leaf, AvatarShape.BUBBLE to R.string.shape_bubble),
             shape, { s.avatarShape.value = it }, 64.dp,
         ) { k -> Centred { Face("Léa Martin", 46.dp, PersonShape(k), look.ink) } }
         Pictures(listOf(AvatarInk.PERSON to R.string.ink_person, AvatarInk.ACCENT to R.string.ink_accent, AvatarInk.GREY to R.string.ink_grey), ink, { s.avatarInk.value = it }, 64.dp) { k ->

@@ -99,5 +99,6 @@ class App : Application() {
             runCatching { io.github.joynix28.dialer.system.Updates.daily(this@App) }
             merge(Graph.db.summaries, Graph.db.filtered).drop(2).collectLatest { delay(400); Widgets.refresh(this@App) }
         }
+        Graph.scope.launch { runCatching { io.github.joynix28.dialer.system.Tune.look(this@App) } }
     }
 }

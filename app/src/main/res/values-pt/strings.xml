@@ -1070,6 +1070,7 @@
     <string name="link_short">Shizuku, ou a app sozinha</string>
     <string name="link_title">Ligação avançada</string>
     <string name="link_which">Quem faz a ligação</string>
+    <string name="list_coming">A carregar a lista</string>
     <string name="list_failed">Não foi possível ler esta lista</string>
     <string name="list_from_file">De um ficheiro</string>
     <string name="list_from_file_text">Texto, CSV ou JSON, um número por linha</string>
@@ -1170,7 +1171,7 @@
     <string name="name_shown">Mostrar primeiro</string>
     <string name="name_sort">Ordenar por</string>
     <string name="needs_android12">Requer Android 12 ou mais recente</string>
-    <string name="needs_shizuku">Precisa do Shizuku, que não está ativo</string>
+    <string name="needs_shizuku">Precisa da ligação avançada, que está parada</string>
     <string name="net_again">Voltar a usar a Internet</string>
     <string name="net_android">Fora da aplicação, o Android continua a sincronizar os seus contactos Google se o permitir, e uma ligação em que toque abre-se no navegador.</string>
     <string name="net_ask">Deixar de usar a Internet?</string>
@@ -1386,10 +1387,12 @@
     <string name="ps_candy">Doce</string>
     <string name="ps_forest">Floresta</string>
     <string name="ps_fresh">Fresco</string>
+    <string name="ps_garden">Jardim</string>
     <string name="ps_minimal">Minimal</string>
     <string name="ps_night">Noite</string>
     <string name="ps_ocean">Oceano</string>
     <string name="ps_paper">Papel</string>
+    <string name="ps_summer">Verão</string>
     <string name="ps_sunset">Pôr do sol</string>
     <string name="pure_black">Preto puro</string>
     <string name="pure_black_text">No modo escuro, poupa bateria em ecrãs OLED</string>
@@ -1604,13 +1607,17 @@
     <string name="set_ring_text">Por contacto, grupo, SIM</string>
     <string name="settings">Definições</string>
     <string name="setup_left_text">Para não perder nenhuma chamada</string>
+    <string name="shape_bubble">Balão</string>
     <string name="shape_circle">Redonda</string>
+    <string name="shape_clover">Trevo</string>
     <string name="shape_flower">Flor</string>
     <string name="shape_hexagon">Hexágono</string>
+    <string name="shape_leaf">Folha</string>
     <string name="shape_none">Nenhuma</string>
     <string name="shape_pill">Oval</string>
     <string name="shape_square">Quadrada</string>
     <string name="shape_squircle">Quadrado suave</string>
+    <string name="shape_sun">Sol</string>
     <string name="shape_wide">Largo</string>
     <string name="share">Partilhar</string>
     <string name="shizuku">Shizuku</string>
@@ -2116,7 +2123,7 @@
     <string name="widget_favourites_text">Um toque liga a um favorito</string>
     <string name="widget_recents_text">Últimas chamadas e teclado</string>
     <string name="widgets">Widgets</string>
-    <string name="widgets_text">Dezoito, para o ecrã principal</string>
+    <string name="widgets_text">Vinte e quatro, para o ecrã principal</string>
     <string name="wifi_calling">Chamadas por Wi-Fi</string>
     <string name="wifi_calling_shizuku">Definido aqui através do Shizuku</string>
     <string name="wifi_calling_text">Chamadas por Wi-Fi quando a rede móvel é fraca</string>

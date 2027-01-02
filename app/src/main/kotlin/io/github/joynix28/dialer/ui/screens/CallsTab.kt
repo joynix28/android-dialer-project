@@ -2,6 +2,7 @@
 package io.github.joynix28.dialer.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -32,7 +33,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -99,6 +99,7 @@ import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.HSpace
 import io.github.joynix28.dialer.ui.components.IconAction
 import io.github.joynix28.dialer.ui.components.KeypadState
+import io.github.joynix28.dialer.ui.components.ListToCome
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.LocalPageShift
 import io.github.joynix28.dialer.ui.components.LocalShell
@@ -420,10 +421,9 @@ private fun RecentList(
     val iso = remember { Graph.sims.countryIso }
     val messages = remember(left) { DeskMessages.byCaller(left, iso) }
     val padding = tabListPadding(with(LocalDensity.current) { bottom.toDp() })
-    if (rows == null) {
-        Box(Modifier.fillMaxWidth().padding(top = 80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        return
-    }
+    // Tells Android when the app is of use, and not only on screen: it learns what to have ready next time.
+    ReportDrawnWhen { rows != null }
+    if (rows == null) { ListToCome(); return }
     val lines = remember(rows, filter, sim) {
         val zone = ZoneId.systemDefault()
         val out = ArrayList<Line>(rows.size + 30)
@@ -442,7 +442,7 @@ private fun RecentList(
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state, contentPadding = padding) {
         // Never quite empty: a list whose first item has no height starts at the second, and stays there when it grows.
         item(key = "setup", contentType = "setup") { Column(Modifier.heightIn(min = 1.dp)) { SetupBanner() } }
-        if (lines.isEmpty()) item(key = "empty") {
+        if (lines.isEmpty()) item(key = "empty", contentType = "empty") {
             when {
                 !Graph.callLogs.canRead -> EmptyState(
                     R.drawable.ic_history, stringResource(R.string.calls_locked_title), stringResource(R.string.calls_locked_text),

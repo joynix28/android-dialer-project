@@ -80,7 +80,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.joynix28.dialer.R
+import io.github.joynix28.dialer.core.AvatarShape
 import io.github.joynix28.dialer.system.Avatars
+import io.github.joynix28.dialer.ui.theme.PersonShape
 import io.github.joynix28.dialer.ui.theme.rememberPersonShape
 import io.github.joynix28.dialer.ui.theme.rememberTone
 import kotlinx.coroutines.Dispatchers
@@ -269,10 +271,12 @@ fun Avatar(name: String, photoUri: String?, size: Dp, modifier: Modifier = Modif
 @Composable
 fun EmptyState(@DrawableRes icon: Int, title: String, text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
+        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 30.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AppIcon(icon, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
+        Box(Modifier.padding(bottom = 8.dp).size(88.dp).clip(PersonShape(AvatarShape.FLOWER)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+            AppIcon(icon, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(38.dp))
+        }
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(
             text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,

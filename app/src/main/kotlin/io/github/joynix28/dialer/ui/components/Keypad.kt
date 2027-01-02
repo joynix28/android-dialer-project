@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,7 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.layout
@@ -136,7 +135,7 @@ fun KeypadGrid(
         else -> keyColor
     }
     val style = KeyStyle(
-        if (shape == KeyShape.SQUARE) RoundedCornerShape(34) else CircleShape,
+        if (shape == KeyShape.SQUARE) 0.34f else 0.5f,
         when (weight) { KeyWeight.THIN -> FontWeight.Light; KeyWeight.NORMAL -> FontWeight.Normal; KeyWeight.BOLD -> FontWeight.SemiBold }, letters, if (own && tinted) accent else contentColor,
     )
     val circle = if (shape == KeyShape.ROUND || shape == KeyShape.SQUARE && round > 0f) maxOf(round, if (shape == KeyShape.ROUND) 1f else 0f) else round
@@ -164,7 +163,8 @@ private fun Modifier.keyWidth(height: Dp, round: Float): Modifier = layout { m, 
     layout(c.maxWidth, p.height) { p.place((c.maxWidth - w) / 2, 0) }
 }
 
-private class KeyStyle(val shape: Shape, val weight: FontWeight, val letters: Boolean, val ink: Color)
+/** @param corner part of the shorter side. */
+private class KeyStyle(val corner: Float, val weight: FontWeight, val letters: Boolean, val ink: Color)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -201,8 +201,14 @@ private fun Key(
             .height(height)
             // Felt and seen when the finger lands, like a real key.
             .watch(press) { buzz(false) }
-            .pushed(press, 0.08f)
-            .clip(style.shape)
+            // Under the finger a key gives way and grows squarer, then springs back to its own shape.
+            .graphicsLayer {
+                val a = press.amount.coerceIn(-0.2f, 1f)
+                val k = 1f - 0.06f * a
+                scaleX = k; scaleY = k
+                this.shape = RoundedCornerShape(size.minDimension * style.corner * (1f - 0.42f * a).coerceAtMost(1f))
+                clip = true
+            }
             .drawBehind { drawRect(lerp(rest, held, press.amount.coerceIn(0f, 1f))) }
             .combinedClickable(
                 // Also what shows the key a keyboard or a mouse points at.

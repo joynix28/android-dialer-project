@@ -1070,6 +1070,7 @@
     <string name="link_short">Shizuku أو التطبيق وحده</string>
     <string name="link_title">الاتصال المتقدم</string>
     <string name="link_which">من يجري الاتصال</string>
+    <string name="list_coming">جارٍ تحميل القائمة</string>
     <string name="list_failed">تعذّرت قراءة هذه القائمة</string>
     <string name="list_from_file">من ملف</string>
     <string name="list_from_file_text">نص أو CSV أو JSON، رقم في كل سطر</string>
@@ -1170,7 +1171,7 @@
     <string name="name_shown">يظهر أولًا</string>
     <string name="name_sort">الترتيب حسب</string>
     <string name="needs_android12">يتطلب أندرويد 12 أو أحدث</string>
-    <string name="needs_shizuku">يحتاج إلى Shizuku وهو غير نشط</string>
+    <string name="needs_shizuku">يحتاج إلى الاتصال المتقدم وهو متوقف</string>
     <string name="net_again">استخدام الإنترنت مجددًا</string>
     <string name="net_android">خارج التطبيق، يواصل أندرويد مزامنة جهات اتصال Google إن سمحت بذلك، ويُفتح الرابط الذي تلمسه في المتصفح.</string>
     <string name="net_ask">التوقف عن استخدام الإنترنت؟</string>
@@ -1386,10 +1387,12 @@
     <string name="ps_candy">حلوى</string>
     <string name="ps_forest">غابة</string>
     <string name="ps_fresh">انتعاش</string>
+    <string name="ps_garden">حديقة</string>
     <string name="ps_minimal">بسيط</string>
     <string name="ps_night">ليل</string>
     <string name="ps_ocean">محيط</string>
     <string name="ps_paper">ورق</string>
+    <string name="ps_summer">صيف</string>
     <string name="ps_sunset">غروب</string>
     <string name="pure_black">أسود خالص</string>
     <string name="pure_black_text">في الوضع الداكن يوفّر الطاقة على شاشات OLED</string>
@@ -1604,13 +1607,17 @@
     <string name="set_ring_text">حسب جهة الاتصال أو المجموعة أو الشريحة</string>
     <string name="settings">الإعدادات</string>
     <string name="setup_left_text">كي لا تفوتك أي مكالمة</string>
+    <string name="shape_bubble">فقاعة</string>
     <string name="shape_circle">دائري</string>
+    <string name="shape_clover">برسيم</string>
     <string name="shape_flower">زهرة</string>
     <string name="shape_hexagon">سداسي</string>
+    <string name="shape_leaf">ورقة شجر</string>
     <string name="shape_none">بدون</string>
     <string name="shape_pill">بيضوي</string>
     <string name="shape_square">مربع</string>
     <string name="shape_squircle">مربع ناعم</string>
+    <string name="shape_sun">شمس</string>
     <string name="shape_wide">عريض</string>
     <string name="share">مشاركة</string>
     <string name="shizuku">Shizuku</string>
@@ -2116,7 +2123,7 @@
     <string name="widget_favourites_text">لمسة واحدة للاتصال بمفضل</string>
     <string name="widget_recents_text">آخر المكالمات ولوحة الأرقام</string>
     <string name="widgets">الأدوات</string>
-    <string name="widgets_text">ثماني عشرة أداة للشاشة الرئيسية</string>
+    <string name="widgets_text">أربع وعشرون أداة للشاشة الرئيسية</string>
     <string name="wifi_calling">الاتصال عبر Wi-Fi</string>
     <string name="wifi_calling_shizuku">يُضبط هنا عبر Shizuku</string>
     <string name="wifi_calling_text">مكالمات عبر الإنترنت عند ضعف شبكة الهاتف</string>

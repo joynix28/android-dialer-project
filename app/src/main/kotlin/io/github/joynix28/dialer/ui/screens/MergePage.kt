@@ -52,6 +52,7 @@ import io.github.joynix28.dialer.ui.components.Avatar
 import io.github.joynix28.dialer.ui.components.EmptyState
 import io.github.joynix28.dialer.ui.components.LocalMessages
 import io.github.joynix28.dialer.ui.components.Page
+import io.github.joynix28.dialer.ui.components.Waiting
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -81,7 +82,7 @@ fun TwinsPage(nav: Navigator) {
     Page(stringResource(R.string.twins), onBack = nav::back) { p ->
         val l = found
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = p, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (l == null) { item { CircularProgressIndicator(Modifier.padding(40.dp)) }; return@LazyColumn }
+            if (l == null) { item { Waiting(Modifier.padding(40.dp)) }; return@LazyColumn }
             if (l.isEmpty()) { item { EmptyState(R.drawable.ic_check, stringResource(R.string.twins_none), stringResource(R.string.twins_none_text)) }; return@LazyColumn }
             val sure = l.filter { it.sure }
             val doubt = l.filterNot { it.sure }

@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -108,12 +109,12 @@ private fun Steps(state: DeskUi.State?, direct: Boolean, modifier: Modifier = Mo
         steps.forEachIndexed { i, s ->
             val ground by animateColorAsState(if (i == at) Color.White else Color.White.copy(alpha = if (i < at) 0.4f else 0.14f), tween(300), label = "step")
             val pulse = rememberInfiniteTransition(label = "step")
-            val beat by pulse.animateFloat(1f, if (i == at) 0.7f else 1f, infiniteRepeatable(tween(820), RepeatMode.Reverse), label = "beat")
+            val beat = pulse.animateFloat(1f, if (i == at) 0.7f else 1f, infiniteRepeatable(tween(820), RepeatMode.Reverse), label = "beat")
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     @Composable fun line(on: Boolean, seen: Boolean) = Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(if (!seen) Color.Transparent else Color.White.copy(alpha = if (on) 0.5f else 0.14f)))
                     line(i <= at, i > 0)
-                    Box(Modifier.padding(horizontal = 5.dp).size(42.dp).alpha(beat).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) { AppIcon(s.icon, tint = if (i == at) Color(0xFF14161B) else Color.White, modifier = Modifier.size(21.dp)) }
+                    Box(Modifier.padding(horizontal = 5.dp).size(42.dp).graphicsLayer { alpha = beat.value }.clip(CircleShape).background(ground), contentAlignment = Alignment.Center) { AppIcon(s.icon, tint = if (i == at) Color(0xFF14161B) else Color.White, modifier = Modifier.size(21.dp)) }
                     line(i < at, i < steps.lastIndex)
                 }
                 Text(stringResource(s.label), style = MaterialTheme.typography.labelMedium, fontWeight = if (i == at) FontWeight.Bold else FontWeight.Medium, color = Color.White.copy(alpha = if (i <= at) 1f else 0.75f), textAlign = TextAlign.Center, maxLines = 1)

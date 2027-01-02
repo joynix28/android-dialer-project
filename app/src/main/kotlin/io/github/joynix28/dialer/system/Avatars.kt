@@ -88,13 +88,21 @@ object Avatars {
                 val t = ((a + PI.toFloat() / 6) % (PI.toFloat() / 3) + PI.toFloat() / 3) % (PI.toFloat() / 3) - PI.toFloat() / 6
                 minOf(r * 0.9f / cos(t), r * 0.985f) to r
             }
+            AvatarShape.CLOVER -> trace(p) { a -> r * (1.02f - 0.17f * cos(4 * a) - 0.02f * cos(8 * a)) to r }
+            // Twelve soft rays, narrower than the room between them.
+            AvatarShape.SUN -> trace(p) { a -> r * (0.86f + 0.137f * (0.5f + 0.5f * cos(12 * a)).pow(1.35f)) to r }
+            AvatarShape.LEAF -> p.addRoundRect(0f, 0f, size, size, corners(r, size * 0.14f, r, size * 0.14f), Path.Direction.CW)
+            AvatarShape.BUBBLE -> p.addRoundRect(0f, 0f, size, size, corners(r, r, r, size * 0.1f), Path.Direction.CW)
         }
         return p
     }
 
+    /** From the top left, in the direction of a clock. */
+    private fun corners(a: Float, b: Float, c: Float, d: Float) = floatArrayOf(a, a, b, b, c, c, d, d)
+
     private inline fun trace(p: Path, at: (Float) -> Pair<Float, Float>) {
-        for (i in 0 until 180) {
-            val a = (i * 2 * PI / 180).toFloat()
+        for (i in 0 until 360) {
+            val a = (i * 2 * PI / 360).toFloat()
             val (d, m) = at(a)
             if (i == 0) p.moveTo(m + d * cos(a), m + d * sin(a)) else p.lineTo(m + d * cos(a), m + d * sin(a))
         }

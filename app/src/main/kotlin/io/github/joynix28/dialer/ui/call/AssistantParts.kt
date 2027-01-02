@@ -46,6 +46,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -79,8 +80,8 @@ fun AssistantTalk(ui: AssistantUi, modifier: Modifier = Modifier) {
     Column(modifier.padding(vertical = 10.dp).callGlass(28.dp, Color.Black, 0.24f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val pulse = rememberInfiniteTransition(label = "assistant")
-            val a by pulse.animateFloat(0.45f, 1f, infiniteRepeatable(tween(760), RepeatMode.Reverse), label = "alpha")
-            AppIcon(R.drawable.ic_assistant, tint = Color.White, modifier = Modifier.size(22.dp).alpha(if (ui.phase == AssistantUi.Phase.FAILED) 1f else a))
+            val beat = pulse.animateFloat(0.45f, 1f, infiniteRepeatable(tween(760), RepeatMode.Reverse), label = "alpha")
+            AppIcon(R.drawable.ic_assistant, tint = Color.White, modifier = Modifier.size(22.dp).graphicsLayer { alpha = if (ui.phase == AssistantUi.Phase.FAILED) 1f else beat.value })
             Text(
                 stringResource(
                     when (ui.phase) {

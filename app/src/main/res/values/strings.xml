@@ -1070,6 +1070,7 @@
     <string name="link_short">Shizuku, or the app by itself</string>
     <string name="link_title">Advanced link</string>
     <string name="link_which">Who makes the link</string>
+    <string name="list_coming">Loading the list</string>
     <string name="list_failed">This list could not be read</string>
     <string name="list_from_file">From a file</string>
     <string name="list_from_file_text">Text, CSV or JSON, one number per line</string>
@@ -1170,7 +1171,7 @@
     <string name="name_shown">Show first</string>
     <string name="name_sort">Sort by</string>
     <string name="needs_android12">Needs Android 12 or later</string>
-    <string name="needs_shizuku">Needs Shizuku, which is not running</string>
+    <string name="needs_shizuku">Needs the advanced link, which is stopped</string>
     <string name="net_again">Use the internet again</string>
     <string name="net_android">Outside the app, Android still syncs your Google contacts if you let it, and a link you touch opens in your browser.</string>
     <string name="net_ask">Stop using the internet?</string>
@@ -1386,10 +1387,12 @@
     <string name="ps_candy">Candy</string>
     <string name="ps_forest">Forest</string>
     <string name="ps_fresh">Fresh</string>
+    <string name="ps_garden">Garden</string>
     <string name="ps_minimal">Minimal</string>
     <string name="ps_night">Night</string>
     <string name="ps_ocean">Ocean</string>
     <string name="ps_paper">Paper</string>
+    <string name="ps_summer">Summer</string>
     <string name="ps_sunset">Sunset</string>
     <string name="pure_black">Pure black</string>
     <string name="pure_black_text">In dark mode, saves power on OLED screens</string>
@@ -1604,13 +1607,17 @@
     <string name="set_ring_text">By contact, by group, by SIM</string>
     <string name="settings">Settings</string>
     <string name="setup_left_text">So that no call is missed</string>
+    <string name="shape_bubble">Bubble</string>
     <string name="shape_circle">Round</string>
+    <string name="shape_clover">Clover</string>
     <string name="shape_flower">Flower</string>
     <string name="shape_hexagon">Hexagon</string>
+    <string name="shape_leaf">Leaf</string>
     <string name="shape_none">None</string>
     <string name="shape_pill">Oval</string>
     <string name="shape_square">Square</string>
     <string name="shape_squircle">Soft square</string>
+    <string name="shape_sun">Sun</string>
     <string name="shape_wide">Wide</string>
     <string name="share">Share</string>
     <string name="shizuku">Shizuku</string>
@@ -2116,7 +2123,7 @@
     <string name="widget_favourites_text">One tap calls a favourite</string>
     <string name="widget_recents_text">Last calls and the keypad</string>
     <string name="widgets">Widgets</string>
-    <string name="widgets_text">Eighteen, for the home screen</string>
+    <string name="widgets_text">Twenty-four, for the home screen</string>
     <string name="wifi_calling">Wi-Fi calling</string>
     <string name="wifi_calling_shizuku">Switched here through Shizuku</string>
     <string name="wifi_calling_text">Calls through the internet box when the mobile network is weak</string>

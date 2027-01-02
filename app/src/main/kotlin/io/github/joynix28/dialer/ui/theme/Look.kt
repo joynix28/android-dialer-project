@@ -9,7 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -68,9 +70,23 @@ fun rememberLook(): Look {
 
 /** The outline of a person's picture, the same in the app, in notifications and on the home screen. */
 class PersonShape(private val kind: AvatarShape) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: UiDensity): Outline = Outline.Generic(Avatars.outline(kind, size.minDimension).asComposePath())
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: UiDensity): Outline {
+        val side = size.minDimension
+        // The graphics chip cuts these two by itself. Any other outline is a path it has to be given, for each row of a list that goes by.
+        val corner = when (kind) { AvatarShape.CIRCLE -> side / 2; AvatarShape.SQUARE -> side * 0.14f; else -> return path(kind, side) }
+        return Outline.Rounded(RoundRect(0f, 0f, side, side, CornerRadius(corner)))
+    }
     override fun equals(other: Any?) = other is PersonShape && other.kind == kind
     override fun hashCode() = kind.hashCode()
+
+    private companion object {
+        /** A list shows one size of them, a page two or three: each is drawn once. */
+        private val drawn = android.util.LruCache<Long, Outline>(24)
+        fun path(kind: AvatarShape, side: Float): Outline {
+            val key = (kind.ordinal.toLong() shl 32) or side.toRawBits().toLong()
+            return drawn.get(key) ?: Outline.Generic(Avatars.outline(kind, side).asComposePath()).also { drawn.put(key, it) }
+        }
+    }
 }
 
 @Composable

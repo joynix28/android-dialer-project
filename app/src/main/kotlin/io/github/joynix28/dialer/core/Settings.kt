@@ -75,7 +75,7 @@ enum class AppFont(val family: String?) { SYSTEM(null), CONDENSED("sans-serif-co
 enum class Corners(val scale: Float) { SHARP(0.4f), SOFT(1f), ROUND(1.35f) }
 /** @param room added above and under each row, in dp. */
 enum class Density(val room: Float) { COMPACT(-4f), NORMAL(0f), AIRY(5f) }
-enum class AvatarShape { CIRCLE, SQUIRCLE, SQUARE, FLOWER, HEXAGON }
+enum class AvatarShape { CIRCLE, SQUIRCLE, SQUARE, FLOWER, HEXAGON, CLOVER, SUN, LEAF, BUBBLE }
 enum class AvatarInk { PERSON, ACCENT, GREY }
 /** What stands behind the lists. */
 enum class Backdrop { PLAIN, GLOW, AURORA, MESH }
@@ -413,6 +413,8 @@ class Settings(context: Context) {
     val rightsDue = bool("rights_due", false)
     /** Version of the app and number of the start of the phone they were last seen with. */
     val rightsSeen = text("rights_seen", "")
+    /** The installation that Android was last asked to make fast, see system/Tune. */
+    val tunedFor = text("tuned_for", "")
 
     // --- Typed words, spoken in a call
     val textCall = bool("text_call", false)
@@ -528,7 +530,7 @@ class Settings(context: Context) {
             // Nobody's phone starts to answer by itself because a backup was read.
             "desk", "desk_away", "desk_new", "desk_trouble", "desk_consent_seen",
             // Addresses that only mean something on this phone.
-            "phone_voices", "desk_voices", "link_way", "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "record_folder", "copy_folder", "copy_at", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
+            "phone_voices", "desk_voices", "link_way", "shizuku_way", "shizuku_direct", "rights_keep", "rights_held", "rights_due", "rights_seen", "tuned_for", "record_folder", "copy_folder", "copy_at", "ring_contacts", "ring_favourites", "ring_unknown", "ring_suspicious", "ring_sim1", "ring_sim2",
         )
     }
 }
