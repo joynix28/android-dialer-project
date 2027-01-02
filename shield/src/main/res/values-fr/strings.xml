@@ -8,6 +8,8 @@
     <string name="t_ringing">Rien n\'est touché tant que personne n\'a décroché</string>
     <string name="s_linking">Liaison en cours…</string>
     <string name="t_linking">Quelques secondes, le temps que Shizuku ou l\'appli Téléphone réponde</string>
+    <string name="try_again">Réessayer</string>
+    <string name="open_phone">Ouvrir l\'appli Téléphone</string>
     <string name="s_opening">Mise en place…</string>
     <string name="s_on">Votre voix est protégée</string>
     <string name="s_no_way">Cet appel n\'est pas protégé</string>
@@ -33,7 +35,7 @@
     <string name="need_shizuku">Shizuku, une appli gratuite</string>
     <string name="need_start">Shizuku est arrêté</string>
     <string name="need_allow">Shizuku doit autoriser cette appli</string>
-    <string name="need_phone">Installez l\'appli Téléphone, version 1.13.4 ou plus récente</string>
+    <string name="need_phone">Installez l\'appli Téléphone, version 1.13.7 ou plus récente</string>
     <string name="allow">Autoriser</string>
     <string name="install">Installer</string>
     <string name="open">Ouvrir</string>
@@ -67,7 +69,7 @@
     <string name="by_phone">Relié par l\'appli Téléphone</string>
     <string name="ask_phone">Demander à l\'appli Téléphone</string>
     <string name="asking">Demande en cours…</string>
-    <string name="phone_refused">L\'appli Téléphone n\'a pas de liaison elle-même, ou elle est plus ancienne que la 1.13.4. Ouvrez-la et vérifiez sa liaison avancée.</string>
+    <string name="phone_refused">L\'appli Téléphone n\'a pas de liaison pour l\'instant. Mettez-la à jour (1.13.7 ou plus récente), ouvrez-la et vérifiez sa liaison avancée.</string>
     <string name="app">Appli</string>
     <string name="admin">Administrateur de l\'appareil</string>
     <string name="admin_text">Ne demande aucun pouvoir. Évite une désinstallation par erreur.</string>

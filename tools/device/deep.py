@@ -878,7 +878,7 @@ def protector():
     # Then Protector.
     put(prot, "speech.raw", "voice.raw"); sh(f"cmd locale set-app-locales {prot} --user 0 --locales fr-FR"); sh(f"am start -n {prot}/io.github.joynix28.shield.Main --ez on true"); time.sleep(16); shot("prot-on")
     for i in range(6): sh("input swipe 540 1800 540 700 300"); time.sleep(1); shot(f"prot-{i + 2}")
-    journal = lambda: sh(f"cat /data/data/{prot}/files/journal.txt"); print(journal())
+    journal = lambda: sh(f"cat /data/data/{prot}/files/journal.txt"); print(journal()); prot_link(prot, journal)
     sh(f"am start -n {trial}/.Main"); time.sleep(35); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("prot-call"); sh("cmd statusbar collapse")
     adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal())
     shutil.copy("mic.raw", f"{OUT}/mic.raw"); said = marks("find", "mic.raw"); print("  what the other app heard:", said)
@@ -905,6 +905,23 @@ def protector():
     # The same with an app that calls through an ordinary microphone.
     sh(f"am start -n {trial}/.Main --ei source 1"); time.sleep(25); adb("pull", f"/sdcard/Android/data/{trial}/files/mic.raw", "mic1.raw"); sh(f"am force-stop {trial}"); time.sleep(5); print(journal()[-900:]); print("  through an ordinary microphone:", marks("find", "mic1.raw"))
     if float(said.split("\t")[1]) < 0: problems.append("the signal is not in what the other app hears: " + said); print(sh("logcat -d -v time | grep -E 'Callrec|Shield|AudioPolicy|APM' | tail -60"))
+
+
+def prot_link(prot, journal):
+    """Its link ended again and again, then a phone app that does not answer: one attempt without an end would hold back all those after it."""
+    part = lambda: sh(f"pidof {prot}:link").strip()
+    def back_again(was, t, most=70):
+        while time.time() - t < most and part() in ("", was): time.sleep(0.5)
+        return part() not in ("", was)
+    for n in range(4):
+        was = part(); sh(f"kill -9 {was}"); t = time.time(); ok = back_again(was, t); print(f"  link of Protector ended: back after {time.time() - t:.1f} s"); time.sleep(4)
+        if not ok: problems.append("the link of Protector did not come back"); print(journal()[-1500:]); return
+    who = sh(f"pidof {PKG}").strip(); was = part(); sh(f"kill -STOP {who}; kill -9 {was}"); time.sleep(27); sh(f"am start -n {prot}/io.github.joynix28.shield.Main"); time.sleep(3); shot("prot-no-answer")
+    if not find("Liaison absente"): problems.append("Protector does not say that its link is missing")
+    sh(f"kill -CONT {who}"); time.sleep(2); t = time.time()
+    if not tap("Réessayer", exact=True, must=False): problems.append("no way to try again")
+    ok = back_again(was, t, 40); print(f"  asked again once the phone app answers: back after {time.time() - t:.1f} s"); time.sleep(4); shot("prot-back"); print(journal()[-1500:])
+    if not ok: problems.append("the link of Protector did not come back after the phone app answered again")
 
 
 def outside():

@@ -66,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -132,7 +133,8 @@ private fun Screen() {
     val native by Shield.native.collectAsStateWithLifecycle()
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { if (Shield.on.value) Guard.start(ctx); while (isActive) { delay(1_000); tick++ } }
-    val shizuku = remember(tick) { Shell.state(ctx) }
+    // Asked away from the screen: another app that does not answer must not freeze this one.
+    val shizuku = produceState<Shell.State?>(null) { while (true) { value = withContext(Dispatchers.IO) { Shell.state(ctx) }; delay(1_000) } }.value
     val phone = remember(tick) { Shell.phoneApp(ctx) != null }
     val admin = remember(tick) { Admin.active(ctx) }
     fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
@@ -140,7 +142,7 @@ private fun Screen() {
     val granted = remember(tick) { wanted.all(::has) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
     // The phone app does what Shizuku does: one of the two is enough.
-    val needShizuku = shizuku != Shell.State.READY && (way == Way.SHIZUKU || way == Way.AUTO && !phone)
+    val needShizuku = shizuku != null && shizuku != Shell.State.READY && (way == Way.SHIZUKU || way == Way.AUTO && !phone)
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(c.background), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.safeDrawingPadding().widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -149,6 +151,11 @@ private fun Screen() {
             Text(stringResource(if (on && now.step == Step.OFF) R.string.s_linking else Guard.title(now)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = c.onBackground, textAlign = TextAlign.Center)
             Text(if (on && now.step == Step.OFF) stringResource(R.string.t_linking) else Guard.text(ctx, now), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
             if (now.step == Step.ON) FilledTonalButton({ Guard.say(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.say_now)) }
+            if (on && now.step == Step.NO_LINK) {
+                WideButton({ Guard.again(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.try_again)) }
+                // Where its own link is opened.
+                if (phone && way != Way.SHIZUKU) FilledTonalButton({ Shell.phoneApp(ctx)?.let { ctx.packageManager.getLaunchIntentForPackage(it) }?.let { runCatching { ctx.startActivity(it) } } }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.open_phone)) }
+            }
             if (on && (now.step == Step.LEFT_ALONE || now.step == Step.NO_WAY)) FilledTonalButton({ Guard.protect(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.protect_this)) }
             if (needShizuku || !granted) Card(R.string.to_do) {
                 if (!granted) Todo(R.string.need_mic, R.string.allow) { ask.launch(wanted.toTypedArray()) }
@@ -247,7 +254,7 @@ private fun Link(way: Way, phone: Boolean) {
         }
         by?.let { Text(stringResource(if (it == Way.SHIZUKU) R.string.by_shizuku else R.string.by_phone), style = MaterialTheme.typography.labelLarge, color = c.primary, modifier = Modifier.padding(6.dp)) }
         if (refused) Text(stringResource(if (phone) R.string.phone_refused else R.string.need_phone), style = MaterialTheme.typography.bodyMedium, color = c.error, modifier = Modifier.padding(6.dp))
-        if (by != Way.PHONE) FilledTonalButton(enabled = !asking, onClick = { scope.launch { asking = true; Shield.way(ctx, Way.PHONE); delay(400); refused = Shell.get(ctx) == null; asking = false } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(if (asking) R.string.asking else R.string.ask_phone)) }
+        if (by != Way.PHONE) FilledTonalButton(enabled = !asking, onClick = { scope.launch { asking = true; Shield.way(ctx, Way.PHONE); delay(400); refused = Shell.soon(ctx) == null; asking = false } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(if (asking) R.string.asking else R.string.ask_phone)) }
     }
 }
 

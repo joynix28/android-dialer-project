@@ -261,9 +261,9 @@ class RecorderService : IRecorderService.Stub() {
 
     override fun stopEar() { verifyCaller(); synchronized(earLock) { ear?.stop(); ear = null } }
 
-    override fun getState(): Int = state.get()
+    override fun getState(): Int { verifyCaller(); return state.get() }
 
-    override fun getLastError(): String? = lastError.get()
+    override fun getLastError(): String? { verifyCaller(); return lastError.get() }
 
     /**
      * Defence in depth: with `daemon=true` the Binder lives across our app's

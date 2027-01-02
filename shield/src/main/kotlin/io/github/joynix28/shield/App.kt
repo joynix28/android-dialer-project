@@ -22,6 +22,7 @@ class App : Application() {
 enum class Step {
     /** Nothing asked for. */ OFF,
     /** Nobody starts the privileged part. */ NO_LINK,
+    /** Shizuku or the phone app is being asked. */ LINKING,
     WAITING,
     /** Of an ordinary call: nobody has answered yet, nothing is touched. */ RINGING,
     OPENING,

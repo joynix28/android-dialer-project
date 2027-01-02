@@ -26,7 +26,7 @@ class Button : AppWidgetProvider() {
             val on = Shield.on.value; val n = Shield.now.value
             val bad = on && (n.step == Step.NO_LINK || n.step == Step.NO_WAY)
             setInt(R.id.card, "setBackgroundResource", if (bad) R.drawable.card_bad else if (on) R.drawable.card_on else R.drawable.card_off)
-            setTextViewText(R.id.text, ctx.getString(if (on) Guard.title(if (n.step == Step.OFF) Now(Step.WAITING) else n) else R.string.s_off))
+            setTextViewText(R.id.text, ctx.getString(if (on) Guard.title(if (n.step == Step.OFF) Now(Step.LINKING) else n) else R.string.s_off))
             setOnClickPendingIntent(R.id.card, PendingIntent.getBroadcast(ctx, 3, Intent(ctx, Button::class.java).setAction(TURN), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
 

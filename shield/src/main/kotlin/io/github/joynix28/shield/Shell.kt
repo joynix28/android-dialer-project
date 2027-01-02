@@ -14,20 +14,24 @@ import android.os.IBinder
 import dev.lyo.callrec.aidl.IRecorderService
 import dev.lyo.callrec.userservice.RecorderService
 import dev.lyo.callrec.userservice.RootMain
+import io.github.joynix28.dialer.core.Attempt
 import io.github.joynix28.dialer.core.Journal
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 
@@ -45,7 +49,13 @@ object Shell {
     private val service = MutableStateFlow<IRecorderService?>(null)
     /** Which one brought it, null for none. */
     val by = MutableStateFlow<Way?>(null)
-    private val lock = Mutex()
+    /** All the questions of one attempt together. Those who wait are answered sooner, see [soon]. */
+    private const val LONGEST = 60_000L
+    /**
+     * One at a time, and each has an end. One that was caught in another app, Shizuku or the phone app, would hold back all those
+     * after it, whatever the user touches: the phone app had that very fault.
+     */
+    private val attempts = Attempt(Shield.scope, LONGEST, { if (it !is CancellationException) Journal.add("link", "given up: ${it.javaClass.simpleName} ${it.message}", true); false })
 
     private fun took(s: IRecorderService, w: Way) {
         service.value = s; by.value = w
@@ -53,27 +63,42 @@ object Shell {
         Journal.add("link", "there, by $w")
     }
 
-    /** An app that does not answer is no reason to say "getting ready" for ever. It may still come later. */
+    /** An app that does not answer is no reason to say "getting ready" for ever. It may still come later: what was begun goes on. */
     suspend fun soon(ctx: Context): IRecorderService? {
-        val app = ctx.applicationContext
-        val d = Shield.scope.async(Dispatchers.IO) { get(app) }
-        return withTimeoutOrNull(25_000) { d.await() } ?: run { if (!d.isCompleted) Journal.add("link", "no answer within 25 s", true); null }
+        val s = withTimeoutOrNull(25_000) { get(ctx) }
+        if (s == null && attempts.active) Journal.add("link", "no answer within 25 s", true)
+        return s
     }
 
-    /** @return null when it does not come. */
-    suspend fun get(ctx: Context): IRecorderService? = lock.withLock {
-        service.value?.takeIf { it.asBinder().pingBinder() }?.let { return@withLock it }
+    /** There, or brought there: who asks meanwhile gets the answer of the attempt under way. @return null when it does not come. */
+    private suspend fun get(ctx: Context): IRecorderService? {
+        val app = ctx.applicationContext
+        service.value?.takeIf { alive(it) }?.let { return it }
+        attempts.join { bring(app) }.await()
+        return service.value
+    }
+
+    private suspend fun bring(ctx: Context): Boolean {
+        service.value?.let { if (alive(it)) return true }
         service.value = null; by.value = null
-        withContext(Dispatchers.IO) {
-            val w = Shield.way.value
-            (if (w != Way.PHONE) shizuku(ctx) else null) ?: if (w != Way.SHIZUKU) phone(ctx) else null
-        }
+        val w = Shield.way.value
+        return w != Way.PHONE && shizuku(ctx) || w != Way.SHIZUKU && phone(ctx)
+    }
+
+    private suspend fun alive(s: IRecorderService) = within(2_000) { s.asBinder().pingBinder() }.getOrDefault(false)
+
+    /** A question to another process may never come back: it is asked on a thread of its own, and left behind after [ms]. */
+    suspend fun <T> within(ms: Long, ask: () -> T): Result<T> = runInterruptible(Dispatchers.IO) {
+        val f = FutureTask(ask)
+        thread(isDaemon = true, name = "ask") { f.run() }
+        try { Result.success(f.get(ms, TimeUnit.MILLISECONDS)) } catch (e: ExecutionException) { Result.failure(e.cause ?: e) } catch (_: TimeoutException) { Result.failure(TimeoutException("nothing in $ms ms")) } finally { f.cancel(true) }
     }
 
     // --- Shizuku
 
     private val link = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName, b: IBinder?) { if (b?.pingBinder() == true) took(IRecorderService.Stub.asInterface(b), Way.SHIZUKU) }
+        // It may come after the user chose the other way.
+        override fun onServiceConnected(name: ComponentName, b: IBinder?) { if (b?.pingBinder() == true && Shield.way.value != Way.PHONE) took(IRecorderService.Stub.asInterface(b), Way.SHIZUKU) }
         override fun onServiceDisconnected(name: ComponentName) { if (by.value == Way.SHIZUKU) { service.value = null; by.value = null } }
     }
 
@@ -90,17 +115,17 @@ object Shell {
     fun ask() { runCatching { Shizuku.requestPermission(1) } }
     private fun has(ctx: Context, app: String) = runCatching { ctx.packageManager.getPackageInfo(app, 0) }.isSuccess
 
-    private suspend fun shizuku(ctx: Context): IRecorderService? {
+    private suspend fun shizuku(ctx: Context): Boolean {
+        suspend fun now() = within(2_000) { state(ctx) }.getOrDefault(State.STOPPED)
         // Shizuku introduces itself a moment after the app starts.
-        for (i in 0 until 10) { if (state(ctx) != State.STOPPED) break; delay(150) }
-        if (state(ctx) != State.READY) return null
-        runCatching { Shizuku.bindUserService(args(ctx), link) }.onFailure { Journal.add("link", "Shizuku: ${it.javaClass.simpleName} ${it.message}", true); return null }
-        return withTimeoutOrNull(10_000) { service.first { it != null } } ?: run { Journal.add("link", "Shizuku started nothing", true); null }
+        for (i in 0 until 10) { if (now() != State.STOPPED) break; delay(150) }
+        if (now() != State.READY) return false
+        within(5_000) { Shizuku.bindUserService(args(ctx), link) }.onFailure { Journal.add("link", "Shizuku: ${it.javaClass.simpleName} ${it.message}", true); return false }
+        return (withTimeoutOrNull(10_000) { service.first { it != null } } != null).also { if (!it) Journal.add("link", "Shizuku started nothing", true) }
     }
 
     // --- The phone app in its place
 
-    /** The phone app of the same hand, when it is there. */
     /** @param muted by the button of the phone app, null when it does not say. */
     class Told(val recording: Boolean, val muted: Boolean?)
 
@@ -121,36 +146,43 @@ object Shell {
         return Told(said.any { it.getBoolean("recording") }, said.firstOrNull { it.containsKey("muted") }?.getBoolean("muted"))
     }
 
+    /** The phone app of the same hand, when it is there. */
     fun phoneApp(ctx: Context): String? = PHONES.firstOrNull { has(ctx, it) }
 
     /** Our part goes on without the phone app once it is started: first the one that may still be there. */
-    private suspend fun phone(ctx: Context): IRecorderService? {
+    private suspend fun phone(ctx: Context): Boolean {
+        fun <T> Result<T>.said() = onFailure { Journal.add("link", "phone app: ${it.javaClass.simpleName} ${it.message}", true) }.getOrNull()
         var made: Int? = null
-        come(3_000) { t -> made = ring(ctx, "service", t)?.split(' ')?.takeIf { it[0] == "yes" }?.getOrNull(1)?.toIntOrNull(); made == VERSION }?.let { return it }
-        if (made != null) come(9_000) { ring(ctx, "again", it)?.startsWith("yes") == true }?.let { return it }
+        if (come(3_000) { t -> made = within(7_000) { ring("service", t) }.getOrNull()?.split(' ')?.takeIf { it[0] == "yes" }?.getOrNull(1)?.toIntOrNull(); made == VERSION }) return true
+        if (made != null && come(9_000) { within(7_000) { ring("again", it) }.getOrNull()?.startsWith("yes") == true }) return true
         for (app in PHONES.filter { has(ctx, it) }) {
-            val s = runCatching { ctx.contentResolver.call(Uri.parse("content://$app.link"), "link", null, null)?.getBinder("service") }.onFailure { Journal.add("link", "phone app: ${it.javaClass.simpleName} ${it.message}", true) }.getOrNull()?.let { IRecorderService.Stub.asInterface(it) }
+            // It answers within nine seconds, and may have to be started first.
+            val s = within(14_000) { ctx.contentResolver.call(Uri.parse("content://$app.link"), "link", null, null)?.getBinder("service") }.said()?.let { IRecorderService.Stub.asInterface(it) }
             if (s == null) { Journal.add("link", "the phone app has no link itself, or is too old", true); continue }
-            repeat(2) { come(9_000) { t -> runCatching { s.lend(ctx.packageName, t, PORT, Shield.word) }.onFailure { Journal.add("link", "phone app: ${it.javaClass.simpleName} ${it.message}", true) }.getOrDefault(false) }?.let { return it } }
+            // Asked a second time at once, it first ends what would still hold our door without answering.
+            repeat(2) { if (come(9_000) { t -> within(4_000) { s.lend(ctx.packageName, t, PORT, Shield.word) }.said() == true }) return true }
         }
-        return null
+        return false
     }
 
-    private suspend fun come(ms: Long, ask: (String) -> Boolean): IRecorderService? {
+    private suspend fun come(ms: Long, ask: suspend (String) -> Boolean): Boolean {
         val ticket = UUID.randomUUID().toString()
         val came = CompletableDeferred<IRecorderService>()
         Door.waiting[ticket] = { came.complete(IRecorderService.Stub.asInterface(it)) }
-        try { if (!ask(ticket)) return null; return withTimeoutOrNull(ms) { came.await() }?.also { took(it, Way.PHONE) } } finally { Door.waiting.remove(ticket) }
+        try { if (!ask(ticket)) return false; took(withTimeoutOrNull(ms) { came.await() } ?: return false, Way.PHONE); return true } finally { Door.waiting.remove(ticket) }
     }
 
-    private fun ring(ctx: Context, what: String, ticket: String): String? = runCatching {
+    private fun ring(what: String, ticket: String): String? = runCatching {
         Socket().use { s -> s.connect(InetSocketAddress("127.0.0.1", PORT), 600); s.soTimeout = 6_000; s.getOutputStream().apply { write("$what ${Shield.word} $ticket\n".toByteArray()); flush() }; s.getInputStream().bufferedReader().readLine() }
     }.getOrNull()
 
     fun close(ctx: Context) {
-        if (by.value == Way.SHIZUKU) runCatching { Shizuku.unbindUserService(args(ctx), link, true) }
-        if (by.value == Way.PHONE) ring(ctx, "end", "end")
+        // What was under way was meant for what is being left.
+        attempts.drop(false)
+        val was = by.value
         service.value = null; by.value = null
+        if (was == Way.SHIZUKU) runCatching { Shizuku.unbindUserService(args(ctx), link, true) }
+        if (was == Way.PHONE) ring("end", "end")
     }
 }
 

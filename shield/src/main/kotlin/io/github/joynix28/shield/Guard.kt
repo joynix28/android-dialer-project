@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Waits for calls, in plain sight. Android announces them all in the same way: by the mode of the phone. */
 class Guard : Service() {
@@ -52,6 +53,7 @@ class Guard : Service() {
     override fun onCreate() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+        if (Shield.now.value.step == Step.OFF) Shield.now.value = Now(Step.LINKING)
         foreground(Shield.now.value)
         audio.addOnModeChangedListener(mainExecutor, listener)
         mode.value = audio.mode
@@ -91,12 +93,17 @@ class Guard : Service() {
 
     /** Ready for the next one: the rule for the calls of other apps has to be there before they begin. */
     private suspend fun wait() {
+        var missed = 0
         while (kotlin.coroutines.coroutineContext.isActive) {
             val s = Shell.soon(this)
-            val ok = s != null && runCatching { s.widenSwap(false); s.armSwap(true) }.getOrDefault(false)
-            if (s != null && !ok) Journal.add("app", "not armed: ${runCatching { s.swapInfo() }.getOrDefault("")}", true)
+            // Never for longer than that: a call that begins has to find us free.
+            val ok = s != null && Shell.within(8_000) { s.widenSwap(false); s.armSwap(true) }.getOrDefault(false)
+            if (s != null && !ok) Journal.add("app", "not armed: ${Shell.within(2_000) { s.swapInfo() }.getOrDefault("")}", true)
             Shield.now.value = Now(if (s == null) Step.NO_LINK else Step.WAITING, sure = ok)
-            delay(if (s == null) 20_000 else 60_000)
+            // Lost, it is opened again at once.
+            if (s != null) { missed = 0; withTimeoutOrNull(60_000) { Shell.by.first { it == null } }; if (Shell.by.value == null) delay(400) }
+            // After a restart the phone app may itself have to wait for a Wi-Fi: often at first, then without draining the battery.
+            else delay(if (++missed < 12) 20_000 else 120_000)
         }
     }
 
@@ -179,7 +186,7 @@ class Guard : Service() {
             PROTECT -> byHand.value = maxOf(byHand.value, 0) + 1
             SOUND -> line?.swapSound()
             SAY -> line?.let { l -> Shield.scope.launch { l.say() } }
-            AGAIN -> turns.value++
+            AGAIN -> { if (kind(mode.value) == Kind.NONE) Shield.now.value = Now(Step.LINKING); turns.value++ }
             LEAVE -> byHand.value = -1
             DEAF -> deaf = true
             STOP -> { Shield.turn(this, false); return START_NOT_STICKY }
@@ -232,12 +239,12 @@ class Guard : Service() {
         fun protect(ctx: Context) { runCatching { ctx.startForegroundService(Intent(ctx, Guard::class.java).setAction(PROTECT)) } }
 
         fun title(n: Now): Int = when (n.step) {
-            Step.OFF -> R.string.s_off; Step.NO_LINK -> R.string.s_no_link; Step.WAITING -> R.string.s_waiting; Step.RINGING -> R.string.s_ringing; Step.OPENING -> R.string.s_opening
+            Step.OFF -> R.string.s_off; Step.NO_LINK -> R.string.s_no_link; Step.LINKING -> R.string.s_linking; Step.WAITING -> R.string.s_waiting; Step.RINGING -> R.string.s_ringing; Step.OPENING -> R.string.s_opening
             Step.ON -> R.string.s_on; Step.NO_WAY -> R.string.s_no_way; Step.LEFT_ALONE -> R.string.s_alone
         }
 
         fun text(ctx: Context, n: Now): String = when (n.step) {
-            Step.OFF -> ctx.getString(R.string.t_off); Step.NO_LINK -> ctx.getString(R.string.t_no_link)
+            Step.OFF -> ctx.getString(R.string.t_off); Step.NO_LINK -> ctx.getString(R.string.t_no_link); Step.LINKING -> ctx.getString(R.string.t_linking)
             Step.WAITING -> ctx.getString(if (n.sure) R.string.t_waiting else R.string.t_waiting_calls); Step.RINGING -> ctx.getString(R.string.t_ringing); Step.OPENING -> ctx.getString(R.string.t_opening)
             Step.ON -> if (n.app.isEmpty()) ctx.getString(if (n.sure) R.string.t_on_sure else R.string.t_on) else ctx.getString(R.string.t_on_app, runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(n.app, 0)).toString() } }.getOrDefault(n.app))
             Step.NO_WAY -> ctx.getString(if (n.app.isEmpty()) R.string.t_no_way else R.string.t_no_way_app); Step.LEFT_ALONE -> ctx.getString(R.string.t_alone)

@@ -26,7 +26,7 @@
 
 ## Bon à savoir
 
-- **Seule l'appli Téléphone obéit au signal**, de préférence en version 1.13.6 ou plus. Un autre enregistreur continue : pour lui, il reste le refus dit à voix haute.
+- **Seule l'appli Téléphone obéit au signal**, de préférence en version 1.13.7 ou plus. Un autre enregistreur continue : pour lui, il reste le refus dit à voix haute.
 - Il faut en général moins de 3 secondes, parfois plus avec un mauvais micro ou un mauvais réseau.
 - Les appels d'urgence ne sont jamais touchés.
 
@@ -42,7 +42,7 @@
 - **A very discreet signal** leaves with your voice. The other person's [Phone app](https://github.com/joynix28/yet-another-dialer) recognises it, stops recording and deletes the beginning.
 - **A spoken refusal** if you want one, in 8 languages.
 - Android 12 or newer, 13 for ordinary calls, with Shizuku or the Phone app.
-- **Only the Phone app obeys the signal**, best from version 1.13.6. Any other recorder goes on. Emergency calls are never touched.
+- **Only the Phone app obeys the signal**, best from version 1.13.7. Any other recorder goes on. Emergency calls are never touched.
 
 ---
 
