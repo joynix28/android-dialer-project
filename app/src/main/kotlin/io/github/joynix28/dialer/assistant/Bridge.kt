@@ -64,7 +64,8 @@ internal class Bridge(private val ctx: Context, private val service: IRecorderSe
             FileInputStream(fd.fileDescriptor).use { i ->
                 while (true) {
                     var got = 0
-                    while (got < b.size) { val n = i.read(b, got, b.size - got); if (n < 0) return; got += n }
+                    while (got < b.size) { val n = i.read(b, got, b.size - got); if (n < 0) break; got += n }
+                    if (got < b.size) break
                     val f = Pcm.shorts(b)
                     onFrame(f)
                     relay(f)

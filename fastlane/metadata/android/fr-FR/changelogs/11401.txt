@@ -1,0 +1,4 @@
+• Protector : le signal part dans votre voix, et on vous entend
+• Votre enregistrement continue, avec les deux voix
+• « On ne m'entend pas » rend votre vrai micro tout de suite
+• Autorisations gardées aussi après un arrêt forcé

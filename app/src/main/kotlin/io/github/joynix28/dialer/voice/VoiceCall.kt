@@ -10,6 +10,7 @@ import io.github.joynix28.dialer.Graph
 import io.github.joynix28.dialer.assistant.Bridge
 import io.github.joynix28.dialer.assistant.EchoGate
 import io.github.joynix28.dialer.core.Journal
+import io.github.joynix28.dialer.core.Logbook
 import io.github.joynix28.dialer.recording.CallTap
 import io.github.joynix28.dialer.system.Health
 import io.github.joynix28.dialer.telecom.CallManager
@@ -76,6 +77,8 @@ internal object VoiceCall {
     /** See CallManager.takeSound. */
     @Volatile private var sound: Any? = null
     private var job: Job? = null
+    /** From the moment it is asked for. [busy] only follows once the work has begun. Main thread. */
+    private val working: Boolean get() = job?.isActive == true
 
     private val _changed = MutableStateFlow(false)
     /** The user asked for another voice. */
@@ -111,7 +114,7 @@ internal object VoiceCall {
     fun start(ctx: Context) { if (!fits(CallManager.ui.value)) return; out.clear(); _changed.value = true; take(ctx) }
 
     private fun take(ctx: Context) {
-        again = busy.value
+        again = working
         if (CallManager.silent == null) CallManager.silent = CallManager.ui.value.audio.muted
         go(ctx)
     }
@@ -134,7 +137,7 @@ internal object VoiceCall {
             "sound" -> bridge?.let { other(ctx, twice = it.aloud) }
         }
         if (c.emergency) return "emergency"
-        main.postDelayed(forgotten, 6_000)
+        main.postDelayed(forgotten, 10_000)
         if (c.id != signedCall) { signedCall = c.id; lasted = 0; if (!_changed.value) out.clear() }
         if (begin) deafCall = "" else if (deafCall == c.id) return "deaf"
         if (taken()) return "busy"
@@ -142,7 +145,7 @@ internal object VoiceCall {
         if (!fits(u)) return if (u.calls.size > 1) "two" else "held"
         val s = _now.value.state
         val now = SystemClock.elapsedRealtime()
-        val retry = !busy.value && when (s) {
+        val retry = !working && when (s) {
             // The microphone was never touched: as often as one likes.
             State.NO_SHIZUKU -> now - tried > 8_000
             // It went well for a while, then the phone took the line or the microphone away.
@@ -151,7 +154,7 @@ internal object VoiceCall {
             else -> false
         }
         // Begun without it: the voice was being changed before Protector asked.
-        if (signed == null || busy.value && running != strong || begin && !busy.value || retry) {
+        if (signed == null || working && running != strong || begin && !working || retry) {
             if (begin && ways(ctx, true).isEmpty()) { Journal.add("voice", "every way was tried: from the beginning"); out.clear(); Lab.voices(ctx).unheard = emptySet() }
             Journal.add("voice", "Protector asks for the signal, $s, ${out.size} ways left out in this call")
             signed = strong; tried = now; lasted = 0
@@ -193,7 +196,7 @@ internal object VoiceCall {
         val before = job
         running = signed
         job = Graph.scope.launch {
-            before?.let { it.cancel(); it.join() }
+            before?.let { it.cancel(); if (withTimeoutOrNull(5_000) { it.join(); true } != true) Journal.add("voice", "the one before does not end", true) }
             // After the one before has let go: its last act is to hand the mute button back.
             if (CallManager.silent == null) withContext(Dispatchers.Main) { CallManager.silent = false }
             busy.value = true
@@ -202,7 +205,7 @@ internal object VoiceCall {
             try { run(ctx.applicationContext) } catch (e: CancellationException) { throw e } catch (t: Throwable) {
                 Journal.add("voice", "stopped: ${t.javaClass.simpleName} ${t.message}", true)
                 _now.value = Now(State.BROKEN)
-            } finally { if (onSince != 0L) lasted = SystemClock.elapsedRealtime() - onSince; onSince = 0; _signs.value = false; withContext(NonCancellable + Dispatchers.IO) { release(ctx.applicationContext, bridge); bridge = null }; trial.value = 0; wanted.value = false; busy.value = false; if (!again) withContext(NonCancellable + Dispatchers.Main) { CallManager.silent = null } }
+            } finally { if (onSince != 0L) lasted = SystemClock.elapsedRealtime() - onSince; onSince = 0; _signs.value = false; withContext(NonCancellable + Dispatchers.IO) { release(ctx.applicationContext, bridge); bridge = null }; trial.value = 0; wanted.value = false; busy.value = false; if (!again) { withContext(NonCancellable + Dispatchers.Main) { CallManager.silent = null }; Logbook.add("voice", "over, the mute button is the phone's again") } }
         }
     }
 
@@ -210,7 +213,7 @@ internal object VoiceCall {
     fun stop() { _changed.value = false; if (signed != null && fits(CallManager.ui.value)) take(Graph.app) else end() }
 
     /** The line goes back, whoever asked for it. */
-    fun end() { _changed.value = false; signed = null; again = false; job?.cancel(); job = null; _now.value = Now() }
+    fun end() { _changed.value = false; signed = null; again = false; job?.cancel(); _now.value = Now() }
 
     /** Gives the call back to the real microphone and the earpiece, and makes sure of it. */
     private suspend fun release(ctx: Context, b: Bridge?) {
@@ -328,7 +331,7 @@ internal object VoiceCall {
             if (CallManager.ui.value.primary?.phase != CallPhase.ACTIVE) { _now.value = Now(); return@coroutineScope }
             var deaf = false
             val t0 = SystemClock.elapsedRealtime()
-            if (plain && tip != null && Plan(tip.first).muted && tip.second.isNotEmpty()) early = withContext(Dispatchers.IO) { Ears.early(ctx, service, tip.second) }
+            if (plain && tip != null && Plan(tip.first).muted && tip.second.isNotEmpty()) withContext(Dispatchers.IO) { early = Ears.early(ctx, service, tip.second) }
             for (p in ways(ctx, plain)) {
                 // No ear hears through the mute of this phone: the other ways that use it would not either.
                 if (p.muted && deaf) continue
@@ -337,22 +340,27 @@ internal object VoiceCall {
                 val b = Bridge(ctx, service).apply { solo = true }
                 voices.held = true
                 early?.cut()
-                if (!withContext(Dispatchers.IO) { b.open(p.way + if (voices.native.value) 10_000 else 0) }) continue
-                // The mute of a method before, or of the waiting, would silence this one.
-                if (!p.muted) mute(ctx, false)
-                val e = withContext(Dispatchers.IO) {
-                    val kept = early.also { early = null }
-                    if (kept != null && p.muted && kept.hears(500)) kept.ear()
-                    else {
-                        kept?.close()
-                        // The mute reaches the driver a moment after it is asked for.
-                        if (p.muted) delay(300)
-                        listenIn(ctx, service, b, p, tip?.second.orEmpty(), if (plain) t0 + PATIENCE else Long.MAX_VALUE)
+                // Given up in the middle of it, the line is given back all the same: nobody else knows that it was taken.
+                try {
+                    if (!withContext(Dispatchers.IO) { b.open(p.way + if (voices.native.value) 10_000 else 0) }) continue
+                    // The mute of a method before, or of the waiting, would silence this one.
+                    if (!p.muted) mute(ctx, false)
+                    withContext(Dispatchers.IO) {
+                        val kept = early
+                        if (kept != null && p.muted && kept.hears(500)) mic = kept.ear()
+                        else {
+                            kept?.close()
+                            // The mute reaches the driver a moment after it is asked for.
+                            if (p.muted) delay(300)
+                            mic = listenIn(ctx, service, b, p, tip?.second.orEmpty(), if (plain) t0 + PATIENCE else Long.MAX_VALUE)
+                        }
+                        early = null
                     }
-                }
-                if (e == null) { if (p.muted) deaf = true; Journal.add("voice", "way ${p.way}: nobody hears, ${b.info()}", true); withContext(Dispatchers.IO) { b.close() }; continue }
-                plan = p; ear = e.name; mic = e; bridge = b
-                break
+                    val e = mic
+                    if (e == null) { if (p.muted) deaf = true; Journal.add("voice", "way ${p.way}: nobody hears, ${b.info()}", true); continue }
+                    plan = p; ear = e.name; bridge = b
+                    break
+                } finally { if (bridge !== b) withContext(NonCancellable + Dispatchers.IO) { b.close() } }
             }
             val b = bridge ?: run { _now.value = Now(State.NO_WAY, step = out.size); return@coroutineScope }
             voices.last = plan.way to ear.substringBefore('/')
@@ -366,7 +374,8 @@ internal object VoiceCall {
             withContext(Dispatchers.Main) { sound = CallManager.takeSound(b.redirected) { k, _ -> b.hearOn(k, voices.native.value, voices.nativeLoud) } }
             val lost = AtomicBoolean(false)
             CallTap.open()
-            launch(Dispatchers.IO) { b.listen { here.reference(it); CallTap.heard(it) }; lost.set(true) }
+            // On its own: it only ends once the line is given back, and the microphone button must never have to wait for it.
+            val listening = Graph.scope.launch(Dispatchers.IO) { b.listen { here.reference(it); CallTap.heard(it) }; lost.set(true) }
             val proof = if (sign != null) launch(Dispatchers.IO) { prove(b) } else null
             _now.value = Now(State.ON, plan.muted, good?.first == plan.way, step = out.size)
             onSince = SystemClock.elapsedRealtime()
@@ -386,8 +395,9 @@ internal object VoiceCall {
                 }
                 if (lost.get()) Journal.add("voice", "the line was closed from outside, ${b.info()}", true)
             }
-            // First of all, and here: the listener above only ends once the line is given back.
-            finally { proof?.cancel(); CallTap.close(); CallTap.raw = null; withContext(NonCancellable + Dispatchers.IO) { release(ctx, b) } }
+            // First of all, and here: everything else can wait.
+            finally { proof?.cancel(); CallTap.close(); CallTap.raw = null; withContext(NonCancellable + Dispatchers.IO) { release(ctx, b) }; bridge = null
+                Graph.scope.launch { if (withTimeoutOrNull(3_000) { listening.join(); true } != true) Journal.add("voice", "the line is still listened to", true) } }
             if (isActive) _now.value = Now(if (lost.get()) State.BROKEN else State.NO_MIC)
         } finally { signer = null; withContext(NonCancellable + Dispatchers.IO) { early?.close(); mic?.close(); changer.close() } }
     }
@@ -421,6 +431,8 @@ internal object VoiceCall {
         val bare = ArrayDeque<Short>()
         val pause = Pause()
         var nothing = 0
+        // For the report: a voice that is heard badly is nearly always one of these.
+        var top = 0; var cut = 0; var skipped = 0; var flushed = 0
         // A little ahead: what comes late once must not leave a hole in a word.
         if (plain && b.until <= SystemClock.elapsedRealtime()) b.say(ShortArray(Bridge.FRAME * 3))
         var blocks = 0
@@ -437,6 +449,7 @@ internal object VoiceCall {
             nothing = if (dead(x)) nothing + x.size else 0
             if (nothing > Bridge.RATE) { Journal.add("voice", "$ear hears nothing any more"); return }
             val quiet = plain && pause.here(x)
+            for (s in x) top = maxOf(top, kotlin.math.abs(s.toInt()))
             val t0 = SystemClock.elapsedRealtimeNanos()
             var spoken = false
             for (k in 0 until x.size / half.size) {
@@ -446,10 +459,10 @@ internal object VoiceCall {
                 if (late.size > wait) late.removeFirst().copyInto(half) else half.fill(0)
                 half.copyInto(x, k * half.size)
                 // A voice that is only signed goes out whole, its breath and the room around it too: only the return of the other person is kept back.
-                if (here.own(half) || plain && !here.echoing) spoken = true else x.fill(0, k * half.size, (k + 1) * half.size)
+                if (here.own(half) || plain && !here.echoing) spoken = true else { cut++; x.fill(0, k * half.size, (k + 1) * half.size) }
             }
             // What was said while the line changed hands is still waiting: made up for in the pauses.
-            if (quiet && b.until - SystemClock.elapsedRealtime() > 100) continue
+            if (quiet && b.until - SystemClock.elapsedRealtime() > 100) { skipped++; continue }
             shut = if (spoken) 0 else shut + 1
             val y = changer.push(x)
             val own = (changer as? Signer)?.clean ?: y
@@ -460,7 +473,8 @@ internal object VoiceCall {
             spent += SystemClock.elapsedRealtimeNanos() - t0
             // Late speech is worse than a gap: what piled up while the phone was busy is dropped.
             val ahead = b.until - SystemClock.elapsedRealtime()
-            if (ahead > if (plain) 900 else 400) b.flush()
+            if (ahead > if (plain) 900 else 400) { b.flush(); flushed++ }
+            if (plain && (blocks == 500 || blocks == 3_000)) Journal.add("voice", "after ${blocks / 50} s: loudest $top, raised ${"%.1f".format((changer as Signer).raised)} times, $cut of $blocks kept back as an echo, $skipped left out in pauses, $flushed times too late, $ahead ms waiting")
             val whole = ready.size / Bridge.FRAME * Bridge.FRAME
             for (k in 0 until whole / Bridge.FRAME) { val f = ShortArray(Bridge.FRAME) { ready.removeFirst() }; there.reference(f); CallTap.said(ShortArray(Bridge.FRAME) { bare.removeFirst() }); b.say(f) }
             if (++blocks % 25 == 0) {
@@ -479,6 +493,6 @@ internal object VoiceCall {
     /** The end of the call, a second one or the assistant: the line goes back at once. */
     suspend fun follow(ctx: Context) = CallManager.ui.map { fits(it) to (it.primary?.phase == CallPhase.ACTIVE) }.distinctUntilChanged().collectLatest { (ok, live) ->
         // Protector asked while it rang: the signal is there from the first words on.
-        if (ok && live && signed != null && !busy.value) withContext(Dispatchers.Main) { if (signed != null && !busy.value && !taken()) { Journal.add("voice", "answered: the signal Protector asked for"); tried = SystemClock.elapsedRealtime(); take(ctx) } }
+        if (ok && live && signed != null) withContext(Dispatchers.Main) { if (signed != null && !working && !taken()) { Journal.add("voice", "answered: the signal Protector asked for"); tried = SystemClock.elapsedRealtime(); take(ctx) } }
         if (!ok) { delay(50); if (busy.value || _now.value.state != State.OFF) withContext(Dispatchers.Main) { end() }; delay(1_500); if (!busy.value) recover(ctx) } }
 }

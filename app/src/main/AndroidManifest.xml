@@ -48,6 +48,8 @@
 
     <!-- Recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- To open the microphone again after a changed voice, whatever became of the part that had shut it. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <!-- Only ever held when the user lets Shizuku give it: puts the app's own switches back after an update. -->
     <uses-permission

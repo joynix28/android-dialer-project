@@ -36,6 +36,9 @@ internal class Signer(private val inner: Turner?, strong: Boolean, private val r
     var clean = ShortArray(0)
         private set
 
+    /** How many times louder than it came. */
+    val raised: Float get() = level.gain
+
     /** A sentence in place of what the user says, whole and loud. They speak right after it. Any thread. */
     @Synchronized fun say(pcm: ShortArray) { words = pcm; at = 0 }
 
@@ -63,13 +66,15 @@ internal class Signer(private val inner: Turner?, strong: Boolean, private val r
 
 /**
  * The bare microphone is softer than the one Android prepares for a call. Brought to the usual loudness of a telephone, slowly, going
- * by what is spoken alone; never softer than it came, and never over the top.
+ * by what is spoken alone. It leaves room above the loudest moments: the signal raises some bands of the voice, and what goes over
+ * the top crackles.
  */
 internal class Level {
     private var floor = 200f
     /** Believed to be right until it was heard to be soft. */
     private var loud = USUAL
-    private var gain = 1f
+    var gain = 1f
+        private set
 
     fun even(x: ShortArray) {
         if (x.isEmpty()) return
@@ -79,13 +84,14 @@ internal class Level {
         floor = if (v < floor) v * 0.2f + floor * 0.8f else (floor * 1.004f).coerceAtMost(600f)
         if (v > maxOf(150f, floor * 3)) loud += (v - loud) * if (v > loud) 0.1f else 0.01f
         val want = (USUAL / loud).coerceIn(1f, MOST)
-        val to = minOf(gain + (want - gain) * 0.03f, 30_000f / top)
-        // From one to the other within the block: a step would be heard.
-        for (i in x.indices) x[i] = (x[i] * (gain + (to - gain) * i / x.size)).toInt().coerceIn(-32_768, 32_767).toShort()
+        val to = minOf(gain + (want - gain) * 0.03f, ROOM / top)
+        // From one to the other bit by bit: a step would be heard. Downwards in three milliseconds: the loud moment is already here.
+        val over = if (to < gain) minOf(QUICK, x.size) else x.size
+        for (i in x.indices) x[i] = (x[i] * (if (i >= over) to else gain + (to - gain) * i / over)).toInt().coerceIn(-32_768, 32_767).toShort()
         gain = to
     }
 
-    private companion object { const val USUAL = 3_200f; const val MOST = 4f }
+    private companion object { const val USUAL = 3_200f; const val MOST = 4f; const val ROOM = 20_000f; const val QUICK = 48 }
 }
 
 /** Late speech is caught up in the pauses: a block in which nobody speaks is left out while too much is waiting to be heard. */

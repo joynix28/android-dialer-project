@@ -63,7 +63,7 @@ class LinkShare : ContentProvider() {
                 val b = ParcelFileDescriptor.AutoCloseInputStream(fd).use { i -> val o = java.io.ByteArrayOutputStream(); val some = ByteArray(16_384); while (o.size() < 1_920_000) { val n = i.read(some); if (n < 0) break; o.write(some, 0, n) }; o.toByteArray() }
                 VoiceCall.say(Pcm.shorts(b.copyOf(b.size / 2 * 2)))
             }
-            val said = runBlocking { withTimeoutOrNull(2_000) { withContext(Dispatchers.Main) { VoiceCall.sign(ctx, x.getString("what") ?: "ask", x.getBoolean("strong"), x.getBoolean("begin")) } } } ?: return null
+            val said = runBlocking { withTimeoutOrNull(2_000) { withContext(Dispatchers.Main) { VoiceCall.sign(ctx, x.getString("what") ?: "ask", x.getBoolean("strong"), x.getBoolean("begin")) } } } ?: "wait" // Busy drawing the call: that is no refusal.
             return Bundle().apply { putString("state", said); putString("info", VoiceCall.info()); putBoolean("sure", VoiceCall.sure); putBoolean("recording", runCatching { Graph.recorder.ui.value.busy }.getOrDefault(false)) }
         } finally { Binder.restoreCallingIdentity(token) }
     }
