@@ -211,6 +211,8 @@ class RecorderService : IRecorderService.Stub() {
 
     override fun hearApps(on: Boolean): Boolean { verifyCaller(); if (on) return apps.arm(); apps.disarm(); return false }
     override fun appInCall(): String { verifyCaller(); return apps.talking() }
+    /** For which app, and when. */
+    private val lent = java.util.concurrent.ConcurrentHashMap<String, Long>()
     override fun lend(app: String, ticket: String, port: Int, word: String): Boolean {
         val pm = ServiceContext.get().packageManager
         val friend = Friends.of(pm, Binder.getCallingUid())
@@ -220,7 +222,10 @@ class RecorderService : IRecorderService.Stub() {
             // Of the same hand as whoever asks: the caller has just shown who it is.
             if (runCatching { pm.checkSignatures(app, pm.getPackagesForUid(Binder.getCallingUid())!!.first()) }.getOrNull() != PackageManager.SIGNATURE_MATCH) return false
         }
-        ProcessBuilder("sh", "-c", RootMain.command(app, ticket, port, word)).redirectErrorStream(true).start().also { p -> Thread({ runCatching { p.inputStream.readBytes() } }, "lend").apply { isDaemon = true; start() } }
+        // Asked again at once: what was started did not present itself, or something of that app still holds its door without answering.
+        val now = android.os.SystemClock.elapsedRealtime()
+        val again = now - (lent.put(app, now) ?: -LENT_AGAIN) < LENT_AGAIN
+        ProcessBuilder("sh", "-c", RootMain.command(app, ticket, port, word, replace = again)).redirectErrorStream(true).start().also { p -> Thread({ runCatching { p.inputStream.readBytes() } }, "lend").apply { isDaemon = true; start() } }
         return true
     }
     override fun hearInfo(): String { verifyCaller(); return apps.info }
@@ -317,6 +322,8 @@ class RecorderService : IRecorderService.Stub() {
         // logcat tag deliberately mirrors the app-side "Callrec" so a single
         // `adb logcat -s Callrec:V` shows both processes interleaved.
         private const val TAG = "Callrec"
+        /** Milliseconds: within this, the same app asking once more means that the first time failed. */
+        private const val LENT_AGAIN = 30_000L
 
         const val STATE_IDLE = 0
         const val STATE_STARTING = 1

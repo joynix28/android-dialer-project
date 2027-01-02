@@ -654,7 +654,7 @@ def quick():
     if tap("Rechercher un contact", must=False, tries=1): sh("input text zzqx"); time.sleep(1.5); shot("quick-nobody"); back(2); launch()
     tab("Appels", must=False)
     if not find("5, "): tap("Clavier", exact=True, must=False, lowest=True)
-    p = find("5, JKL")
+    p = find("5, ")
     if p:
         # Under the finger, then the moment it is let go.
         sh(f"input motionevent DOWN {p[0]} {p[1]}"); time.sleep(0.5); shot("quick-key-held"); sh(f"input motionevent UP {p[0]} {p[1]}"); time.sleep(0.6); shot("quick-key-left")
@@ -665,10 +665,20 @@ def quick():
     if not front(): problems.append("the app does not come back in front")
 
 
+def part(name):
+    """One of the parts of the personalisation page: their row goes on beyond the screen."""
+    line = (find("Styles", True) or (0, 1200))[1]
+    for _ in range(3):
+        p = find(name, True)
+        if p and p[0] < 1000: sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.3); return True
+        sh(f"input swipe 900 {line} 300 {line} 300"); time.sleep(0.8)
+    return False
+
+
 def new_shapes():
     """The shapes of the pictures that are not on screen at first: their row is pulled aside."""
     for name in ("Trèfle", "Soleil", "Feuille", "Bulle"):
-        settings("Personnaliser"); tap("Listes", exact=True, must=False)
+        settings("Personnaliser"); part("Listes")
         p = find("Hexagone", True)
         for _ in range(3):
             if not p or find(name, True): break

@@ -11,6 +11,7 @@
 - Les listes montrent leur forme dès l'ouverture, au lieu d'un rond qui tourne : rien ne saute quand les noms arrivent.
 - **Quatre nouvelles formes pour les photos** (trèfle, soleil, feuille et bulle) et deux styles tout prêts, Jardin et Été.
 - Moins de travail pour le téléphone quand une liste défile, et des pages vides plus accueillantes.
+- Protector et les autres applis qui empruntent la liaison la retrouvent même si l'ancienne ne répond plus.
 
 ### Quel Android pour quoi
 
@@ -50,6 +51,7 @@
 - Lists show their shape as soon as they open, instead of a turning ring: nothing jumps when the names arrive.
 - **Four new shapes for pictures** (clover, sun, leaf and bubble) and two ready-made styles, Garden and Summer.
 - Less work for the phone while a list goes by, and friendlier empty pages.
+- Protector and the other apps that borrow the link find it again even when the old one no longer answers.
 
 ### Which Android for what
 

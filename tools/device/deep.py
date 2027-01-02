@@ -877,6 +877,9 @@ def own_link():
     print("  recorder:", kept())
     # The emulator falls silent on one side now and then: what counts is that both were opened.
     if "Dual" not in kept(): problems.append("no two voices through the link of the app: " + kept())
+    # Asked of Android once the link is there: compiled now, and not some night.
+    fast = [l for l in logs("shizuku").splitlines() if "made fast again" in l][-1:]; print("  compiled:", fast, "|", " ".join(sh(f"dumpsys package dexopt | grep -A4 '{PKG}\\]'").split())[:300])
+    if not fast: problems.append("Android was not asked to compile the new version")
 
 
 def record_one(number, name):
