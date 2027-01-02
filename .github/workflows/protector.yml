@@ -129,8 +129,8 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
-          # "[appels]": ordinary calls alone, to know sooner.
-          script: python3 -u tools/device/deep.py dist/telephone.apk protector-test shizuku.apk shizuku ${{ contains(github.event.head_commit.message, '[appels]') && 'ordinary' || 'protector ordinary' }}
+          # "[appels]": ordinary calls alone, to know sooner. "[pilote]": only those of a phone whose driver silences every capture.
+          script: python3 -u tools/device/deep.py dist/telephone.apk protector-test shizuku.apk shizuku ${{ contains(github.event.head_commit.message, '[pilote]') && 'driver' || contains(github.event.head_commit.message, '[appels]') && 'ordinary' || 'protector ordinary' }}
       - if: always()
         env:
           GH_TOKEN: ${{ github.token }}

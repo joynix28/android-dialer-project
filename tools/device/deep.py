@@ -909,7 +909,10 @@ def policy(name):
     return d
 
 
-def ordinary():
+def driver(): ordinary(True)
+
+
+def ordinary(only=False):
     """An ordinary call made by the phone app, which records it, with Protector on: the user is heard all along, and both get what is theirs."""
     prot, d = "io.github.joynix28.phone.shield", os.path.dirname(APK); inside = f"/data/data/{PKG}/files"; where = f"/sdcard/Android/data/{PKG}/files/recordings"
     guard = lambda what: sh(f"am start-foreground-service -n {prot}/io.github.joynix28.shield.Guard -a {what}"); journal = lambda: sh(f"cat /data/data/{prot}/files/journal.txt"); files = lambda: set(sh(f"ls {where} 2>/dev/null").split())
@@ -934,6 +937,7 @@ def ordinary():
         adb("uninstall", prot); print(adb("install", "-r", "-g", old)); on(); tap("Activer la protection", wait=14, must=False); shot("old-on")
         ring("0639981251"); talking(); guard("leave"); time.sleep(8); policy("old"); print(journal()[-700:]); over("0639981251"); adb("uninstall", prot)
     print(adb("install", "-r", "-g", f"{d}/protector.apk")); on(); time.sleep(10); print(journal()[-500:])
+    if only: strict(own, inside, guard, journal); open(f"{OUT}/protector.txt", "w").write(journal()); return
     # As it has to be.
     sh(f"rm -f {inside}/said.pcm; touch {inside}/said.pcm"); own("said.pcm"); before = files()
     gsm("call 0639981252"); time.sleep(6); notices("ord-ringing"); gsm("accept 0639981252"); talking(); time.sleep(3); shot("ord-begin"); time.sleep(14); policy("signed"); shot("ord-signed")
@@ -957,6 +961,8 @@ def ordinary():
     if "signed, way" in "\n".join(logs().splitlines()[n:]): problems.append("the next call was signed though they could not hear")
     guard("protect"); time.sleep(11); shot("deaf-asked"); notices("deaf-asked-notice"); over("0639981254")
     print("  phone app:\n" + "\n".join(l for l in logs().splitlines() if re.search(r" (voice|sound)", l))[-3500:]); print("  Protector:\n" + journal()[-2500:])
+    # The last call was one where nobody heard: Protector would leave the next ones alone.
+    sh(f"am force-stop {prot}; sed -i '/\"unheard\"/d' /data/data/{prot}/shared_prefs/*.xml"); on(); time.sleep(8)
     strict(own, inside, guard, journal)
     open(f"{OUT}/protector.txt", "w").write(journal())
 
