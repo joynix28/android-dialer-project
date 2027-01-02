@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Drives the app on an emulator: first launch, every main screen, and real (simulated) calls.
 
-Usage: run.py <apk> <output folder> [screens incoming outgoing variants looks dead]
+Usage: run.py <apk> <output folder> [screens incoming outgoing variants looks dead quick]
 Saves a picture of each step and the log. Fails when the app crashes or a step cannot be done.
 """
 import base64, os, re, subprocess, sys, time
@@ -638,11 +638,51 @@ def looks():
         if n == 0:
             tap("Voir en grand", exact=True, wait=2, must=False); shot("sample-full"); tap("Voir l'autre écran", exact=True, wait=2, must=False); shot("sample-other"); back()
         gsm("call 0639981240"); time.sleep(5); shot(f"call-{layout}-ringing"); sh("input keyevent 5"); time.sleep(4); shot(f"call-{layout}-talking"); gsm("cancel 0639981240"); time.sleep(3); launch()
-    settings("Personnaliser"); tap("Styles", exact=True, must=False); tap("Fraîcheur", exact=True, wait=1.5, must=False)
+    new_shapes(); new_styles("Jardin", "Été")
     if settings("Widgets"):
         shot("widgets")
         for i in range(11):
             sh("input swipe 540 1800 540 700 300"); time.sleep(1.2); shot(f"widgets-{i + 2}")
+
+
+def quick():
+    """What must hold before anybody installs a version, in five minutes: it opens, rings, is answered, shows its pages. With the looks of the day."""
+    time.sleep(2); shot("quick-calls")
+    settle(); gsm("call 0639981240"); time.sleep(5); shot("quick-ringing"); pick_up("0639981240"); shot("quick-talking"); gsm("cancel 0639981240"); time.sleep(4); launch()
+    for t in ("Contacts", "Favoris", "Réglages"): tab(t, must=False); shot("quick-" + t)
+    tab("Contacts", must=False)
+    if tap("Rechercher un contact", must=False, tries=1): sh("input text zzqx"); time.sleep(1.5); shot("quick-nobody"); back(2); launch()
+    tab("Appels", must=False)
+    if not find("5, "): tap("Clavier", exact=True, must=False, lowest=True)
+    p = find("5, JKL")
+    if p:
+        # Under the finger, then the moment it is let go.
+        sh(f"input motionevent DOWN {p[0]} {p[1]}"); time.sleep(0.5); shot("quick-key-held"); sh(f"input motionevent UP {p[0]} {p[1]}"); time.sleep(0.6); shot("quick-key-left")
+    else: problems.append("no key to hold")
+    back(); new_shapes(); new_styles("Jardin", "Été")
+    sh("cmd uimode night yes"); time.sleep(2); launch(); tab("Appels", must=False); shot("quick-dark"); gsm("call 0639981240"); time.sleep(5); shot("quick-dark-ringing"); gsm("cancel 0639981240"); time.sleep(3); sh("cmd uimode night no")
+    if not front(): launch()
+    if not front(): problems.append("the app does not come back in front")
+
+
+def new_shapes():
+    """The shapes of the pictures that are not on screen at first: their row is pulled aside."""
+    for name in ("Trèfle", "Soleil", "Feuille", "Bulle"):
+        settings("Personnaliser"); tap("Listes", exact=True, must=False)
+        p = find("Hexagone", True)
+        for _ in range(3):
+            if not p or find(name, True): break
+            sh(f"input swipe 900 {p[1] - 70} 250 {p[1] - 70} 400"); time.sleep(1)
+        if not tap(name, exact=True, wait=1.5, must=False): problems.append(f"shape « {name} » not found"); continue
+        shot("shape-" + name); launch(); tab("Contacts", must=False); shot("shape-" + name + "-contacts")
+
+
+def new_styles(*names):
+    for style in names:
+        settings("Personnaliser"); tap("Styles", exact=True, must=False)
+        if not reach(style, wait=2, must=False): problems.append(f"style « {style} » not found"); continue
+        shot("look-" + style); launch(); tab("Appels", must=False); shot("look-" + style + "-calls")
+    settings("Personnaliser"); tap("Styles", exact=True, must=False); tap("Fraîcheur", exact=True, wait=1.5, must=False)
 
 
 def light():

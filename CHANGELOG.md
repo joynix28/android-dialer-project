@@ -11,7 +11,6 @@
 - Les listes montrent leur forme dès l'ouverture, au lieu d'un rond qui tourne : rien ne saute quand les noms arrivent.
 - **Quatre nouvelles formes pour les photos** (trèfle, soleil, feuille et bulle) et deux styles tout prêts, Jardin et Été.
 - Moins de travail pour le téléphone quand une liste défile, et des pages vides plus accueillantes.
-- Textes corrigés dans les sept langues : une fonction en pause parle de la liaison avancée, et plus seulement de Shizuku.
 
 ### Quel Android pour quoi
 
@@ -51,7 +50,6 @@
 - Lists show their shape as soon as they open, instead of a turning ring: nothing jumps when the names arrive.
 - **Four new shapes for pictures** (clover, sun, leaf and bubble) and two ready-made styles, Garden and Summer.
 - Less work for the phone while a list goes by, and friendlier empty pages.
-- Texts put right in all seven languages: a feature that is paused speaks of the advanced link, no longer only of Shizuku.
 
 ### Which Android for what
 
@@ -94,6 +92,7 @@
 - Un bon code est dit bon : la notification n'affiche plus « Trop tard » à tort, et la page de la liaison montre ce que l'appli est en train de faire.
 - Si le débogage sans fil ne répond plus, l'appli l'éteint et le rallume elle-même. Elle se relie aussi sans Wi-Fi quand le débogage réseau est déjà ouvert.
 - **Vos autorisations tiennent mieux.** Elles reviennent aussi après un arrêt forcé, et les paramètres restreints ne sont à ouvrir qu'une fois. L'appli montre ce qu'elle garde, et ne remet jamais ce que vous avez retiré vous-même.
+- Une fonction en pause parle de la liaison avancée, et plus seulement de Shizuku, dans les sept langues.
 
 ### Quel Android pour quoi
 
@@ -132,6 +131,7 @@
 - A right code is said to be right: the notification no longer says "Too late" by mistake, and the page of the link shows what the app is doing.
 - When wireless debugging stops answering, the app switches it off and on again by itself. It also connects without Wi-Fi when network debugging is already open.
 - **Your permissions hold better.** They also come back after a forced stop, and restricted settings have to be opened only once. The app shows what it keeps, and never puts back what you took away yourself.
+- A feature that is paused speaks of the advanced link, no longer only of Shizuku, in all seven languages.
 
 ### Which Android for what
 

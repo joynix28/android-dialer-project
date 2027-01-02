@@ -1,4 +1,4 @@
 • Fast from the first minute of an update
 • Livelier keys, menus and switches
 • Four more picture shapes and two more styles
-• Lists without a visible wait, texts put right
+• Lists without a visible wait
