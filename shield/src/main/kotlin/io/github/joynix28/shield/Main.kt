@@ -156,7 +156,9 @@ private fun Screen() {
                 // Where its own link is opened.
                 if (phone && way != Way.SHIZUKU) FilledTonalButton({ Shell.phoneApp(ctx)?.let { ctx.packageManager.getLaunchIntentForPackage(it) }?.let { runCatching { ctx.startActivity(it) } } }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.open_phone)) }
             }
-            if (on && (now.step == Step.LEFT_ALONE || now.step == Step.NO_WAY)) FilledTonalButton({ Guard.protect(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.protect_this)) }
+            // Its update is looked for in its own pages.
+            if (on && now.why == R.string.t_phone_old) FilledTonalButton({ Shell.phoneApp(ctx)?.let { ctx.packageManager.getLaunchIntentForPackage(it) }?.let { runCatching { ctx.startActivity(it) } } }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.open_phone)) }
+            else if (on && (now.step == Step.LEFT_ALONE || now.step == Step.NO_WAY)) FilledTonalButton({ Guard.protect(ctx) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.protect_this)) }
             if (needShizuku || !granted) Card(R.string.to_do) {
                 if (!granted) Todo(R.string.need_mic, R.string.allow) { ask.launch(wanted.toTypedArray()) }
                 if (needShizuku) Todo(

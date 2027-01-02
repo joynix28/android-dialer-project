@@ -139,7 +139,7 @@ class Guard : Service() {
     /** Asked while it still rings, the phone app has the signal in the very first words. */
     private fun ringing() {
         if (Shield.unheard(this)) return
-        Shield.scope.launch { var n = 0; while (mode.value == AudioManager.MODE_RINGTONE && Shield.on.value && n++ < 60) { val a = Shell.sign(this@Guard); if (a == null || a.state == "none" && n > 2) break; delay(2_000) } }
+        Shield.scope.launch { var n = 0; while (mode.value == AudioManager.MODE_RINGTONE && Shield.on.value && n++ < 60) { val a = Shell.sign(this@Guard); if (a == null && Shell.phoneVersion(this@Guard) < SIGNS || a?.state == "none" && n > 2) break; delay(2_000) } }
     }
 
     /**
@@ -156,12 +156,16 @@ class Guard : Service() {
         while (true) {
             val what = wish ?: "ask"; wish = null
             val a = if (what == "say") Shell.sign(this, say = Spoken.sound(this)) else Shell.sign(this, what, begin)
-            begin = false
+            if (a != null && a.state != "wait") begin = false
             if (a == null) {
                 if (!charge) return false
                 // One from before: the real microphone stays where it is, and it is said what to do.
-                Journal.add("call", "the phone app is too old: ${Shell.phoneVersion(this)}", true); Shield.now.value = Now(Step.NO_WAY, why = R.string.t_phone_old); return true
+                if (Shell.phoneVersion(this) < SIGNS) { Journal.add("call", "the phone app is too old: ${Shell.phoneVersion(this)}", true); Shield.now.value = Now(Step.NO_WAY, why = R.string.t_phone_old); return true }
+                // It has other things to do as a call begins. What was asked for is asked again.
+                if (what != "ask") wish = wish ?: what
+                delay(300); continue
             }
+            if (a.state == "wait") { if (what != "ask") wish = wish ?: what; delay(200); continue }
             // A call that begins takes a moment to reach it. One that it does not know is made by somebody else.
             if (a.state == "none") { if (++none > if (charge) 20 else 4) return false; delay(200); continue }
             none = 0
@@ -289,6 +293,8 @@ class Guard : Service() {
 
     companion object {
         private const val CHANNEL = "guard"
+        /** From this version on the phone app writes the signal in its own calls. */
+        private const val SIGNS = 11_401L
         /** Of silence, for one call, when nobody asked for anything. */
         private const val PATIENCE = 3_500L
         private const val PROTECT = "protect"; private const val LEAVE = "leave"; private const val DEAF = "deaf"; private const val STOP = "stop"; private const val AGAIN = "again"; private const val SAY = "say"; private const val SOUND = "sound"
