@@ -34,6 +34,13 @@ class EchoGateTest {
 
     @Test fun ourOwnVoiceGoesThrough() { val near = talk(1_500, 5_000.0, 2); val s = run(DoubleArray(1_500), near, 0.2, 10, near); assertTrue("$s", s > 0.97) }
 
+    /** Most phones take the echo away by themselves: then a soft voice must not pay for one that never comes. */
+    @Test fun aSoftVoiceWhereNothingComesBack() {
+        val far = talk(3_000, 5_000.0, 5); val near = talk(3_000, 1_400.0, 6)
+        for (i in near.indices) if (i / 75 % 2 == 0) near[i] = 0.0 else if (i % 75 > 12) far[i] = 0.0
+        val s = run(far, near, 0.0, 10, near); println("soft voice: $s, ${last?.coupling}"); assertTrue("$s, ${last?.coupling}", s > 0.9)
+    }
+
     /** Taking turns, and now and then both at once: at the ear, one's own voice is far louder than the echo. */
     @Test fun speakingOverTheOther() {
         val far = talk(1_500, 3_000.0, 3); val near = talk(1_500, 6_000.0, 4)
