@@ -10,6 +10,7 @@
 - Un bon code est dit bon : la notification n'affiche plus « Trop tard » à tort, et la page de la liaison montre ce que l'appli est en train de faire.
 - Si le débogage sans fil ne répond plus, l'appli l'éteint et le rallume elle-même. Elle se relie aussi sans Wi-Fi quand le débogage réseau est déjà ouvert.
 - **Vos autorisations tiennent mieux.** Elles reviennent aussi après un arrêt forcé, et les paramètres restreints ne sont à ouvrir qu'une fois. L'appli montre ce qu'elle garde, et ne remet jamais ce que vous avez retiré vous-même.
+- Une fonction en pause parle de la liaison avancée, et plus seulement de Shizuku, dans les sept langues.
 
 ### Quel Android pour quoi
 
@@ -48,6 +49,7 @@
 - A right code is said to be right: the notification no longer says "Too late" by mistake, and the page of the link shows what the app is doing.
 - When wireless debugging stops answering, the app switches it off and on again by itself. It also connects without Wi-Fi when network debugging is already open.
 - **Your permissions hold better.** They also come back after a forced stop, and restricted settings have to be opened only once. The app shows what it keeps, and never puts back what you took away yourself.
+- A feature that is paused speaks of the advanced link, no longer only of Shizuku, in all seven languages.
 
 ### Which Android for what
 
