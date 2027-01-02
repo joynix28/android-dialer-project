@@ -101,6 +101,9 @@ internal object Ears {
     private val snapdragon = Build.HARDWARE == "qcom" || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MANUFACTURER in setOf("QTI", "Qualcomm")
     private const val CALL = 7; private const val RAW = 9; private const val PERFORMANCE = 10; private const val HOTWORD = 1999
 
+    /** Without the noise of the room: perfectly silent while nobody speaks, perhaps. */
+    fun cleaned(name: String): Boolean = (name.removePrefix("shell-").toIntOrNull() ?: 0) >= TRANSLATED
+
     /** What an ear is called, and how it opens. */
     fun all(service: IRecorderService?): List<Pair<String, () -> Ear>> = (if (snapdragon) listOf(shell(service, TRANSLATED + PLAIN), shell(service, TRANSLATED + RECOGNITION)) else emptyList()) + listOf(
         direct(RECOGNITION, true), direct(RAW, true), direct(PERFORMANCE, true), direct(RECOGNITION, false),
@@ -153,12 +156,17 @@ internal object Ears {
         }
     }
 
+    /** Of the last one that was listened to, for the journal: a muted one and a quiet one are not the same. */
+    private var loudest = 0
+
     /** A muted microphone gives perfect zeros; the quietest room does not. Blocking, a third of a second at most. */
     fun hears(e: Ear): Boolean {
         val x = ShortArray(640)
         var alive = 0
+        loudest = 0
         for (i in 0 until 9) {
             if (e.read(x) < 1) return false
+            if (i >= 3) for (s in x) loudest = maxOf(loudest, kotlin.math.abs(s.toInt()))
             // The first blocks may come from before the mute.
             if (i >= 3 && !dead(x) && ++alive >= 2) return true
         }
@@ -213,7 +221,7 @@ internal object Ears {
             val ok = runCatching { hears(e) }.getOrDefault(false)
             // The mute was lifted in the middle of it: what was heard says nothing.
             if (!going()) { tried.append(" given up"); e.close(); break }
-            tried.append(' ').append(e.name).append(if (ok) "=hears" else "=silent")
+            tried.append(' ').append(e.name).append(if (ok) "=hears" else "=silent").append('/').append(loudest)
             if (ok) { Journal.add("voice", "ears:$tried"); return e }
             silent(name)
             e.close()

@@ -206,7 +206,8 @@ internal object VoiceCall {
                 // Telecom opens it again each time the call moves on.
                 shut = launch { while (true) { mute(ctx, true); delay(100) } }
                 delay(350)
-                Ears.find(service, "", skip = v.silent, going = { rings() && isActive }) { v.silent += it }?.let { e ->
+                // The one that is kept for translation is cleaned of every noise: silent once, it may only be that nobody spoke.
+                Ears.find(service, "", skip = v.silent, going = { rings() && isActive }) { if (!Ears.cleaned(it) || v.fail(it)) v.silent += it }?.let { e ->
                     // The same mute in the call, and nothing more: the driver's own switch might silence this ear too.
                     v.last = (if (xiaomi) 101 else 100) to e.name.substringBefore('/'); e.close(); Journal.add("voice", "${e.name} hears through the mute of this phone")
                 }
@@ -508,6 +509,8 @@ internal object VoiceCall {
         suspend fun until(ms: Long, what: () -> Boolean): Boolean { var end = now() + ms; while (!what()) { if (from > now()) end = now() + ms; if (now() > end) return false; delay(40) }; return true }
         fun line(way: Int) = Bridge(ctx, service).apply { solo = true }.also { voices.held = true }.let { b -> b to b.open(way + if (voices.native.value) 10_000 else 0) }
         val known = sure(voices, p)
+        // Where the phone does not go on playing the other person by itself, they are not heard while the line is looked at: not for long, then.
+        val native = voices.native.value && CallManager.ui.value.audio.route?.kind != RouteKind.SPEAKER
         var early: Early? = null
         var b: Bridge? = null
         var done = false
@@ -523,14 +526,16 @@ internal object VoiceCall {
                 if (Ears.strict(ctx)) CallTap.raw = { x, n -> for (i in 0 until n / 2) { x[i * 2] = if (b != null && b?.switched == true) 0 else (i % 40).toByte(); x[i * 2 + 1] = 0 }; w.hear(x, n, now()) }
                 val since = now()
                 // It begins a moment after the call. Without one there is nothing to wait for.
-                until(12_000) { w.alive(from) || from <= now() && now() - since > 4_000 && !recording() }
+                until(20_000) { w.alive(from) || w.deaf(from) || from <= now() && now() - since > 4_000 && !recording() }
                 if (!w.alive(from)) { Journal.add("voice", "way ${p.way}: our recording does not hear this side, nothing can be checked, ${w.info(0)}"); return@withContext false }
                 // The mode of a line that is taken may silence the recording by itself: first without the switch.
                 val (first, ok) = line(p.way % 10)
                 b = first
                 if (!ok) { out += p; return@withContext false }
                 val t = now() + SETTLE
-                val hears = until(2_500) { w.alive(maxOf(t, from)) }
+                // The other person hears the user meanwhile, however long it takes for a word to come.
+                until(if (native) 20_000 else 2_500) { w.alive(maxOf(t, from)) || w.deaf(maxOf(t, from)) }
+                val hears = w.alive(maxOf(t, from))
                 Journal.add("voice", "way ${p.way % 10}, the microphone left alone: ${if (hears) "heard" else "not heard, nothing can be checked"}, ${w.info(t)}")
                 first.close(); b = null
                 if (!hears) return@withContext false
@@ -549,8 +554,8 @@ internal object VoiceCall {
             if (!known) {
                 val t = now() + SETTLE
                 var says = Witness.Says.NOTHING
-                // In a quiet room it may take the first words: until they come there is nothing to miss.
-                until(6_000) { says = w.says(maxOf(t, from)); says != Witness.Says.NOTHING }
+                // It may take a few words: they are kept, and go out right after. Until they come there is nothing to miss.
+                until(if (native) 20_000 else 6_000) { says = w.says(maxOf(t, from)); says != Witness.Says.NOTHING || w.spoke(maxOf(t, from)) > 1_500 }
                 Journal.add("voice", "way ${p.way}, the switch of the driver: the microphone is ${when (says) { Witness.Says.OFF -> "off the line"; Witness.Says.ON -> "still on the line"; else -> "perhaps on the line" }}, ${w.info(t)}", says != Witness.Says.OFF)
                 if (says != Witness.Says.OFF) { out += p; if (says == Witness.Says.ON) voices.fail("${p.way}"); return@withContext false }
                 voices.clear += p.way
