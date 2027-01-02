@@ -36,7 +36,7 @@
     <string name="address">العنوان</string>
     <string name="admin_text">لم يعد Android يضع التطبيق في السكون. لا يمكنه قفل الهاتف ولا مسحه. أوقفه قبل إلغاء التثبيت.</string>
     <string name="admin_title">مشرف الجهاز</string>
-    <string name="admin_why">يُبقي تطبيق الهاتف مستيقظًا لتستجيب المكالمات وShizuku دائمًا. لا سلطة له على الجهاز: لا يقفله ولا يمسحه ولا يرى كلمات المرور.</string>
+    <string name="admin_why">يُبقي تطبيق الهاتف مستيقظًا لتستجيب المكالمات والاتصال المتقدم دائمًا. لا سلطة له على الجهاز: لا يقفله ولا يمسحه ولا يرى كلمات المرور.</string>
     <string name="after_call">بطاقة بعد مكالمة من مجهول</string>
     <string name="after_call_text">احفظ الرقم أو احظره أو دوّن ملاحظة بعد المكالمة مباشرة</string>
     <string name="ai_account">معرّف الحساب</string>
@@ -195,7 +195,7 @@
     <string name="assistant_needs_ai">اختر أولًا خدمة ذكاء اصطناعي وأدخل مفتاحها</string>
     <string name="assistant_no_phone">هذا الهاتف لا يتيح صوت المكالمات.</string>
     <string name="assistant_no_service">خدمة الذكاء الاصطناعي لا تستجيب.</string>
-    <string name="assistant_no_shizuku">Shizuku لا يعمل.</string>
+    <string name="assistant_no_shizuku">الاتصال المتقدم لا يعمل.</string>
     <string name="assistant_no_voice">لا يملك هذا الهاتف صوتًا بلغتك. ثبّت «خدمات Google الصوتية» أو استخدم مفتاح Gemini.</string>
     <string name="assistant_on">عرض المساعد عند رنين الهاتف</string>
     <string name="assistant_open_mic">يُبقي هذا الهاتف الميكروفون مفتوحًا: التزم الصمت أثناء حديث المساعد.</string>
@@ -204,7 +204,7 @@
     <string name="assistant_pace_patient">متأنٍ</string>
     <string name="assistant_pace_quick">سريع</string>
     <string name="assistant_pace_text">كم ينتظر قبل أن يجيب</string>
-    <string name="assistant_paused">متوقف مؤقتًا حتى يعمل Shizuku من جديد.</string>
+    <string name="assistant_paused">متوقف مؤقتًا حتى يعمل الاتصال المتقدم من جديد.</string>
     <string name="assistant_preparing">جارٍ التحضير</string>
     <string name="assistant_proven">لا يُسمع في مكالمات هذا الهاتف إلا المساعد</string>
     <string name="assistant_question">من المتحدث، وما سبب اتصالك؟</string>
@@ -294,7 +294,7 @@
     <string name="channel_missed">المكالمات الفائتة</string>
     <string name="channel_ongoing">مكالمة جارية</string>
     <string name="channel_recordings">التسجيلات</string>
-    <string name="channel_service">تذكيرات Shizuku</string>
+    <string name="channel_service">تذكيرات الاتصال المتقدم</string>
     <string name="channel_summaries">ملخصات المكالمات</string>
     <string name="choose">اختيار</string>
     <string name="choose_photo">اختيار صورة</string>
@@ -385,7 +385,7 @@
     <string name="copy_phone">نسخ جهات Google إلى الهاتف</string>
     <string name="copy_phone_go">نسخ</string>
     <string name="copy_phone_none">كلها موجودة على الهاتف بالفعل</string>
-    <string name="copy_phone_refused">لا يقبل هذا الهاتف جهات اتصال جديدة إلا في حساب عبر الإنترنت. شغّل Shizuku ثم أعد المحاولة: يتكفل التطبيق بالباقي.</string>
+    <string name="copy_phone_refused">لا يقبل هذا الهاتف جهات اتصال جديدة إلا في حساب عبر الإنترنت. شغّل الاتصال المتقدم ثم أعد المحاولة: يتكفل التطبيق بالباقي.</string>
     <string name="copy_phone_text">كل حسابات Google دفعة واحدة. تبقى النسخ على هذا الهاتف حتى دون الحساب، ويظهر كل شخص مرة واحدة فقط.</string>
     <string name="copy_pick">اختر المجلد</string>
     <string name="copy_restore">استعادة الإعدادات من هذا المجلد</string>
@@ -539,7 +539,7 @@
     <string name="desk_no_message">لا تؤخذ أي رسالة</string>
     <string name="desk_no_phone">هذا الهاتف لا يتيح صوت المكالمات: لا يمكن لأي تطبيق أن يتحدث فيه مع المتصلين.</string>
     <string name="desk_no_ring">دون رنين</string>
-    <string name="desk_no_shizuku">لم يرد Shizuku في الوقت المناسب. رن الهاتف كالمعتاد.</string>
+    <string name="desk_no_shizuku">لم يستجب الاتصال المتقدم في الوقت المناسب. رن الهاتف كالمعتاد.</string>
     <string name="desk_nothing">لا شيء</string>
     <string name="desk_now_bye">أنهى رسالته</string>
     <string name="desk_now_end">يسمع عبارة الوداع</string>
@@ -570,7 +570,7 @@
     <string name="desk_path">ما يعيشه المتصل</string>
     <string name="desk_pause">الانتظار قبل الرنين</string>
     <string name="desk_pause_text">من نهاية الترحيب</string>
-    <string name="desk_paused">توقف Shizuku: حتى يعود، ترن المكالمات كالمعتاد.</string>
+    <string name="desk_paused">توقف الاتصال المتقدم: حتى يعود، ترن المكالمات كالمعتاد.</string>
     <string name="desk_pieces">المقطوعات</string>
     <string name="desk_pieces_none">لم يُحدَّد شيء: يسمع المتصل رنين هاتف.</string>
     <string name="desk_pieces_text">اختر عدة مقطوعات: تُعزف واحدة تلو الأخرى ثم تبدأ من جديد.</string>
@@ -835,7 +835,7 @@
     <string name="gap_recording">حتى ذلك الحين تحتوي التسجيلات على صوتك غالبًا لا صوت الطرف الآخر.</string>
     <string name="gap_refused">لم يأذن Shizuku لهذا التطبيق بعد</string>
     <string name="gap_stopped">Shizuku متوقف</string>
-    <string name="gap_wifi">يُضبط هنا مع Shizuku، وإلا فمن إعدادات أندرويد.</string>
+    <string name="gap_wifi">يُضبط هنا مع الاتصال المتقدم، وإلا فمن إعدادات أندرويد.</string>
     <string name="glass">زجاج سائل</string>
     <string name="glass_by_contrast">تباين عالٍ في إعدادات أندرويد</string>
     <string name="glass_by_moves">الحركات متوقفة في إعدادات أندرويد</string>
@@ -877,7 +877,7 @@
     <string name="h_popups">نوافذ شاومي</string>
     <string name="h_popups_text">فعّل «العرض على شاشة القفل» و«عرض النوافذ المنبثقة في الخلفية».</string>
     <string name="h_recording">تسجيل صوت الطرفين</string>
-    <string name="h_recording_text">يتطلب Shizuku أو رابط ADB المدمج</string>
+    <string name="h_recording_text">يتطلب Shizuku أو اتصال التطبيق نفسه</string>
     <string name="h_shizuku_text">لتسجيل الصوتين وللمساعد</string>
     <string name="hang_shape">زر إنهاء المكالمة</string>
     <string name="hang_up">إنهاء المكالمة</string>
@@ -952,7 +952,7 @@
     <string name="keep_rights">استعادة أذوناتي تلقائيًا</string>
     <string name="keep_rights_due">تُعاد فور فتح الاتصال</string>
     <string name="keep_rights_list">محفوظة</string>
-    <string name="keep_rights_needs">يجب أن يكون Shizuku متصلًا لتفعيلها</string>
+    <string name="keep_rights_needs">يجب أن يكون الاتصال المتقدم مفتوحًا لتفعيلها</string>
     <string name="keep_rights_text">بعد التحديث أو إعادة التشغيل أو الإيقاف الإجباري، الأذونات التي منحتها، بما فيها الإعدادات المقيّدة وإمكانية الوصول. ولا يُعاد أبدًا إذن سحبته بنفسك.</string>
     <string name="keep_shizuku">مساعدة Shizuku على البقاء مشغّلًا</string>
     <string name="keep_shizuku_done">تم. فعّل الآن التشغيل التلقائي في تطبيق Shizuku.</string>
@@ -1009,7 +1009,7 @@
     <string name="lab_lower">أغلظ</string>
     <string name="lab_mine">صوتي</string>
     <string name="lab_no_mic">توقف الميكروفون عن الاستجابة. عاد صوتك الحقيقي.</string>
-    <string name="lab_no_shizuku">يتطلب Shizuku: من دونه يمنع أندرويد الوصول إلى صوت المكالمات.</string>
+    <string name="lab_no_shizuku">يتطلب الاتصال المتقدم: من دونه يمنع أندرويد الوصول إلى صوت المكالمات.</string>
     <string name="lab_no_way">لم تبقَ طرق أخرى: هذا الهاتف لا يسمح بدخول صوت آخر، أو لا يسمح به من دون الصوت الحقيقي.</string>
     <string name="lab_nothing">لا شيء</string>
     <string name="lab_off">يسمع الطرف الآخر صوتك الحقيقي. يستمر التغيير خلال هذه المكالمة فقط.</string>
@@ -1117,7 +1117,7 @@
     <string name="louder_more">أكثر</string>
     <string name="louder_off">لا</string>
     <string name="louder_text">أعلى مستوى صوت، ثم تضخيم خفيف وصوت أوضح عند الأذن أو بسماعة سلكية. يتوقف أثناء التسجيل. تجريبي.</string>
-    <string name="louder_text_without">يرفع مستوى صوت كل مكالمة إلى أقصاه. ومع Shizuku يُضخَّم الصوت قليلًا أيضًا.</string>
+    <string name="louder_text_without">يرفع مستوى صوت كل مكالمة إلى أقصاه. ومع الاتصال المتقدم يُضخَّم الصوت قليلًا أيضًا.</string>
     <string name="lv_calm">متوازن</string>
     <string name="lv_calm_text">أسطر أقصر وقائمة إعدادات مختصرة على البطاقات نفسها</string>
     <string name="lv_light">مبسّط</string>
@@ -1132,7 +1132,7 @@
     <string name="message">رسالة</string>
     <string name="mic_access">الميكروفون أثناء المكالمات</string>
     <string name="mic_access_on">مفعّل. يسجّل صوتك، وصوت الآخر عبر مكبر الصوت.</string>
-    <string name="mic_access_service">يتيح للتسجيل استخدام الميكروفون أثناء المكالمات عند غياب Shizuku. لا يقرأ الشاشة ولا يستقبل أي أحداث.</string>
+    <string name="mic_access_service">يتيح للتسجيل استخدام الميكروفون أثناء المكالمات عند غياب الاتصال المتقدم. لا يقرأ الشاشة ولا يستقبل أي أحداث.</string>
     <string name="mic_access_text">إعداد إمكانية الوصول للتسجيل بدون Shizuku</string>
     <string name="minimise">تصغير المكالمة</string>
     <string name="missed_call">مكالمة فائتة</string>
@@ -1401,7 +1401,7 @@
     <string name="quick_left">بقي يدويًا: %s</string>
     <string name="quick_replies">ردود سريعة</string>
     <string name="quick_save">جهة اتصال جديدة</string>
-    <string name="quick_title">السماح بكل شيء عبر Shizuku</string>
+    <string name="quick_title">السماح بكل شيء دفعة واحدة</string>
     <string name="quiet_hours">ساعات الهدوء</string>
     <string name="quiet_hours_text">ترن جهات الاتصال فقط</string>
     <string name="quoted">«%s»</string>
@@ -1410,7 +1410,7 @@
     <string name="ready_both">سيُسجَّل صوت الطرفين</string>
     <string name="ready_both_text">لدى المسجّل الإذن اللازم.</string>
     <string name="ready_mic">سيُسجَّل صوتك فقط</string>
-    <string name="ready_mic_text">استخدم مكبر الصوت لسماع الطرف الآخر، أو أعدّ Shizuku أو رابط ADB.</string>
+    <string name="ready_mic_text">استخدم مكبر الصوت لسماع الطرف الآخر، أو أعدّ الاتصال المتقدم.</string>
     <string name="ready_none">لا يمكن التسجيل بعد</string>
     <string name="ready_none_text">أعدّ إحدى الطرق الثلاث أدناه.</string>
     <string name="reason_busy">جهات الاتصال فقط</string>
@@ -1906,7 +1906,7 @@
     <string name="text_no_ai">لا توجد خدمة ذكاء اصطناعي جاهزة: لا يُدوَّن شيء.</string>
     <string name="text_no_ear">لا يملك هذا الهاتف تعرّفًا على الكلام. ثبّت «التعرّف على الكلام وتحويل النص إلى كلام» من Google أو استخدم الذكاء الاصطناعي للتدوين.</string>
     <string name="text_no_phone">لا يسمح هذا الهاتف بدخول أي صوت إلى المكالمة.</string>
-    <string name="text_no_shizuku">Shizuku لا يعمل: لا يستطيع الصوت دخول المكالمة.</string>
+    <string name="text_no_shizuku">الاتصال المتقدم لا يعمل: لا يستطيع الصوت دخول المكالمة.</string>
     <string name="text_no_voice">لا يوجد صوت ينطق هذه اللغة هنا.</string>
     <string name="text_no_words">لا يملك الهاتف كلمات هذه اللغة بعد. نزّلها من إعدادات التحدث كتابةً.</string>
     <string name="text_not_said">لم يُنطق. المس لإعادته.</string>
@@ -2081,7 +2081,7 @@
     <string name="w_often_text">الأشخاص الذين تتصل بهم أكثر، يُعثر عليهم تلقائيًا</string>
     <string name="w_opacity">التعتيم</string>
     <string name="w_panel">لوحة تحكم</string>
-    <string name="w_panel_text">ثمانية أزرار: عدم الاتصال والحماية والتسجيل وShizuku…</string>
+    <string name="w_panel_text">ثمانية أزرار: عدم الاتصال والحماية والتسجيل والاتصال المتقدم…</string>
     <string name="w_person">شخص واحد</string>
     <string name="w_person_pick">بمن تتصل؟</string>
     <string name="w_person_text">لمسة تتصل بالشخص الذي تختاره</string>
@@ -2125,7 +2125,7 @@
     <string name="widgets">الأدوات</string>
     <string name="widgets_text">أربع وعشرون أداة للشاشة الرئيسية</string>
     <string name="wifi_calling">الاتصال عبر Wi-Fi</string>
-    <string name="wifi_calling_shizuku">يُضبط هنا عبر Shizuku</string>
+    <string name="wifi_calling_shizuku">يُضبط هنا عبر الاتصال المتقدم</string>
     <string name="wifi_calling_text">مكالمات عبر الإنترنت عند ضعف شبكة الهاتف</string>
     <string name="write_message">كتابة رسالة</string>
     <string name="x_is">%1$s: %2$s</string>

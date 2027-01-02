@@ -36,7 +36,7 @@
     <string name="address">Morada</string>
     <string name="admin_text">O Android já não adormece a app. Não pode bloquear nem apagar o telefone. Desative antes de desinstalar.</string>
     <string name="admin_title">Administrador do dispositivo</string>
-    <string name="admin_why">Mantém a app de telefone acordada para que as chamadas e o Shizuku respondam sempre. Nenhum poder sobre o dispositivo: nem bloquear, nem apagar, nem ver palavras-passe.</string>
+    <string name="admin_why">Mantém a app de telefone acordada para que as chamadas e a ligação avançada respondam sempre. Nenhum poder sobre o dispositivo: nem bloquear, nem apagar, nem ver palavras-passe.</string>
     <string name="after_call">Ficha após chamada desconhecida</string>
     <string name="after_call_text">Guardar, bloquear ou anotar um número logo a seguir</string>
     <string name="ai_account">ID da conta</string>
@@ -195,7 +195,7 @@
     <string name="assistant_needs_ai">Primeiro escolha um serviço de IA e introduza a chave</string>
     <string name="assistant_no_phone">Este telefone não partilha o som das chamadas.</string>
     <string name="assistant_no_service">O serviço de IA não responde.</string>
-    <string name="assistant_no_shizuku">O Shizuku não está a funcionar.</string>
+    <string name="assistant_no_shizuku">A ligação avançada não está a funcionar.</string>
     <string name="assistant_no_voice">Este telefone não tem voz no seu idioma. Instale «Serviços de voz da Google» ou use uma chave Gemini.</string>
     <string name="assistant_on">Propor o assistente quando o telefone toca</string>
     <string name="assistant_open_mic">Este telefone mantém o microfone aberto: fique em silêncio enquanto o assistente fala.</string>
@@ -204,7 +204,7 @@
     <string name="assistant_pace_patient">Paciente</string>
     <string name="assistant_pace_quick">Rápido</string>
     <string name="assistant_pace_text">Quanto espera antes de responder</string>
-    <string name="assistant_paused">Em pausa até o Shizuku voltar a funcionar.</string>
+    <string name="assistant_paused">Em pausa até a ligação avançada voltar a funcionar.</string>
     <string name="assistant_preparing">A preparar</string>
     <string name="assistant_proven">Nas chamadas deste telefone só se ouve o assistente</string>
     <string name="assistant_question">Quem fala, e qual é o motivo da chamada?</string>
@@ -294,7 +294,7 @@
     <string name="channel_missed">Chamadas não atendidas</string>
     <string name="channel_ongoing">Chamada em curso</string>
     <string name="channel_recordings">Gravações</string>
-    <string name="channel_service">Lembretes do Shizuku</string>
+    <string name="channel_service">Lembretes da ligação avançada</string>
     <string name="channel_summaries">Resumos de chamada</string>
     <string name="choose">Escolher</string>
     <string name="choose_photo">Escolher uma foto</string>
@@ -385,7 +385,7 @@
     <string name="copy_phone">Copiar os contactos Google para o telefone</string>
     <string name="copy_phone_go">Copiar</string>
     <string name="copy_phone_none">Já estão todos no telefone</string>
-    <string name="copy_phone_refused">Este telefone só aceita novos contactos numa conta online. Inicie o Shizuku e tente de novo: a aplicação trata disso sozinha.</string>
+    <string name="copy_phone_refused">Este telefone só aceita novos contactos numa conta online. Inicie a ligação avançada e tente de novo: a aplicação trata disso sozinha.</string>
     <string name="copy_phone_text">Todas as contas Google de uma vez. As cópias ficam neste telefone mesmo sem a conta, e cada pessoa continua a aparecer uma só vez.</string>
     <string name="copy_pick">Escolher a pasta</string>
     <string name="copy_restore">Recuperar as definições desta pasta</string>
@@ -539,7 +539,7 @@
     <string name="desk_no_message">Nenhuma mensagem é recebida</string>
     <string name="desk_no_phone">Este telefone não partilha o som das chamadas: nenhuma aplicação pode falar com quem liga.</string>
     <string name="desk_no_ring">sem tocar</string>
-    <string name="desk_no_shizuku">O Shizuku não respondeu a tempo. O telefone tocou como sempre.</string>
+    <string name="desk_no_shizuku">A ligação avançada não respondeu a tempo. O telefone tocou como sempre.</string>
     <string name="desk_nothing">Nada</string>
     <string name="desk_now_bye">Terminou a mensagem</string>
     <string name="desk_now_end">Ouve a despedida</string>
@@ -570,7 +570,7 @@
     <string name="desk_path">O que vive quem liga</string>
     <string name="desk_pause">Esperar antes de tocar</string>
     <string name="desk_pause_text">A partir do fim das boas-vindas</string>
-    <string name="desk_paused">O Shizuku parou: até voltar, as chamadas tocam como sempre.</string>
+    <string name="desk_paused">A ligação avançada parou: até voltar, as chamadas tocam como sempre.</string>
     <string name="desk_pieces">Músicas</string>
     <string name="desk_pieces_none">Nada selecionado: quem liga ouve um telefone a tocar.</string>
     <string name="desk_pieces_text">Selecione várias: tocam umas a seguir às outras e recomeçam.</string>
@@ -835,7 +835,7 @@
     <string name="gap_recording">Até lá, as gravações têm sobretudo a sua voz, não a do outro.</string>
     <string name="gap_refused">O Shizuku ainda não autorizou a aplicação</string>
     <string name="gap_stopped">O Shizuku está parado</string>
-    <string name="gap_wifi">Muda-se aqui com o Shizuku. Senão, nas definições do Android.</string>
+    <string name="gap_wifi">Muda-se aqui com a ligação avançada. Senão, nas definições do Android.</string>
     <string name="glass">Vidro líquido</string>
     <string name="glass_by_contrast">Contraste elevado nas definições do Android</string>
     <string name="glass_by_moves">Animações desligadas nas definições do Android</string>
@@ -877,7 +877,7 @@
     <string name="h_popups">Janelas Xiaomi</string>
     <string name="h_popups_text">Ative «Mostrar no ecrã de bloqueio» e «Mostrar janelas pop-up em segundo plano».</string>
     <string name="h_recording">Gravar as duas vozes</string>
-    <string name="h_recording_text">Requer Shizuku ou a ligação ADB integrada</string>
+    <string name="h_recording_text">Requer o Shizuku ou a ligação da app</string>
     <string name="h_shizuku_text">Para as duas vozes nas gravações e para o assistente</string>
     <string name="hang_shape">Botão Desligar</string>
     <string name="hang_up">Desligar</string>
@@ -952,7 +952,7 @@
     <string name="keep_rights">Repor as minhas autorizações sozinha</string>
     <string name="keep_rights_due">Repostas assim que a ligação estiver aberta</string>
     <string name="keep_rights_list">Mantidas</string>
-    <string name="keep_rights_needs">O Shizuku tem de estar ligado para ativar</string>
+    <string name="keep_rights_needs">A ligação avançada tem de estar aberta para ativar</string>
     <string name="keep_rights_text">Após uma atualização, um reinício ou uma paragem forçada, as que tinha dado, incluindo definições restritas e acessibilidade. Nunca uma que tenha retirado.</string>
     <string name="keep_shizuku">Ajudar o Shizuku a ficar ligado</string>
     <string name="keep_shizuku_done">Feito. Ative agora o início automático na app Shizuku.</string>
@@ -1009,7 +1009,7 @@
     <string name="lab_lower">Mais grave</string>
     <string name="lab_mine">A minha voz</string>
     <string name="lab_no_mic">O microfone deixou de responder. A sua voz verdadeira voltou.</string>
-    <string name="lab_no_shizuku">Precisa do Shizuku: sem ele, o Android fecha o acesso ao som das chamadas.</string>
+    <string name="lab_no_shizuku">Precisa da ligação avançada: sem ela, o Android fecha o acesso ao som das chamadas.</string>
     <string name="lab_no_way">Não há mais métodos: este telefone não deixa entrar outra voz, ou não sem a verdadeira.</string>
     <string name="lab_nothing">Nada</string>
     <string name="lab_off">A outra pessoa ouve a sua voz verdadeira. A mudança dura apenas esta chamada.</string>
@@ -1117,7 +1117,7 @@
     <string name="louder_more">Mais</string>
     <string name="louder_off">Não</string>
     <string name="louder_text">Volume no máximo e voz ligeiramente amplificada e mais clara, ao ouvido ou com auscultadores com fio. Em pausa durante uma gravação. Experimental.</string>
-    <string name="louder_text_without">Põe o volume de cada chamada no máximo. Com o Shizuku, a voz também é ligeiramente amplificada.</string>
+    <string name="louder_text_without">Põe o volume de cada chamada no máximo. Com a ligação avançada, a voz também é ligeiramente amplificada.</string>
     <string name="lv_calm">Equilibrado</string>
     <string name="lv_calm_text">Linhas mais curtas e um menu de definições curto, nos mesmos cartões</string>
     <string name="lv_light">Leve</string>
@@ -1132,7 +1132,7 @@
     <string name="message">Mensagem</string>
     <string name="mic_access">Microfone durante as chamadas</string>
     <string name="mic_access_on">Ativo. Grava a sua voz, e a outra em alta-voz.</string>
-    <string name="mic_access_service">Permite que a gravação use o microfone durante as chamadas quando o Shizuku não está disponível. Não lê o ecrã nem recebe eventos.</string>
+    <string name="mic_access_service">Permite que a gravação use o microfone durante as chamadas quando a ligação avançada não está disponível. Não lê o ecrã nem recebe eventos.</string>
     <string name="mic_access_text">Definição de acessibilidade para gravar sem Shizuku</string>
     <string name="minimise">Minimizar a chamada</string>
     <string name="missed_call">Chamada não atendida</string>
@@ -1401,7 +1401,7 @@
     <string name="quick_left">Ainda por fazer à mão: %s</string>
     <string name="quick_replies">Respostas rápidas</string>
     <string name="quick_save">Novo contacto</string>
-    <string name="quick_title">Permitir tudo com o Shizuku</string>
+    <string name="quick_title">Permitir tudo de uma vez</string>
     <string name="quiet_hours">Horas de silêncio</string>
     <string name="quiet_hours_text">Só os contactos tocam</string>
     <string name="quoted">“%s”</string>
@@ -1410,7 +1410,7 @@
     <string name="ready_both">As duas vozes serão gravadas</string>
     <string name="ready_both_text">O gravador tem o acesso necessário.</string>
     <string name="ready_mic">Só a sua voz será gravada</string>
-    <string name="ready_mic_text">Use o alta-voz para ouvir a outra pessoa, ou configure o Shizuku ou a ligação ADB.</string>
+    <string name="ready_mic_text">Use o alta-voz para ouvir a outra pessoa, ou configure a ligação avançada.</string>
     <string name="ready_none">Ainda não é possível gravar</string>
     <string name="ready_none_text">Configure um dos três métodos abaixo.</string>
     <string name="reason_busy">Só contactos</string>
@@ -1906,7 +1906,7 @@
     <string name="text_no_ai">Nenhum serviço de IA está pronto: nada é transcrito.</string>
     <string name="text_no_ear">Este telefone não tem reconhecimento de voz. Instale «Reconhecimento e síntese de voz» da Google ou transcreva com a IA.</string>
     <string name="text_no_phone">Este telefone não deixa entrar nenhuma voz numa chamada.</string>
-    <string name="text_no_shizuku">O Shizuku não está a funcionar: a voz não pode entrar na chamada.</string>
+    <string name="text_no_shizuku">A ligação avançada não está a funcionar: a voz não pode entrar na chamada.</string>
     <string name="text_no_voice">Nenhuma voz fala este idioma aqui.</string>
     <string name="text_no_words">O telefone ainda não tem as palavras deste idioma. Descarregue-as nas definições de Falar por texto.</string>
     <string name="text_not_said">Não foi dito. Toque para repetir.</string>
@@ -2081,7 +2081,7 @@
     <string name="w_often_text">As pessoas a quem mais liga, encontradas automaticamente</string>
     <string name="w_opacity">Opacidade</string>
     <string name="w_panel">Painel</string>
-    <string name="w_panel_text">Oito botões: modo offline, proteção, gravação, Shizuku…</string>
+    <string name="w_panel_text">Oito botões: modo offline, proteção, gravação, ligação avançada…</string>
     <string name="w_person">Uma pessoa</string>
     <string name="w_person_pick">A quem ligar?</string>
     <string name="w_person_text">Um toque liga à pessoa escolhida</string>
@@ -2125,7 +2125,7 @@
     <string name="widgets">Widgets</string>
     <string name="widgets_text">Vinte e quatro, para o ecrã principal</string>
     <string name="wifi_calling">Chamadas por Wi-Fi</string>
-    <string name="wifi_calling_shizuku">Definido aqui através do Shizuku</string>
+    <string name="wifi_calling_shizuku">Definido aqui através da ligação avançada</string>
     <string name="wifi_calling_text">Chamadas por Wi-Fi quando a rede móvel é fraca</string>
     <string name="write_message">Escrever uma mensagem</string>
     <string name="x_is">%1$s: %2$s</string>
