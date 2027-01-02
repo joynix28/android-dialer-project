@@ -948,6 +948,8 @@ def ordinary():
     for f in new:
         adb("pull", f"{where}/{f}", "kept.m4a"); shutil.copy("kept.m4a", f"{OUT}/kept.m4a"); subprocess.run("ffmpeg -v error -y -i kept.m4a -ar 16000 -ac 1 -f s16le kept.raw; ffmpeg -hide_banner -i kept.m4a -af astats=metadata=0 -f null - 2>&1 | grep -E 'Duration|Channel:|RMS level|Peak level'", shell=True); print("  signal in our own recording:", marks("find", "kept.raw"))
     print("  phone app:\n" + "\n".join(l for l in logs().splitlines() if re.search(r" (voice|sound|recording|record|link)", l))[-4500:]); print("  Protector:\n" + journal()[-1800:])
+    # The last act of the signed voice: until then the mute button would be about a voice that is no longer there.
+    if "over, the mute button" not in logs(" voice"): problems.append("the signed voice did not end"); sh(f"kill -3 $(pidof {PKG})"); time.sleep(4); print(sh("ls -t /data/anr | head -1 | xargs -I{} cat /data/anr/{} | grep -A14 'DefaultDispatcher\\|bridge\\|ear-' | head -150"))
     # They hear nothing: the real microphone at once, and nothing begins again by itself, in this call or the next.
     ring("0639981253"); talking(); time.sleep(9); shot("deaf-before"); guard("deaf"); time.sleep(2.5); policy("deaf"); n = len(logs().splitlines()); shot("deaf-after"); notices("deaf-notice"); time.sleep(9)
     if "signed, way" in "\n".join(logs().splitlines()[n:]): problems.append("the signal began again by itself")
