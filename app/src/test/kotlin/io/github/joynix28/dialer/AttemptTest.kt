@@ -5,6 +5,7 @@ import io.github.joynix28.dialer.core.Attempt
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,12 +47,13 @@ class AttemptTest {
     }
 
     @Test fun `one that was dropped lets go of those who wait, and tells nobody else`() = runBlocking {
-        val a = attempt(); var stopped = false
-        val first = a.join { try { delay(60_000); "no" } finally { stopped = true } }
+        val a = attempt(); val stopped = CompletableDeferred<Boolean>()
+        val first = a.join { try { delay(60_000); "no" } finally { stopped.complete(true) } }
         delay(50); a.drop("dropped")
         assertEquals("dropped", withTimeout(1_000) { first.await() })
         assertEquals("there", a.join { "there" }.await())
-        assertTrue(stopped)
+        // On a thread of its own, when that one gets its turn.
+        assertTrue(withTimeout(2_000) { stopped.await() })
         assertEquals(listOf("there"), ended)
     }
 
