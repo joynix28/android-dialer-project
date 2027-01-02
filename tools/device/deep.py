@@ -916,7 +916,10 @@ def prot_link(prot, journal):
     for n in range(4):
         was = part(); sh(f"kill -9 {was}"); t = time.time(); ok = back_again(was, t); print(f"  link of Protector ended: back after {time.time() - t:.1f} s"); time.sleep(4)
         if not ok: problems.append("the link of Protector did not come back"); print(journal()[-1500:]); return
-    who = sh(f"pidof {PKG}").strip(); was = part(); sh(f"kill -STOP {who}; kill -9 {was}"); time.sleep(27); sh(f"am start -n {prot}/io.github.joynix28.shield.Main"); time.sleep(3); shot("prot-no-answer")
+    who = sh(f"pidof {PKG}").strip(); was = part(); sh(f"kill -STOP {who}; kill -9 {was}"); time.sleep(27); sh(f"am start -n {prot}/io.github.joynix28.shield.Main"); time.sleep(2)
+    # What is said of the link stands at the top of the page.
+    for _ in range(6): sh("input swipe 540 700 540 1900 200"); time.sleep(0.4)
+    time.sleep(1); shot("prot-no-answer")
     if not find("Liaison absente"): problems.append("Protector does not say that its link is missing")
     sh(f"kill -CONT {who}"); time.sleep(2); t = time.time()
     if not tap("Réessayer", exact=True, must=False): problems.append("no way to try again")
