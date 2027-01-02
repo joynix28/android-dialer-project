@@ -1,0 +1,3 @@
+• The link without Shizuku no longer gets stuck: "Start", the widget and the tile always start again
+• A right code is said to be right, and the page shows what the app is doing
+• Your permissions also come back after a forced stop

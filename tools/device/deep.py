@@ -248,7 +248,9 @@ def link():
     reach("Administrateur de l'appareil", wait=5); shot("link-admin"); reach("Remettre mes autorisations toute seule", wait=6); reach("Aider Shizuku à rester allumé", must=False, wait=5); shot("link-keep")
     print("  administrator:", PKG in sh("dumpsys device_policy | grep -A3 'Enabled Device Admins'"), "| secure:", sh(f"dumpsys package {PKG} | grep WRITE_SECURE_SETTINGS | tail -1").strip(), "| Shizuku:", sh("dumpsys package moe.shizuku.privileged.api | grep WRITE_SECURE_SETTINGS | tail -1").strip())
     if "system.Admin" not in sh("dumpsys device_policy"): problems.append("the app is not an administrator")
-    sh("settings put secure enabled_accessibility_services ''"); sh(f"appops set {PKG} ACCESS_RESTRICTED_SETTINGS deny")
+    # With the app, not before its eyes: that would be its user, whose wish is kept.
+    taken = f"kill -9 $(pidof {PKG}); settings put secure enabled_accessibility_services ''"
+    sh(taken); sh(f"appops set {PKG} ACCESS_RESTRICTED_SETTINGS deny")
     apk = sh(f"pm path {PKG}").strip().removeprefix("package:"); sh(f"cp {apk} /data/local/tmp/same.apk")
     # As from a downloaded file: Android itself closes the restricted settings then.
     print("  update:", sh("pm install -r --package-source 4 /data/local/tmp/same.apk", timeout=120).strip(), "|", sh(f"appops get {PKG} ACCESS_RESTRICTED_SETTINGS").strip()); time.sleep(25)
@@ -257,8 +259,11 @@ def link():
     if "system.Admin" not in sh("dumpsys device_policy"): problems.append("the update took the administrator away")
     print(console("put back")); print(console("permissions are")); print(console("still missing"))
     # A start of the phone, as the app hears of it.
-    sh("settings put secure enabled_accessibility_services ''"); sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -p {PKG}"); time.sleep(12)
+    sh(taken); sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -p {PKG}"); time.sleep(12)
     if "MicAccessService" not in sh("settings get secure enabled_accessibility_services"): problems.append("accessibility did not come back after a restart")
+    # Switched off by hand, it stays off.
+    sh("settings put secure enabled_accessibility_services ''"); time.sleep(5); sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -p {PKG}"); time.sleep(12)
+    if "MicAccessService" in sh("settings get secure enabled_accessibility_services"): problems.append("accessibility came back against the wish of the user")
     launch(); time.sleep(3); settings("Liaison avancée"); time.sleep(3); shot("link-after-update")
     reach("Administrateur de l'appareil", wait=4)
     if "system.Admin" in sh("dumpsys device_policy"): problems.append("the administrator cannot be given back")
@@ -850,6 +855,24 @@ def own_link():
     # Without the app, then without Wi-Fi.
     sh(f"am force-stop {PKG}"); time.sleep(3); launch(); time.sleep(8); print("  after the app was stopped:", sh("ps -A -o USER,NAME | grep phone:link").strip(), "|", logs("link").splitlines()[-2:])
     settings("Liaison avancée"); time.sleep(3); shot("own-again")
+    # Ended again and again: it comes back each time, by itself or by the button of the widget, the last times on a phone as busy
+    # as when it starts. One attempt that never ended once held back all the others.
+    pid = lambda: sh(f"pidof {PKG}:link").strip()
+    for n in range(8):
+        if n == 4: sh("for i in 1 2 3 4 5 6; do (timeout 150 sh -c 'while :; do :; done' > /dev/null 2>&1 &) ; done")
+        was = pid(); sh(f"kill -9 {was}"); t = time.time()
+        if n % 2: sh(f"am start -n {PKG}/io.github.joynix28.dialer.ui.ShizukuCheckActivity")
+        while time.time() - t < 75 and pid() in ("", was): time.sleep(0.5)
+        print(f"  ended, {'by the widget' if n % 2 else 'by itself'}: back after {time.time() - t:.1f} s"); time.sleep(5)
+        if pid() in ("", was): problems.append("the link did not come back"); print(logs("link")[-3000:]); break
+    sh("pkill -f 'while :'"); print("\n".join("    " + l for l in logs("link").splitlines()[-14:]))
+    settings("Liaison avancée"); time.sleep(3); shot("own-back"); see("L'appli fonctionne toute seule")
+    # What Android takes away when the app is stopped by force comes back with the app.
+    sh(f"settings put secure enabled_accessibility_services {PKG}/io.github.joynix28.dialer.system.MicAccessService; settings put secure accessibility_enabled 1"); time.sleep(2)
+    reach("Remettre mes autorisations toute seule", wait=8); shot("own-kept"); sh(f"am force-stop {PKG}"); time.sleep(3)
+    print("  stopped by force, accessibility:", sh("settings get secure enabled_accessibility_services").strip()); launch(); time.sleep(22)
+    print("  and after:", sh("settings get secure enabled_accessibility_services").strip(), "|", sh(f"appops get {PKG} ACCESS_RESTRICTED_SETTINGS").strip())
+    if "MicAccessService" not in sh("settings get secure enabled_accessibility_services"): problems.append("accessibility did not come back after a forced stop")
     record_one("0639981248", "own-recording")
     print("  recorder:", kept())
     # The emulator falls silent on one side now and then: what counts is that both were opened.
