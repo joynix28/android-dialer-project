@@ -418,7 +418,8 @@ internal object VoiceCall {
                     if (!p.muted) mute(ctx, false)
                     withContext(Dispatchers.IO) {
                         val kept = early
-                        if (kept != null && p.muted && kept.hears(500)) mic = kept.ear()
+                        // One without the noise of the room is silent until somebody speaks: it was heard under this mute while it rang.
+                        if (kept != null && p.muted && (kept.hears(500) || plain && Ears.cleaned(tip?.second.orEmpty()))) mic = kept.ear()
                         else if (kept != null && plain && !asked) {
                             // It was good the last time, or while it rang. Another one is not looked for at the expense of the user's voice.
                             val name = tip?.second.orEmpty()
@@ -598,6 +599,7 @@ internal object VoiceCall {
         val bare = ArrayDeque<Short>()
         val pause = Pause()
         var nothing = 0
+        val cleaned = Ears.cleaned(ear); var ever = false
         // For the report: a voice that is heard badly is nearly always one of these.
         var top = 0; var cut = 0; var skipped = 0; var flushed = 0
         // A little ahead: what comes late once must not leave a hole in a word.
@@ -614,8 +616,13 @@ internal object VoiceCall {
         while (!Thread.currentThread().isInterrupted && !lost.get()) {
             if (mic.read(x) < 1) return
             // Given to somebody else without a word, it goes on, with perfect zeros.
-            nothing = if (dead(x)) nothing + x.size else 0
-            if (nothing > Bridge.RATE) { Journal.add("voice", "$ear hears nothing any more"); return }
+            if (dead(x)) nothing = minOf(nothing + x.size, Bridge.RATE * 60) else { nothing = 0; ever = true }
+            // One that is cleaned of every noise is as silent while the other person speaks. But not one word since the beginning is no silence of ours.
+            if (nothing > if (!cleaned) Bridge.RATE else if (ever) Int.MAX_VALUE else Bridge.RATE * 6) {
+                Journal.add("voice", "$ear hears nothing${if (ever) " any more" else ", and never did in this call"}", true)
+                if (cleaned) { if (voices.fail(ear)) voices.silent += ear; if (voices.last?.second == ear) voices.last = null }
+                return
+            }
             val quiet = plain && pause.here(x)
             // At the ear next to nothing comes back; on the loudspeaker a lot does, from the first word.
             (CallManager.ui.value.audio.route?.kind == RouteKind.SPEAKER).let { if (it && !aloud) here.expect(0.12f); aloud = it }
